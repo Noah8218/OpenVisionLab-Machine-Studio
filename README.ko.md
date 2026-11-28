@@ -110,7 +110,7 @@ dotnet run --project src/OpenVisionLab.MachineStudio/OpenVisionLab.MachineStudio
 
 [사용자 안내(영문)](docs/USER_GUIDE.md) · [아키텍처](docs/ARCHITECTURE.md) · [반도체 장비 예제](samples/SemiconductorRecipes/README.md)
 
-현재 버전: `v0.2.0-dev.81` · [변경 이력](CHANGELOG.md)
+현재 버전: `v0.2.0` · [변경 이력](CHANGELOG.md)
 
 ## 개발 상태
 

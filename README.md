@@ -112,14 +112,14 @@ with an arbitrary installed inspection application.
 
 [User guide](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Semiconductor equipment examples](samples/SemiconductorRecipes/README.md)
 
-Current version: `v0.2.0-dev.81` · [Changelog](CHANGELOG.md)
+Current version: `v0.2.0` · [Changelog](CHANGELOG.md)
 
 ## Development status
 
 This is an actively developed, hardware-free simulation environment. It is not
 qualified for production equipment control or safety functions.
 
-This development version includes equipment authoring, sequence editing,
+This version includes equipment authoring, sequence editing,
 virtual acquisition, simulation, scenario checks and run analysis. Full desktop
 interaction, all themes and scaling combinations, restart behavior and
 production performance are still being qualified. Use copies of important

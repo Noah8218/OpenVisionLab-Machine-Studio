@@ -1,7 +1,16 @@
 # Changelog
 
-Machine Studio uses explicit development versions. The entries below record
-versions delivered to the public source repository; older history remains in Git.
+Releases use plain version numbers from 0.2.0 on; earlier entries keep their
+development labels. The entries below record versions delivered to the public
+source repository; older history remains in Git.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-11-29
+
+### Changed
+
+- First release with a plain version number. The source is the same as `v0.2.0-dev.81` below.
 
 ## `v0.2.0-dev.81` (2026-10-18)
 

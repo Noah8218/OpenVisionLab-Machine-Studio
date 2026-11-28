@@ -17,6 +17,6 @@ This file preserves the approved Machine Studio documentation format for contrib
 
 - This is the public repository. Everything published here is a release and uses plain `X.Y.Z` (Semantic Versioning 2.0.0) without a pre-release suffix. Development versions (`X.Y.Z-dev.N`) stay in the private development repository and are never pushed here.
 - Raise the version on every publication: PATCH for fixes only, MINOR for new features or behavior changes, MAJOR (after 1.0) for incompatible changes. Keep 0.x while the product is not yet stable.
-- Version source: `Directory.Build.props` `<Version>`. Change it together with `ASSET-PROVENANCE.json`, the README version lines (English and Korean) and `CHANGELOG.md` in one `release: vX.Y.Z` commit. New CHANGELOG entries use Keep a Changelog 1.1 headings: `## [X.Y.Z] - YYYY-MM-DD`.
+- Version source: `Directory.Build.props` `<Version>`. Change it together with the README version lines (English and Korean) and `CHANGELOG.md` in one `release: vX.Y.Z` commit. `ASSET-PROVENANCE.json` records the build each capture came from; do not rewrite it for a version change. New CHANGELOG entries use Keep a Changelog 1.1 headings: `## [X.Y.Z] - YYYY-MM-DD`.
 - Tag each publication `vX.Y.Z`. A `v*` tag push runs the release-candidate and fault-scenario workflows; review what they do before pushing a tag. Commit, push, tag and Release remain separately approved steps.
-- Existing tags such as `v0.1.0-rc.4` and history stay unchanged. The repository currently shows `0.2.0-dev.81` from the previous scheme; the next publication is `0.2.0`.
+- Existing tags such as `v0.1.0-rc.4` and history stay unchanged. `0.2.0` (2026-11-29) is the first release under this rule; earlier `-dev`/`-rc` identities came from the previous scheme.
