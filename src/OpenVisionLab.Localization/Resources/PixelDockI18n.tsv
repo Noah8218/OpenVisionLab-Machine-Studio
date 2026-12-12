@@ -1,0 +1,487 @@
+장비 배치	Device Layout
+시퀀스 편집	Sequence Edit
+비전 설정	Vision Setup
+시뮬레이션 검증	Simulation Check
+3D 장비 배치	3D Device Layout
+시퀀스 흐름도	Sequence Flowchart
+비전 스튜디오	Vision Studio
+시뮬레이션·진단	Simulation · Diagnostics
+파일	File
+장비·공정	Build
+비전·연동	Vision · Link
+보기·창	View · Window
+보기	View
+언어	Language
+새 레시피	New Recipe
+2D 비전 검사 템플릿	2D Vision Inspection Template
+3D 높이 검사 템플릿	3D Height Inspection Template
+열기	Open
+저장한 레시피	Saved recipes
+예제·템플릿 열기	Open Examples · Templates
+표준 2D 라인 · 대규모 120장치 · 예제 12종	Standard 2D line · Large 120 devices · 12 examples
+레시피 예제 (12종)	Recipe examples (12)
+기본 설비로 복귀	Back to Default Equipment
+대규모 예제 (유닛 10 · 장치 120)	Large Example (10 units · 120 devices)
+현재 레시피를 대규모 설비로 전환/복귀	Switch the current recipe to or from the large setup
+시작 화면으로	To Start Screen
+장치 추가 및 스텝 삽입	Add Device & Insert STEP
+빠른 장치 팔레트 닫기	Close Quick Device Palette
+빠른 장치 팔레트 열기	Open Quick Device Palette
++ 컨베이어	+ Conveyor
++ 투입 위치	+ Feed position
++ 광전 센서	+ Photoelectric sensor
++ 서보 축	+ Servo axis
++ 실린더	+ Cylinder
++ 2D 카메라	+ 2D Camera
++ 3D 높이 센서	+ 3D Height Sensor
++ 배출 위치	+ Exit position
+기본 시퀀스 자동 생성	Auto-Generate Default Sequence
+컨베이어에 붙이기 풀기	Release from conveyor
+컨베이어에 붙이기 켜기	Snap to conveyor On
+연동 마법사	Integration Wizard
+통신 방식 → 템플릿 → 첫 요청 → 결과	Transport → Template → First Request → Result
+비전 스튜디오 열기	Open Vision Studio
+캡처 및 판정 반영	Capture & Apply Judgement
+캔버스 마우스 ROI 지정	Set ROI with Mouse on Canvas
+검사 프로그램 연동 열기	Open Inspection Program Link
+연결 설정 · OK/NG 왕복 테스트	Connection setup · OK/NG round-trip test
+SDK 클라이언트 코드 저장	Save SDK Client Code
+1사이클 실행 및 타이밍 기록	Simulate 1 Cycle & Record Timing
+신호·파형 및 I/O 강제 인가	Signals · Waveforms & Force I/O
+이상 조건 시험	Fault Condition Test
+기준 이미지 세트 변경 전후 비교	Compare Reference Image Set Before/After
+라인·버퍼 시뮬레이터	Line · Buffer Simulator
+기준 세트 100장 전후 비교 일괄 실행	Run 100-Image Reference Set Before/After Batch
+I/O 태그 CSV 내보내기	Export I/O Tag CSV
+I/O 태그 CSV 가져오기	Import I/O Tag CSV
+강제값만 적용 · 채널 매핑 변경 불가	Applies forced values only · channel mapping cannot change
+명령 팔레트 (Ctrl+K)	Command Palette (Ctrl+K)
+명령 팔레트	Command Palette
+작업 패널	Work Panels
+좌측 장치·속성 패널	Left Device · Property Panel
+표시 ✓	Shown ✓
+숨김	Hidden
+하단 패널 (스텝 · 타이밍)	Bottom Panel (Steps · Timing)
+라이브 I/O 패널	Live I/O Panel
+3D 뷰어 표시 옵션	3D Viewer Display Options
+전체화면 3D 시뮬레이션 뷰	Fullscreen 3D Simulation View
+3D 이름 표시	3D Labels
+3D I/O 태그	3D I/O Tags
+3D 범례·미니맵	3D Legend · Minimap
+테마	Theme
+라이트	Light
+다크	Dark
+시스템	System
+1사이클 실행	Run 1 Cycle
+설정대로 실행	Run as set
+카메라마다 차례로	Each camera in turn
+외부 검사 응답	External inspection reply
+카메라마다 차례로: NG 샘플 1번째는 첫 촬영 카메라, 2번째는 둘째 카메라… — 한 번 실행으로 카메라별 NG 갈래를 모두 봅니다.	Each camera in turn: the 1st NG sample shows its defect on the first shooting camera, the 2nd on the second camera… — one run covers every camera NG branch.
+내장 판정 — 외부 검사 프로그램을 부르지 않아 지연 · 타임아웃이 없습니다	Built-in judgment — no external inspection program is called, so there is no delay or timeout
+검사 없음 — 외부 검사 프로그램을 부르지 않습니다	No inspection — no external inspection program is called
+연속 실행	Run Continuous
+일시정지	Pause
+정지	Stop
+저장	Save
+안내	Guide
+도움말 · 용어집	Help · Glossary
+저장 전	Unsaved
+저장됨	Saved
+편집	Editing
+레시피 없음	No recipe
+저장 실패	Save failed
+실행 취소	Undo
+다시 실행	Redo
++ 장치 추가 · 스텝 삽입	+ Add Device · Insert STEP
+시퀀스 자동 생성	Auto-Generate Sequence
+연동 패킷 왕복 테스트	Link Packet Round-Trip Test
+1사이클 파형 기록	Record 1-Cycle Waveform
+기준 세트 100장 A/B 실행	Run 100-Image Reference A/B
+설비 탐색기	Equipment Explorer
+속성 창	Properties
+하단 패널	Bottom Panel
+장치	Devices
+스텝	Steps
++ 추가	+ Add
+전체	All
+센서	Sensors
+축	Axes
+실린더	Cylinders
+비전	Vision
+이송	Transport
+감지	Sensing
+동작	Actuation
+분기	Branch
++ 유닛 추가	+ Add Unit
+유닛 개요	Unit Overview
+전체 유닛	All Units
+공정 라인	Process Line
+투입·준비	Feed · Prepare
+이동·촬영	Move · Capture
+시퀀스	Sequence
+타이밍 차트	Timing Chart
+장치별 스텝 표	Device × Step Table
+라이브 I/O	Live I/O
+2줄 보기	2-Row View
+레인 뷰	Lane View
+1사이클 타이밍 기록	Record 1-Cycle Timing
+선택	Select
+이동 모드	Move Mode
+3D 뷰	3D View
+평면도	Plan View
+화면 맞춤	Fit
+이름 표시	Labels
+I/O 태그	I/O Tags
+전체화면	Fullscreen
+범례	Legend
+전체화면 종료	Exit Fullscreen
+3D 전체화면	3D Fullscreen
+제품 투입	Feed
+출력 ON	Output ON
+출력 OFF	Output OFF
+신호 대기	Wait Signal
+축 이동	Move Axis
+목표 위치 도착 대기	Wait In-Position
+촬영	Capture
+검사	Inspect
+판정 분기	Judge Branch
+조건 분기	If Signal
+반복	Loop
+알람	Alarm
+타이머	Timer
+제품 배출	Eject
+통신 방식	Transport
+경로·포트	Path · Port
+클라이언트 템플릿	Client Template
+내 프로그램 실행	Run Your Program
+첫 요청 · ACK	First Request · ACK
+결과 수신	Result
+완료	Done
+다음	Next
+이전	Back
+닫기	Close
+테스트 요청 보내기	Send Test Request
+취소	Cancel
+확인	OK
+적용	Apply
+삭제	Delete
+복제	Duplicate
+되돌리기	Undo
+조작과 단축키	Controls & Shortcuts
+사용 안내	Usage Guide
+레시피 예제	Recipe Examples
+언어 전환	Switch Language
+실행 시작 전 확인 대화상자	Confirm Before Run
+신규 사용자 과제 측정	New-User Task Timer
+신규 사용자 과제 측정 (개발용)	New-User Task Timer (dev)
+새 레시피 → 카메라 → 실행 1회 · 시간·클릭 수 측정	New recipe → camera → one run · time & clicks
+생략	Skipped
+첫 2D 연동 시험	First 2D link test
+정상 완료	Completed normally
++ 장치 추가	+ Add device
+장치 이름	Device name
+축에서 카메라까지 X (오프셋, mm)	Distance from axis to camera X (offset, mm)
+위치 Y (mm)	Position Y (mm)
+렌즈 초점거리 (f)	Lens focal length (f)
+렌즈~제품 거리 (WD, mm)	Lens-to-product distance (WD, mm)
+카메라 시야(FOV) 가로 (mm)	Camera field of view (FOV) width (mm)
+시야 세로 (mm)	Field of view height (mm)
+판정 방식	Judgment method
+불량 기준 (mm²)	Defect threshold (mm²)
+소속 유닛	Unit
+PC 보드 채널	PC board channel
+장착 대상	Mounted on
++ 스텝 삽입	+ Insert STEP
+동작 시험	Motion test
+전체 라인	Full line
+투입	Feed in
+예상 정지	Expected stop
+최대화	Maximize
+우측에 두기	Dock right
+연결 준비	Prepare link
+전체 과정	Full process
+외부 지연 미적용	No external delay
+촬영 조건: 기준	Capture condition: baseline
+현재 실행 없음	No run in progress
+실행 전	Before run
+마지막 실행	Last run
+제품 OK	Product OK
+장면 선택:	Scene:
+과제	Task
+스텝 이름	Step name
+대상 신호	Target signal
+타임아웃 (s)	Timeout (s)
+다음 스텝	Next step
+위로	Up
+아래로	Down
+흐름도	Flowchart
+스텝 표	Step table
+스텝·장치 찾기	Find step · device
+찾기	Find
+3D 보기 펼치기	Expand 3D view
+전체 맞춤	Fit all
+OK 경로	OK path
+NG 경로	NG path
+종료	End
+사이클 종료	Cycle end
+타임아웃	Timeout
+목표	Target
+축 완료	Axis done
+ON 대기	Wait ON
+선택 파일 촬영	Capture selected file
+실제 결과	Actual result
+배출	Eject
+촬영·검사 실행	Run capture · inspection
+프레임	Frame
+촬영 정보	Capture info
+검사 이미지	Inspection image
+장비 시야	Equipment view
+장면 겹쳐 보기…	Overlay scene…
+연결: 미연결	Link: not connected
+통신:	Transport:
+마지막 요청:	Last request:
+응답:	Response:
+오류: 없음	Error: none
+요청 로그	Request log
+결과 오버레이	Result overlay
+촬영 조건 미리보기	Variation preview
+촬영 원본	Captured original
+검사 실행	Run inspection
+검사: 내장 판정	Inspection: built-in judgment
+실행 입력으로 사용	Use as run input
+이미지·판정 조정	Image · judgment tuning
+2D 영상 변동 · 판정 시뮬레이터	2D image variation · judgment simulator
+정상	Normal
+스크래치	Scratch
+코너 찍힘	Corner dent
+과노출	Overexposed
+위치 틀어짐	Position shift
+밝기 Gain	Brightness gain
+노이즈 σ	Noise σ
+X 이동	Shift X
+Y 이동	Shift Y
+회전	Rotation
+판정 규칙 편집	Edit judgment rules
+ROI 선택	Select ROI
+ROI 수치	ROI values
+ROI 해제	Clear ROI
+레시피 기준과 동기화됨	Synced with recipe baseline
+레시피에 적용	Apply to recipe
+기준 복원	Restore baseline
+아직 이미지가 없습니다	No image yet
+레시피 저장	Save recipe
+항목	Items
+항목 100개 추가	Add 100 items
+건 실행	run(s)
+통과	Passed
+대기	Pending
+실행	Run
+미실행	Not run
+원인 수정 →	Fix cause →
+이 항목 실행	Run this item
+켜짐	On
+모두 해제	Clear all
+접기	Collapse
+펼치기	Expand
+미감지	Not detected
+비전 응답	Vision response
+지연(s)	Delay (s)
+종료 위치	End position
+사이클 1회 완료	One cycle done
+단계 목록	Step list
+실행 상태	Run state
+초기 상태	Initial state
+결과	Result
+기록	Trace
+시간축	Time axis
+기록 JSON	Trace JSON
+기록 JSON 저장	Save trace JSON
+레시피 열기	Open Recipe
+작업을 저장하고 이동할까요?	Save before leaving?
+저장하지 않고 이동	Leave without saving
+저장 후 이동	Save and leave
+검사 프로그램 연동 마법사	Inspection Program Link Wizard
+1. 통신 방식	1. Transport
+공유 폴더 · File Drop	Shared folder · File Drop
+이미지는 공유 메모리(MMF), 명령은 공유 폴더(File Drop)	Images through shared memory (MMF), commands through a shared folder (File Drop)
+실행 이력	run history
+초기화 후 실행을 시작할까요?	Reset and start the run?
+초기화 후 시작	Reset and start
+실행 대상	Run target
+촬영 조건	Capture condition
+다음부터 이 확인 없이 바로 시작	Start without this confirmation from now on
+다음부터 경고가 없으면 이 확인 없이 바로 시작	If there are no warnings, start without this confirmation from now on
+경고가 있으면 계속 표시	still shown when there are warnings
+생성이 실패하거나 제한 시간을 넘기면 그 촬영에서 실행이 멈추고 알람이 납니다(고칠 값: 생성 실패율 · 제한 시간). 그 장만 건너뛰는 규칙 · 다시 요청 횟수는 아직 정하지 않음(본 프로그램 개발 때 정할 항목).	If generation fails or exceeds the time limit, the run stops at that capture with an alarm (values to change: generation failure rate, time limit). Rules for skipping only that image and for retry count are not decided yet (to be decided when the main program is built).
+이미지 소스 "촬영마다 생성"은 다릅니다	Image source "Generate per capture" differs
+(여기까지는 이 창에서 미리 만드는 세트의 규칙입니다.)	(The above is the rule for sets made in advance in this window.)
+신규 사용자 과제	New-user task
+새 레시피 만들기	Create a new recipe
+카메라 추가	Add a camera
+실행 1회 완료	Finish one run
+클릭	Clicks
+목표 3분	Goal: 3 min
+과제 측정 시작	Start task timer
+과제 측정을 중단했습니다	Task timer stopped
+신규 사용자 과제 완료	New-user task complete
+3분 이내 달성	Achieved within 3 min
+3분 초과	Over 3 min
+기록 지우기	Clear records
+다시 측정	Measure again
+일시	Date/time
+시간	Time
+3분 이내	Within 3 min
+상단 메뉴	Top menu
+레시피 이름 바꾸기	Rename recipe
+현재 작업 상태 (편집 · 실행 중 · 일시정지 등)	Current state (editing · running · paused, etc.)
+1사이클 실행 (F5)	Run 1 cycle (F5)
+실행 방식 선택	Select run mode
+일시정지 (F6)	Pause (F6)
+정지 (Shift+F5)	Stop (Shift+F5)
+접어 둔 안내 다시 열기	Reopen collapsed guide
+제품 정의 · 개발 명세서 · 용어집 열기	Open product definition, development spec and glossary
+작업 단계	Work steps
+단계 1 이동 (Ctrl+1)	Go to step 1 (Ctrl+1)
+단계 2 이동 (Ctrl+2)	Go to step 2 (Ctrl+2)
+단계 3 이동 (Ctrl+3)	Go to step 3 (Ctrl+3)
+단계 4 이동 (Ctrl+4)	Go to step 4 (Ctrl+4)
+1단계 장비 배치	Step 1 Device Layout
+2단계 시퀀스 편집	Step 2 Sequence Edit
+3단계 비전 설정	Step 3 Vision Setup
+4단계 검증 조건	Step 4 Simulation Check
+왼쪽 보조 뷰	Left side view
+탐색	Explore
+유닛 선택	Select unit
+ID·이름·채널(DI/DO/AX) 검색	Search ID · name · channel (DI/DO/AX)
+장치 분야별 필터	Filter devices by category
+PC 제어 보드 채널 — 장치 ID와 따로 종류마다 0부터 셉니다	PC control board channel — counted from 0 per kind, separate from device ID
+왼쪽 영역 크기	Left area size
+장비 구성	Equipment layout
+유닛 파이프라인	Unit pipeline
+전체 공정 라인 보기	View entire process line
+새 유닛 추가	Add a new unit
+3D 뷰포트 도구	3D viewport tools
+보기 전환	Switch view
+3D 화면 맞춤 (F)	Fit 3D view (F)
+패널 최대화	Maximize panel
+첫 레시피 설정 안내	First-recipe setup guide
+안내 접기	Collapse guide
+스텝 분야별 필터	Filter steps by category
+공정·동작	Process · action
+공정 표현	Process display
+흐름도 축소	Zoom out flowchart
+흐름도 확대	Zoom in flowchart
+유닛 개요 보기	View unit overview
+스텝 빠른 작업	STEP quick actions
+기록에 남지 않는 스텝 시험 실행	Unrecorded STEP test run
+이 연결에 스텝 추가	Add STEP to this link
+연결에 스텝 추가	Add STEP to link
+실제 다음 연결 편집	Edit actual next link
+참조가 없는 스텝 삭제 · Undo 1회	Delete unreferenced STEP · one Undo
+값을 고친 뒤 [적용]을 눌러야 반영됩니다(누르기 전에는 바뀌지 않음)	Changes only after you press Apply (nothing changes before that)
+스텝 목록	Step list
+흐름도로 다 그리지 못함	Cannot fully draw as a flow
+시간 순 상태	State over time
+장비 동작에 반영함	Used for equipment action
+장비 동작에 반영 안 함	Not used for equipment action
+적용 전	Not applied
+입력 적용	Apply input
+구역 적용	Apply area
+기본 스텝 넣기	Insert default STEPs
+측정 중단	Stop measuring
+하단 패널 접기/펼치기	Collapse/expand bottom panel
+선택 스텝 복사	Copy selected steps
+스텝 붙여넣기	Paste steps
+선택 해제	Clear selection
+복사	Copy
+개 선택	selected
+1. 장비 배치	1. Device Layout
+2. 시퀀스 편집	2. Sequence Edit
+3. 비전 설정	3. Vision Setup
+2. 비전 설정	2. Vision Setup
+4. 검증 조건	4. Simulation Check
+상시 ON	Stuck ON
+상시 OFF	Stuck OFF
+하단 패널 열기	Open bottom panel
+스텝 순서 변경	Reorder steps
+검사 레시피 변경 확인 필요	Inspection recipe change needs confirming
+변경 확인	Confirm change
+[외부 2D 프로그램으로 설정]을 누르면 다음으로 갑니다	Press [Set to external 2D program] to continue
+연결 확인 또는 내장 자동 응답으로 진행을 누르면 진행할 수 있습니다	Press Check connection or Use built-in receiver to continue
+테스트 요청을 보내 ACK를 받으면 진행할 수 있습니다	Send a test request and receive an ACK to continue
+결과를 받으면 진행할 수 있습니다	Continue once the result is received
+외부 프로그램의 검사 레시피 v3을 확인한 것으로 기록합니다	Records the external program inspection recipe v3 as confirmed
+NG 샘플은 합성 이미지로 촬영	Capture NG samples as synthetic images
+파일 소스의 NG 샘플	NG samples with file source
+이미지 소스가 내장 파일 예제인 카메라도 NG 샘플 차례에는 합성 이미지로 촬영합니다.	Cameras using the built-in file example also capture a synthetic image on NG-sample turns.
+도착 센서 1	Arrival sensor 1
+도착 센서 2	Arrival sensor 2
+카메라 이송 축	Camera transfer axis
+NG 푸셔 실린더	NG pusher cylinder
+검사 컨베이어	Inspection conveyor
+투입구	Feeder
+상면 카메라	Top camera
+높이 센서	Height sensor
+검사 조건 기본값으로 되돌리기	Reset inspection conditions to defaults
+변경된 검사 조건이 없습니다	No inspection condition has been changed
+센서·실린더 이상을 모두 해제했습니다	Cleared all sensor/cylinder faults
+검사 조건을 기본값으로 복원했습니다	Restored inspection conditions to defaults
+검사 조건을 복원했습니다	Restored inspection conditions
+내장 판정 포함	Include built-in judgements
+내장 판정 요청도 로그와 상태에 포함	Include built-in judgement requests in the log and status
+해제	Release
+사용법 · 단축키	How to use · Shortcuts
+단계별 사용법	How to use each step
+카드의 빈 자리를 끌어 순서를 바꿀 수 있습니다 · Ctrl+클릭으로 여러 장 선택	Drag a card by its empty area to reorder · Ctrl+click to select several
+파형 기록 없음 · 실행을 시작하면 여기에 기록됩니다.	No waveform yet · it is recorded here once a run starts.
+3단계 열기	Open step 3
+레시피	Recipe
+공정 라인 › 유닛 › 장치	Process Line / Unit / Device
+유닛 그룹	Unit group
+I/O 채널	I/O Channel
+스텝	Step
+타임아웃	Timeout
+시뮬레이션 실행	Simulation Run
+시뮬레이션 검증	Simulation Check
+촬영 조건	Capture condition
+이상 조건	Fault Condition
+검사 프로그램 연동	Inspection Program Interface
+트리거 · ACK · 결과 패킷	Trigger / ACK / Result
+내장 판정	Built-in Judgement
+WD · FOV · 분해능	Working Distance / Field of View / Resolution
+과검 · 미검	False reject / Escape
+.inpos (위치 도달)	.inpos (in position)
+인덱스 (한 칸 회전)	Index (one division)
+오프셋 (축에서 카메라까지)	Offset (axis to camera)
+ROI	Region of Interest
+기준 이미지 세트	Reference Image Set
+타이밍 차트	Timing Chart
+리젝트 간격	Reject Window
+티칭	Teaching
+인터록	Interlock
+장비 동작에 반영함	Used for equipment action
+PC 보드 채널	PC board channel
+극성 · NO (A접점) / NC (B접점)	Polarity / NO / NC
+흑백 8비트(Mono8)	Mono8
+SW / HW 트리거	SW / HW trigger
+공유 폴더(File Drop)	Shared folder (File Drop)
+2D Studio	2D Studio
+내장 자동 응답	Built-in auto response
+결과 값	Result values
+이미지 확인값(frameHash · fnv1a32)	Image check value (frameHash · fnv1a32)
+규격만 확인(실제 통신 없음)	Contract check only (no real communication)
+이미지 고르기	Choosing images
+정답 파일(manifest.json)	Truth file (manifest.json)
+재현 번호(시드)	Replay number (seed)
+이재(옮겨 싣기)	Transfer (move and load)
+티칭 점	Teach point
+합성 이미지	Synthetic image
+저장 프레임	Saved frame
+하단 탭 숫자	Bottom tab number
+스트로브 · 상시 (조명 방식)	Strobe / Always on (light mode)
+하드웨어 종류	Hardware kind
+플레이스 위치 (티칭 점 P2)	Place position (teaching point P2)
+goP1 · goP2 (로봇 이동 신호)	goP1 · goP2 (robot move signals)
+인덱스 (회전 테이블)	Index (rotary table)
+상세 설정	Advanced settings
+(속성 패널과 같은 칸)	(same fields as the property panel)

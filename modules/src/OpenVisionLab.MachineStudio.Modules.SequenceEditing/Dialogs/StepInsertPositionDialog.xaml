@@ -1,0 +1,39 @@
+﻿<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.StepInsertPositionDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        Title="{Binding Title}" WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False" WindowStartupLocation="CenterOwner"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{Binding Title}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Window.Resources>
+    <!-- 팝업 QA P2-04: 운영체제 제목 줄 대신 테마 대화상자 틀(머리 줄 · 본문 · 아래 띠)을 쓴다. 배율은 코드 숨김이 소유 창에 맞춰 건다. -->
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" Width="460" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock x:Name="TitleText" Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                </Border>
+                <StackPanel Grid.Row="1" Margin="16">
+                    <TextBlock x:Name="PositionHeading" Text="{Binding PositionHeading}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                    <ListBox x:Name="PositionList" Style="{StaticResource Ovl.ListBox}" Margin="0,6,0,0" MaxHeight="360"
+                             ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition, Mode=TwoWay}" DisplayMemberPath="Label"
+                             AutomationProperties.Name="{Binding PositionHeading}" />
+                    <TextBlock x:Name="ErrorTextBlock" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}"
+                               Text="{Binding ErrorText}" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CancelButton" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True"
+                                Content="{Binding CancelText}" AutomationProperties.Name="{Binding CancelText}" />
+                        <Button x:Name="InsertButton" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True"
+                                Command="{Binding InsertCommand}" Content="{Binding InsertText}" AutomationProperties.Name="{Binding InsertText}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

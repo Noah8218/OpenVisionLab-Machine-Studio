@@ -1,142 +1,265 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.MainMenuView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization">
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:layouts="clr-namespace:OpenVisionLab.Machine.Core.Layouts;assembly=OpenVisionLab.Machine.Core"
+             xmlns:devices="clr-namespace:OpenVisionLab.Machine.Core.Devices;assembly=OpenVisionLab.Machine.Core"
+             xmlns:lang="clr-namespace:OpenVisionLab;assembly=OpenVisionLab.Localization">
     <UserControl.Resources>
-        <DataTemplate x:Key="R24MenuHeaderTemplate">
-            <AccessText Text="{Binding}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=MenuItem}}"
-                        FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=MenuItem}}" FontWeight="Normal"
-                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}"
-                        TextBlock.LineHeight="{Binding Path=(TextBlock.LineHeight), RelativeSource={RelativeSource AncestorType=MenuItem}}"
-                        TextBlock.LineStackingStrategy="BlockLineHeight">
-                <AccessText.Resources><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                    <Setter Property="LineHeight" Value="{Binding Path=(TextBlock.LineHeight), RelativeSource={RelativeSource AncestorType=MenuItem}}" />
-                    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                </Style></AccessText.Resources>
-            </AccessText>
-        </DataTemplate>
-        <Style x:Key="R24TopMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource MachineTopMenuItemStyle}">
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="Normal" /><Setter Property="Cursor" Value="Hand" /><Setter Property="FocusVisualStyle" Value="{x:Null}" /><Setter Property="TextBlock.LineHeight" Value="18.85" />
-            <Setter Property="Height" Value="28.85" /><Setter Property="Padding" Value="9,5" /><Setter Property="Margin" Value="0,0,2,0" />
-            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" /><Setter Property="HeaderTemplate" Value="{StaticResource R24MenuHeaderTemplate}" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
-                <Grid>
-                    <Border x:Name="HeaderBorder" CornerRadius="4" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
-                        <ContentPresenter VerticalAlignment="Center" ContentSource="Header" RecognizesAccessKey="True" />
-                    </Border>
-                    <Border x:Name="FocusCue" Margin="-3" CornerRadius="5" BorderThickness="2" BorderBrush="{DynamicResource Accent.Primary}" IsHitTestVisible="False" Visibility="Collapsed" />
-                    <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsSubmenuOpen}"
-                           Placement="Relative" HorizontalOffset="-20" VerticalOffset="12" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" PopupAnimation="Fade">
-                        <Border Padding="20,20,20,30" Background="Transparent">
-                            <Border x:Name="MenuPanel" MinWidth="250" Padding="5" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="6">
-                                <Border.Effect><DropShadowEffect Color="Black" Opacity="0.6" BlurRadius="30" ShadowDepth="10" Direction="270" /></Border.Effect>
-                                <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <ItemsPresenter Margin="0,0,0,-2" KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                </ScrollViewer>
-                            </Border>
-                        </Border>
-                    </Popup>
-                </Grid>
-                <ControlTemplate.Triggers>
-                    <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource Surface.Hover}" /></Trigger>
-                    <Trigger Property="IsSubmenuOpen" Value="True"><Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource Surface.Hover}" /></Trigger>
-                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusCue" Property="Visibility" Value="Visible" /></Trigger>
-                </ControlTemplate.Triggers>
-            </ControlTemplate></Setter.Value></Setter>
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /><Setter Property="TextBlock.LineHeight" Value="18.125" /><Setter Property="Height" Value="28.125" /></DataTrigger></Style.Triggers>
+        <BooleanToVisibilityConverter x:Key="MenuTimingVisibility" />
+        <Style x:Key="R24TopMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource Ovl.MenuItem.Top}">
+            <Setter Property="Height" Value="26" /><Setter Property="Cursor" Value="Hand" /><Setter Property="Padding" Value="8,0" />
         </Style>
-        <Style x:Key="R24SubmenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource MachineSubmenuItemStyle}">
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Cursor" Value="Hand" /><Setter Property="FocusVisualStyle" Value="{x:Null}" /><Setter Property="TextBlock.LineHeight" Value="18.85" /><Setter Property="Height" Value="28" /><Setter Property="Padding" Value="10,4" /><Setter Property="Margin" Value="0,0,0,2" />
-            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" /><Setter Property="HeaderTemplate" Value="{StaticResource R24MenuHeaderTemplate}" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
-                <Grid>
-                    <Border x:Name="ItemBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="5">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <ContentPresenter VerticalAlignment="Center" ContentSource="Header" RecognizesAccessKey="True" />
-                            <TextBlock Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center" Text="{TemplateBinding InputGestureText}"
-                                       FontFamily="{TemplateBinding FontFamily}" FontSize="11" FontWeight="Normal" LineHeight="15.95" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Text.Secondary}" />
-                        </Grid>
-                    </Border>
-                    <Border x:Name="FocusCue" Margin="-3" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource Accent.Primary}" IsHitTestVisible="False" Visibility="Collapsed" />
-                </Grid>
-                <ControlTemplate.Triggers>
-                    <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsHighlighted" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions><Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource Surface.Hover}" /></MultiTrigger>
-                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusCue" Property="Visibility" Value="Visible" /></Trigger>
-                </ControlTemplate.Triggers>
-            </ControlTemplate></Setter.Value></Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /><Setter Property="TextBlock.LineHeight" Value="18.125" /></DataTrigger>
-                <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter Property="Opacity" Value="1" /><Setter Property="Cursor" Value="No" /></Trigger>
-            </Style.Triggers>
+        <Style x:Key="R24SubmenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource Ovl.MenuItem}">
+            <Setter Property="Cursor" Value="Hand" /><Setter Property="Margin" Value="0,0,0,1" />
+            <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Cursor" Value="No" /></Trigger></Style.Triggers>
         </Style>
-        <Style x:Key="R24MenuSeparatorStyle" TargetType="Separator">
-            <Setter Property="Height" Value="1" /><Setter Property="Margin" Value="0,3,0,5" /><Setter Property="Background" Value="{DynamicResource Border.Subtle}" />
-            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator"><Border Background="{TemplateBinding Background}" /></ControlTemplate></Setter.Value></Setter>
+        <Style x:Key="R24UndoMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="ToolTip" Value="{loc:Loc Key=R5E7.NothingToUndo}" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="R24RedoMenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="ToolTip" Value="{loc:Loc Key=R5E7.NothingToRedo}" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="R24MenuSeparatorStyle" TargetType="Separator" BasedOn="{StaticResource Ovl.MenuSeparator}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Separator">
+                        <Border Height="1" VerticalAlignment="Center" Background="{DynamicResource Ovl.line}" SnapsToDevicePixels="True" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="R24OnOffSubmenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+            <Setter Property="InputGestureText" Value="OFF" />
+            <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="InputGestureText" Value="ON" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="R24ShowHideSubmenuItemStyle" TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+            <Setter Property="InputGestureText" Value="{loc:Tr 숨김}" />
+            <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="InputGestureText" Value="{loc:Tr 표시 ✓}" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="R24MenuSectionStyle" TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /><Setter Property="Padding" Value="8,5,8,2" /><Setter Property="MinHeight" Value="23" /><Setter Property="Height" Value="23.5" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Cursor" Value="Arrow" />
+            <Setter Property="IsHitTestVisible" Value="False" /><Setter Property="Focusable" Value="False" /><Setter Property="Margin" Value="0,0,0,1" />
         </Style>
     </UserControl.Resources>
+        <Border BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Ovl.line2}" Padding="8,0,0,0" Height="26" VerticalAlignment="Center">
         <Menu VerticalAlignment="Center" Padding="0" Background="Transparent" UseLayoutRounding="False">
-            <MenuItem Header="{loc:Loc Key=Shell.File}" Style="{StaticResource R24TopMenuItemStyle}">
-                <MenuItem Header="{loc:Loc Key=Shell.New}" Command="{Binding NewProjectCommand}" InputGestureText="Ctrl+N" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Gallery.Open}" Command="{Binding SemiconductorRecipes.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Open}" Command="{Binding OpenProjectCommand}" InputGestureText="Ctrl+O" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Save}" Command="{Binding SaveProjectCommand}" InputGestureText="Ctrl+S" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.SaveAs}" Command="{Binding SaveProjectAsCommand}" InputGestureText="Ctrl+Shift+S" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=SupportDiagnostics.Export}" Command="{Binding ExportSupportDiagnosticsCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+            <MenuItem Header="{loc:Tr 파일}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem Header="{loc:Tr 새 레시피}" Command="{Binding NewProjectCommand}" InputGestureText="New" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 2D 비전 검사 템플릿}" Command="{Binding OpenStandard2DTemplateCommand}" InputGestureText="{loc:Tr 2D}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="FixedHeightInspectionTemplateMenuItem" Header="{loc:Tr 3D 높이 검사 템플릿}" Command="{Binding OpenFixedHeightInspectionTemplateCommand}" InputGestureText="{loc:Tr 3D}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 열기…}" Command="{Binding OpenProjectCommand}" InputGestureText="{loc:Tr 저장한 레시피}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Loc Key=RecipePackage.OpenMenu}" Command="{Binding OpenProjectCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="OpenRecoveryProjectMenuItem" Header="{loc:Tr 복구 파일 열기…}" ToolTip="{loc:Loc Key=RecipeStart.RecoveryHint}" Command="{Binding OpenRecoveryProjectCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 예제·템플릿 열기…}" Command="{Binding OpenExampleTemplateCommand}" InputGestureText="{Binding RecipeGallery.MenuSummary}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="RecipeGalleryMenuItem" Header="{Binding RecipeGallery.MenuHeader}" Command="{Binding RecipeGallery.OpenCommand}" Visibility="{Binding HasRecipeGallery, Converter={StaticResource MenuTimingVisibility}}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="TutorialMenuItem" Visibility="{Binding HasLessons, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Loc Key=Tutorial.MenuEntry}" InputGestureText="{loc:Loc Key=Tutorial.MenuHint}" Command="{Binding Lessons.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Loc Key=Shell.LargeInspectionMenu}" Command="{Binding ToggleLargeInspectionSampleCommand}" InputGestureText="{loc:Loc Key=Shell.LargeInspectionToggleHint}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Exit}" Command="{Binding ExitCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 저장}" Command="{Binding SaveProjectCommand}" InputGestureText="Ctrl+S" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 다른 이름으로 저장…}" Command="{Binding SaveProjectAsCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Loc Key=RecipePackage.SaveMenu}" Command="{Binding ExportRecipeFileCommand}" InputGestureText="{loc:Tr 내보내기}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="RevisionHistoryMenuItem" Header="{loc:Tr 리비전 기록…}" Command="{Binding OpenRecipeRevisionHistoryCommand}"
+                          InputGestureText="{loc:Tr 변경 비교 · 복원}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 시작 화면으로}" Command="{Binding ReturnToStartScreenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
-            <MenuItem x:Name="EditMenuItem" Header="{loc:Loc Key=Shell.Edit}" Style="{StaticResource R24TopMenuItemStyle}">
-                <MenuItem Header="{loc:Loc Key=Shell.Undo}" Command="{Binding UndoLayoutEditCommand}" InputGestureText="Ctrl+Z" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Redo}" Command="{Binding RedoLayoutEditCommand}" InputGestureText="Ctrl+Y" Style="{StaticResource R24SubmenuItemStyle}" />
+            <MenuItem x:Name="EquipmentProcessMenuItem" Header="{loc:Tr 장비·공정}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem Header="{loc:Tr 장치 추가 및 스텝 삽입…}" Command="{Binding AddDeviceMenuCommand}" InputGestureText="Insert" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{Binding Navigation.EquipmentPaletteMenuText}" Command="{Binding EquipmentPaletteFromMenuCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 모두 선택}" Command="{Binding Layout.SelectAllCommand}" InputGestureText="Ctrl+A" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 그룹으로 묶기}" Command="{Binding CreateLayoutGroupFromMenuCommand}" InputGestureText="Ctrl+G" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 그룹 풀기}" Command="{Binding UngroupLayoutSelectionFromMenuCommand}" InputGestureText="Ctrl+Shift+G" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr 선택 이동…}" Command="{Binding BulkMoveMenuCommand}" InputGestureText="{loc:Tr mm 입력}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Copy}" Command="{Binding CopyLayoutSelectionCommand}" InputGestureText="Ctrl+C" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Duplicate}" Command="{Binding DuplicateLayoutSelectionCommand}" InputGestureText="Ctrl+D" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Paste}" Command="{Binding PasteLayoutSelectionCommand}" InputGestureText="Ctrl+V" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Delete}" Command="{Binding DeleteLayoutComponentCommand}" InputGestureText="Delete" Style="{StaticResource R24SubmenuItemStyle}" />
-            </MenuItem>
-            <MenuItem x:Name="ViewMenuItem" Header="{loc:Loc Key=Shell.View}" Style="{StaticResource R24TopMenuItemStyle}">
-                <MenuItem Command="{Binding Navigation.ToggleInspectorCommand}">
+                <MenuItem Header="{loc:Tr + 컨베이어}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.Conveyor}" InputGestureText="CV" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 투입 위치}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.FeedPosition}" InputGestureText="FD" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 광전 센서}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.DigitalSensor}" InputGestureText="SEN" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 서보 축}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.LinearStage}" InputGestureText="AX" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 실린더}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.PneumaticCylinder}" InputGestureText="CYL" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 2D 카메라}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.Camera}" InputGestureText="CAM" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 3D 프로파일 센서}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static devices:NumericalCameraInputKind.HeightMap3D}" InputGestureText="HMS" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Header="{loc:Tr + 배출 위치}" Command="{Binding AddEquipmentLayoutComponentFromMenuCommand}" CommandParameter="{x:Static layouts:LayoutComponentKind.ExitPosition}" InputGestureText="EX" Style="{StaticResource R24SubmenuItemStyle}" />
+                <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="GenerateUnitSequenceMenuItem" Header="{loc:Tr 기본 시퀀스 자동 생성}" Command="{Binding GenerateUnitSequenceCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 스텝 묶음 넣기(블록 템플릿)…}" ToolTip="{loc:Loc Key=Menu.BlockTemplateHint}" InputGestureText="{loc:Tr 촬영·검사 · 이송·정지 · 실린더 왕복}" Command="{Binding OpenBlockTemplateCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="SensorCommandDraftMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 센서 → 명령 · 시퀀스 초안…}" Command="{Binding OpenSensorCommandDraftCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="sequenceediting" Header="{loc:Tr 선택 스텝 복사}" Command="{Binding SequenceEditor.CopyStepCommand}" InputGestureText="Ctrl+C" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="sequenceediting" Header="{loc:Tr 스텝 붙여넣기}" Command="{Binding PasteStepMenuCommand}" InputGestureText="Ctrl+V" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="ConveyorSnapMenuItem" IsCheckable="True" IsEnabled="{Binding IsSceneEditable}"
+                          IsChecked="{Binding Layout.IsConveyorSnapEnabled, Mode=TwoWay}">
                     <MenuItem.Style>
                         <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
-                            <Setter Property="Header" Value="{loc:Loc Key=Shell.Inspector}" />
-                            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="Header" Value="{loc:Loc Key=R24.ViewToggleInspector}" /></DataTrigger></Style.Triggers>
+                            <Setter Property="Header" Value="{loc:Loc Key=Layout.ConveyorSnap.Enable}" />
+                            <Style.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter Property="Header" Value="{loc:Loc Key=Layout.ConveyorSnap.Disable}" />
+                                </Trigger>
+                            </Style.Triggers>
                         </Style>
                     </MenuItem.Style>
                 </MenuItem>
-                <MenuItem x:Name="ManualCommissioningMenuItem" Header="{loc:Loc Key=Shell.ManualRunTarget}"
-                          Command="{Binding Navigation.OpenManualCommissioningCommand}" IsEnabled="{Binding IsRunMode}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Evidence}" Command="{Binding Navigation.ToggleEvidenceDrawerCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <!-- 시안 r43Menu의 유닛 청사진 항목과 장면 도구 [좌표 구역…]. 메뉴가 화면 높이를 넘지 않게 하위 메뉴 하나로 묶는다. -->
+                <Separator shellmod:ModuleGate.Module="authoring" Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="UnitBlueprintMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 유닛 청사진·바닥 구역}" Style="{StaticResource R24SubmenuItemStyle}">
+                    <MenuItem x:Name="UnitBlueprintCloneMenuItem" Header="{loc:Tr 현재 유닛 복제 검토…}" Command="{Binding CloneUnitCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="UnitBlueprintSaveMenuItem" Header="{loc:Tr 현재 유닛 청사진 보관}" Command="{Binding SaveUnitBlueprintCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="UnitBlueprintLibraryMenuItem" Header="{loc:Tr 보관 청사진 스탬프…}" Command="{Binding OpenUnitBlueprintLibraryCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="FloorZoneMenuItem" Header="{loc:Tr 바닥 구역 좌표 입력…}" Command="{Binding OpenFloorZoneCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                </MenuItem>
+            </MenuItem>
+            <MenuItem x:Name="VisionLinkMenuItem" Header="{loc:Tr 비전·연동}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="IntegrationWizardMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 연동 마법사…}" InputGestureText="{loc:Tr 통신 방식 → 템플릿 → 첫 요청 → 결과}" Command="{Binding OpenIntegrationWizardCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="OpenVisionStudioMenuItem" Header="{loc:Tr 비전 스튜디오 열기}" Command="{Binding Navigation.OpenInspectionWorkspaceCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="CaptureAndApplyJudgementMenuItem" Header="{loc:Tr 캡처 및 판정 반영}" Command="{Binding Camera.Frames.PinDisplayedFrameCommand}" ToolTipService.ShowOnDisabled="True">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Setter Property="ToolTip" Value="{Binding Camera.Frames.StateText}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="False">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Camera.FramePinOriginalView}" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Camera.HeightSimulator.IsAvailable}" Value="True" />
+                                        <Condition Binding="{Binding Camera.HeightSimulator.ShowDeviationView}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Camera.FramePinOriginalView}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem x:Name="ImportImageSetMenuItem" Visibility="{Binding Camera.HasImageSets, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 이미지 세트 가져오기…}" Command="{Binding Camera.ImageSetEditor.OpenImportDialogCommand}" InputGestureText="{loc:Tr 폴더 · PNG/JPG/PGM/RAW → 실행 입력}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="CreateImageSetMenuItem" Visibility="{Binding Camera.HasCaptureGeneration, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 생성 이미지 세트 만들기…}" Command="{Binding Camera.ImageSetEditor.OpenCreateDialogCommand}" InputGestureText="{loc:Tr 가상 생성기 · 촬영 조건 · 장수 · NG 비율}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="AiGenerationJobsMenuItem" Visibility="{Binding Camera.HasCaptureGeneration, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr AI 생성 작업…}" Command="{Binding Camera.ImageSetEditor.OpenJobsDialogCommand}" InputGestureText="{loc:Tr 진행 · 취소 · 실패}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="CanvasMouseRoiMenuItem" Header="{loc:Loc Key=Camera.Roi.Menu}" Command="{Binding Camera.RoiPreview.ToggleDragCommand}" CommandParameter="{Binding Navigation}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
-                <MenuItem x:Name="RecipeConnectionsMenuItem" Header="{loc:Loc Key=Shell.RecipeConnectionsMenu}"
-                          Command="{Binding Navigation.OpenRecipeConnectionsCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem x:Name="TestScenarioMenuItem" Header="{loc:Loc Key=Shell.TestScenarioMenu}"
-                          Command="{Binding Navigation.OpenTestScenarioCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="RecipeConnectionsMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 검사 프로그램 연동 열기}" Command="{Binding Navigation.OpenInspectionConnectionTabCommand}" InputGestureText="{loc:Tr 연결 설정 · OK/NG 왕복 테스트}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="SaveSdkClientCodeMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr SDK 클라이언트 코드 저장}" Command="{Binding Integration.SaveClientCodeCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="SaveSdkSampleProjectMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 샘플 프로젝트 저장 (.py / .cs+.csproj / .cpp+CMake)}" Command="{Binding Integration.SaveSampleProjectCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
-            <MenuItem Header="{loc:Loc Key=Shell.Run}" Style="{StaticResource R24TopMenuItemStyle}">
-                <MenuItem Header="{loc:Loc Key=Shell.Run}" Command="{Binding RunCommand}" InputGestureText="F5" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Pause}" Command="{Binding PauseCommand}" InputGestureText="F6" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Debugger.NextSequenceStep}" Command="{Binding RuntimeDebugger.SemanticStepCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.AbortSequence}" Command="{Binding AbortSequenceCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.RetrySequence}" Command="{Binding RetrySequenceCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.SingleTick}" Command="{Binding StepCommand}" InputGestureText="F10" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem Header="{loc:Loc Key=Shell.Reset}" Command="{Binding ResetCommand}" InputGestureText="Ctrl+Shift+R" Style="{StaticResource R24SubmenuItemStyle}" />
+            <MenuItem x:Name="SimDiagnosticsMenuItem" Header="{loc:Tr 시뮬레이션·진단}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="RecordCycleTimingMenuItem" Visibility="{Binding HasTimingChart, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 1사이클 실행 및 타이밍 기록}" Command="{Binding RecordCycleTimingCommand}" ToolTip="{Binding RecordCycleTimingTooltip}" ToolTipService.ShowOnDisabled="True" InputGestureText="{loc:Tr 제품 1개로 실행하며 타이밍 차트를 남김}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <!-- 사용자 결정 2026-12-05(D2 b): 시뮬레이션 화면에서 실행 조건 점검으로 가는 입구. 장비 배치 속성 칸 · 시퀀스 편집 도크 줄의 [실행 조건 점검]과 같은 점검
+                     (RecipeConnections.DryRun.ValidateSimulationReadinessCommand)을 하고 결과를 메시지 창으로 보인다. 시뮬레이션은 시작하지 않는다. -->
+                <MenuItem x:Name="CheckRunReadinessMenuItem" shellmod:ModuleGate.Module="verification" Header="{loc:Loc Key=Connections.CheckReadiness}" Command="{Binding CheckSimulationReadinessCommand}" ToolTip="{loc:Loc Key=Connections.CheckReadinessTooltip}" ToolTipService.ShowOnDisabled="True" InputGestureText="{loc:Loc Key=Shell.Menu.CheckReadinessHint}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <!-- 사용자 결정 2026-12-06: 실행 기록(결과 분석)으로 가는 길을 메뉴에 늘 둔다. 제목 줄 [결과 보기]와 같은 명령이고, 기록이 없으면 결과 화면이 빈 상태 안내를 보인다. -->
+                <MenuItem x:Name="OpenResultsMenuItem" Header="{loc:Loc Key=Shell.Menu.OpenResults}" Command="{Binding Navigation.OpenResultsWorkspaceCommand}" ToolTip="{loc:Tr 마지막 실행의 결과(제품별 판정 · 알람)}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="RunSettingsMenuItem" Header="{loc:Tr 실행 설정…}" Command="{Binding MaterialFlowSettings.OpenRunSettingsCommand}" InputGestureText="{loc:Tr 투입 수량 · NG 샘플 · 촬영 조건 · 실행 대상}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="TestScenarioMenuItem" shellmod:ModuleGate.Module="verification" Header="{loc:Tr 조건별 일괄 실행…}" Command="{Binding ConditionBatch.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="ConfirmBeforeRunMenuItem" Header="{loc:Tr 실행 시작 전 확인 대화상자}" IsCheckable="True" Command="{Binding ToggleRunConfirmationPreferenceCommand}" IsChecked="{Binding ConfirmBeforeRun, Mode=OneWay}" ToolTip="{loc:Tr 경고가 없으면 실행 시작 전 확인을 생략합니다 (경고가 있으면 계속 표시)}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24ShowHideSubmenuItemStyle}">
+                            <Style.Triggers>
+                                <Trigger Property="IsChecked" Value="False">
+                                    <Setter Property="InputGestureText" Value="{loc:Tr 생략}" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem x:Name="SignalForceMenuItem" shellmod:ModuleGate.Module="diagnostics" Header="{loc:Tr 신호·파형 및 I/O 강제 인가}" Command="{Binding Navigation.OpenSimulationLiveIoPanelCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="FaultTestMenuItem" shellmod:ModuleGate.Module="conditions" Header="{loc:Loc Key=Inspector.EquipmentRunConditions}" Command="{Binding Navigation.OpenFaultConditionTestCommand}" InputGestureText="Ctrl+4" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="QaImageSetMenuItem" Visibility="{Binding HasImageTools, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 기준 이미지 세트 변경 전후 비교}" Command="{Binding ImageSetBatch.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem Visibility="{Binding HasImageTools, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 라인·버퍼 시뮬레이터}" Command="{Binding LineBuffer.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <Separator shellmod:ModuleGate.Module="verification" Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem Visibility="{Binding HasImageTools, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 기준 세트 100장 전후 비교 일괄 실행}" Command="{Binding ImageSetBatch.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="verification" Header="{loc:Tr I/O 태그 CSV 내보내기}" Command="{Binding IoTagCsv.ExportCommand}" InputGestureText="{loc:Tr Text='I/O 태그 = 장치 신호(장치 ID.신호)마다 방향 · 채널 · 강제값을 적은 줄'}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="verification" Header="{loc:Tr I/O 태그 CSV 가져오기…}" Command="{Binding IoTagCsv.ImportCommand}" InputGestureText="{loc:Tr 강제값과 보드#·채널 매핑 적용}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <Separator shellmod:ModuleGate.Module="verification" Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem shellmod:ModuleGate.Module="verification" Header="{loc:Tr 신규 사용자 과제 측정 (개발용)}" Command="{Binding TaskTimer.StartCommand}" InputGestureText="{loc:Tr 새 레시피 → 카메라 → 실행 1회 · 시간·클릭 수 측정}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
-            <MenuItem Header="{loc:Loc Key=Shell.Help}" Margin="0" Style="{StaticResource R24TopMenuItemStyle}">
-                <MenuItem Header="{loc:Loc Key=SupportDiagnostics.Export}" Command="{Binding ExportSupportDiagnosticsCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                <MenuItem x:Name="LanguageMenuItem" Height="Auto" Padding="10,7" HeaderTemplate="{x:Null}" StaysOpenOnClick="True" Style="{StaticResource R24SubmenuItemStyle}">
-                    <MenuItem.Header>
-                        <StackPanel>
-                            <TextBlock Text="{loc:Loc Key=Shell.Language}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=MenuItem}}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=MenuItem}}" Foreground="{DynamicResource Text.Primary}" />
-                            <ComboBox Width="180" Margin="0,6,0,0" DisplayMemberPath="DisplayName" FontFamily="Segoe UI, Malgun Gothic" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=MenuItem}}" Foreground="{DynamicResource Text.Primary}"
-                                      ItemsSource="{Binding Navigation.LanguageOptions}"
-                                      SelectedItem="{Binding Navigation.SelectedLanguageOption, Mode=TwoWay}"
-                                      Style="{StaticResource LanguageComboBoxStyle}" AutomationProperties.Name="{loc:Loc Key=Shell.Language}" />
-                        </StackPanel>
-                    </MenuItem.Header>
+            <MenuItem x:Name="ViewMenuItem" Header="{loc:Tr 보기·창}" Margin="0" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem Header="{loc:Tr 명령 팔레트 (Ctrl+K)}" Command="{Binding Navigation.OpenCommandPaletteCommand}" InputGestureText="Ctrl+K" Style="{StaticResource R24SubmenuItemStyle}" />
+                <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="DockingPanelsMenuItem" Header="{loc:Tr 작업 패널}" ItemsSource="{Binding Navigation.DockPaneMenuItems}" Style="{StaticResource R24SubmenuItemStyle}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Setter Property="Header" Value="{Binding Title}" />
+                            <Setter Property="Command" Value="{Binding Command}" />
+                            <Setter Property="CommandParameter" Value="{Binding Id}" />
+                            <Setter Property="IsCheckable" Value="True" />
+                            <Setter Property="IsChecked" Value="{Binding IsVisible, Mode=OneWay}" />
+                            <Setter Property="InputGestureText" Value="{Binding GestureText}" />
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="{loc:Tr 좌측 장치·속성 패널}" Command="{Binding Navigation.ToggleLeftPanelCommand}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Setter Property="InputGestureText" Value="{loc:Tr 숨김}" />
+                            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsLeftPanelOpen}" Value="True"><Setter Property="InputGestureText" Value="{loc:Tr 표시 ✓}" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem x:Name="BottomDockMenuItem" shellmod:ModuleGate.Module="diagnostics" Header="{loc:Tr 하단 패널 (스텝 · 타이밍)}" IsCheckable="True" Command="{Binding Navigation.ToggleEvidenceDrawerCommand}" IsChecked="{Binding Navigation.IsEvidenceExpanded, Mode=OneWay}" Style="{StaticResource R24ShowHideSubmenuItemStyle}" />
+                <MenuItem x:Name="ResetWorkspacePaneMenuItem" Header="{loc:Loc Key=Diagnostics.ResetDockLayout}" Command="{Binding Navigation.ResetWorkspaceDockCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="LiveIoPanelMenuItem" shellmod:ModuleGate.Module="diagnostics" Header="{loc:Tr 라이브 I/O 패널}" Command="{Binding Navigation.OpenLiveIoPanelCommand}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Navigation.IsEquipmentLiveIoSelected}" Value="True">
+                                    <Setter Property="InputGestureText" Value="{loc:Tr 표시 ✓}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem Header="{loc:Tr 3D 뷰어 표시 옵션}" Style="{StaticResource R24MenuSectionStyle}" />
+                <MenuItem x:Name="SceneFullscreenMenuItem" Header="{loc:Tr 전체화면 3D 시뮬레이션 뷰}" IsCheckable="True" IsChecked="{Binding Navigation.IsSceneFullscreen, Mode=TwoWay}" Style="{StaticResource R24OnOffSubmenuItemStyle}" />
+                <MenuItem x:Name="Scene3DNamesMenuItem" Header="{loc:Tr 3D 이름 표시}" IsCheckable="True" IsChecked="{Binding Layout.IsScene3DLabelsVisible, Mode=TwoWay}" Style="{StaticResource R24OnOffSubmenuItemStyle}" />
+                <MenuItem x:Name="Scene3DIoTagMenuItem" Header="{loc:Tr 3D I/O 태그}" IsCheckable="True" IsChecked="{Binding Layout.IsScene3DIoTagsVisible, Mode=TwoWay}" Style="{StaticResource R24OnOffSubmenuItemStyle}" />
+                <MenuItem x:Name="SceneLegendMenuItem" Header="{loc:Loc Key=Scene.LegendMenu}" IsCheckable="True" IsChecked="{Binding Layout.IsSceneLegendVisible, Mode=TwoWay}" Style="{StaticResource R24OnOffSubmenuItemStyle}" />
+                <!-- 시안 r43Menu [레이어·격리 설정] · [장치 확장 도감 · 읽기 전용]. 표시 · 참고용이라 보기 메뉴에 둔다. -->
+                <MenuItem x:Name="SceneLayerMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 레이어·격리 설정…}" Command="{Binding OpenSceneLayersCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="DeviceCatalogMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 장치 확장 도감 · 읽기 전용}" Command="{Binding OpenDeviceCatalogCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="ThemeMenuItem" Header="{loc:Tr 테마}" Style="{StaticResource R24MenuSectionStyle}" />
+                <MenuItem Header="{loc:Tr 라이트}" Command="{Binding SetThemeModeCommand}" CommandParameter="Light">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding ThemeModeName}" Value="Light"><Setter Property="InputGestureText" Value="✓" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem Header="{loc:Tr 다크}" Command="{Binding SetThemeModeCommand}" CommandParameter="Dark">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding ThemeModeName}" Value="Dark"><Setter Property="InputGestureText" Value="✓" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem Header="{loc:Tr 시스템}" Command="{Binding SetThemeModeCommand}" CommandParameter="System">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding ThemeModeName}" Value="System"><Setter Property="InputGestureText" Value="✓" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="LanguageMenuItem" Header="{loc:Tr 언어}" Style="{StaticResource R24MenuSectionStyle}" />
+                <MenuItem Header="{Binding Navigation.LanguageOptions[0].DisplayName}" Command="{Binding Navigation.SelectLanguageCommand}" CommandParameter="{Binding Navigation.LanguageOptions[0]}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding Navigation.SelectedLanguageOption.Language}" Value="{x:Static lang:OpenVisionLanguage.Korean}"><Setter Property="InputGestureText" Value="✓" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem Header="{Binding Navigation.LanguageOptions[1].DisplayName}" Command="{Binding Navigation.SelectLanguageCommand}" CommandParameter="{Binding Navigation.LanguageOptions[1]}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding Navigation.SelectedLanguageOption.Language}" Value="{x:Static lang:OpenVisionLanguage.English}"><Setter Property="InputGestureText" Value="✓" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
                 </MenuItem>
             </MenuItem>
         </Menu>
+        </Border>
 </UserControl>

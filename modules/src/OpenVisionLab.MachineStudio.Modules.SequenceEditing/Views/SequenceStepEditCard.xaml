@@ -1,0 +1,51 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceStepEditCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             Width="320" Focusable="False" KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.Name="{Binding SequenceEditor.SelectedStep.DisplayName}">
+    <!-- 시안 v24(10 · 12차) 고른 자리 편집 칸. 연필 단추 · 더블클릭으로만 열린다(스텝을 고르기만 해서는 열리지 않는다).
+         내용은 속성 열의 스텝 편집(SequenceStepInspectorView)과 같다: 칸 · 대상 · 적용 전 변경 · [변경 취소] [스텝 적용] · 시험 · 위로/아래로/복제/삭제.
+         머리를 끌어 옮긴다. 닫기 · Esc로 닫으면 연필 단추로 초점이 돌아간다. DataContext는 MainViewModel이다. -->
+    <!-- TC-5b: 틀 반경 · 그림자 색 · 머리 단추는 테마(Ovl.Radius.Surface, Ovl.Color.ink, OvlIconButton · Ovl.Button.Subtle 작게 24). -->
+    <Border x:Name="EditCardFrame" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.cta-bg}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Surface}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="6" Opacity="0.22" Color="{DynamicResource Ovl.Color.ink}" />
+        </Border.Effect>
+        <DockPanel>
+            <Border x:Name="EditCardHeader" DockPanel.Dock="Top" Padding="10,6,4,6" Background="Transparent" Cursor="SizeAll"
+                    BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" ToolTip="{loc:Loc Key=Seq.EditCard.DragTip}">
+                <DockPanel>
+                    <ovl:OvlIconButton x:Name="EditCardCloseButton" DockPanel.Dock="Right" Icon="ico.close" Cursor="Arrow"
+                            Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}"
+                            ToolTip="{loc:Loc Key=Seq.EditCard.CloseTip}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.Close}" />
+                    <!-- [1. 장비 배치에서 보기]: 값이 아닌 이동이라 칸 본문 대신 머리 아이콘으로 둔다. 대상 부품이 하나로 정해지지 않으면 숨긴다. -->
+                    <Button x:Name="EditCardShowInEquipment" DockPanel.Dock="Right" Padding="0" Margin="0,0,2,0" Cursor="Arrow" Command="{Binding ShowStepTargetInEquipmentCommand}"
+                            Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" ovl:OvlControl.Size="Small"
+                            ToolTip="{loc:Loc Key=Seq.EditCard.ShowInEquipmentTip}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.ShowInEquipment}">
+                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}"><Style.Triggers>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                        </Style.Triggers></Style></Button.Style>
+                        <Path Width="{DynamicResource Ovl.Size.Icon}" Height="{DynamicResource Ovl.Size.Icon}" Stretch="Uniform" Stroke="{DynamicResource Ovl.text}" StrokeThickness="1.6" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M12 3v3 M12 18v3 M3 12h3 M18 12h3 M12 7a5 5 0 1 1 0 10a5 5 0 0 1 0-10Z M12 11v2" />
+                    </Button>
+                    <!-- 시안: 머리는 "06 · 스텝 이름". 스텝 종류는 도움말로 둔다(늘 보이는 설명을 줄인다). -->
+                    <TextBlock x:Name="EditCardTitle" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Ovl.text}" ToolTip="{Binding SequenceEditor.SelectedStep.StepListActionText}">
+                        <TextBlock.Text>
+                            <MultiBinding StringFormat="{}{0:00} · {1}">
+                                <Binding Path="SequenceEditor.SelectedStep.Order" />
+                                <Binding Path="SequenceEditor.SelectedStep.DisplayName" />
+                            </MultiBinding>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+            <!-- 칸 내용은 검사기 자신의 스크롤이 맡고, 적용 줄([변경 취소] [스텝 적용])은 편집 칸 아래에 늘 보인다. -->
+            <local:SequenceStepInspectorView x:Name="EditCardInspector" DataContext="{Binding SequenceEditor}" IsInline="True" IsEditCard="True"
+                                             MainContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:SequenceStepEditCard}}" />
+        </DockPanel>
+    </Border>
+</UserControl>

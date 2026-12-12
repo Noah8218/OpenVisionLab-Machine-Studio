@@ -1,0 +1,48 @@
+<Window x:Class="OpenVisionLab.MachineStudio.Modules.ImageSets.ImageSetImportDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.ImageSets"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}"
+        Foreground="{DynamicResource Ovl.text}" Title="{loc:Loc Key=Camera.ImageSet.ImportDialog.Title}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn" Width="640" Style="{StaticResource Ovl.Dialog.Card.Themed}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Ovl.Dialog.Header}" Background="Transparent" ovl:OvlDialogTitleDrag.IsEnabled="True">
+                    <TextBlock Text="{loc:Loc Key=Camera.ImageSet.ImportDialog.Title}"
+                               FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+                </Border>
+                <ScrollViewer Grid.Row="1" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16">
+                        <TextBlock Text="{loc:Loc Key=ImageSets.Local.Order}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ImportDialogBodyText}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                        <TextBlock Text="{loc:Loc Key=ImageSets.Local.Formats}" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                        <TextBlock Text="{loc:Loc Key=Camera.ImageSet.Importing}" Margin="0,10,0,0"
+                                   Visibility="{Binding IsBusy, Converter={StaticResource VisibleWhenTrue}}" />
+                        <TextBlock Text="{Binding ImportErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}"
+                                   AutomationProperties.LiveSetting="Polite" Margin="0,10,0,0" />
+                    </StackPanel>
+                </ScrollViewer>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}" Background="{DynamicResource Ovl.chrome}">
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button Content="{loc:Loc Key=Camera.ImageSet.ImportDialog.Close}" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True" />
+                        <Button x:Name="SelectFolderButton" Content="{loc:Loc Key=Camera.ImageSet.ImportDialog.SelectFolder}" Command="{Binding ImportFolderCommand}"
+                                Style="{StaticResource Ovl.Button.Dialog}" Margin="6,0,0,0" />
+                        <Button x:Name="SelectFilesButton" Content="{loc:Loc Key=Camera.ImageSet.ImportDialog.SelectFiles}" Command="{Binding ImportFilesCommand}"
+                                Style="{StaticResource Ovl.Button.Primary}" IsDefault="True" Margin="6,0,0,0" />
+                    </WrapPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

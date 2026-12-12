@@ -93,6 +93,7 @@ internal sealed class ManualCameraTriggerWorkflow
                 cancellationToken);
         }
         catch (Exception exception) when (exception is IOException
+            or InvalidDataException
             or UnauthorizedAccessException
             or ArgumentException)
         {
@@ -175,7 +176,8 @@ internal sealed class ManualCameraTriggerWorkflow
             return new(ManualCameraTriggerOutcome.ContextChanged);
         cancellationToken.ThrowIfCancellationRequested();
         var command = TriggerVirtualCameraCommand.CreateNumerical(camera.Id, settings.RecipeName, input.ProjectId, input.Snapshot.RuntimeGeneration,
-            input.WaitForExternalResult);
+            input.WaitForExternalResult,
+            input.CaptureInput);
         var result = await _dispatchCameraCommand(command, "Camera.ActionTrigger");
         if (!result.IsAccepted) return new(ManualCameraTriggerOutcome.DispatchRejected, result.Detail);
         _applyMonitorSnapshot(_getCurrentSnapshot());

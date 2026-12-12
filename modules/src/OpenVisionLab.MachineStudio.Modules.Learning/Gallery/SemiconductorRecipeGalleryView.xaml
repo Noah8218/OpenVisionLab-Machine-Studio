@@ -1,0 +1,927 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Learning.Gallery.SemiconductorRecipeGalleryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Learning"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.Modules.Learning.Gallery"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             Background="Transparent"
+             Focusable="True">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="TutorialBoolVisibility" />
+        <!-- 시안 05 · 137 · 59 예제 카드(`button`): 280.9 × 237.4, 안쪽 여백 10, 바탕 panel · 테두리 line2 · 반경 4, hover btn-hover, 눌림(선택) pressed-bg / pressed-line. 열 · 행 간격 10은 Margin 5 두 개. -->
+        <!-- 반도체 샘플 카드(TC-6d, 2026-12-05): 항목 틀은 테마 Ovl.ListBoxItem.Card(내용만), 카드 모양 · 상태는 테마 Ovl.Card.Selectable(올림 line2, 고름 cta-bg 테두리 —
+             팔레트를 따른다). 예전 고름은 회색 pressed-bg였다. 반경은 시안 카드 4(Ovl.Radius.Control), 안쪽 여백 10은 배치 값이라 카드(ItemTemplate)에 둔다. -->
+        <Style x:Key="GalleryCardItem" TargetType="ListBoxItem" BasedOn="{StaticResource Ovl.ListBoxItem.Card}">
+            <Setter Property="ovl:OvlCardInteraction.IsEnabled" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+            <Setter Property="Margin" Value="5" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <!-- 시안 05 카드 판정 칩: 높이 18 · 가로 여백 6 · 바탕 panel + 테두리 1 line2 · 글자 12 / 600 muted. 알약 모양을 쓰지 않으므로 반경은 테마 4(배지와 같음). -->
+        <Style x:Key="GalleryJudgeChip" TargetType="Border">
+            <Setter Property="Height" Value="{DynamicResource Ovl.Size.Badge}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Control}" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="TextElement.FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+        <!-- 시안 59 예제 카드(`button` 323 × 253~355 → 281 × 220~309): 위 카드 양식과 같은 값(안쪽 여백 10, 바탕 panel · 테두리 line2 · 반경 4, hover btn-hover, 눌림 pressed-bg). 열 · 행 간격 10은 Margin 5 두 개. -->
+        <loc:TrConverter x:Key="GalleryTr" />
+        <!-- 카드 글은 공백에서만 줄을 바꾼다("센 / 서" · "2 / 레인"처럼 어절 안에서 갈라지지 않게). 번역이 필요한 글은 번역한 뒤 묶는다. -->
+        <ovl:OvlPhraseWrapConverter x:Key="GalleryPhraseWrap" />
+        <ovl:OvlPhraseWrapConverter x:Key="GalleryTrPhraseWrap" Inner="{StaticResource GalleryTr}" />
+        <local:RecipeCardPictureConverter x:Key="RecipeCardPicture" />
+        <DataTemplate x:Key="GalleryRecipePicture">
+            <Border Height="80" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" ClipToBounds="True">
+                <Viewbox Stretch="Uniform">
+                    <ContentControl Content="{Binding Converter={StaticResource RecipeCardPicture}}" />
+                </Viewbox>
+            </Border>
+        </DataTemplate>
+        <!-- 예제 카드(TC-6d): 테마 보조 단추(Ovl.Button) 위에 카드 크기 · 정렬만 둔다. 올림 btn-hover · 누름 pressed-bg · 포커스 고리 · 꺼짐은 테마가 정한다(시작 화면 카드와 같은 방식). -->
+        <Style x:Key="GalleryExampleCard" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="ovl:OvlCardInteraction.IsEnabled" Value="True" />
+            <Setter Property="Margin" Value="5" />
+            <Setter Property="Padding" Value="10" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+        </Style>
+        <!-- 시안 59 필터 칩(`button` 37 → 32, 글자 12 / 500, 켜짐 600 + pressed-bg · pressed-line, 칩 사이 4). 한 줄에서 하나만 켜지는 ListBox 항목으로 그린다. -->
+        <Style x:Key="GalleryFilterItem" TargetType="ListBoxItem">
+            <Setter Property="OverridesDefaultStyle" Value="True" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="Padding" Value="8.5,0" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <!-- 예외(TC-6d): 하나만 켜지는 · 여럿 켜지는 목록 칩(ListBox 선택)은 테마에 같은 컨트롤이 없어 템플릿을 남긴다. 색 · 크기는 테마 켜짐 단추(Ovl.ToggleButton)와 같은 상태 토큰:
+                             평소 btn-bg / btn-line, 올림 btn-hover, 고름 sel / sel-line + 600, 꺼짐 dis-*, 키보드 포커스 Ovl.FocusVisual. 높이 32 = Ovl.Size.Control.Large. -->
+                        <Border x:Name="ChipBorder"
+                                Height="{DynamicResource Ovl.Size.Control.Large}"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{DynamicResource Ovl.btn-bg}"
+                                BorderBrush="{DynamicResource Ovl.btn-line}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource Ovl.btn-hover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource Ovl.sel}" />
+                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource Ovl.sel-line}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource Ovl.dis-bg}" />
+                                <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource Ovl.dis-line}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GalleryFilterList" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource GalleryFilterItem}" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                            <TextBlock.Text>
+                                <MultiBinding Mode="OneWay" Converter="{StaticResource GalleryTr}">
+                                    <Binding />
+                                    <Binding Source="{x:Static loc:TrConverter.Language}" Path="Revision" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBox">
+                        <ItemsPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 시안 59 카드 칩 `s6-chip`: 높이 18 · 반경 9 · 가로 여백 6 · 바탕 accent-tint · 글자 12 / 600 muted(외부 · 내장 판정 칩은 위 GalleryJudgeChip의 흰 바탕). -->
+        <Style x:Key="GalleryTagChip" TargetType="Border" BasedOn="{StaticResource GalleryJudgeChip}">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" />
+        </Style>
+    </UserControl.Resources>
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOpen}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+
+    <Grid>
+        <Rectangle Fill="{StaticResource Ovl.Dialog.Backdrop}" />
+
+        <!-- 시안 .modal 오버레이는 창 전체를 덮고 카드는 창 높이 − 132 상한(세로 가운데 · 내용이 작으면 그만큼만). 그래서 셸 전체(Row 0~3)에 두고 위아래 여백 66 px = 57.4 DIP(화면 배율 1.15). -->
+        <Border x:Name="GalleryPanel"
+                Style="{StaticResource Ovl.Dialog.Card}"
+                ovl:OvlMotion.Enter="r85DlgIn"
+                Width="Auto" MaxWidth="900"
+                Margin="30,57.4"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0">
+                    <Border Style="{StaticResource Ovl.Dialog.Header}">
+                        <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Tr 레시피 예제}" />
+                    </Border>
+                    <ContentControl x:Name="GuidePanelHost" Margin="16.5,0,16.5,4" Focusable="False" IsTabStop="False"
+                                    Visibility="{Binding IsGuideChoosingExample, Converter={StaticResource TutorialBoolVisibility}}" />
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel Margin="16">
+                        <!-- 시안 59 필터 줄: 규모 · 분야 · 연동은 한 줄, 장치는 다음 줄(칩이 넘치면 줄바꿈). 네 줄을 모두 만족하는 카드만 남는다. -->
+                        <WrapPanel x:Name="GalleryExampleFilters">
+                            <DockPanel Margin="0,0,12,8">
+                                <TextBlock Margin="0,0,6,4" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 규모}" />
+                                <ListBox AutomationProperties.AutomationId="GalleryFilterScale" AutomationProperties.Name="{loc:Tr 규모}" Style="{StaticResource GalleryFilterList}"
+                                         ItemsSource="{Binding ScaleOptions}" SelectedItem="{Binding ScaleFilter, Mode=TwoWay}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,12,8">
+                                <TextBlock Margin="0,0,6,4" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 분야}" />
+                                <ListBox AutomationProperties.AutomationId="GalleryFilterKind" AutomationProperties.Name="{loc:Tr 분야}" Style="{StaticResource GalleryFilterList}"
+                                         ItemsSource="{Binding KindOptions}" SelectedItem="{Binding KindFilter, Mode=TwoWay}" />
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <TextBlock Margin="0,0,6,4" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 연동}" />
+                                <ListBox AutomationProperties.AutomationId="GalleryFilterLink" AutomationProperties.Name="{loc:Tr 연동}" Style="{StaticResource GalleryFilterList}"
+                                         ItemsSource="{Binding LinkOptions}" SelectedItem="{Binding LinkFilter, Mode=TwoWay}" />
+                            </DockPanel>
+                        </WrapPanel>
+                        <DockPanel>
+                            <TextBlock x:Name="DeviceFilterLabel" Margin="0,9,6,0" VerticalAlignment="Top" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 장치}" />
+                            <ListBox AutomationProperties.AutomationId="GalleryFilterDevice" AutomationProperties.Name="{loc:Tr 장치}" Style="{StaticResource GalleryFilterList}"
+                                     ItemsSource="{Binding DeviceOptions}" SelectionMode="Multiple"
+                                     local:ListBoxSelection.Items="{Binding SelectedDeviceOptions}"
+                                     local:ListBoxSelection.ChangeCommand="{Binding ChangeDeviceFiltersCommand}" />
+                        </DockPanel>
+
+                        <TextBlock Margin="0,14,0,10"
+                                   FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight"
+                                   Foreground="{DynamicResource Ovl.text}"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Loc Key=Gallery.OpenNote}" />
+
+                        <ItemsControl x:Name="GalleryExampleList" Margin="-3,0" IsTabStop="False"
+                                      ItemsSource="{Binding VisibleExamples}">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><ovl:OvlResponsiveCardPanel MinimumCardWidth="230" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding DataContext.OpenExampleCommand, RelativeSource={RelativeSource AncestorType=local:SemiconductorRecipeGalleryView}}"
+                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding DisplayTitle}"
+                                            ovl:OvlPulse.ScrollIntoView="True">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource GalleryExampleCard}">
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding IsTutorialStarter}" Value="True" />
+                                                            <Condition Binding="{Binding DataContext.IsGuideChoosingExample, RelativeSource={RelativeSource AncestorType=local:SemiconductorRecipeGalleryView}}" Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="ovl:OvlPulse.IsTarget" Value="True" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <StackPanel>
+                                            <!-- 카드 그림(298 × 92 → 259 × 80): 카드 부품 목록으로 컨베이어 · 제품 · 위치 · 센서 · 카메라를 그린다(RecipeCardPictureConverter). -->
+                                            <ContentControl Focusable="False" Content="{Binding}" ContentTemplate="{StaticResource GalleryRecipePicture}" />
+                                            <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                                       Text="{Binding DisplayTitle, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap" />
+                                            <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                                       Foreground="{DynamicResource Ovl.muted}" Text="{Binding DisplayDescription, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap" />
+                                            <WrapPanel Margin="0,6,0,0">
+                                                <Border Margin="0,0,4,0" Style="{StaticResource GalleryTagChip}">
+                                                    <TextBlock VerticalAlignment="Center" Text="{Binding Scale, Converter={StaticResource GalleryTr}}" />
+                                                </Border>
+                                                <Border Margin="0,0,4,0" Style="{StaticResource GalleryTagChip}">
+                                                    <TextBlock VerticalAlignment="Center" Text="{Binding Kind, Converter={StaticResource GalleryTr}}" />
+                                                </Border>
+                                                <Border Style="{StaticResource GalleryJudgeChip}">
+                                                    <TextBlock VerticalAlignment="Center" Text="{Binding Link, Converter={StaticResource GalleryTr}}" />
+                                                </Border>
+                                            </WrapPanel>
+                                            <ItemsControl Margin="0,5,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" IsTabStop="False" ItemsSource="{Binding PartItems}">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Height="20" Text="{Binding Name, Converter={StaticResource GalleryTr}}" />
+                                                            <TextBlock Height="20" Text="{Binding Tail}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                                       Foreground="{DynamicResource Ovl.text}" Text="{Binding SummaryText, Converter={StaticResource GalleryTrPhraseWrap}}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,0,0,12" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 조건에 맞는 예제가 없습니다.}" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasVisibleExamples}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Margin="0,9,0,0"
+                                   FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight"
+                                   Style="{StaticResource Ovl.Text.Muted.Wrap}"
+                                   Text="{loc:Loc Key=Gallery.SimulationScope}" />
+
+                        <TextBlock Margin="0,20,0,8" FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=Gallery.DetailsTitle}" />
+                        <TextBlock Margin="0,0,0,10"
+                                   FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight"
+                                   Foreground="{DynamicResource Ovl.text}"
+                                   TextWrapping="Wrap"
+                                   Text="{loc:Loc Key=Gallery.DetailsNote}" />
+
+                        <!-- 격자 좌우 2 들여짐 = 본문 여백 안쪽 카드 Margin 5 − 3. 바깥 ScrollViewer가 스크롤하므로 ListBox 안에는 ScrollViewer를 두지 않는다. -->
+                        <ListBox x:Name="GalleryList" Margin="-3,0"
+                                 ItemsSource="{Binding Items}"
+                                 SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                 ItemContainerStyle="{StaticResource GalleryCardItem}"
+                                 KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ovl:OvlResponsiveCardPanel MinimumCardWidth="230" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.Style>
+                                <Style TargetType="ListBox">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBox">
+                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                                                    <ItemsPresenter />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListBox.Style>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Ovl.Card.Selectable}" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="10">
+                                    <StackPanel>
+                                        <ContentControl Focusable="False" Content="{Binding PreviewCard}" ContentTemplate="{StaticResource GalleryRecipePicture}">
+                                            <ContentControl.Style>
+                                                <Style TargetType="ContentControl">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ContentControl.Style>
+                                        </ContentControl>
+                                        <TextBlock Margin="0,5,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                                   Text="{Binding PreviewTitle, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                                   Foreground="{DynamicResource Ovl.muted}" Text="{Binding PreviewSubtitle, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap" />
+                                        <!-- 2026-12-05 D5 b · 시안 v28 `.s6-ext`: 검증 상태는 칩 대신 점 8 + 글자 12 / 600 text. 점 색이 상태를 나타낸다
+                                             (검증 전 · 외부 프로그램 필요 = 회색 Ovl.StatusDot, 검증 중 = info, 통과 = ok, 실패 = bad · 글자도 bad).
+                                             외부 프로그램 필요 설명 줄은 점 8 + 간격 6 = 14 들여 상태 글자 아래에 맞추고 muted로 쓴다(시안 em padding-left 14). -->
+                                        <Grid x:Name="GalleryValidationState" Margin="0,6,0,0">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsValidationRunning}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding HasValidationResult}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Grid.Style>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="14" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <!-- 점은 상태 글자 첫 줄(줄 높이 17.4)의 가운데: (17.4 − 8) / 2 = 4.7. 글자가 두 줄이 되어도 첫 줄에 붙는다. -->
+                                            <Border Width="8" Height="8" CornerRadius="{DynamicResource Ovl.Radius.Control}" Margin="0,4.7,0,0" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsValidationRunning}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource Ovl.info}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsValidationPassed}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource Ovl.ok}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsValidationFailed}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource Ovl.bad}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                                                       Text="{Binding ValidationStatusText, Converter={StaticResource GalleryPhraseWrap}}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsValidationFailed}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock x:Name="GalleryValidationNote" Grid.Row="1" Grid.Column="1" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" LineStackingStrategy="BlockLineHeight"
+                                                       Foreground="{DynamicResource Ovl.muted}" Text="{Binding ValidationNoteText, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsValidationExternalRequired}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <TextBlock Margin="0,6,0,0" MinHeight="34.8" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" LineStackingStrategy="BlockLineHeight"
+                                                   Foreground="{DynamicResource Ovl.muted}" Text="{Binding TopologySummary, Converter={StaticResource GalleryPhraseWrap}}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Margin="0,0,0,12" Text="{loc:Loc Key=Gallery.Empty}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                    <!-- 상세 패널(시안에 없음, 16 · 17번은 총괄 판단 대기 — 지금 모양 그대로 격자 아래에 둔다). 고른 예제가 있을 때만 보인다. -->
+                    <Border Margin="0,16,0,0"
+                            Padding="18"
+                            Background="{DynamicResource Ovl.raised}"
+                            BorderBrush="{DynamicResource Ovl.line}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSelection}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <ScrollViewer x:Name="GalleryDetail" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <Grid Margin="0,0,12,0">
+                            <Grid.RowDefinitions>
+                                         <RowDefinition Height="Auto" />
+                                         <RowDefinition Height="Auto" />
+                                         <RowDefinition Height="Auto" />
+                                         <RowDefinition Height="Auto" />
+                                <RowDefinition Height="16" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="16" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.Title}"
+                                       FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                       Text="{Binding SelectedItem.PreviewTitle}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Grid.Row="1"
+                                       Margin="0,5,0,0"
+                                       Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                       FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                       Text="{Binding SelectedItem.FileName}" />
+
+                            <Border Grid.Row="3"
+                                    Padding="12"
+                                    Background="{DynamicResource Ovl.panel}"
+                                    CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Sequence}" />
+                                    <TextBlock Grid.Column="1" Margin="14,0,0,0" Text="{Binding SelectedItem.SequenceName}" TextWrapping="Wrap" />
+                                    <TextBlock Grid.Row="1" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.EquipmentFocus}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.EquipmentFocus}" TextWrapping="Wrap" ToolTip="{Binding SelectedItem.EquipmentFocus}" />
+                                    <TextBlock Grid.Row="2" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Axes}" />
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.AxisCount}" />
+                                    <TextBlock Grid.Row="3" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Devices}" />
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.DeviceCount}" />
+                                    <TextBlock Grid.Row="4" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Channels}" />
+                                    <TextBlock Grid.Row="4" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.ChannelCount}" />
+                                    <TextBlock Grid.Row="5" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Components}" />
+                                    <TextBlock Grid.Row="5" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.ComponentCount}" />
+                                    <TextBlock Grid.Row="6" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.Steps}" />
+                                     <TextBlock Grid.Row="6" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.StepCount}" />
+                                     <TextBlock Grid.Row="7" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.ProjectSchema}" />
+                                     <TextBlock Grid.Row="7" Grid.Column="1" Margin="14,7,0,0" Text="{Binding SelectedItem.ProjectSchema}" />
+                                     <TextBlock Grid.Row="8" Margin="0,7,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Gallery.ValidatedBuild}" />
+                                     <TextBlock Grid.Row="8" Grid.Column="1" Margin="14,7,0,0"
+                                                Text="{Binding SelectedItem.ValidationBuildIdentity}"
+                                                TextWrapping="Wrap"
+                                                ToolTip="{Binding SelectedItem.ValidationContextDetailText}" />
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Grid.Row="5" VerticalAlignment="Bottom">
+                                <Border Margin="0,0,0,9"
+                                        Padding="11,8"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.ok}" />
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasValidationSummary}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HasFirstFailure}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Foreground="{DynamicResource Ovl.text}"
+                                               Text="{Binding ValidationSummary}"
+                                               TextWrapping="Wrap" />
+                                </Border>
+                                <Border Padding="11,8"
+                                        Background="{DynamicResource Ovl.accent-tint}"
+                                        BorderBrush="{DynamicResource Ovl.cta-bg}"
+                                        BorderThickness="1"
+                                        CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                    <TextBlock Foreground="{DynamicResource Ovl.text}"
+                                               Text="{loc:Loc Key=Gallery.SafePreview}"
+                                               TextWrapping="Wrap" />
+                                </Border>
+
+                            </StackPanel>
+                        </Grid>
+                        </ScrollViewer>
+                    </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Grid Grid.Row="1" Margin="16,14">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Padding="14,10"
+                            Background="{DynamicResource Ovl.raised}"
+                            BorderBrush="{DynamicResource Ovl.line}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="1.8*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Title}"
+                                           FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                           Text="{loc:Loc Key=Gallery.ComparisonTitle}" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,4,0,0"
+                                           Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                           Text="{Binding ComparisonSummary}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="20,0,0,0" HorizontalAlignment="Right">
+                                <TextBlock HorizontalAlignment="Right"
+                                           Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                           FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                           Text="{Binding BaselineReportText}" />
+                                <TextBlock Margin="0,3,0,0"
+                                           HorizontalAlignment="Right"
+                                           Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                           FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                           Text="{Binding CurrentReportText}" />
+                                <TextBlock Margin="0,3,0,0"
+                                           HorizontalAlignment="Right"
+                                           FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                           Text="{Binding ProjectSchemaComparison}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsProjectSchemaChanged}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2"
+                            Background="{DynamicResource Ovl.bg}"
+                            BorderBrush="{DynamicResource Ovl.line}"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding ComparisonItems}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="4,3"
+                                                Padding="10,6"
+                                                Background="{DynamicResource Ovl.panel}"
+                                                BorderThickness="1"
+                                                CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsNewlyFailed}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsRecovered}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.ok}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.warn}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsMetadataChanged}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.warn}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="260" />
+                                                    <ColumnDefinition Width="130" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock
+                                                               Text="{Binding DisplayName}"
+                                                               TextWrapping="Wrap" />
+                                                    <TextBlock Margin="0,2,0,0"
+                                                               Foreground="{DynamicResource Ovl.muted}"
+                                                               FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                                               FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                                               Text="{Binding FileName}" TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1"
+                                                           Margin="12,0"
+                                                           VerticalAlignment="Center"
+                                                           Text="{Binding ChangeStatusText}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsNewlyFailed}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsRecovered}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsRemoved}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsMetadataChanged}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding OutcomeChangeText}" />
+                                                    <TextBlock Margin="0,2,0,0"
+                                                               Foreground="{DynamicResource Ovl.muted}"
+                                                               FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                                               FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                                               Text="{Binding ProjectSchemaChangeText}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasProjectSchemaChange}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Margin="0,2,0,0"
+                                                               Foreground="{DynamicResource Ovl.muted}"
+                                                               FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                                               FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                                               Text="{Binding BuildChangeText}"
+                                                               TextWrapping="Wrap"
+                                                               ToolTip="{Binding BuildChangeDetailText}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasBuildChange}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <!-- 시안: 예제 창 아래 줄은 [닫기]만. 안내 문구와 4개 단추는 화면에서 빼고 명령·뷰모델은 유지(사용자 결정 2026-11-23). -->
+                            <TextBlock Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                       Text="{loc:Loc Key=Gallery.CopyHint}"
+                                       Visibility="Collapsed" />
+                             <TextBlock Margin="0,2,0,0"
+                                       Foreground="{DynamicResource Ovl.ok}"
+                                       FontFamily="{DynamicResource Ovl.Font.MonoDisplay}"
+                                       FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                        Text="{Binding ValidationProgressText}">
+                                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding ValidationProgressText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                         </StackPanel>
+                         <TextBlock VerticalAlignment="Center"
+                                    Foreground="{DynamicResource Ovl.muted}"
+                                    Text="{loc:Loc Key=Gallery.Comparison.SafeHint}"
+                                    TextWrapping="Wrap">
+                             <TextBlock.Style>
+                                 <Style TargetType="TextBlock">
+                                     <Setter Property="Visibility" Value="Collapsed" />
+                                     <Style.Triggers>
+                                         <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                             <Setter Property="Visibility" Value="Visible" />
+                                         </DataTrigger>
+                                     </Style.Triggers>
+                                 </Style>
+                             </TextBlock.Style>
+                         </TextBlock>
+                        <ScrollViewer Grid.Row="1" MaxHeight="90" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="GalleryError" Margin="0,4,0,0"
+                                           Foreground="{DynamicResource Ovl.bad}"
+                                           Text="{Binding ErrorMessage}"
+                                           TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasError}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                        </ScrollViewer>
+                         <WrapPanel x:Name="GalleryActions" Grid.Row="2" Margin="0" HorizontalAlignment="Right" Orientation="Horizontal">
+                             <WrapPanel.Style>
+                                 <Style TargetType="WrapPanel">
+                                     <Setter Property="Visibility" Value="Visible" />
+                                     <Style.Triggers>
+                                         <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                             <Setter Property="Visibility" Value="Collapsed" />
+                                         </DataTrigger>
+                                     </Style.Triggers>
+                                 </Style>
+                             </WrapPanel.Style>
+                             <Button Padding="12,0" Visibility="Collapsed"
+                                    Command="{Binding CreateCopyCommand}"
+                                    AutomationProperties.Name="{loc:Loc Key=Gallery.CreateCopy}"
+                                    Style="{StaticResource Ovl.Button.Primary}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Add24" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <TextBlock Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Text="{loc:Loc Key=Gallery.CreateCopy}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding ValidateAllCommand}"
+                                    Visibility="Collapsed"
+                                    Margin="6,0,0,0" Padding="12,0"
+                                    AutomationProperties.Name="{loc:Loc Key=Gallery.ValidateAll}"
+                                Style="{StaticResource Ovl.Button}"
+                                ToolTip="{loc:Loc Key=Gallery.ValidateAllTooltip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Symbol="Play24"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    <TextBlock Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                               Text="{loc:Loc Key=Gallery.ValidateAll}" />
+                                </StackPanel>
+                             </Button>
+                            <Button Margin="6,0,0,0" Padding="12,0" Visibility="Collapsed"
+                                     Command="{Binding SaveCompatibilityReportCommand}"
+                                     AutomationProperties.Name="{loc:Loc Key=Gallery.SaveCompatibilityReport}"
+                                     Style="{StaticResource Ovl.Button}"
+                                     ToolTip="{loc:Loc Key=Gallery.SaveCompatibilityReportTooltip}">
+                                 <StackPanel Orientation="Horizontal">
+                                     <ui:SymbolIcon Symbol="Save24"
+                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                     <TextBlock Margin="6,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                Text="{loc:Loc Key=Gallery.SaveCompatibilityReport}" />
+                                 </StackPanel>
+                             </Button>
+                            <Button Margin="6,0,0,0" Padding="12,0" Visibility="Collapsed"
+                                     Command="{Binding CompareCompatibilityReportsCommand}"
+                                     AutomationProperties.Name="{loc:Loc Key=Gallery.CompareCompatibilityReports}"
+                                     Style="{StaticResource Ovl.Button}"
+                                     ToolTip="{loc:Loc Key=Gallery.CompareCompatibilityReportsTooltip}">
+                                 <StackPanel Orientation="Horizontal">
+                                     <ui:SymbolIcon Symbol="FolderOpen24"
+                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                     <TextBlock Margin="6,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                Text="{loc:Loc Key=Gallery.CompareCompatibilityReports}" />
+                                 </StackPanel>
+                             </Button>
+                            <Button Command="{Binding CloseCommand}"
+                                    Margin="6,0,0,0" Padding="12,0"
+                                    AutomationProperties.Name="{loc:Loc Key=Gallery.Close}"
+                                    Style="{StaticResource Ovl.Button}"
+                                    Content="{loc:Loc Key=Gallery.Close}" />
+                        </WrapPanel>
+                        <StackPanel Grid.Row="2" Margin="0" HorizontalAlignment="Right" Orientation="Horizontal">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsComparisonOpen}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Button Padding="12,0"
+                                    Command="{Binding CloseCompatibilityComparisonCommand}"
+                                    AutomationProperties.Name="{loc:Loc Key=Gallery.CloseComparison}"
+                                    Style="{StaticResource Ovl.Button}"
+                                    Content="{loc:Loc Key=Gallery.CloseComparison}" />
+                            <Button Margin="6,0,0,0" Padding="12,0"
+                                    Command="{Binding CloseCommand}"
+                                    AutomationProperties.Name="{loc:Loc Key=Gallery.Close}"
+                                    Style="{StaticResource Ovl.Button}"
+                                    Content="{loc:Loc Key=Gallery.Close}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

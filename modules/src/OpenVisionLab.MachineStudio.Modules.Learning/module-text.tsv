@@ -1,0 +1,224 @@
+Key	Korean	English
+Module.Learning.Name	배우기 · 도움말	Learning · Help
+Gallery.Empty	사용할 수 있는 예제가 없습니다.	No examples are available.
+Gallery.Close	닫기	Close
+Gallery.CopyHint	원본 예제는 변경되지 않습니다.	The original example remains unchanged.
+Gallery.SafePreview	선택만으로 실행이 시작되지 않습니다. 복사본을 만들어 편집하세요.	Selection does not start a run. Create a copy to edit.
+Gallery.ValidateAll	전체 검증	Validate all
+Gallery.DetailsTitle	예제 상세	Recipe details
+Gallery.DetailsNote	아래에서 예제를 선택하면 복사본을 만들기 전에 장치와 시퀀스를 확인할 수 있습니다.	Select an example below to review its devices and sequence before creating a copy.
+Gallery.ValidateAllTooltip	예제의 구성과 실행 순서를 점검합니다.	Check the examples’ configuration and run sequence.
+Gallery.ValidationPending	검증 전	Not validated
+Gallery.ValidationRunning	검증 중	Validating
+Gallery.ValidationPassed	통과	Passed
+Gallery.ValidationFailed	실패	Failed
+Gallery.ValidationProgressFormat	레시피 검증 {0}/{1}	Recipe validation {0}/{1}
+Gallery.ValidationPassedSummaryFormat	{0}/{1}개 레시피가 컴파일과 격리 드라이런을 모두 통과했습니다.	{0}/{1} recipes passed compilation and isolated dry run.
+Gallery.ValidationFailedSummaryFormat	{0}개 실패 · 첫 실패: {1} · 스텝 {2} · {3}	{0} failed · First failure: {1} · Step {2} · {3}
+Gallery.ValidationCompileStage	컴파일	Compile
+Gallery.ValidationLoadStage	불러오기	Load
+Gallery.ValidationSequenceMissing	자동 실행 시퀀스가 구성되지 않았습니다.	No automatic-run sequence is configured.
+Gallery.ProjectSchema	레시피 형식	Recipe format
+Gallery.ProjectSchemaFormat	스키마 {0}	Schema {0}
+Gallery.ValidatedBuild	검증 빌드	Validated build
+Gallery.ValidationContextFormat	스키마 {0} · 빌드 {1}	Schema {0} · Build {1}
+Gallery.SaveCompatibilityReport	검증 보고서 저장	Save validation report
+Gallery.SaveCompatibilityReportTooltip	각 레시피의 스키마, 검증 결과, 프로그램 빌드와 커밋을 JSON으로 저장합니다.	Save each recipe schema, validation result, executable build, and commit as JSON.
+Gallery.CompatibilityReportRequiresValidation	10개 레시피 검증을 완료한 뒤 보고서를 저장하십시오.	Complete validation of all 10 recipes before saving the report.
+Gallery.CompareCompatibilityReports	보고서 비교	Compare reports
+Gallery.CompareCompatibilityReportsTooltip	저장된 기준 보고서와 현재 보고서를 불러와 레시피 호환성 변화를 비교합니다.	Load a saved baseline and current report to compare recipe compatibility changes.
+Gallery.CompareBaselineReport	기준 호환성 보고서 선택	Select baseline compatibility report
+Gallery.CompareCurrentReport	현재 호환성 보고서 선택	Select current compatibility report
+Gallery.CompatibilityReportUnsupported	지원하지 않는 호환성 보고서 버전입니다.	The compatibility report version is not supported.
+Gallery.CompatibilityReportLoadFailed	호환성 보고서가 손상되었거나 필수 결과가 없습니다.	The compatibility report is damaged or missing required results.
+Gallery.ComparisonTitle	레시피 팩 호환성 비교	Recipe pack compatibility comparison
+Gallery.ComparisonSummaryFormat	신규 실패 {0} · 복구 {1} · 메타데이터 변경 {2} · 추가 {3} · 제거 {4}	New failures {0} · Recovered {1} · Metadata changes {2} · Added {3} · Removed {4}
+Gallery.Comparison.BaselineFormat	기준: {0}	Baseline: {0}
+Gallery.Comparison.CurrentFormat	현재: {0}	Current: {0}
+Gallery.Comparison.ProjectSchemaFormat	프로젝트 스키마 {0} → {1}	Project schema {0} → {1}
+Gallery.Comparison.Unchanged	변경 없음	Unchanged
+Gallery.Comparison.MetadataChanged	메타데이터 변경	Metadata changed
+Gallery.Comparison.NewlyFailed	신규 실패	New failure
+Gallery.Comparison.Recovered	복구	Recovered
+Gallery.Comparison.Added	추가	Added
+Gallery.Comparison.Removed	제거	Removed
+Gallery.Comparison.OutcomeFormat	결과 {0} → {1}	Outcome {0} → {1}
+Gallery.Comparison.SchemaFormat	스키마 {0} → {1}	Schema {0} → {1}
+Gallery.Comparison.BuildFormat	빌드 {0} → {1}	Build {0} → {1}
+Gallery.Comparison.NotPresent	없음	Not present
+Gallery.Comparison.SafeHint	보고서 비교는 프로젝트를 열거나 레시피를 실행·저장하지 않습니다.	Comparing reports does not open a project or run or save a recipe.
+Gallery.CloseComparison	비교 닫기	Close comparison
+Gallery.Sequence	시퀀스	Sequence
+Gallery.EquipmentFocus	주요 장치	Key components
+Gallery.TopologySummaryCompact	축 {0} · 센서 {1} · 실린더 {2} · 컨베이어 {3} · 제품 {4}	Axes {0} · Sensors {1} · Cylinders {2} · Conveyors {3} · Products {4}
+Gallery.Filter.Small	소	Small
+Gallery.Filter.Medium	중	Medium
+Gallery.Filter.Large	대	Large
+Gallery.Filter.ControlsOnly	제어만	Controls only
+Gallery.Filter.BuiltIn	내장	Built-in
+Gallery.Filter.External	외부	External
+Gallery.Filter.BuiltInJudgement	내장 판정	Built-in verdict
+Gallery.Filter.ExternalInspection	외부 검사 프로그램	External inspection
+Gallery.SimulationScope	제공된 장치 모델로 제어와 촬영을 시뮬레이션합니다. 실제 장비 제어나 기구의 조립·충돌 해석은 지원하지 않습니다.	These examples simulate control and capture with built-in devices. They do not control real equipment or analyze mechanical assembly and collisions.
+Gallery.Axes	축	Axes
+Gallery.Devices	장치	Devices
+Gallery.Channels	I/O 채널	I/O channels
+Gallery.Components	레이아웃 구성요소	Layout components
+Gallery.Steps	시퀀스 스텝	Sequence steps
+Gallery.OpenNote	예제를 열어도 바로 실행되지는 않습니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요 · 처음이라면 "소"에서 고르세요.	Opening an example does not run it right away. After opening, press [Run 1 cycle] at the top · if this is your first time, pick from "Small".
+Gallery.ValidationExternalRequired	외부 프로그램 필요	External program needed
+Gallery.ValidationExternalRequiredNote	외부 3D 검사 프로그램을 연결하면 검증합니다.	Validated once an external 3D inspection program is connected.
+Gallery.ValidationExternalRequiredSummaryFormat	{0}개는 외부 3D 검사 프로그램이 있어야 검증할 수 있어 실패로 세지 않았습니다.	{0} need an external 3D inspection program to validate and are not counted as failed.
+Gallery.ExampleMenuHeader	레시피 예제 ({0}종)…	Example library ({0})…
+Gallery.ExampleMenuSummary	예제 {0}종 · 복사본을 열어 실행	{0} examples · open a copy to run
+Gallery.Industry.Parcel.Title	물류 · 택배 상자 이송	Logistics · Parcel dispatch
+Gallery.Industry.Parcel.Description	센서로 상자를 감지해 배출합니다. 파일 → 따라 하기에서 센서 고장을 찾아보세요.	Detect and dispatch a parcel. Open File → Follow along to diagnose a sensor fault.
+Gallery.Industry.Board.Title	전자 조립 · 기판 선별	Electronics · Board sorting
+Gallery.Industry.Board.Description	카메라 한 대로 기판을 검사합니다. 파일 → 따라 하기에서 OK와 NG 배출을 확인하세요.	Inspect a board with one camera. Check both exits in File → Follow along.
+Gallery.Industry.Chip.Title	반도체 · 패키지 검사	Semiconductors · IC packages
+Gallery.Industry.Chip.Description	마킹과 리드를 따로 촬영합니다. 파일 → 따라 하기에서 리드 불량만 재현하세요.	Capture the mark and leads separately. Use File → Follow along to test a lead defect.
+Gallery.Industry.Battery.Title	배터리 · 단자 높이 검사	Batteries · Terminal height
+Gallery.Industry.Battery.Description	3D 센서로 높이맵을 촬영합니다. 파일 → 따라 하기에서 정상 셀과 NG 샘플을 선별하세요.	Capture a 3D height map. Open File → Follow along to sort normal and NG cells.
+Gallery.Industry.Bearing.Title	자동차 · 휠 베어링 검사	Automotive · Wheel bearings
+Gallery.Industry.Bearing.Description	회전 테이블이 베어링을 90°씩 옮깁니다. 파일 → 따라 하기에서 배출과 복귀를 확인하세요.	The table indexes in 90° steps. Check discharge and return in File → Follow along.
+Tutorial.LevelsLead	과제 하나에 동작 하나. 화면이 누를 자리를 가리키고, 끝나면 다음 과제로 넘어갑니다.	One action per task. The screen points to where to click, and when you finish you move on to the next task.
+Tutorial.FollowAlongTitle	따라 하기	Follow along
+Tutorial.Level1Title	골라서 실행해 보기	Pick a recipe and run it
+Tutorial.Level1Detail	처음이라면 여기서 · 5분 · 과제 5개	Start here if you're new · 5 min · 5 tasks
+Tutorial.Level2Title	장치 넣고 카메라로 검사	Add devices and inspect with a camera
+Tutorial.Level2Detail	레벨 1 레시피에 이어서 · 10분 · 과제 4개	Continue with the level 1 recipe · 10 min · 4 tasks
+Tutorial.Level3Title	불량 분기·알람 다루기	Handle defect branches and alarms
+Tutorial.Level3Detail	레벨 2 레시피에 이어서 · 제어 초보 · 15분 · 과제 8개	Continue with the level 2 recipe · For controls beginners · 15 min · 8 tasks
+Tutorial.Skip	건너뛰기	Skip
+Tutorial.End	끝내기	End
+Tutorial.FollowAlong	따라 하기	Follow along
+Tutorial.RedoTask	이 과제 다시	Redo this task
+Tutorial.LevelOneHeader	따라 하기 1 · {0}	Follow along 1 · {0}
+Tutorial.LevelOneCompleted	레벨 1 완료	Level 1 complete
+Tutorial.LevelOneInstruction2	상단에서 1사이클 실행을 누르세요.	Select Run one cycle in the command bar.
+Tutorial.LevelOneInstruction3	장면에서 센서를 선택하세요.	Select a sensor in the scene.
+Tutorial.LevelOneInstruction4	첫 센서의 이름을 바꾸고 적용을 누르세요.	Rename the first sensor and select Apply.
+Tutorial.LevelOneInstruction5	상단 저장을 누르거나 Ctrl+S를 누르세요.	Select Save or press Ctrl+S.
+Tutorial.LevelOneCheck1	선택한 예제의 사본이 열리면 넘어갑니다.	Continue once the selected recipe copy opens.
+Tutorial.LevelOneCheck2	1사이클이 정상 완료되면 넘어갑니다.	Continue when the cycle completes successfully.
+Tutorial.LevelOneCheck3	장면에서 센서가 주 선택이 되면 넘어갑니다.	Continue when a sensor is the primary selection.
+Tutorial.LevelOneCheck4	첫 센서에 다른 이름을 적용하면 넘어갑니다.	Continue after applying a different name to the first sensor.
+Tutorial.LevelOneCheck5	현재 사본의 변경 사항이 저장되면 완료됩니다.	Finish once the changes to this recipe copy are saved.
+Tutorial.LevelOneRenameTarget	대상 센서 · {0}	Target sensor · {0}
+Tutorial.LevelOneNoSensor	이 레시피에는 센서가 없습니다. 끝낸 뒤 다른 예제로 시작하세요.	This recipe has no sensors. End the tutorial and start with another example.
+Tutorial.LevelOneAllTasks	전체 과정	All tasks
+Tutorial.LevelOneCollapse	접기	Collapse
+Tutorial.LevelOneExpand	펼치기	Expand
+Tutorial.LevelTwoHeader	따라 하기 2 · {0}	Follow along 2 · {0}
+Tutorial.LevelTwoCompleted	레벨 2 완료	Level 2 complete
+Tutorial.LevelTwoNeedsDocument	장비와 유닛이 있는 레시피를 먼저 여세요.	Open a recipe with equipment and a unit first.
+Tutorial.LevelTwoInstruction1	시퀀스 편집에서 시퀀스 자동 생성을 누르고, 지금 시퀀스를 바꾼다는 확인 창이 뜨면 확인하세요. 이제부터 장치를 넣으면 스텝이 따라 들어갑니다.	In Sequence editing, select Generate sequence and confirm if asked to replace the current sequence. From now on, steps follow the devices you add.
+Tutorial.LevelTwoInstruction2	현재 유닛에 2D 에어리어 카메라를 추가하세요.	Add a 2D area camera to the current unit.
+Tutorial.LevelTwoInstruction3	장비 배치에서 새 카메라를 고르고 오른쪽 [수동 조작] → [테스트 촬영]을 누르세요. 일시정지되면 위쪽 ▶(재개)를 누르세요.	In Equipment setup, select the new camera, then Manual control → Test capture on the right. If it pauses, select ▶ (Resume) at the top.
+Tutorial.LevelTwoInstruction4	시뮬레이션에서 1사이클을 실행하세요.	Run one cycle in Simulation.
+Tutorial.LevelTwoCheck1	자동 생성이 끝나고 실행 점검에 오류가 없으면 넘어갑니다.	Continue when generation finishes and the run check has no errors.
+Tutorial.LevelTwoCheck2	새 카메라를 대상으로 하는 촬영 스텝이 시퀀스에 들어가면 넘어갑니다.	Continue when the sequence contains a capture step for the new camera.
+Tutorial.LevelTwoCheck3	시야에 제품이 없으면 샘플 제품을 시야 가운데 놓고 찍습니다. 비전 설정에 새 이미지와 OK 또는 NG 판정이 보이면 넘어갑니다.	If no product is in view, a sample product is placed at the center of the view. Continue when Vision settings shows the new image with an OK or NG verdict.
+Tutorial.LevelTwoCheck4	새 1사이클이 정상 완료되면 끝납니다. 확인 창의 "NG 경로 없음" 경고는 레벨 3에서 다룹니다.	Finish when a new single-cycle run completes successfully. The "no NG path" warning in the confirmation is covered in level 3.
+Tutorial.LevelThreeHeader	따라 하기 3 · {0}	Follow along 3 · {0}
+Tutorial.LevelThreeCompleted	레벨 3 완료	Level 3 complete
+Tutorial.LevelThreeRequiresRecipe	레벨 2에서 작업한 레시피를 먼저 여세요.	Open the recipe you worked on in level 2 first.
+Tutorial.LevelThreeInstruction1	부품 라이브러리에서 NG 푸셔용 공압 실린더를 추가하세요.	Add a pneumatic cylinder for the NG pusher from the equipment library.
+Tutorial.LevelThreeCheck1	공압 실린더가 배치에 추가되면 넘어갑니다.	Continue once the cylinder is added to the layout.
+Tutorial.LevelThreeInstruction2	같은 유닛에 NG 배출 위치를 추가하세요.	Add an NG exit position to the same unit.
+Tutorial.LevelThreeCheck2	배치에 배출 위치가 하나 늘면 넘어갑니다.	Continue once the layout has one more exit position.
+Tutorial.LevelThreeInstruction3	시퀀스를 자동 생성하세요. 교체 확인창이 뜨면 확인하세요.	Generate the sequence. Confirm replacement if prompted.
+Tutorial.LevelThreeCheck3	시퀀스에 검사 결과 분기가 생기고 준비 점검에 오류가 없으면 넘어갑니다.	Continue once the sequence contains an inspection branch and readiness has no errors.
+Tutorial.LevelThreeInstruction4	검증 조건에서 첫 광전 센서를 상시 OFF로 설정하세요.	In verification conditions, set the first photoelectric sensor to Always off.
+Tutorial.LevelThreeCheck4	해당 센서의 입력 강제값이 적용되면 넘어갑니다.	Continue once the force is applied to that sensor input.
+Tutorial.LevelThreeInstruction5	1사이클 실행을 시작하고 첫 센서 대기 알람을 확인하세요.	Run one cycle and check the first sensor wait alarm.
+Tutorial.LevelThreeCheck5	센서 대기 제한 시간이 지나 실행이 정지하면 넘어갑니다.	Continue once the sensor wait times out and the run stops.
+Tutorial.LevelThreeInstruction6	실행 시간이 계속 흐르면 상단 일시정지를 누르세요. 하단 알람 목록에서 이번 알람의 원인 단계로 이동하세요.	If the simulation clock is still running, select Pause in the top bar. Open the cause step for this alarm from the bottom alarm list.
+Tutorial.LevelThreeCheck6	시퀀스 편집에서 해당 단계가 선택되면 넘어갑니다.	Continue once that step is selected in the sequence editor.
+Tutorial.LevelThreeInstruction7	검증 조건에서 모두 해제를 누르세요.	In verification conditions, select Clear all.
+Tutorial.LevelThreeCheck7	입력 강제 설정이 모두 해제되면 넘어갑니다.	Continue once all forced inputs are cleared.
+Tutorial.LevelThreeInstruction8	초기화를 누른 뒤 1사이클 실행을 누르고, 확인 창에서 [이번 1개를 NG 샘플로 투입]을 켠 뒤 시작하세요.	Select Reset, select Run one cycle, then turn on [Feed this one as an NG sample] in the confirmation and start.
+Tutorial.LevelThreeCheck8	새 실행이 정상 완료되고 NG 샘플이 판정 NG로 NG 배출 위치에 나가면 레벨 3을 마칩니다.	Finish level 3 when the new run completes and the NG sample is judged NG and leaves at the NG exit.
+Tutorial.LevelThreeStartNewCycle	새 1사이클 시작	Start a new single cycle
+Tutorial.LevelThreeReplaceRetry	이전 시퀀스 재시도 대신 초기 상태에서 새 1사이클을 시작합니다. 취소하면 재시도가 유지됩니다.	Start a new single cycle from the initial state in place of retrying the previous sequence. Cancel to keep the retry.
+Tutorial.LevelOneChooseAvailable	그림을 보고 예제를 고르세요.	Choose an example from the illustrations.
+Tutorial.LevelOneChooseParcel	물류 · 택배 상자 이송을 선택하고 복사본을 저장하세요.	Select Logistics · Parcel dispatch and save a copy.
+Tutorial.IndustryNeedsRecipe	산업별 예제의 복사본을 열고 따라 하기를 다시 선택하세요.	Open a copy of an industry example and choose Follow along again.
+Tutorial.IndustryPassed	과제 통과	Passed
+Tutorial.BatteryTitle	단자 높이 검사	Terminal height
+Tutorial.BatteryDetail	3D 높이 측정과 정상·불량 배출 확인 · 과제 2개	Check 3D measurements and both exits · 2 tasks
+Tutorial.BatteryInstruction1	NG 샘플을 끄고 배터리 셀 한 개로 1사이클을 실행하세요.	Run one cycle with one battery cell and the NG sample option off.
+Tutorial.BatteryCheck1	높이맵에서 최고 높이가 측정되고 셀이 OK 배출구로 나가야 합니다.	The height map must yield a peak measurement and the cell must reach the OK exit.
+Tutorial.BatteryInstruction2	이번에는 1사이클 실행 확인 창에서 NG 샘플을 켜고 실행하세요.	For the next cycle, enable the NG sample in the run confirmation.
+Tutorial.BatteryCheck2	셀의 높이 측정값과 NG 판정이 기록되고 NG 박스로 나가야 합니다.	The same cell must have a height measurement, an NG verdict and reach the NG bin.
+Tutorial.BearingTitle	회전 테이블 복귀	Table return
+Tutorial.BearingDetail	휠 베어링 촬영·배출 후 한 바퀴 복귀 확인 · 과제 1개	Inspect and discharge a bearing · check one full turn · 1 task
+Tutorial.BearingInstruction1	NG 샘플을 끄고 1사이클을 실행하세요. 테이블이 90°씩 회전하는 동안 베어링의 촬영과 배출을 확인하세요.	Run one cycle without an NG sample. Watch the table index in 90° steps to inspect and unload the bearing.
+Tutorial.BearingCheck1	OK 제품이 테이블의 배출 위치로 나가고 회전 축이 360°에서 멈추면 통과합니다.	The OK bearing must leave at the table exit and the rotary axis must stop at 360°.
+Tutorial.IndustryHeightMissing	최고 높이를 측정하지 못했습니다. 3D 센서의 높이맵과 유효한 측정점이 있는지 확인하세요.	No peak height was measured. Check the 3D height map for valid samples.
+Tutorial.IndustryTableExit	배출 위치가 4칸 회전 테이블에 연결되어 있는지 확인하세요.	Check that the exit is connected to the four-station index table.
+Tutorial.IndustryTablePosition	회전 축이 360°에서 정지하지 않았습니다. 배출 뒤 남은 회전과 위치 도달 대기 스텝을 확인하세요.	The axis did not stop at 360°. Check the remaining index and position wait steps after discharge.
+Tutorial.ParcelTitle	물류 센서 고장 찾기	Parcel sensor fault
+Tutorial.ParcelDetail	센서 대기 알람을 추적하고 배출 복구 · 과제 5개	Trace the sensor timeout · restore dispatch · 5 tasks
+Tutorial.ParcelInstruction1	실행 조건(Ctrl+4)에서 Parcel sensor를 상시 OFF로 바꾸세요.	In Run conditions (Ctrl+4), set Parcel sensor to Always OFF.
+Tutorial.ParcelCheck1	이 센서에만 상시 OFF를 적용하세요.	Apply Always OFF to this sensor only.
+Tutorial.ParcelInstruction2	1사이클을 실행하고 센서 대기 알람이 뜰 때까지 기다리세요.	Run one cycle and wait for the sensor alarm.
+Tutorial.ParcelCheck2	상자가 지나가도 센서가 켜지지 않아 신호 대기 스텝이 멈춰야 합니다.	The wait step must time out while the parcel passes the sensor without a signal.
+Tutorial.ParcelInstruction3	하단 알람 목록에서 방금 발생한 알람의 원인 스텝으로 이동하세요.	Go to the cause of this alarm from the bottom alarm list.
+Tutorial.ParcelCheck3	실행 시간이 계속 흐르면 먼저 일시정지를 누르세요. 시퀀스에서 해당 신호 대기 스텝을 확인합니다.	If the clock is running, pause first. Locate the timed-out wait step in the sequence.
+Tutorial.ParcelInstruction4	실행 조건(Ctrl+4)에서 모두 해제를 누르세요.	Select Clear all in Run conditions (Ctrl+4).
+Tutorial.ParcelCheck4	센서 강제 입력이 모두 해제되어야 합니다.	All forced sensor inputs must be cleared.
+Tutorial.ParcelInstruction5	초기화 후 1사이클 실행을 누르고 새 사이클을 시작하세요.	Reset, select Run one cycle, then start a new cycle.
+Tutorial.ParcelCheck5	상자 한 개가 Dispatch로 배출되면 복구에 성공합니다.	Recovery passes when one parcel reaches Dispatch.
+Tutorial.BoardTitle	기판 선별	Board sorting
+Tutorial.BoardDetail	정상 기판과 NG 샘플의 배출 위치 비교 · 과제 2개	Verify the OK and NG exits · 2 tasks
+Tutorial.BoardInstruction1	NG 샘플을 끈 상태로 1사이클을 실행하세요.	Run one cycle with the NG sample option off.
+Tutorial.BoardCheck1	Board camera의 판정이 OK이고 기판이 OK 배출구로 나가야 합니다.	Board camera must report OK and the board must reach the OK exit.
+Tutorial.BoardInstruction2	1사이클 실행 확인 창에서 이번 1개를 NG 샘플로 투입을 켜고 실행하세요.	In the one-cycle confirmation, select Feed this one as an NG sample and start.
+Tutorial.BoardCheck2	같은 기판에 NG 판정과 NG 배출이 모두 기록되어야 합니다.	The same board must have an NG verdict and reach the NG bin.
+Tutorial.ChipTitle	패키지 리드 검사	IC lead inspection
+Tutorial.ChipDetail	두 카메라의 판정과 불량 배출 확인 · 과제 2개	Check two camera verdicts · verify diversion · 2 tasks
+Tutorial.ChipInstruction1	NG 샘플을 끄고 패키지 한 개로 1사이클을 실행하세요.	Run one cycle with one IC package and the NG sample option off.
+Tutorial.ChipCheck1	마킹과 리드가 모두 OK이고 패키지가 OK 배출구로 나가야 합니다.	Both cameras must report OK and the package must reach the OK exit.
+Tutorial.ChipInstruction2	1사이클 실행 확인 창에서 NG 샘플을 켜고 Lead camera만 선택하세요.	Enable the NG sample in the one-cycle confirmation. Select Lead camera only.
+Tutorial.ChipCheck2	같은 제품의 마킹은 OK, 리드는 NG이고 NG 박스로 나가야 합니다.	The same package must have an OK mark, NG leads and reach the NG bin.
+Tutorial.IndustryRunFailed	실행이 끝나지 않았습니다. 알람을 확인하고 1사이클을 다시 실행하세요.	The run did not complete. Check the alarms and run one cycle again.
+Tutorial.IndustryNoExit	배출된 제품이 한 개가 아닙니다. 투입 수량과 배출 스텝을 확인하세요.	Expected one product to exit. Check the feed count and eject step.
+Tutorial.IndustryNeedSample	NG 샘플이 없습니다. 실행 모드에서 1사이클을 다시 선택하고 확인 창에서 NG 샘플을 켜세요.	No NG sample was fed. Select one cycle from the run options and enable the NG sample.
+Tutorial.IndustryNeedNormal	NG 샘플이 투입됐습니다. NG 샘플을 끄고 다시 실행하세요.	An NG sample was fed. Turn it off and try again.
+Tutorial.IndustryWrongExit	배출 위치가 다릅니다. 시퀀스의 분기와 배출 위치를 확인하세요.	The product reached the wrong exit. Check the branch and exit position.
+Tutorial.IndustryMissingCapture	제품에 필요한 촬영 기록이 없습니다. 카메라와 촬영 순서를 확인하세요.	The expected captures are missing for this product. Check the cameras and capture order.
+Tutorial.IndustryLeadOnly	리드 불량만 재현해야 합니다. NG 샘플의 카메라를 Lead camera 한 대로 바꾸세요.	Only the leads should fail. Set the NG sample to Lead camera only.
+Tutorial.IndustryVerdict	판정이 목표와 다릅니다. 이번 실행의 카메라 판정과 제품 판정을 확인하세요.	Unexpected verdict. Review this run’s camera and product verdicts.
+Learning.Guide.Badge	가상 장비	Virtual equipment
+Learning.Guide.Notice	안내서는 현재 언어로 저장됩니다.	The guide is saved in the current language.
+Learning.Guide.Save	안내서 저장	Save guide
+Learning.Guide.Saved	안내서를 저장했습니다.	Guide saved.
+Learning.Guide.SaveFailed	안내서를 저장하지 못했습니다. 쓰기 가능한 폴더를 선택하세요.	Could not save the guide. Choose a writable folder.
+Learning.Guide.Basics	시작하기	Getting started
+Learning.Guide.Exercises	산업별 실습	Industry exercises
+Learning.Guide.Glossary	용어집	Glossary
+Learning.Guide.Start	첫 실행	Run a recipe
+Learning.Guide.Start.Text	파일 → 레시피 예제에서 택배 상자 이송을 선택하고 복사본을 저장하세요. 상단의 1사이클 실행을 누르면 상자 한 개가 센서를 지나 배출됩니다.	Open File → Example library, choose Parcel dispatch and save a copy. Select Run one cycle to send one parcel past the sensor to the exit.
+Learning.Guide.Edit	시퀀스 바꾸기	Edit the sequence
+Learning.Guide.Edit.Text	실행을 정지하고 시퀀스 편집에서 신호 대기 스텝을 선택하세요. 타임아웃을 바꾸고 적용한 다음 새 사이클을 실행해 보세요. 복사본을 저장하려면 Ctrl+S를 누르세요.	Stop the run and select the wait step in Sequence editing. Change the timeout, apply it and start a new cycle. Press Ctrl+S to save your copy.
+Learning.Guide.Results	결과 확인	Review results
+Learning.Guide.Results.Text	실행 기록에서 방금 끝난 실행을 선택하세요. 제품의 배출 위치와 판정을 확인하고 촬영이 있다면 카메라별 이미지와 비교하세요.	Select the latest run in the run history. Check the product exit and verdict. If there are captures, compare the camera images.
+Learning.Guide.Parcel	물류 · 센서 고장 복구	Logistics · Recover from a sensor fault
+Learning.Guide.Parcel.Text	예제 사본을 열고 파일 → 따라 하기에서 마지막 과제를 선택하세요. 센서를 상시 OFF로 바꿔 알람을 재현하고, 원인 스텝을 찾은 뒤 모두 해제와 초기화를 거쳐 다시 배출합니다.	Open a copy and choose the last item in File → Follow along. Force the sensor off, trace the alarm to the wait step, clear all forces, reset and dispatch another parcel.
+Learning.Guide.Board	전자 조립 · 기판 선별	Electronics · Sort boards
+Learning.Guide.Board.Text	기판 선별 사본에서 파일 → 따라 하기 → 기판 선별을 선택하세요. 정상 기판과 NG 샘플을 차례로 실행하면 카메라 판정과 배출 위치를 함께 채점합니다.	Open the Board sorting copy and select File → Follow along → Board sorting. Run a normal board and then an NG sample. Each check compares the camera verdict and exit.
+Learning.Guide.Chip	반도체 · 리드 불량	Semiconductors · Identify a lead defect
+Learning.Guide.Chip.Text	패키지 검사 사본에서 파일 → 따라 하기 → 패키지 리드 검사를 선택하세요. 먼저 두 카메라가 모두 OK인지 확인하고 다음 제품은 리드 카메라에서만 NG가 나도록 실행하세요.	In the IC package copy, choose File → Follow along → IC lead inspection. Start with both cameras OK, then make only the lead camera report NG on the next package.
+Learning.Guide.Battery	배터리 · 단자 높이 검사	Batteries · Terminal height
+Learning.Guide.Battery.Text	배터리 예제에서 파일 → 따라 하기 → 단자 높이 검사를 선택하세요. 정상 셀과 NG 샘플을 차례로 실행하고 높이맵의 측정값과 배출 위치를 비교하세요.	In the battery example, choose File → Follow along → Terminal height. Run a normal cell and an NG sample. Compare the height measurements and exit positions.
+Learning.Guide.Bearing	자동차 · 휠 베어링 검사	Automotive · Wheel bearings
+Learning.Guide.Bearing.Text	휠 베어링 예제에서 파일 → 따라 하기 → 회전 테이블 복귀를 선택하세요. 정상 제품을 촬영하고 배출한 뒤 회전 축이 360°에서 멈추는지 확인하세요.	In the wheel bearing example, choose File → Follow along → Table return. After inspecting and discharging the good bearing, check that the axis stops at 360°.
+Learning.Guide.Recipe	레시피	Recipe
+Learning.Guide.Recipe.Text	장비 배치, 장치 설정, 시퀀스를 함께 저장하는 파일입니다.	A file containing the layout, device settings and sequences.
+Learning.Guide.Signal	신호 대기	Wait for a signal
+Learning.Guide.Signal.Text	센서 입력 등이 지정한 값이 될 때까지 다음 스텝으로 넘어가지 않습니다.	The sequence waits for an input, such as a sensor, to reach a specified value.
+Learning.Guide.Verdict	판정과 배출	Verdict and exit
+Learning.Guide.Verdict.Text	OK와 NG는 검사 결과입니다. 실제 배출 위치는 시퀀스의 분기와 배출 스텝이 정합니다.	OK and NG are inspection verdicts. Branches and eject steps determine where a product actually exits.
+Learning.Guide.Alarm	알람	Alarm
+Learning.Guide.Alarm.Text	스텝이 타임아웃에 걸리는 등 실행이 멈춘 원인을 나타냅니다. 알람 목록에서 원인 스텝을 찾을 수 있습니다.	An alarm explains why execution stopped, for example when a step timed out. Use the alarm list to locate the step.

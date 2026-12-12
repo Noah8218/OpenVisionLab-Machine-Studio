@@ -1,0 +1,273 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.FaultQuickStripView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
+    <!-- DataContext: FaultManagerViewModel. 비전 응답 줄은 VisionConditions가 값을 보관한다(응답기·마법사 연결은 아직 없음). -->
+    <UserControl.Resources>
+        <!-- 사용자 결정 D6(2026-12-05): [정상 | 상시 ON | 상시 OFF]는 공유 세그먼트(묶음 Ovl.Segment.Group · 칸 Ovl.Segment)다. 이 화면은 글자 크기와 높이(옆 아날로그 칸과 같은 24)만 정한다.
+             고른 칸은 VM 상태(IsNormal · IsAlwaysOn · IsAlwaysOff)를 한 방향으로 따른다. 누른 칸이 먼저 고른 칸으로 보여도 명령이 거부되면 VM이 RaiseModeChanged로 엔진 상태를 다시 알려 되돌린다. -->
+        <Style x:Key="FaultQuickSegmentButton" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        </Style>
+        <DataTemplate x:Key="FaultQuickSegmentTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,0,11,4">
+                <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                <Border Style="{StaticResource Ovl.Segment.Group}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton Style="{StaticResource FaultQuickSegmentButton}" Content="{loc:Loc Key=Verify.SegNormal}" IsChecked="{Binding IsNormal, Mode=OneWay}"
+                                     Command="{Binding SetModeCommand}" CommandParameter="Normal" />
+                        <RadioButton Style="{StaticResource FaultQuickSegmentButton}" Content="{loc:Loc Key=Verify.SegAlwaysOn}" IsChecked="{Binding IsAlwaysOn, Mode=OneWay}"
+                                     Command="{Binding SetModeCommand}" CommandParameter="AlwaysOn" />
+                        <RadioButton Style="{StaticResource FaultQuickSegmentButton}" Content="{loc:Loc Key=Verify.SegAlwaysOff}" IsChecked="{Binding IsAlwaysOff, Mode=OneWay}"
+                                     Command="{Binding SetModeCommand}" CommandParameter="AlwaysOff" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="FaultQuickCheckTemplate">
+            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.CheckBox}"
+                      Foreground="{DynamicResource Ovl.ink}" VerticalAlignment="Center" Margin="0,0,12,4" />
+        </DataTemplate>
+        <DataTemplate x:Key="FaultQuickAnalogTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,4">
+                <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.ink}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                <TextBox Width="68" MinHeight="24" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.TextBox.Outline}"
+                         Text="{Binding AnalogText, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="{Binding Label}" ToolTip="{loc:Loc Key=Verify.FaultAnalogInputTip}" />
+                <Button Margin="4,0,0,0" Padding="6,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.Button.Large}"
+                        Content="{loc:Loc Key=Verify.FaultAnalogApply}" Command="{Binding ApplyAnalogCommand}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <!-- 시안 C(2026-12-06): 카드 없이 검증 조건 화면의 한 줄(ExperimentConditionRunRow) 왼쪽 칸에 놓인다. 바탕 · 아래 선 · 여백은 그 줄이 정한다. -->
+    <Border x:Name="FaultQuickStripRoot">
+        <StackPanel>
+            <!-- 검증 결과를 보는 동안의 한 줄 요약(시안 foldFaultBar). [펼치기]로 막대 전체를 다시 본다. -->
+            <StackPanel x:Name="FaultQuickSummaryRow" Orientation="Horizontal">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFaultSummaryMode}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock x:Name="FaultQuickSummaryText" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center"
+                           Text="{Binding FaultSummaryText}" />
+                <Button x:Name="FaultQuickSummaryUnfoldButton" Margin="8,0,0,0" Padding="4,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.Button.Small}"
+                        Content="{loc:Loc Key=Verify.Expand}" Command="{Binding UnfoldSummaryCommand}" />
+            </StackPanel>
+            <StackPanel x:Name="FaultQuickFullBar">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFaultSummaryMode}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{loc:Loc Key=Verify.FaultTitle}" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                           Foreground="{DynamicResource Ovl.ink}" VerticalAlignment="Center" />
+                <!-- 시안 v26 R13: 켠 조건이 없으면 개수 대신 "없음"만 보이고 [모두 해제] · [기본값으로 되돌리기]도 숨는다. -->
+                <TextBlock x:Name="FaultQuickNoneText" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}"
+                           Text="{loc:Loc Key=V26Ver.FaultNone}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasActiveConditions}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <!-- 켜진 이상 조건 수: 테마 네모 표식(OvlBadge, 나쁨 색). 조건이 켜져 있을 때만 보인다. -->
+                <ovl:OvlBadge x:Name="FaultQuickCountChip" Margin="8,0,0,0" Tone="Bad" Content="{Binding ActiveFaultChipText}">
+                    <ovl:OvlBadge.Style>
+                        <Style TargetType="ovl:OvlBadge">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers><DataTrigger Binding="{Binding HasActiveConditions}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </ovl:OvlBadge.Style>
+                </ovl:OvlBadge>
+                <Button x:Name="FaultQuickClearAllButton" Padding="11,0" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                        Command="{Binding QuickClearAllCommand}" Content="{loc:Loc Key=Verify.FaultClearAll}" ToolTipService.ShowOnDisabled="True">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Large}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Verify.FaultRunLockedTip}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasActiveConditions}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button x:Name="FaultQuickResetCaptureButton" Padding="11,0" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                        Command="{Binding ResetVisionConditionsCommand}" ToolTipService.ShowOnDisabled="True"
+                        Content="{loc:Loc Key=Verify.FaultResetCapture}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Large}">
+                            <Setter Property="ToolTip" Value="{loc:Loc Key=Verify.FaultResetCaptureTip}" />
+                            <Style.Triggers>
+                                <Trigger Property="IsEnabled" Value="True">
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Verify.FaultResetCaptureReadyTip}" />
+                                </Trigger>
+                                <!-- 시안 v26 R13: 되돌릴 것이 없으면(꺼진 단추) 머리 줄에서 뺀다. -->
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button x:Name="FaultQuickAddConditionButton" Padding="11,0" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                        Style="{StaticResource Ovl.Button.Large}" Click="OnAddConditionClick" ToolTip="{loc:Loc Key=V26Ver.AddConditionTip}"
+                        IsEnabled="{Binding IsEnabled}" ToolTipService.ShowOnDisabled="True">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="{loc:Loc Key=V26Ver.AddCondition}" />
+                        <ovl:OvlIcon Kind="ico.chevronDown" Size="12" Margin="4,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <!-- 시안 C(2026-12-06): 접기는 넣은 조건 줄(본문)이 있을 때만 머리 줄 끝에 작게 보인다. 본문이 없으면 접을 것이 없어 숨는다. -->
+                <ToggleButton x:Name="FaultQuickCollapseToggle" Height="{DynamicResource Ovl.Size.Control.Small}" Width="28" Margin="6,0,0,0" Padding="0" VerticalAlignment="Center">
+                    <ToggleButton.Style>
+                        <Style TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton.Subtle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasShownConditions}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ToggleButton.Style>
+                    <ovl:OvlIcon Kind="ico.dockOpen" Size="12" />
+                    <ToggleButton.ToolTip>
+                        <ToolTip>
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{loc:Loc Key=Verify.Collapse}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PlacementTarget.IsChecked, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Verify.Expand}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ToolTip>
+                    </ToggleButton.ToolTip>
+                </ToggleButton>
+            </StackPanel>
+            <TextBlock x:Name="FaultQuickClearAllNotice" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}"
+                       Text="{Binding ClearAllNoticeText}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <StackPanel x:Name="FaultQuickBody" Margin="0,4.5,0,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsChecked, ElementName=FaultQuickCollapseToggle}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <!-- 시안 v26 R13: 켠 조건도 넣은 조건도 없으면 본문 없이 머리 한 줄만 남는다. -->
+                            <DataTrigger Binding="{Binding HasShownConditions}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock x:Name="FaultQuickSessionNote" Visibility="Collapsed" Text="{loc:Loc Key=Verify.FaultSessionOnlyNote}" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,0,0,4" />
+                <ItemsControl x:Name="FaultQuickItems" ItemsSource="{Binding QuickItems}" IsEnabled="{Binding IsEnabled}" ToolTipService.ShowOnDisabled="True">
+                    <ItemsControl.Style>
+                        <Style TargetType="ItemsControl">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Verify.FaultRunLockedTip}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ItemsControl.Style>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Content="{Binding}">
+                                <ContentControl.Style>
+                                    <Style TargetType="ContentControl">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource FaultQuickCheckTemplate}" />
+                                        <Style.Triggers>
+                                            <!-- 시안 v26 R13: 켠 조건과 [조건 추가 ▾]로 넣은 조건만 보인다. -->
+                                            <DataTrigger Binding="{Binding IsShown}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSegment}" Value="True">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource FaultQuickSegmentTemplate}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsAnalog}" Value="True">
+                                                <Setter Property="ContentTemplate" Value="{StaticResource FaultQuickAnalogTemplate}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ContentControl.Style>
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="FaultQuickEmptyText" Text="{loc:Loc Key=Verify.FaultNoTargets}" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Visibility="Collapsed">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding QuickItems.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <WrapPanel x:Name="FaultQuickVisionRow" DataContext="{Binding VisionConditions}">
+                    <WrapPanel.Style>
+                        <Style TargetType="WrapPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.IsVisionRowShown, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </WrapPanel.Style>
+                    <TextBlock Text="{loc:Loc Key=Verify.VisionResponse}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}"
+                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <ComboBox x:Name="FaultQuickVisionResponse" Width="393" MinHeight="24" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,12,0" Style="{StaticResource Ovl.ComboBox.Outline}"
+                              ItemsSource="{Binding ResponseModes}" SelectedValuePath="Mode" SelectedValue="{Binding ResponseMode}">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox x:Name="FaultQuickVisionNeverConnected" Content="{loc:Loc Key=Verify.VisionNeverConnected}" IsChecked="{Binding NeverConnected}"
+                              FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.CheckBox}" Foreground="{DynamicResource Ovl.ink}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <TextBlock Text="{loc:Loc Key=Verify.VisionDelay}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}"
+                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBox x:Name="FaultQuickVisionDelay" Width="60" MinHeight="24" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.TextBox.Outline}"
+                             Text="{Binding DelayText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                </WrapPanel>
+                <TextBlock x:Name="FaultQuickVisionSessionNote" Visibility="Collapsed" Text="{loc:Loc Key=Verify.VisionSessionOnlyNote}" FontSize="{DynamicResource Ovl.FontSize.Label}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,4,0,0" />
+            </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -19,7 +19,8 @@ public enum LayoutItemKind
     Camera,
     DigitalIo,
     FeedPosition,
-    ExitPosition
+    ExitPosition,
+    Robot
 }
 
 public sealed class LayoutItem : INotifyPropertyChanged
@@ -333,6 +334,7 @@ public sealed class LayoutItem : INotifyPropertyChanged
             LayoutComponentKind.Workpiece => LayoutItemKind.Workpiece,
             LayoutComponentKind.Camera => LayoutItemKind.Camera,
             LayoutComponentKind.DigitalIo => LayoutItemKind.DigitalIo,
+            LayoutComponentKind.Robot => LayoutItemKind.Robot,
             _ => throw new ArgumentOutOfRangeException(nameof(component), component.Kind, null)
         };
         Model = component;

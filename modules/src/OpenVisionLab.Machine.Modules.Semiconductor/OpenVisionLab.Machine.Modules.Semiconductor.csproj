@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>OpenVisionLab.Machine.Modules.Semiconductor</RootNamespace>
+    <AssemblyName>OpenVisionLab.Machine.Modules.Semiconductor</AssemblyName>
+    <ModuleFolderName>Semiconductor</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" Private="false" />
+  </ItemGroup>
+  <Import Project="..\..\build\Module.Deploy.targets" />
+</Project>

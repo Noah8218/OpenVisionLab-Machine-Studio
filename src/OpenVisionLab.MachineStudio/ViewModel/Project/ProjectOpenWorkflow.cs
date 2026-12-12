@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.IO;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Persistence.Projects;
+using OpenVisionLab.Machine.Recipes;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -15,12 +16,14 @@ internal sealed class ProjectOpenWorkflow
     private readonly Func<Task<bool>> _resolveUnsavedChanges;
     private readonly Func<ProjectDocumentLoadResult, Task<bool>> _applyOpenedProject;
     private readonly Action<Exception> _handleLoadFailure;
+    private readonly Func<string?>? _selectPackageDirectory;
 
     internal ProjectOpenWorkflow(
         ProjectDocumentFileStore projectStore,
         Func<Task<bool>> resolveUnsavedChanges,
         Func<ProjectDocumentLoadResult, Task<bool>> applyOpenedProject,
-        Action<Exception> handleLoadFailure)
+        Action<Exception> handleLoadFailure,
+        Func<string?>? selectPackageDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(projectStore);
         ArgumentNullException.ThrowIfNull(resolveUnsavedChanges);
@@ -31,10 +34,29 @@ internal sealed class ProjectOpenWorkflow
         _resolveUnsavedChanges = resolveUnsavedChanges;
         _applyOpenedProject = applyOpenedProject;
         _handleLoadFailure = handleLoadFailure;
+        _selectPackageDirectory = selectPackageDirectory;
     }
 
-    internal async Task<bool> OpenAsync(string path, bool replaceCurrent = false)
+    internal async Task<bool> OpenAsync(string path, bool replaceCurrent = false, Func<bool>? resolvePendingDraft = null)
     {
+        if (RecipePackage.IsPackage(path))
+        {
+            if (_selectPackageDirectory?.Invoke() is not { } parent) return false;
+            try
+            {
+                using var copy = await RecipePackage.PrepareImportAsync(path, parent, Path.Combine(AppContext.BaseDirectory, "Samples"));
+                if (replaceCurrent && !await _resolveUnsavedChanges()) return false;
+                if (resolvePendingDraft is not null && !resolvePendingDraft()) return false;
+                path = copy.Publish();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                _handleLoadFailure(error);
+                return false;
+            }
+            return await TryLoadAsync(path) is { } imported && await _applyOpenedProject(imported);
+        }
+
         var loadResult = await TryLoadAsync(path);
         if (loadResult is null)
         {
@@ -55,6 +77,7 @@ internal sealed class ProjectOpenWorkflow
             }
         }
 
+        if (resolvePendingDraft is not null && !resolvePendingDraft()) return false;
         return await _applyOpenedProject(loadResult);
     }
 

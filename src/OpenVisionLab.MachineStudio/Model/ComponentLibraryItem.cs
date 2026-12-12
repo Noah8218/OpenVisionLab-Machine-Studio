@@ -8,8 +8,11 @@ public sealed record ComponentLibraryItem(
     string Name,
     string Category,
     string Description,
-    NumericalCameraInputKind? CameraInputKind = null)
+    NumericalCameraInputKind? CameraInputKind = null,
+    string? PresetId = null)
 {
+    public string Tip => CameraInputKind == NumericalCameraInputKind.HeightMap3D ? Description + "\n" + OpenVisionLanguageService.T("S1K.Float32HeightMapTip") : Description;
+
     public string Symbol => Kind switch
     {
         LayoutComponentKind.Conveyor => "▭",

@@ -1,11 +1,31 @@
 using OpenVisionLab.Machine.Core.Channels;
+using OpenVisionLab.Machine.Core.Devices;
+using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Sequence.Compilation;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
+using OpenVisionLab.Machine.Simulation.Compilation;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 
 namespace OpenVisionLab.Machine.Simulation.Engine;
+
+/// <summary>
+/// 역할: 시퀀스 촬영이 장면 기준(Scene) 입력을 쓸 카메라 id와 그 해석에 쓰는 프로젝트 사본을 묶는다.
+/// 흐름: 컴파일러가 장착(MountedOnComponentId) 수치 입력 카메라가 있을 때만 만들고, 엔진이 촬영 때 CameraCaptureInputResolver에 넘긴다.
+/// 상태: 불변. Project는 컴파일 시점의 깊은 복사본이며 실행 중 프로젝트 편집을 따라가지 않는다.
+/// </summary>
+public sealed class SequenceCaptureContext
+{
+    public SequenceCaptureContext(MachineProjectDocument project, IEnumerable<string> cameraIds)
+    {
+        Project = project ?? throw new ArgumentNullException(nameof(project));
+        CameraIds = new HashSet<string>(cameraIds ?? throw new ArgumentNullException(nameof(cameraIds)), StringComparer.Ordinal);
+    }
+
+    public MachineProjectDocument Project { get; }
+    public IReadOnlySet<string> CameraIds { get; }
+}
 
 public sealed class SimulationRuntimeConfiguration
 {
@@ -56,7 +76,8 @@ public sealed class SimulationRuntimeConfiguration
         MachineLayoutRuntimeConfiguration? layout,
         PickPlaceWorkpieceRuntimeConfiguration? pickPlaceWorkpiece,
         double? timeScale = null,
-        UnitMaterialFlowConfiguration? unitMaterialFlow = null)
+        UnitMaterialFlowConfiguration? unitMaterialFlow = null,
+        SequenceCaptureContext? sequenceCapture = null)
     {
         ArgumentNullException.ThrowIfNull(axes);
         ArgumentNullException.ThrowIfNull(channels);
@@ -87,9 +108,11 @@ public sealed class SimulationRuntimeConfiguration
                 pickPlaceWorkpiece.PickX,
                 pickPlaceWorkpiece.PickY);
         TimeScale = timeScale;
-        UnitMaterialFlow = unitMaterialFlow is null ? null : unitMaterialFlow with
+        SequenceCapture = sequenceCapture is null ? null : new SequenceCaptureContext(sequenceCapture.Project, sequenceCapture.CameraIds);
+        UnitMaterialFlow =unitMaterialFlow is null ? null : unitMaterialFlow with
         {
             UnitIds = Array.AsReadOnly(unitMaterialFlow.UnitIds.ToArray()),
+            Positions = unitMaterialFlow.Positions?.Select(position => position with { Slots = position.Slots?.Copy() }).ToArray(),
             InspectionCameraIds = new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<string>>(
                 unitMaterialFlow.InspectionCameraIds.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)Array.AsReadOnly(pair.Value.ToArray()), StringComparer.Ordinal)),
             ConveyorUnitIds = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>(unitMaterialFlow.ConveyorUnitIds, StringComparer.Ordinal))
@@ -105,7 +128,13 @@ public sealed class SimulationRuntimeConfiguration
     public PickPlaceWorkpieceRuntimeConfiguration? PickPlaceWorkpiece { get; }
     public double? TimeScale { get; }
     public UnitMaterialFlowConfiguration? UnitMaterialFlow { get; }
+    internal MaterialHandlingRequirement? MaterialHandlingRequirement { get; init; }
+    internal bool RequiresTransferModule { get; init; }
+    public SequenceCaptureContext? SequenceCapture { get; }
     public OpenVisionLab.Machine.Core.History.RunRecordingContext? RunRecording { get; init; }
+    internal MachineProjectDocument? ExecutionConditionProject { get; init; }
+    internal IReadOnlyList<SequenceSignalConnection> SequenceSignalConnections { get; init; } = [];
+    internal (string ProjectSchema, IReadOnlyList<OwnedHeightInspectionRoute> Routes)? OwnedHeightInspection { get; init; }
 
     private static AxisConfiguration CloneAxis(AxisConfiguration source)
     {
@@ -120,7 +149,8 @@ public sealed class SimulationRuntimeConfiguration
             MaximumVelocity = source.MaximumVelocity,
             Acceleration = source.Acceleration,
             Deceleration = source.Deceleration,
-            FollowingErrorLimit = source.FollowingErrorLimit
+            FollowingErrorLimit = source.FollowingErrorLimit,
+            DriveSignals = source.DriveSignals
         };
     }
 
@@ -133,6 +163,7 @@ public sealed class SimulationRuntimeConfiguration
             Name = source.Name,
             Kind = source.Kind,
             InitialValue = source.InitialValue,
+            EngineeringUnit = source.EngineeringUnit,
             InterlockIds = source.InterlockIds?.ToList() ?? new List<string>()
         };
     }
@@ -140,13 +171,73 @@ public sealed class SimulationRuntimeConfiguration
     private static VirtualCameraConfiguration CloneCamera(VirtualCameraConfiguration source)
     {
         ArgumentNullException.ThrowIfNull(source);
+        var usesBuiltInImageJudgment = (source.Inspection?.Provider ?? CameraInspectionProvider.BuiltIn) == CameraInspectionProvider.BuiltIn
+            || source.Inspection is { Provider: CameraInspectionProvider.External2D, Mode: CameraInspectionResultMode.Record };
+        var roiJudgment = source.ImageJudgment is { Roi2D: not null }
+            && usesBuiltInImageJudgment
+            ? source.ImageJudgment : null;
+        var heightJudgment = source.NumericalInput?.InputKind == NumericalCameraInputKind.HeightMap3D
+            && source.ImageJudgment is ({ HeightNominalMillimeters: not null }
+                or { HeightToleranceMillimeters: not null } or { MaxInvalidRatio: not null })
+            ? source.ImageJudgment : null;
+        // 불량 기준 mm²는 ROI가 없어도 2D 내장 판정(NumericalCameraInput)이 쓰므로 ROI 유무와 상관없이 넘긴다.
+        // 외부 2D 기록 모드도 내장 판정으로 분기한다. 외부 결과 대기와 3D의 판정 기준은 그대로 둔다.
+        var areaLimit = usesBuiltInImageJudgment
+            ? source.ImageJudgment?.MaxDefectAreaSquareMillimeters : null;
+        var imageJudgment = roiJudgment is not null || heightJudgment is not null || areaLimit is not null
+            ? new CameraImageJudgmentDefinition
+            {
+                Roi2D = roiJudgment?.Roi2D,
+                MaxDefectAreaSquareMillimeters = areaLimit,
+                HeightNominalMillimeters = heightJudgment?.HeightNominalMillimeters,
+                HeightToleranceMillimeters = heightJudgment?.HeightToleranceMillimeters,
+                MaxInvalidRatio = heightJudgment?.MaxInvalidRatio
+            }
+            : null;
         return new VirtualCameraConfiguration(
             source.Id,
             source.Name,
             source.ExposureTicks,
             source.TransferTicks,
             source.PlaceholderDecision,
-            source.NumericalInput);
+            source.NumericalInput,
+            source.ImageSet,
+            source.ImageGenerator,
+            source.ScanConveyorId,
+            inspection: source.Inspection is { } inspection ? new CameraInspectionDefinition
+            {
+                Provider = inspection.Provider,
+                Mode = inspection.Mode,
+                TimeoutSeconds = inspection.TimeoutSeconds,
+                ConfirmedVersion = inspection.ConfirmedVersion,
+                MockTarget = inspection.MockTarget is { } target ? new CameraMockTargetDefinition
+                {
+                    Version = target.Version,
+                    Target = target.Target,
+                    Method = target.Method,
+                    Execution = target.Execution,
+                    Name = target.Name
+                } : null
+            } : null,
+            scanAxisId: source.ScanAxisId,
+            scanSpeed: source.ScanSpeed,
+            scanLength: source.ScanLength,
+            triggerInputChannelId: source.TriggerInputChannelId,
+            triggerInputName: source.TriggerInputName,
+            strobeLightChannelId: source.StrobeLightChannelId,
+            autoTriggerInput: source.AutoTriggerInput,
+            imageJudgment: imageJudgment)
+        {
+            SampleImage = source.SampleImage,
+            IndustrialSurface = source.IndustrialSurface,
+            IndustrialDraw = source.IndustrialDraw,
+            IndustrialReplayKeys = source.IndustrialReplayKeys,
+            ContinuousLightChannelId = source.ContinuousLightChannelId,
+            SamplesFixedJigFieldOfView = source.SamplesFixedJigFieldOfView,
+            RequiresAdvancedInput = source.RequiresAdvancedInput,
+            InspectPartialField = source.InspectPartialField,
+            PixelInspection = source.PixelInspection is { } pixels ? pixels with { } : null,
+        };
     }
 
     private static AutomaticRunConfiguration CloneAutomaticRun(AutomaticRunConfiguration source) =>
@@ -168,7 +259,14 @@ public sealed class SimulationRuntimeConfiguration
             source.InspectionSortRouters.Select(CloneInspectionSortRouter),
             source.InspectionHandoffs.Select(CloneInspectionHandoff),
             source.OhtHandoffs.Select(CloneOhtHandoff),
-            source.Prealigners.Select(ClonePrealigner));
+            source.Prealigners.Select(ClonePrealigner),
+            unitCarrierAnchors: source.UnitCarrierAnchors,
+            indexTables: source.IndexTables,
+            robots: source.Robots)
+        {
+            MaterialPushers = source.MaterialPushers.ToArray(), PressureInputs = source.PressureInputs.ToArray(),
+            FixedUnitProductPositions = source.FixedUnitProductPositions.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+        };
 
     private static PrealignerRuntimeConfiguration ClonePrealigner(
         PrealignerRuntimeConfiguration source) =>
@@ -278,7 +376,7 @@ public sealed class SimulationRuntimeConfiguration
                 stage.AxisId,
                 stage.HomePosition,
                 transform,
-                size),
+                size) { MountedOnStageId = stage.MountedOnStageId },
             RotaryStageRuntimeConfiguration stage => new RotaryStageRuntimeConfiguration(
                 stage.Id,
                 stage.Name,
@@ -294,7 +392,9 @@ public sealed class SimulationRuntimeConfiguration
                 sensor.OnDelayTicks,
                 sensor.OffDelayTicks,
                 transform,
-                size),
+                size,
+                detectAllProducts: sensor.DetectAllProducts,
+                detectionCenterY: sensor.DetectionCenterY),
             PneumaticCylinderRuntimeConfiguration cylinder => new PneumaticCylinderRuntimeConfiguration(
                 cylinder.Id,
                 cylinder.Name,

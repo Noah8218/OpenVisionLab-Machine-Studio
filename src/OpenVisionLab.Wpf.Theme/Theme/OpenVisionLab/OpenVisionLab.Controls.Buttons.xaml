@@ -1,0 +1,491 @@
+<!-- 시안 r54 v17 공용 모양 양식: 단추 · 칩/배지 · 카드/패널 · 대화상자 틀 · 토스트. 값 근거는 양식마다 주석(상태 N = spec\screens\N-*\dom.json, 크기 · 반경은 화면 배율 1.15로 나눈 값).
+     색 · 반경 · 글꼴은 전부 Ovl.* 자원 참조(DynamicResource)다. 시간 · 가감속은 테마와 무관한 Metrics만 자체 병합해 OvlMotion이 찾는다(색 사전은 병합하지 않는다).
+     단추는 Root 색 · 글자색 전환(OvlFadeBorder · OvlFadePresenter), 눌림 안쪽 그림자(InsetLayer), 장면 도구용 Tactile(hover 들림 · 눌림 축소)을 갖는다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="OpenVisionLab.Metrics.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Common.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- 포커스 표시(키보드 포커스일 때만, FocusVisualStyle). 요소 바깥에 고리 하나(OvlFocusRing): 룩 토큰이 모양을 정한다 —
+         Ovl.Look.Focus.Offset(고리 바깥 가장자리가 요소에서 떨어진 거리, 음수) · Ovl.Look.Focus.Thickness(고리 두께) · Ovl.focus-ring(고리 색) · Ovl.focus-gap(고리와 요소 사이 틈 색).
+         곡선은 요소 반경 토큰(단추 Ovl.Radius.Control)과 같은 중심이다. 템플릿 안 미리 보기 고리(PreviewFocus, 컨트롤 모음 · 상태 시험 전용)도 같은 요소 · 같은 토큰을 쓴다. -->
+    <Style x:Key="Ovl.FocusVisual">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <ovl:OvlFocusRing CornerRadius="{DynamicResource Ovl.Radius.Control}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}"
+                                      RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 상자 단추 공통 템플릿(Button · ToggleButton).
+         전환: 시안 `transition: background-color/border-color/color var(dur-1) var(ease-std)`. 공유 · 동결된 브러시는 직접 애니메이션할 수 없으므로 세 가지로 나눈다.
+         (1) Root(OvlFadeBorder) · 글자(OvlFadePresenter): Setter로 바뀌는 바탕 · 테두리 · 글자색(켜짐 · 꺼짐 · 변형 · 테마)을 요소가 가진 SolidColorBrush의 Color로 150ms 전환한다.
+         (2) HoverLayer · PressedLayer · InsetLayer(별도 Border): 트리거가 ovl:OvlMotion.StateOpacity를 0/1로 설정하면 OvlMotion이 dur-1/ease-std로 Opacity만 전환한다(동작 줄이기이면 OvlMotion.IsReduced를 값이 바뀔 때마다 읽어 즉시 대입 — 템플릿 한 벌).
+         (3) ovl:OvlMotion.Tactile 단추(Ovl.Button.Tactile): hover 때 TactileShadow 그림자 + Face 위로 1px, 눌림 때 Face 0.97 축소(OvlMotion.TactileState, 130ms).
+         Tag="Primary"(주 단추): hover 덧씌움은 시안 hover 색 Ovl.x-cta-hover(#0d6b64 · 다크 #2dd4bf, 바탕 · 테두리 같은 색), 눌림은 Ovl.ink 22%(시안에 눌림 색 없음).
+         Tag="Solid"(위험 단추): 덧씌움은 Ovl.ink 12% / 22% 반투명(시안 danger hover 색은 화면 한정 규칙뿐이라 근사). -->
+    <ControlTemplate x:Key="Ovl.Button.Template" TargetType="ButtonBase">
+        <Grid x:Name="Face" SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <TransformGroup>
+                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                    <TranslateTransform X="0" Y="0" />
+                </TransformGroup>
+            </Grid.RenderTransform>
+            <!-- 장면 도구 단추 hover 그림자(시안 `0 3px 8px #0f172a14`). 시안은 이 그림자를 no-preference 안에서만 정의하므로 동작 줄이기에서는 아예 켜지 않는다(SkipWhenReduced). Tactile 단추가 아니면 그림자 요소를 접어 Effect도 두지 않는다(렌더 비용 없음). -->
+            <Border x:Name="TactileShadow" Visibility="Collapsed" Opacity="0" IsHitTestVisible="False" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Ovl.Radius.Control}"
+                    ovl:OvlMotion.SkipWhenReduced="True" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms130" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+            <ovl:OvlFadeBorder x:Name="Root" FadeBackground="{TemplateBinding Background}" FadeBorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Control}" />
+            <!-- 올림 · 눌림 덧씌움. 기본 단추의 올림 층은 테두리를 투명하게 두어 아래 Root 테두리(반투명 색일 수 있음)가 두 번 겹치지 않게 한다. 눌림 테두리는 Ovl.pressed-line(투명이면 Root 테두리 그대로). -->
+            <Border x:Name="HoverLayer" Opacity="0" IsHitTestVisible="False" Background="{DynamicResource Ovl.btn-hover}" BorderBrush="Transparent" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Control}" />
+            <Border x:Name="PressedLayer" Opacity="0" IsHitTestVisible="False" Background="{DynamicResource Ovl.pressed-bg}" BorderBrush="{DynamicResource Ovl.pressed-line}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Control}" />
+            <!-- 눌림 안쪽 그림자: 시안 `.app button:active { box-shadow: inset 0 1px 3px #18364724 }`. WPF에는 안쪽 그림자가 없어 위쪽 4px 그라데이션(색 Ovl.btn-inset, 아래로 갈수록 투명)으로 근사한다.
+                 룩이 Ovl.Look.Button.Inset을 Collapsed로 두면 없다. 아래 마스크의 검정 · 투명은 색이 아니라 불투명도 값이다. -->
+            <Border x:Name="InsetLayer" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Top" Height="4" CornerRadius="{DynamicResource Ovl.Radius.Control}" Background="{DynamicResource Ovl.btn-inset}" Visibility="{DynamicResource Ovl.Look.Button.Inset}">
+                <Border.OpacityMask>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="Black" Offset="0" />
+                        <GradientStop Color="Transparent" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.OpacityMask>
+            </Border>
+            <!-- 아래쪽 테두리 층(Fluent 단추: 아래가 진한 테두리). 두께 Ovl.Look.Button.BottomEdge(0이면 없음), 색 Ovl.btn-line-bottom.
+                 Root 테두리 위에 겹쳐 그리므로 btn-line-bottom은 "겹쳤을 때 아래쪽이 시안 색이 되는 덧칠 색"이다(룩 파일 주석에 계산).
+                 기본 테두리(Ovl.btn-line)를 쓰는 단추에만 보인다: 주 · 위험 · 켜진 · 꺼진 단추와 화면이 테두리 색을 바꾼 단추는 숨는다(OvlControl.SameBrushVisibility). -->
+            <Border x:Name="BottomEdge" IsHitTestVisible="False" BorderThickness="{DynamicResource Ovl.Look.Button.BottomEdge}" BorderBrush="{DynamicResource Ovl.btn-line-bottom}" CornerRadius="{DynamicResource Ovl.Radius.Control}" Tag="{DynamicResource Ovl.btn-line}">
+                <Border.Visibility>
+                    <MultiBinding Converter="{x:Static ovl:OvlControl.SameBrushVisibility}">
+                        <Binding Path="BorderBrush" RelativeSource="{RelativeSource TemplatedParent}" />
+                        <Binding Path="Tag" RelativeSource="{RelativeSource Self}" />
+                    </MultiBinding>
+                </Border.Visibility>
+            </Border>
+            <ovl:OvlFadePresenter Target="{TemplateBinding Foreground}" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+            <!-- 미리 보기 포커스 고리(ovl:OvlPreview.State=Focused, 컨트롤 모음 · 상태 시험 전용). 실제 키보드 포커스의 Ovl.FocusVisual과 같은 요소 · 토큰이다. -->
+            <ovl:OvlFocusRing x:Name="PreviewFocus" Visibility="Collapsed" CornerRadius="{DynamicResource Ovl.Radius.Control}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}"
+                              RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <!-- Tag="Subtle"(약한 단추, 시안 .b.sub · .btn.sub): 올림 Ovl.hover(테두리 없음), 누름 pressed-bg(테두리 · 안쪽 그림자 없음). -->
+            <Trigger Property="Tag" Value="Subtle">
+                <Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource Ovl.hover}" />
+                <Setter TargetName="PressedLayer" Property="BorderBrush" Value="Transparent" />
+                <Setter TargetName="InsetLayer" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="ovl:OvlMotion.Tactile" Value="True">
+                <Setter TargetName="TactileShadow" Property="Visibility" Value="Visible" />
+                <Setter TargetName="TactileShadow" Property="Effect">
+                    <Setter.Value>
+                        <DropShadowEffect BlurRadius="8" ShadowDepth="3" Direction="270" Color="#0F172A" Opacity="0.08" RenderingBias="Performance" />
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+            <Trigger Property="Tag" Value="Solid">
+                <Setter TargetName="HoverLayer" Property="Background"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.12" /></Setter.Value></Setter>
+                <Setter TargetName="HoverLayer" Property="BorderBrush"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.12" /></Setter.Value></Setter>
+                <Setter TargetName="PressedLayer" Property="Background"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.22" /></Setter.Value></Setter>
+                <Setter TargetName="PressedLayer" Property="BorderBrush"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.22" /></Setter.Value></Setter>
+            </Trigger>
+            <Trigger Property="Tag" Value="Primary">
+                <Setter TargetName="HoverLayer" Property="Background" Value="{DynamicResource Ovl.x-cta-hover}" />
+                <Setter TargetName="HoverLayer" Property="BorderBrush" Value="{DynamicResource Ovl.x-cta-hover}" />
+                <Setter TargetName="PressedLayer" Property="Background"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.22" /></Setter.Value></Setter>
+                <Setter TargetName="PressedLayer" Property="BorderBrush"><Setter.Value><SolidColorBrush Color="{DynamicResource Ovl.Color.ink}" Opacity="0.22" /></Setter.Value></Setter>
+            </Trigger>
+            <!-- 켜짐(aria-pressed=true)은 Style이 바탕 · 테두리를 눌림 색으로 두므로 덧씌움을 숨긴다. -->
+            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                <Setter TargetName="HoverLayer" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="PressedLayer" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+
+            <!-- hover · pressed: 덧씌움층 StateOpacity 0→1(OvlMotion이 dur-1 / ease-std로 전환, 동작 줄이기면 즉시) -->
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="IsPressed" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="PressedLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                <Setter TargetName="InsetLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </MultiTrigger>
+            <!-- 미리 보기 고정 상태(ovl:OvlPreview.State). 실제 입력 트리거와 같은 층을 켠다. -->
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="ovl:OvlPreview.State" Value="Hover" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="ovl:OvlPreview.State" Value="Pressed" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="PressedLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                <Setter TargetName="InsetLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </MultiTrigger>
+            <Trigger Property="ovl:OvlPreview.State" Value="Focused">
+                <Setter TargetName="PreviewFocus" Property="Visibility" Value="Visible" />
+            </Trigger>
+
+            <!-- Tactile 단추: hover → 위로 1px + 그림자, 눌림 → 0.97 축소(그림자는 끄고 안쪽 그림자가 대신). 눌림 트리거가 뒤에 있어야 hover 값을 덮는다. -->
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="ovl:OvlMotion.Tactile" Value="True" /><Condition Property="IsMouseOver" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="Face" Property="ovl:OvlMotion.TactileState" Value="1" />
+                <Setter TargetName="TactileShadow" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </MultiTrigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions><Condition Property="ovl:OvlMotion.Tactile" Value="True" /><Condition Property="IsMouseOver" Value="True" /><Condition Property="IsEnabled" Value="True" /><Condition Property="IsPressed" Value="True" /></MultiTrigger.Conditions>
+                <Setter TargetName="Face" Property="ovl:OvlMotion.TactileState" Value="2" />
+                <Setter TargetName="TactileShadow" Property="ovl:OvlMotion.StateOpacity" Value="0" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- 밑줄 글자 링크 템플릿. 상자 · 덧씌움 없음. 문자열 Content는 밑줄 TextBlock이 된다. -->
+    <ControlTemplate x:Key="Ovl.Button.LinkTemplate" TargetType="ButtonBase">
+        <Grid>
+            <Border Background="Transparent" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                <ovl:OvlFadePresenter Target="{TemplateBinding Foreground}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" Underline="True" />
+            </Border>
+            <!-- 미리 보기 포커스 고리(ovl:OvlPreview.State=Focused). 실제 키보드 포커스는 FocusVisualStyle(Ovl.FocusVisual)이 같은 모양으로 그린다. -->
+            <ovl:OvlFocusRing x:Name="PreviewFocus" Visibility="Collapsed" CornerRadius="{DynamicResource Ovl.Radius.Control}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}" RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="ovl:OvlPreview.State" Value="Focused">
+                <Setter TargetName="PreviewFocus" Property="Visibility" Value="Visible" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- Ovl.Button: 보조 단추. 상태 48 `#dlgFoot button`(취소): 높이 27.8→28, 글자 12 · 굵기 500, 바탕 흰색(btn-bg) · 테두리 1px btn-line(D1D9E0), 반경 4(r-1), 가로 안쪽 여백 11(controls `.r61-next-btn` 4px 11px).
+         hover btn-hover · 눌림 pressed-bg/pressed-line(controls `body.r55-studio` 규칙), 꺼짐 dis-bg/dis-fg/dis-line. -->
+    <Style x:Key="Ovl.ButtonBase" TargetType="ButtonBase">
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+        <Setter Property="Template" Value="{StaticResource Ovl.Button.Template}" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.btn-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.btn-line}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Look.Button.Border}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+        <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control}" />
+        <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Style.Triggers>
+            <!-- 크기 단계(ovl:OvlControl.Size): Small 24 · 여백 8, Large 32 · 여백 14 · 글자 12.5(시안 .b.sm · .b.lg). 기본 Medium 28 · 여백 11 · 글자 12. -->
+            <Trigger Property="ovl:OvlControl.Size" Value="Small">
+                <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Small}" />
+                <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control.Small}" />
+            </Trigger>
+            <Trigger Property="ovl:OvlControl.Size" Value="Large">
+                <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Large}" />
+                <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control.Large}" />
+                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="{DynamicResource Ovl.dis-bg}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Ovl.dis-line}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Ovl.Button" TargetType="Button" BasedOn="{StaticResource Ovl.ButtonBase}" />
+
+    <Style x:Key="Ovl.Button.Dialog" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Padding" Value="12,0" />
+    </Style>
+
+    <!-- Ovl.Button.Tactile: 장면 도구 단추(#r43SceneTools) · 장면 범위 막대(#r43ScopeBar) · 프리셋 단추(.r44-presets) 용. 시안 `body.r47-review :is(...)` hover 그림자 + translateY(-1px), active scale(.97).
+         각 화면이 Style만 이 키로 바꿔 쓴다. 크기(MinHeight 등)는 쓰는 쪽이 정한다. -->
+    <Style x:Key="Ovl.Button.Tactile" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="ovl:OvlMotion.Tactile" Value="True" />
+    </Style>
+
+    <!-- Ovl.Button.Primary: 상태 48 `.primary`(1사이클 실행): 바탕 · 테두리 cta-bg(#0F766E), 글자 cta-fg, 굵기 600, 높이 28. -->
+    <Style x:Key="Ovl.Button.Primary" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Tag" Value="Primary" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-fg}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+    </Style>
+
+    <!-- Ovl.Button.Danger: controls `body.r55-studio button.danger`: 바탕 · 테두리 var(bad)(밝은) / #be123c(어두운), 글자 #fff(두 테마). 값은 theme-extras의 Ovl.x-danger-bg · Ovl.x-danger-fg(offset 459774 / 510314). -->
+    <Style x:Key="Ovl.Button.Danger" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Tag" Value="Solid" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.x-danger-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.x-danger-bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.x-danger-fg}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+    </Style>
+
+    <!-- Ovl.Button.Small: 상태 48 상단 앱 막대 단추(저장 · 1사이클 실행): 높이 26.1→26. 카드 안 `.btn-secondary`는 24, 장면 도구 칩은 22로 쓰이면 MinHeight만 바꿔 쓴다. -->
+    <Style x:Key="Ovl.Button.Small" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="MinHeight" Value="26" />
+    </Style>
+    <!-- Ovl.Button.Tiny: 상태 48 `.tab` · 상태 12 `.r94-fold`: 높이 21.7→22. -->
+    <Style x:Key="Ovl.Button.Tiny" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="MinHeight" Value="22" />
+    </Style>
+    <!-- Ovl.Button.Large: 상태 48 대화상자 본문 `.ghost`(설정대로 실행…) · 상태 100 본문 단추: 높이 32.2→32(시안 기본 button min-height 32). -->
+    <Style x:Key="Ovl.Button.Large" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="MinHeight" Value="32" />
+    </Style>
+
+    <!-- Ovl.Button.Icon: 상태 12 `#r94Overlay` 장면 도구 단추: 27.8→28 정사각형, 굵기 600. 안쪽 여백 0. -->
+    <Style x:Key="Ovl.Button.Icon" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+    </Style>
+    <!-- Ovl.Button.Icon.Small: 상태 12 `.r94-fold`(접기 단추): 21.7→22 정사각형, 글자색 muted(59636E). -->
+    <Style x:Key="Ovl.Button.Icon.Small" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Icon}">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+    </Style>
+
+    <!-- Ovl.Button.Link: 상태 12 `.toast-undo`(타이밍 차트 보기): 바탕 없음, 글자 cta-bg(#0F766E) 굵기 600, 높이 24.3→24. 밑줄은 controls.md `text-decoration: underline`.
+         hover 글자색 teal-800은 시안에 규칙이 없어 정한 값이 아니라 같은 계열 자원이다. -->
+    <Style x:Key="Ovl.Button.Link" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Template" Value="{StaticResource Ovl.Button.LinkTemplate}" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.accent}" /></Trigger>
+            <Trigger Property="ovl:OvlPreview.State" Value="Hover"><Setter Property="Foreground" Value="{DynamicResource Ovl.accent}" /></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" /></Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Ovl.ToggleButton: 상태 12 `#r94Overlay button.toggle`(켜짐 `aria-pressed=true`): 켜짐 바탕 pressed-bg(E8E8E8) · 테두리 pressed-line(B6BEC8), 높이 28, 굵기 600. 꺼짐은 Ovl.Button과 같다. -->
+    <Style x:Key="Ovl.ToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ButtonBase}">
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+        <Style.Triggers>
+            <!-- 켜짐(층 구조 설계 2.1): 바탕 Ovl.btn-on-bg · 테두리 Ovl.btn-on-line. 룩이 정한다(C: 고름 바탕 · 테두리 없음). -->
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.btn-on-bg}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Ovl.btn-on-line}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="{DynamicResource Ovl.dis-bg}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Ovl.dis-line}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 칩 · 배지 -->
+    <!-- Ovl.Chip: 상태 12 `.r94-conn`(연결 칩): 높이 21.7→22 알약(반경 11), 글자 11 · 굵기 600, 안쪽 여백 가로 9(폭은 글자 길이에 따름). 기본 색은 `.r94-state.idle` 바탕 sel(E8E8E8) · 글자 text. 안쪽 TextBlock은 세로 가운데로 둔다. -->
+    <Style x:Key="Ovl.Chip" TargetType="Border">
+        <Setter Property="MinHeight" Value="22" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Tag}" />
+        <Setter Property="Padding" Value="9,0" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.tag-bg}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.tag-fg}" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource Ovl.FontSize.11}" />
+        <Setter Property="TextElement.FontWeight" Value="{DynamicResource Ovl.FontWeight.Tag}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <!-- 색 변형: 상태 12 `.r94-conn`(ok: 바탕 DCF5E7=ok-tint · 글자 147854=ok). 나머지는 같은 `*-tint` 바탕 + 같은 계열 글자 규칙(warn · bad · info · accent). -->
+    <Style x:Key="Ovl.Chip.Ok" TargetType="Border" BasedOn="{StaticResource Ovl.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.ok-tint}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.ok}" />
+    </Style>
+    <Style x:Key="Ovl.Chip.Warn" TargetType="Border" BasedOn="{StaticResource Ovl.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.warn-tint}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.warn}" />
+    </Style>
+    <Style x:Key="Ovl.Chip.Bad" TargetType="Border" BasedOn="{StaticResource Ovl.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.bad}" />
+    </Style>
+    <Style x:Key="Ovl.Chip.Info" TargetType="Border" BasedOn="{StaticResource Ovl.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.info-tint}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.info}" />
+    </Style>
+    <Style x:Key="Ovl.Chip.Accent" TargetType="Border" BasedOn="{StaticResource Ovl.Chip}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.accent}" />
+    </Style>
+    <!-- Ovl.Badge: 상태 12 `.r55-step-num`(단계 번호): 18.3→18 원(반경 50%), 바탕 cta-bg, 글자 cta-fg 12 · 굵기 600. 숫자가 길면 폭이 늘어난다. -->
+    <Style x:Key="Ovl.Badge" TargetType="Border">
+        <Setter Property="MinWidth" Value="18" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Tag}" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.cta-fg}" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+        <Setter Property="TextElement.FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+    </Style>
+    <!-- Ovl.StatusDot: controls `.r43-save-state .dot` · `.r25-live .dot`: 7px 원. 기본 색은 시안 `#a2b2c0`(Ovl.x-status-dot, 두 테마 같은 값). 변형은 ok(147854) · warn · bad(bd3c50) · accent(cta-bg). -->
+    <Style x:Key="Ovl.StatusDot" TargetType="Border">
+        <Setter Property="Width" Value="7" />
+        <Setter Property="Height" Value="7" />
+        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.idle}" />
+    </Style>
+    <Style x:Key="Ovl.StatusDot.Ok" TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}"><Setter Property="Background" Value="{DynamicResource Ovl.ok}" /></Style>
+    <Style x:Key="Ovl.StatusDot.Warn" TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}"><Setter Property="Background" Value="{DynamicResource Ovl.warn}" /></Style>
+    <Style x:Key="Ovl.StatusDot.Bad" TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}"><Setter Property="Background" Value="{DynamicResource Ovl.bad}" /></Style>
+    <Style x:Key="Ovl.StatusDot.Accent" TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}"><Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" /></Style>
+
+    <!-- 카드 · 패널 -->
+    <!-- Ovl.Card: 일반 패널. 바탕 panel · 테두리 1px line · 반경 6(r-2) · 안쪽 여백 12(상태 12 `.r94-card` 안 첫 요소가 카드 가장자리에서 13 = 테두리 1 + 12). -->
+    <Style x:Key="Ovl.Card" TargetType="Border">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.card-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.card-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Surface}" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <!-- Ovl.Card.Overlay: 상태 12 `.r94-card`(장면 위 겹침 카드): 바탕 rgba(255,255,255,.92)=overlay(EB) · 테두리 line2(D1D9E0) · 반경 6 · 그림자 `0 6px 18px`(sh-2). -->
+    <Style x:Key="Ovl.Card.Overlay" TargetType="Border" BasedOn="{StaticResource Ovl.Card}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.overlay}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.float-line}" />
+        <Setter Property="Effect" Value="{DynamicResource Ovl.Shadow.float}" />
+    </Style>
+    <!-- Ovl.Card.Sunken(2026-12-05 화면 담당 요청): 흰 카드(Ovl.Card)들을 담는 한 단 낮은 묶음 면. 바탕 Ovl.panel2(들어간 면), 테두리 Ovl.group-line(룩의 묶음 면 테두리, C는 투명),
+         반경 Ovl.Radius.Surface. 안쪽 여백은 담는 쪽 배치가 정한다(지정하지 않음). -->
+    <Style x:Key="Ovl.Card.Sunken" TargetType="Border">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.panel2}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.group-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Surface}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <!-- Ovl.Tile.Info(2026-12-05 화면 담당 요청): 두 줄짜리 읽기 전용 정보 타일. 틀 = 바탕 Ovl.raised · 테두리 Ovl.card-line · 반경 Ovl.Radius.Control · 안쪽 여백 Ovl.Pad.Tile.
+         안의 글: 1줄 Ovl.Tile.Info.Title(역할 이름, Caption · Ovl.info), 2줄 Ovl.Tile.Info.Value(세부값, 본문 글꼴 · Caption · muted, 위 2).
+         숫자 · 코드 값만 쓰는 칸은 고정폭 변형 Ovl.Tile.Info.Value.Mono를 쓴다(2026-12-05: 기본이 고정폭이라 "1유닛 컨베이어" 같은 이름도 고정폭으로 보였다). -->
+    <Style x:Key="Ovl.Tile.Info" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Ovl.raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.card-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Control}" />
+        <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Tile}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <Style x:Key="Ovl.Tile.Info.Title" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Label}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.info}" />
+    </Style>
+    <Style x:Key="Ovl.Tile.Info.Value" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,2,0,0" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+    </Style>
+    <Style x:Key="Ovl.Tile.Info.Value.Mono" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Tile.Info.Value}">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.MonoDisplay}" />
+    </Style>
+    <!-- Ovl.Divider: 1px 구분선(line). 상태 48 아래 띠 위 테두리 E5E7EB = line. 가로선이다. -->
+    <Style x:Key="Ovl.Divider" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <!-- 글 양식: 상태 12 카드. CardTitle=`small`(선택 장치 · …) 12 · 600 · muted, Label=`.r94-k` 12 · muted, Value=`b`(장치 이름) 13 · 600 · text, Muted=`.r94-muted` 11 · muted. -->
+    <Style x:Key="Ovl.Text.CardTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Label}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Label" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Value" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.13}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Muted" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+    </Style>
+
+    <!-- 대화상자 틀 -->
+    <!-- Ovl.Dialog.Backdrop: 시안 `dialog::backdrop` #132f4566(controls.md 3509, 테마 구분 없음). WPF 색은 #AARRGGBB = #66132F45. -->
+    <SolidColorBrush x:Key="Ovl.Dialog.Backdrop" Color="#66132F45" />
+    <!-- Ovl.DevSpec.Backdrop: 시안 개발 명세서 창 `#r66DevSpecModal`의 덮개 rgba(15,23,42,.55)(dialog::backdrop과 다른 색, 흐림 없음). .55 × 255 = 0x8C. -->
+    <SolidColorBrush x:Key="Ovl.DevSpec.Backdrop" Color="#8C0F172A" />
+    <!-- Ovl.Dialog.Card: 상태 48 `#dlg`: 폭 640 · 반경 6 · 바탕 panel(n0) · 테두리 1px line2 · 그림자 sh-2. 자식이 둥근 모서리 밖으로 번지지 않게 푸터는 아래 모서리를 둥글게 한다. -->
+    <Style x:Key="Ovl.Dialog.Card" TargetType="Border">
+        <Setter Property="Width" Value="640" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.card-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.float-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Float}" />
+        <Setter Property="Effect" Value="{DynamicResource Ovl.Shadow.dialog}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource Ovl.FontSize.14}" />
+    </Style>
+    <!-- Ovl.Dialog.Header: 상태 100 `#dlgTitle` 위치(카드 안쪽에서 위 12 · 왼쪽 16)와 본문 첫 줄 위치(제목 줄 아래 구분선 + 본문 여백 16)에서 역산: 안쪽 여백 16,12, 아래 구분선 line. -->
+    <Style x:Key="Ovl.Dialog.Header" TargetType="Border">
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+    <!-- Ovl.Dialog.Title: 대화상자 창 제목. 글자 Ovl.FontSize.Title(16) · 굵기 Ovl.FontWeight.Title · text. 처음 값은 상태 48 `h2#dlgTitle` 14였다. -->
+    <Style x:Key="Ovl.Dialog.Title" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Title}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <!-- 글자 16(Ovl.FontSize.Title, 2026-12-05: 큰 대화상자의 안쪽 묶음 제목(14)보다 창 제목이 작아 보이던 것을 고쳤다. 글자 단계 11/12/12.5/14/16 안). 줄 높이 22. -->
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+    </Style>
+    <!-- Ovl.Dialog.Body: 상태 100 본문 첫 라벨이 구분선 아래 16. 안쪽 여백 16. -->
+    <Style x:Key="Ovl.Dialog.Body" TargetType="Border">
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <!-- Ovl.Dialog.Footer: 상태 48 `footer#dlgFoot`: 바탕 F8F8F8=chrome · 위 테두리 E5E7EB=line · 높이 48.7(단추 28 + 위아래 10 + 테두리 1) · 오른쪽 여백 16. 단추 사이 간격은 6(취소 끝~확인 시작 6.4). -->
+    <Style x:Key="Ovl.Dialog.Footer" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Ovl.chrome}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Padding" Value="16,10" />
+        <!-- 아래 두 모서리만 둥글다: 틀(Ovl.Dialog.Card) 반경 Ovl.Radius.Float에서 테두리 1을 뺀 값이라 틀 곡선 안쪽에 맞는다. -->
+        <Setter Property="ovl:OvlControl.CornerRadius" Value="{DynamicResource Ovl.Radius.Float}" />
+        <Setter Property="CornerRadius" Value="{Binding Path=(ovl:OvlControl.CornerRadius), RelativeSource={RelativeSource Self}, Converter={x:Static ovl:OvlControl.BottomRadius}, ConverterParameter=-1}" />
+    </Style>
+
+    <!-- Ovl.Toast: 상태 12 `div.toast#toast`: 폭 480 · 바탕 흰색(panel) · 테두리 line2 · 반경 6 · 그림자 sh-2 · 안쪽 여백 14,8(글자가 가장자리에서 15,9) · 글자 12 text. -->
+    <Style x:Key="Ovl.Toast" TargetType="Border">
+        <Setter Property="Width" Value="480" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.float-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.float-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Float}" />
+        <Setter Property="Padding" Value="14,8" />
+        <Setter Property="Effect" Value="{DynamicResource Ovl.Shadow.float}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="TextElement.FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="TextElement.FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+    </Style>
+
+    <!-- Ovl.Button.Text: 글자 단추(토스트 동작 · 시안 controls.tsv 3898-3903). 바탕 · 테두리 투명, cta-bg 12px/600, 반경은 템플릿 값 사용. -->
+    <Style x:Key="Ovl.Button.Text" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+        <Setter Property="MinHeight" Value="24" />
+    </Style>
+</ResourceDictionary>

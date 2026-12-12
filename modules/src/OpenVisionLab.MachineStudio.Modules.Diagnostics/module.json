@@ -1,0 +1,8 @@
+{
+  "id": "openvisionlab.diagnostics",
+  "displayNameKey": "Module.Diagnostics.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.MachineStudio.Modules.Diagnostics.dll",
+  "localization": "module-text.tsv"
+}

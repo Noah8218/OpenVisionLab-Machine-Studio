@@ -1,11 +1,12 @@
 using System.Globalization;
 using OpenVisionLab.Machine.Core.Channels;
+using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.IO.Channels;
+using OpenVisionLab.Machine.Sequence.Extensions;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Commands;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Scenarios;
 using OpenVisionLab.Machine.Simulation.Snapshots;
@@ -27,13 +28,14 @@ internal sealed class SimulationRuntimeState
     private readonly List<ServoAxisComponent> _axes = new();
     private readonly List<DeterministicVirtualCamera> _cameras = new();
     private readonly SimulationSequenceRuntime _sequenceRuntime = new();
-    private readonly SimulationConditionScenarioRuntime _conditionScenarioRuntime = new();
+    // 조건 실행 진행 상태(C5a): 실행 조건 모듈이 만든다. 없으면(공개판) 늘 비활성인 대리.
+    private readonly IConditionScenarioState _conditionScenarioRuntime = ExecutionConditionProviders.Factory?.CreateConditionScenarioState() ?? new InactiveConditionScenarioState();
     private readonly SimulationAutomaticRunRuntime _automaticRunRuntime = new();
-    private readonly SimulationFaultRuntime _faultRuntime = new();
+    private readonly IFaultRuntimePort _faultRuntime = ExecutionConditionProviders.Factory?.CreateFaultRuntime() ?? UnavailableFaultCommands.Instance;
     private double _timeScale;
     private DeterministicSignalHub _signalHub;
     private DeterministicMachineLayout? _machineLayout;
-    private DeterministicPickPlaceWorkpiece? _pickPlaceWorkpiece;
+    private IPickPlaceRuntime? _pickPlaceWorkpiece;
     private UnitMaterialFlowRuntime? _unitMaterialFlow;
     private long _unitRunOrdinal;
     private SimulationRunMode _runMode = SimulationRunMode.Paused;
@@ -54,18 +56,29 @@ internal sealed class SimulationRuntimeState
     private readonly Dictionary<string, VirtualCameraExternalSource> _automaticExternalSources =
         new(StringComparer.Ordinal);
     private string? _automaticExternalSequenceId;
+    internal IReadOnlyDictionary<string, OwnedHeightInspectionArm> OwnedHeightBindings { get; set; }
+        = new Dictionary<string, OwnedHeightInspectionArm>(StringComparer.Ordinal);
+    internal Dictionary<string, PendingOwnedHeightInspection> PendingOwnedHeightInspections { get; } = new(StringComparer.Ordinal);
     private bool _automaticExternalInspectionEnabled;
     private bool _automaticExternalRequestPublished;
     private bool _automaticExternalResumeRealTime;
     private TimeSpan _automaticExternalInspectionWaitElapsed;
+    internal TimeSpan? SingleStaticSourceInspectionTimeout { get; private set; }
     private TimeSpan? _automaticExternalInspectionSimulationTimeout;
     private AutomaticExternalInspectionClosure? _automaticExternalInspectionClosure;
+    private string? _imageGenerationCameraId;
+    private string? _imageGenerationAcquisitionId;
+    private int _imageGenerationTimeoutSeconds;
+    private bool _imageGenerationResumeRealTime;
+    private readonly HashSet<string> _imageGenerationClosures = new(StringComparer.Ordinal);
 
     internal SimulationRuntimeState(TimeSpan fixedStep, double timeScale)
     {
         _clock = new SimulationClock(fixedStep);
         _configurationBuilder = new SimulationRuntimeConfigurationBuilder(fixedStep);
         _timeScale = timeScale;
+        MissingModuleReason = null;
+        _unitMaterialFlow = null;
         _signalHub = DeterministicSignalHub.Create(Array.Empty<ChannelDefinition>()).Hub!;
     }
 
@@ -81,12 +94,12 @@ internal sealed class SimulationRuntimeState
     internal List<ServoAxisComponent> Axes => _axes;
     internal List<DeterministicVirtualCamera> Cameras => _cameras;
     internal SimulationSequenceRuntime SequenceRuntime => _sequenceRuntime;
-    internal SimulationConditionScenarioRuntime ConditionScenarioRuntime => _conditionScenarioRuntime;
+    internal IConditionScenarioState ConditionScenarioRuntime => _conditionScenarioRuntime;
     internal SimulationAutomaticRunRuntime AutomaticRunRuntime => _automaticRunRuntime;
-    internal SimulationFaultRuntime FaultRuntime => _faultRuntime;
+    internal IFaultRuntimePort FaultRuntime => _faultRuntime;
     internal DeterministicSignalHub SignalHub => _signalHub;
     internal DeterministicMachineLayout? MachineLayout => _machineLayout;
-    internal DeterministicPickPlaceWorkpiece? PickPlaceWorkpiece => _pickPlaceWorkpiece;
+    internal IPickPlaceRuntime? PickPlaceWorkpiece => _pickPlaceWorkpiece;
 
     internal SimulationRunMode RunMode
     {
@@ -136,12 +149,19 @@ internal sealed class SimulationRuntimeState
 
     internal long NextTickIndex => _tickIndex + 1;
     internal UnitMaterialFlowRuntime? UnitMaterialFlow => _unitMaterialFlow;
+    internal string? MissingModuleReason { get; private set; }
 
-    internal void BeginUnitRun()
+    /// <param name="continueSampling">자동 반복 실행의 다음 사이클이면 true(NG 샘플 순번을 이어 센다).</param>
+    internal void BeginUnitRun(bool continueSampling = false)
     {
         if (_unitMaterialFlow is null) return;
-        _unitMaterialFlow.Reset($"{_projectId ?? "project"}/unit-run{++_unitRunOrdinal:0000}");
-        foreach (var camera in _cameras) camera.Reset();
+        _unitMaterialFlow.ResetCycle($"{_projectId ?? "project"}/unit-run{++_unitRunOrdinal:0000}", continueSampling);
+        foreach (var camera in _cameras) camera.ResetCycle();
+    }
+
+    internal void ApplyVisionResponseConditions(VirtualCameraResponseConditions conditions, int? delayTicks)
+    {
+        foreach (var camera in _cameras) camera.SetResponseConditions(conditions, delayTicks);
     }
     internal TimeSpan NextSimulationTime => _clock.Time + _clock.FixedStep;
 
@@ -171,6 +191,15 @@ internal sealed class SimulationRuntimeState
         }
 
         SimulationRuntimeConfigurationBuildResult runtime = candidate!;
+        var materialFlowRuntime = configuration.UnitMaterialFlow is { } materialConfiguration
+            ? MaterialFlowRuntimeProviders.Create(materialConfiguration) : null;
+        MissingModuleReason = SequenceStepHandlers.RequiresWaitExtension(configuration.Sequences)
+            ? "Operator inputs require the Safety module."
+            : AcquisitionRuntime.RequiresModule(configuration)
+                ? "The configured acquisition steps require the Acquisition module."
+                : DeviceRuntimes.RequiresTransferModule(configuration)
+                    ? "The configured devices require the Semiconductor module."
+                    : MaterialFlowRuntimeProviders.GetRequirement(configuration)?.Detail;
         _runMode = SimulationRunMode.Paused;
         _pendingSteps = 0;
         _sequenceRuntime.DebugState.ClearPendingSemanticStep();
@@ -183,7 +212,45 @@ internal sealed class SimulationRuntimeState
         _cameras.AddRange(runtime.Cameras);
         _signalHub = runtime.SignalHub;
         _machineLayout = runtime.MachineLayout;
-        _unitMaterialFlow = configuration.UnitMaterialFlow is null ? null : new UnitMaterialFlowRuntime(configuration.UnitMaterialFlow);
+        _unitMaterialFlow = materialFlowRuntime;
+        if (_unitMaterialFlow is { } materialFlow && _machineLayout is { } poseLayout)
+        {
+            materialFlow.PiecePose = (unitId, instanceId) => poseLayout.TryGetUnitCarrierPose(unitId, instanceId, out double poseX, out double poseY) ? (poseX, poseY) : null;
+            materialFlow.HasPusherContact = poseLayout.HasPusherContact;
+            materialFlow.PlaceNamedInlet = poseLayout.PlaceNamedInlet;
+            materialFlow.OnNamedFeedBelt = poseLayout.IsOnNamedFeedBelt;
+            materialFlow.ClearRetainedFeedBodies = poseLayout.ResetNamedFeedBodies;
+            poseLayout.MaterialCaptureCondition = () => materialFlow.CaptureCondition;
+            materialFlow.ReadMaterialInput = id => runtime.SignalHub.ReadDigitalSignal(id).Value == true;
+            materialFlow.ReadMaterialAxis = id => runtime.Axes.FirstOrDefault(axis => axis.Id == id)?.CreateSnapshot() is { State: AxisState.Idle or AxisState.Stopped } snapshot
+                ? snapshot.Position : null;
+            materialFlow.StoreBufferBody = poseLayout.StoreBufferBody;
+            materialFlow.ReceiveBufferBody = poseLayout.ReceiveBufferBody;
+            materialFlow.PlaceMaterialBody = poseLayout.PlaceMaterialBody;
+            materialFlow.IsReleasedProduct = poseLayout.IsReleasedProduct;
+            materialFlow.ResetMaterialBodies = poseLayout.ResetMaterialBodies;
+            poseLayout.ResolveMaterialPosition = materialFlow.ResolveRobotMaterialPosition;
+            poseLayout.CanReleaseMaterial = materialFlow.CanReleaseAt;
+            poseLayout.CanPickBufferHead = materialFlow.CanPickBufferHead;
+            poseLayout.MaterialPicked = materialFlow.NoteMaterialPickup;
+            materialFlow.MaterialSimulationTime = () => NextSimulationTime;
+            materialFlow.MaterialRobot = poseLayout.MaterialRobot;
+            materialFlow.IsDroppedProduct = poseLayout.IsDroppedProduct;
+            poseLayout.MaterialPositions = materialFlow.CaptureMaterialPositions;
+        }
+        if (_unitMaterialFlow is { } flow)
+        {
+            var localCameras = runtime.Cameras.Where(camera => camera.InspectionProvider is null or CameraInspectionProvider.BuiltIn)
+                .ToDictionary(camera => camera.Id, StringComparer.Ordinal);
+            foreach (var (sequenceId, executor) in runtime.SequenceExecutors)
+            {
+                if (runtime.CompiledSequences[sequenceId].UnitId is not { } unitId) continue;
+                executor.GeneratedVisionReadScope = step => flow.SetGeneratedVisionReadScope(unitId,
+                    step is not null && localCameras.TryGetValue(step.CameraId, out var camera)
+                        && (camera.SkipsExternalInspection || !_automaticExternalInspectionEnabled) ? step : null);
+                executor.VisionFailureBranched = step => flow.ConsumeVisionFailureBranch(unitId, step.CameraId);
+            }
+        }
         _activeWorkpieceRunId = null;
         _workpieceInstanceOrdinal = 0;
         _pickPlaceWorkpiece = runtime.PickPlaceWorkpiece;
@@ -195,6 +262,7 @@ internal sealed class SimulationRuntimeState
         _conditionScenarioRuntime.Clear();
         ClearAutomaticExternalInspection(clearSources: true);
         _automaticExternalInspectionClosure = null;
+        ClearImageGeneration();
         _resetRetrySequenceId = null;
         _automaticExternalInspectionRearmRequired = false;
         _sequenceRuntime.Configure(runtime.CompiledSequences, runtime.SequenceExecutors);
@@ -228,6 +296,8 @@ internal sealed class SimulationRuntimeState
         _axes.Clear();
         _axes.AddRange(axes);
         _cameras.Clear();
+        MissingModuleReason = null;
+        _unitMaterialFlow = null;
         _signalHub = DeterministicSignalHub.Create(Array.Empty<ChannelDefinition>()).Hub!;
         _machineLayout = null;
         _activeWorkpieceRunId = null;
@@ -237,6 +307,7 @@ internal sealed class SimulationRuntimeState
         _conditionScenarioRuntime.Clear();
         ClearAutomaticExternalInspection(clearSources: true);
         _automaticExternalInspectionClosure = null;
+        ClearImageGeneration();
         _resetRetrySequenceId = null;
         _automaticExternalInspectionRearmRequired = false;
         _sequenceRuntime.ClearConfiguration();
@@ -272,11 +343,15 @@ internal sealed class SimulationRuntimeState
         foreach (var camera in _cameras)
         {
             camera.Reset();
+            camera.ClearResponseConditions();
         }
         _faultRuntime.Clear();
         _signalHub.Reset();
         _machineLayout?.Reset();
         _unitMaterialFlow?.Reset($"{_projectId ?? "project"}/reset{_runtimeGeneration}");
+        _unitMaterialFlow?.SetFeedCountOverride(null);
+        _unitMaterialFlow?.SetNgSampleOverride(force: false, cameraId: null);
+        _unitMaterialFlow?.SetCaptureCondition(null);
         _activeWorkpieceRunId = null;
         _workpieceInstanceOrdinal = 0;
         _pickPlaceWorkpiece?.Reset();
@@ -285,6 +360,7 @@ internal sealed class SimulationRuntimeState
         _conditionScenarioRuntime.Reset();
         ClearAutomaticExternalInspection(clearSources: true);
         _automaticExternalInspectionClosure = null;
+        ClearImageGeneration();
         _resetRetrySequenceId = resetRetrySequenceId;
         _automaticExternalInspectionRearmRequired = false;
         _activeSequenceId = null;
@@ -371,6 +447,7 @@ internal sealed class SimulationRuntimeState
         string sequenceId,
         IReadOnlyDictionary<string, VirtualCameraExternalSource> sources,
         IReadOnlyCollection<string> numericalCameraIds,
+        TimeSpan? singleStaticSourceTimeout,
         out string error)
     {
         if (string.IsNullOrWhiteSpace(sequenceId))
@@ -396,7 +473,7 @@ internal sealed class SimulationRuntimeState
 
         foreach (var cameraId in numericalCameraIds)
         {
-            if (!_cameras.Any(camera => camera.Id == cameraId && camera.HasNumericalInput) || sources.ContainsKey(cameraId))
+            if (!_cameras.Any(camera => camera.Id == cameraId && (camera.HasNumericalInput || camera.HasImageSet || camera.HasImageGenerator)) || sources.ContainsKey(cameraId))
             {
                 error = $"Numerical camera '{cameraId}' was not found or conflicts with a static source.";
                 return false;
@@ -405,6 +482,7 @@ internal sealed class SimulationRuntimeState
 
         _automaticNumericalCameraIds.Clear();
         _automaticNumericalCameraIds.UnionWith(numericalCameraIds);
+        SingleStaticSourceInspectionTimeout = singleStaticSourceTimeout;
         _automaticExternalSources.Clear();
         foreach (var (cameraId, source) in sources)
         {
@@ -467,6 +545,15 @@ internal sealed class SimulationRuntimeState
         _automaticExternalRequestPublished = true;
     }
 
+    internal void CompleteOwnedHeightInspection(string cameraId)
+    {
+        PendingOwnedHeightInspections.Remove(cameraId);
+        if (PendingOwnedHeightInspections.Count == 0)
+            ClearAutomaticExternalRequestPublished();
+        else
+            _automaticExternalInspectionSimulationTimeout = PendingOwnedHeightInspections.Values.Min(pending => pending.Timeout);
+    }
+
     internal void ClearAutomaticExternalRequestPublished()
     {
         _automaticExternalRequestPublished = false;
@@ -476,6 +563,7 @@ internal sealed class SimulationRuntimeState
 
     internal void ClearAutomaticExternalInspection(bool clearSources = false)
     {
+        PendingOwnedHeightInspections.Clear();
         _automaticExternalInspectionEnabled = false;
         _automaticExternalRequestPublished = false;
         _automaticExternalResumeRealTime = false;
@@ -484,10 +572,46 @@ internal sealed class SimulationRuntimeState
         _automaticExternalInspectionRearmRequired = false;
         if (clearSources)
         {
+            OwnedHeightBindings = new Dictionary<string, OwnedHeightInspectionArm>(StringComparer.Ordinal);
             _automaticExternalSequenceId = null;
+            SingleStaticSourceInspectionTimeout = null;
             _automaticExternalSources.Clear();
             _automaticNumericalCameraIds.Clear();
         }
+    }
+
+    internal bool IsImageGenerationWaiting => _imageGenerationAcquisitionId is not null;
+    internal string? ImageGenerationCameraId => _imageGenerationCameraId;
+    internal string? ImageGenerationAcquisitionId => _imageGenerationAcquisitionId;
+    internal int ImageGenerationTimeoutSeconds => _imageGenerationTimeoutSeconds;
+    internal bool ImageGenerationResumeRealTime => _imageGenerationResumeRealTime;
+
+    internal void BeginImageGenerationWait(string cameraId, string acquisitionId, int timeoutSeconds, bool resumeRealTime)
+    {
+        _imageGenerationCameraId = cameraId;
+        _imageGenerationAcquisitionId = acquisitionId;
+        _imageGenerationTimeoutSeconds = timeoutSeconds;
+        _imageGenerationResumeRealTime = resumeRealTime;
+    }
+
+    internal void EndImageGenerationWait()
+    {
+        _imageGenerationCameraId = null;
+        _imageGenerationAcquisitionId = null;
+        _imageGenerationTimeoutSeconds = 0;
+        _imageGenerationResumeRealTime = false;
+    }
+
+    internal void RecordImageGenerationClosure(string cameraId, string acquisitionId) =>
+        _imageGenerationClosures.Add(cameraId + "|" + acquisitionId);
+
+    internal bool IsImageGenerationClosed(string cameraId, string acquisitionId) =>
+        _imageGenerationClosures.Contains(cameraId + "|" + acquisitionId);
+
+    internal void ClearImageGeneration()
+    {
+        EndImageGenerationWait();
+        _imageGenerationClosures.Clear();
     }
 
     internal bool AdvanceAutomaticExternalInspectionWait(TimeSpan elapsed)
@@ -540,7 +664,17 @@ internal sealed class SimulationRuntimeState
         _tickIndex++;
     }
 
-    internal SimulationSnapshot CreateSnapshot() =>
+    private IReadOnlyDictionary<string, object> CaptureExtensions(Features.SimulationFeaturePipeline? features)
+    {
+        var extensions = new Dictionary<string, object>(StringComparer.Ordinal);
+        _faultRuntime.AppendSnapshotExtensions(extensions);
+        _conditionScenarioRuntime.AppendSnapshotExtensions(extensions);
+        features?.AppendSnapshotExtensions(extensions);
+        return extensions;
+    }
+
+    internal SimulationSnapshot CreateSnapshot(Features.SimulationFeaturePipeline? features = null,
+        IExecutionConditionPort? executionConditions = null) =>
         SimulationSnapshotFactory.Create(
             new SimulationSnapshotFactoryContext(
                 _clock.Time,
@@ -559,14 +693,15 @@ internal sealed class SimulationRuntimeState
                     _automaticRunRuntime.CompletedCycleCount,
                     _automaticRunRuntime.RemainingDelayTicks),
                 _machineLayout,
-                _faultRuntime.Values,
-                _conditionScenarioRuntime.CreateSnapshot(),
+                CaptureExtensions(features),
                 _pickPlaceWorkpiece,
                 _sequenceRuntime.DebugState.CreateSnapshot(),
                 _projectId,
                 _runtimeGeneration,
                 _resetRetrySequenceId,
-                _unitMaterialFlow));
+                _unitMaterialFlow,
+                _sequenceRuntime.CompiledSequences,
+                executionConditions));
 
     internal (PickPlaceWorkpieceTransition Transition, string WorkpieceId)?
         AdvancePickPlaceWorkpiece()
@@ -591,6 +726,9 @@ internal sealed class SimulationRuntimeState
             : (transition, _pickPlaceWorkpiece.CaptureSnapshot().Id);
     }
 }
+
+internal sealed record PendingOwnedHeightInspection(OwnedHeightInspectionArm Binding,
+    OwnedHeightInspectionAcquisition Acquisition, TimeSpan Timeout, long StartedAt);
 
 internal enum AutomaticExternalInspectionClosureReason
 {

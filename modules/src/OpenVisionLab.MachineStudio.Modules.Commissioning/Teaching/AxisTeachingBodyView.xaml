@@ -1,0 +1,79 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.Teaching.AxisTeachingBodyView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ext="clr-namespace:OpenVisionLab.MachineStudio.Extensibility;assembly=OpenVisionLab.MachineStudio.Extensibility"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning.Teaching">
+    <!-- 위치 티칭 표 본문: 행 · 안내 · 쪽 넘김 · 범위 보기 안내(1-c3, 셸 RightToolRegionView의 AxisTeachingBody에서 옮김).
+         DataContext는 AxisTeachingTableViewModel이다. 표는 셸 장치 편집기의 "teach" 설정 칸 초안을 고치므로 [변경 적용] · [되돌리기]는 셸 막대가 맡는다. -->
+    <UserControl.Resources>
+        <loc:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <!-- 셸 속성 칸 스타일과 같은 값(그 스타일은 셸 뷰 안에 있어 여기 다시 둔다). -->
+        <Style x:Key="EquipmentInspectorTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}" />
+        <Style x:Key="EquipmentInspectorActionStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <StackPanel x:Name="AxisTeachingTablePanel" Visibility="{Binding IsTableMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="76" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
+                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{loc:Tr 선택}" />
+                <TextBlock Grid.Column="1" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{loc:Tr 이름 / 사용 스텝}" />
+                <TextBlock Grid.Column="3" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True"><Run Text="{loc:Tr 위치}" /><Run Text=" (" /><Run Text="{Binding Unit, Mode=OneWay}" /><Run Text=")" /></TextBlock>
+            </Grid>
+            <Border Style="{StaticResource Ovl.Divider}" />
+            <ItemsControl x:Name="AxisTeachingRows" ItemsSource="{Binding PageRows}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="0,5" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="{DynamicResource Ovl.Edge.Bottom}">
+                            <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></DataTrigger></Style.Triggers></Style></Border.Style>
+                            <Grid>
+                                <Grid.InputBindings><KeyBinding Key="D" Modifiers="Control" Command="{Binding DuplicateCommand}" CommandParameter="{Binding}" /></Grid.InputBindings>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="76" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
+                                <StackPanel HorizontalAlignment="Left" Margin="2,3,0,0">
+                                    <RadioButton GroupName="AxisTeachingSelection" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding SelectLabel}"
+                                                 behavior:TeachingTableKeyBehavior.SetsTarget="True" />
+                                    <TextBlock Margin="3,2,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding NumberText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBox MaxLength="60" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NameLabel}" behavior:TeachingTableKeyBehavior.Field="name">
+                                        <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource EquipmentInspectorTextBoxStyle}"><Style.Triggers><DataTrigger Binding="{Binding HasNameError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /></DataTrigger></Style.Triggers></Style></TextBox.Style>
+                                    </TextBox>
+                                    <TextBlock Margin="0,2,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding UsageText}" />
+                                </StackPanel>
+                                <TextBox Grid.Column="3" VerticalAlignment="Top" InputScope="Number" Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding ValueLabel}" behavior:TeachingTableKeyBehavior.Field="value">
+                                    <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource EquipmentInspectorTextBoxStyle}"><Style.Triggers><DataTrigger Binding="{Binding HasValueError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /></DataTrigger></Style.Triggers></Style></TextBox.Style>
+                                </TextBox>
+                                <Menu Grid.Column="4" VerticalAlignment="Top" HorizontalAlignment="Right" Padding="0" Background="Transparent" IsMainMenu="False">
+                                    <MenuItem Header="⋯" Padding="9,0" AutomationProperties.Name="{Binding MenuLabel}" ToolTip="{Binding MenuLabel}" Style="{StaticResource MachineTopMenuItemStyle}">
+                                        <MenuItem Header="{loc:Tr 현재값 기록}" Command="{Binding RecordCommand}" CommandParameter="{Binding}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                        <MenuItem Header="{loc:Tr 위치 복제}" InputGestureText="Ctrl+D" Command="{Binding DuplicateCommand}" CommandParameter="{Binding}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                        <MenuItem Header="{loc:Tr 위치 삭제}" Command="{Binding RemoveCommand}" CommandParameter="{Binding}" Foreground="{DynamicResource Ovl.bad}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                        <Separator />
+                                        <MenuItem IsEnabled="False" Style="{StaticResource MachineSubmenuItemStyle}" Header="{loc:Tr Enter: 이름 → 위치 → 다음 행 · Esc: 입력 취소}" />
+                                    </MenuItem>
+                                </Menu>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Margin="0,8,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{Binding EmptyText}" Visibility="{Binding HasNoPageRows, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock x:Name="AxisTeachingError" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock x:Name="AxisTeachingNotice" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{Binding NoticeText}" AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasNotice, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Grid x:Name="AxisTeachingPager" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="4" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{Binding PagerText}" />
+                <Button Grid.Column="1" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{loc:Tr 이전 위치}" AutomationProperties.Name="{loc:Tr 이전 위치}" Command="{Binding PreviousPageCommand}" />
+                <Button Grid.Column="3" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{loc:Tr 다음 위치}" AutomationProperties.Name="{loc:Tr 다음 위치}" Command="{Binding NextPageCommand}" />
+            </Grid>
+        </StackPanel>
+        <StackPanel x:Name="AxisTeachingRangePanel" Margin="0,8,0,0" Visibility="{Binding IsRangeMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 원점 위치 이동은 저장된 원점 위치로 이동합니다. 원점 검색은 하지 않습니다.}" />
+            <Button x:Name="AxisTeachingResetView" Margin="0,8,0,0" HorizontalAlignment="Left" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{loc:Tr 티칭 보기 초기화}" AutomationProperties.Name="{loc:Tr 티칭 보기 초기화}" Command="{Binding ResetViewCommand}" />
+            <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 검색과 연속 입력 옵션만 초기화합니다. 티칭 위치와 목표는 유지합니다.}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

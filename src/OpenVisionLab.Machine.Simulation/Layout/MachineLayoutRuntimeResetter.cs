@@ -9,33 +9,19 @@ internal sealed class MachineLayoutRuntimeResetter
     private readonly IReadOnlyDictionary<string, LayoutComponentRuntimeState> _componentsById;
     private readonly IReadOnlyList<LayoutComponentRuntimeState> _orderedComponents;
     private readonly IReadOnlyList<WorkpieceRuntimeState> _orderedWorkpieces;
-    private readonly IReadOnlyList<LoadLockRuntimeState> _orderedLoadLocks;
-    private readonly IReadOnlyList<WaferHandlerRuntimeState> _orderedWaferHandlers;
-    private readonly IReadOnlyList<InspectionSortRouterRuntimeState> _orderedInspectionSortRouters;
-    private readonly IReadOnlyList<InspectionHandoffRuntimeState> _orderedInspectionHandoffs;
-    private readonly IReadOnlyList<OhtHandoffRuntimeState> _orderedOhtHandoffs;
-    private readonly IReadOnlyList<PrealignerRuntimeState> _orderedPrealigners;
+    private readonly IReadOnlyList<IDeviceRuntime> _orderedDevices;
 
+    /// <param name="orderedDevices">장치 실행 객체. 장비 배치가 정한 순서(순서 값 오름차순)로 초기화한다.</param>
     public MachineLayoutRuntimeResetter(
         IReadOnlyDictionary<string, LayoutComponentRuntimeState> componentsById,
         IReadOnlyList<LayoutComponentRuntimeState> orderedComponents,
         IReadOnlyList<WorkpieceRuntimeState> orderedWorkpieces,
-        IReadOnlyList<LoadLockRuntimeState> orderedLoadLocks,
-        IReadOnlyList<WaferHandlerRuntimeState> orderedWaferHandlers,
-        IReadOnlyList<InspectionSortRouterRuntimeState> orderedInspectionSortRouters,
-        IReadOnlyList<InspectionHandoffRuntimeState> orderedInspectionHandoffs,
-        IReadOnlyList<OhtHandoffRuntimeState> orderedOhtHandoffs,
-        IReadOnlyList<PrealignerRuntimeState> orderedPrealigners)
+        IReadOnlyList<IDeviceRuntime> orderedDevices)
     {
         _componentsById = componentsById ?? throw new ArgumentNullException(nameof(componentsById));
         _orderedComponents = orderedComponents ?? throw new ArgumentNullException(nameof(orderedComponents));
         _orderedWorkpieces = orderedWorkpieces ?? throw new ArgumentNullException(nameof(orderedWorkpieces));
-        _orderedLoadLocks = orderedLoadLocks ?? throw new ArgumentNullException(nameof(orderedLoadLocks));
-        _orderedWaferHandlers = orderedWaferHandlers ?? throw new ArgumentNullException(nameof(orderedWaferHandlers));
-        _orderedInspectionSortRouters = orderedInspectionSortRouters ?? throw new ArgumentNullException(nameof(orderedInspectionSortRouters));
-        _orderedInspectionHandoffs = orderedInspectionHandoffs ?? throw new ArgumentNullException(nameof(orderedInspectionHandoffs));
-        _orderedOhtHandoffs = orderedOhtHandoffs ?? throw new ArgumentNullException(nameof(orderedOhtHandoffs));
-        _orderedPrealigners = orderedPrealigners ?? throw new ArgumentNullException(nameof(orderedPrealigners));
+        _orderedDevices = orderedDevices ?? throw new ArgumentNullException(nameof(orderedDevices));
     }
 
     public void InitializeWorkpieceCarrierPositions()
@@ -63,34 +49,9 @@ internal sealed class MachineLayoutRuntimeResetter
         InitializeWorkpieceCarrierPositions();
         resetSimulationOwnedSignals();
 
-        foreach (var loadLock in _orderedLoadLocks)
+        foreach (var device in _orderedDevices)
         {
-            loadLock.Reset();
-        }
-
-        foreach (var handler in _orderedWaferHandlers)
-        {
-            handler.Reset();
-        }
-
-        foreach (var sorter in _orderedInspectionSortRouters)
-        {
-            sorter.Reset();
-        }
-
-        foreach (var handoff in _orderedInspectionHandoffs)
-        {
-            handoff.Reset();
-        }
-
-        foreach (var handoff in _orderedOhtHandoffs)
-        {
-            handoff.Reset();
-        }
-
-        foreach (var prealigner in _orderedPrealigners)
-        {
-            prealigner.Reset();
+            device.Reset();
         }
     }
 }

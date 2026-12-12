@@ -1,0 +1,152 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Diagnostics.RunExecutionConditionRecordsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diagnostics="clr-namespace:OpenVisionLab.MachineStudio.View.Diagnostics"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio">
+    <DockPanel Margin="8" Background="{DynamicResource Ovl.panel}">
+        <DockPanel.Resources>
+            <DataTemplate x:Key="ConditionCriterionCaption">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+            </DataTemplate>
+        </DockPanel.Resources>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Button DockPanel.Dock="Right" Content="{loc:Loc Key=Sim.Conditions.FoldBottom}" Margin="6,0,0,0"
+                    Command="{Binding DataContext.Navigation.ToggleSimulationBottomCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers><DataTrigger Binding="{Binding ShowRunPicker, RelativeSource={RelativeSource AncestorType=diagnostics:RunExecutionConditionRecordsView}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger></Style.Triggers>
+                </Style></Button.Style>
+            </Button>
+            <Button x:Name="RerunRecordedConditions" DockPanel.Dock="Right" Content="{loc:Loc Key=Sim.Conditions.Rerun}"
+                    Command="{Binding RerunExecutionConditionsCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,0,0" />
+            <ComboBox x:Name="ConditionRunPicker" ItemsSource="{Binding Runs}" SelectedItem="{Binding Selected, Mode=TwoWay}" DisplayMemberPath="SelectionText"
+                      AutomationProperties.Name="{loc:Loc Key=RunHistory.ViewTitle}" Margin="0,0,6,0" HorizontalAlignment="Left" MaxWidth="380" MinWidth="164">
+                <ComboBox.Style><Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers><DataTrigger Binding="{Binding ShowRunPicker, RelativeSource={RelativeSource AncestorType=diagnostics:RunExecutionConditionRecordsView}}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger></Style.Triggers>
+                </Style></ComboBox.Style>
+            </ComboBox>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ExecutionConditionSceneStatus}" Foreground="{DynamicResource Ovl.muted}"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,4,0,0" />
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Expander x:Name="ConditionReviewCriteria" Header="{loc:Loc Key=Sim.Conditions.Review.Criteria}"
+                              DataContext="{Binding ConditionReview}" Margin="0,0,0,6">
+                        <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,4,4,4">
+                                <WrapPanel>
+                                    <ComboBox x:Name="ConditionReviewCriterion" Style="{StaticResource Ovl.ComboBox}"
+                                              SelectedIndex="{Binding CriterionIndex, Mode=TwoWay}" MinWidth="150" MaxWidth="248"
+                                              Margin="0,0,6,4"
+                                              AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Review.Criteria}">
+                                        <ComboBoxItem Content="{loc:Loc Key=Sim.Conditions.Review.RecordOnly}" ContentTemplate="{StaticResource ConditionCriterionCaption}" />
+                                        <ComboBoxItem Content="{loc:Loc Key=Sim.Conditions.Review.ByTime}" ContentTemplate="{StaticResource ConditionCriterionCaption}" />
+                                        <ComboBoxItem Content="{loc:Loc Key=Sim.Conditions.Review.ByAlarm}" ContentTemplate="{StaticResource ConditionCriterionCaption}" />
+                                    </ComboBox>
+                                    <ComboBox x:Name="ConditionReviewTarget" ItemsSource="{Binding Targets}" DisplayMemberPath="Text"
+                                              SelectedItem="{Binding SelectedTarget, Mode=TwoWay}" MinWidth="220" MaxWidth="440" Margin="0,0,6,4"
+                                              AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Review.Target}" ToolTip="{Binding SelectedTarget.Text}">
+                                        <ComboBox.Style>
+                                            <Style TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasCriterion}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ComboBox.Style>
+                                    </ComboBox>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding UsesTimeLimit}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <Label Target="{Binding ElementName=ConditionReviewLimit}" Content="{loc:Loc Key=Sim.Conditions.Review.Limit}" VerticalAlignment="Center" />
+                                        <TextBox x:Name="ConditionReviewLimit" Style="{StaticResource Ovl.TextBox}" MinWidth="72" MaxLength="10"
+                                                 Text="{Binding LimitText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Review.Limit}" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock x:Name="ConditionReviewResult" Text="{Binding Result}" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Expander>
+                    <TextBlock Text="{Binding TimingReview.TestResult}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{Binding TimingReview.RerunNotice}" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+                    <Expander x:Name="RunTimingReview" Header="{loc:Loc Key=Sim.RunEvidence.Review}" Margin="0,0,0,6">
+                        <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,4,4,4">
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,6,4">
+                                        <Label Target="{Binding ElementName=TimingBaselineRun}" Content="{loc:Loc Key=Sim.RunEvidence.Baseline}" />
+                                        <ComboBox x:Name="TimingBaselineRun" ItemsSource="{Binding ComparisonRuns}" DisplayMemberPath="SelectionText"
+                                                  SelectedItem="{Binding ComparedRun, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                                  MinWidth="160" MaxWidth="360" ToolTip="{Binding ComparedRun.SelectionText}"
+                                                  AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Baseline}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,6,4">
+                                        <Label Target="{Binding ElementName=TimingComparedEvent}" Content="{loc:Loc Key=Sim.RunEvidence.Event}" />
+                                        <ComboBox x:Name="TimingComparedEvent" ItemsSource="{Binding TimingReview.Targets}" DisplayMemberPath="Name"
+                                                  SelectedItem="{Binding TimingReview.Target, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                                  MinWidth="140" MaxWidth="370" ToolTip="{Binding TimingReview.Target.Name}"
+                                                  AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Event}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,6,4">
+                                        <Label Target="{Binding ElementName=TimingTolerance}" Content="{loc:Loc Key=Sim.RunEvidence.Tolerance}" />
+                                        <TextBox x:Name="TimingTolerance" MinWidth="64" MaxLength="9" Style="{StaticResource Ovl.TextBox}"
+                                                 Text="{Binding TimingReview.Tolerance, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Tolerance}" />
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding TimingReview.Comparison}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                <ItemsControl ItemsSource="{Binding TimingReview.DeadlineRows}" Margin="0,4,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,3,0,0" /></DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="1">
+                <ListBox x:Name="ConditionRecordEvents" ItemsSource="{Binding ExecutionConditionRows}" SelectedItem="{Binding SelectedExecutionCondition, Mode=TwoWay}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Events}">
+                    <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Text}" TextWrapping="Wrap" Padding="4" ToolTip="{Binding Event.TargetId}" /></DataTemplate></ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="ConditionRecordEmptyMessage" Foreground="{DynamicResource Ovl.muted}" Margin="8,8,8,0" IsHitTestVisible="False"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style><Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="{loc:Loc Key=Sim.Conditions.NoRecordEvents}" />
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasItems, ElementName=ConditionRecordEvents}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Selected}" Value="{x:Null}"><Setter Property="Text" Value="{loc:Loc Key=RunHistory.SelectRun}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=R40.ResultsEmptyTitle}" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style></TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</UserControl>

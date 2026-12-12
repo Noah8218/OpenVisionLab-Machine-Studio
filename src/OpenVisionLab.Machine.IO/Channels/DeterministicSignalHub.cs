@@ -20,6 +20,8 @@ public sealed class DeterministicSignalHub
     private readonly string[] _orderedChannelIds;
     private long _revision;
     private SignalHubSnapshot? _snapshot;
+    private Func<string, bool, bool?>? _digitalInputTransmission;
+    private Func<string, bool, bool?>? _digitalOutputTransmission;
 
     private DeterministicSignalHub(Dictionary<string, DeterministicSignalState> signalsById)
     {
@@ -85,7 +87,8 @@ public sealed class DeterministicSignalHub
                         definition.Id,
                         definition.Name ?? string.Empty,
                         definition.Kind,
-                        definition.InitialValue)))
+                        definition.InitialValue,
+                        definition.EngineeringUnit)))
             {
                 return SignalHubCreationResult.Rejected(
                     SignalHubErrorCode.DuplicateChannelId,
@@ -278,6 +281,15 @@ public sealed class DeterministicSignalHub
         }
     }
 
+    public (string? Name, string? Unit) DescribeAnalogInput(string channelId)
+    {
+        lock (_sync)
+        {
+            return _signalsById.TryGetValue(channelId, out var signal) && signal.Kind == ChannelKind.AnalogInput
+                ? (signal.Name, signal.EngineeringUnit) : (null, null);
+        }
+    }
+
     /// <summary>
     /// Requests a manual or simulation-component digital-input write.
     /// </summary>
@@ -286,6 +298,81 @@ public sealed class DeterministicSignalHub
         bool value,
         SignalWriteOwner owner) =>
         SetDigitalSignal(channelId, ChannelKind.DigitalInput, value, owner);
+
+    /// <summary>Installs an engine-owned delivery rule for accepted digital input source edges.</summary>
+    public void SetDigitalInputTransmissionRule(Func<string, bool, bool?>? rule)
+    {
+        lock (_sync) _digitalInputTransmission = rule;
+    }
+
+    /// <summary>Delivers a previously observed input edge, or restores delivery from the current source value.</summary>
+    public void SetDigitalInputTransmissionValue(string channelId, bool? value)
+    {
+        lock (_sync)
+        {
+            var signal = _signalsById[channelId];
+            if (signal.Kind != ChannelKind.DigitalInput) throw new ArgumentException("Expected a digital input.", nameof(channelId));
+            bool previous = signal.IsOn;
+            signal.SetTransmissionValue(value);
+            bool dependentOutputChanged = !signal.IsOn && DeactivateOutputsInterlockedBy(signal.Id);
+            if (previous != signal.IsOn || dependentOutputChanged) _revision++;
+        }
+    }
+
+    public void SetDigitalOutputTransmissionRule(Func<string, bool, bool?>? rule)
+    {
+        lock (_sync) _digitalOutputTransmission = rule;
+    }
+
+    public bool SetDigitalOutputTransmissionValue(string channelId, bool value)
+    {
+        lock (_sync)
+        {
+            var signal = _signalsById[channelId];
+            if (signal.Kind != ChannelKind.DigitalOutput || signal.InterlockIds.Count != 0)
+                throw new ArgumentException("Expected a digital output without an interlock.", nameof(channelId));
+            bool previous = signal.IsOn;
+            signal.SetTransmissionValue(value);
+            if (previous != signal.IsOn) _revision++;
+            return previous != signal.IsOn;
+        }
+    }
+
+    public void CancelDigitalOutputTransmission(string channelId)
+    {
+        lock (_sync)
+        {
+            var signal = _signalsById[channelId];
+            if (signal.Kind != ChannelKind.DigitalOutput) throw new ArgumentException("Expected a digital output.", nameof(channelId));
+            bool delivered = signal.IsOn;
+            if ((signal.NominalValue == 1d) != delivered) _revision++;
+            signal.SetNominalValue(delivered);
+            signal.SetTransmissionValue(null);
+        }
+    }
+
+    public double ReadAnalogInputNominalValue(string channelId)
+    {
+        lock (_sync)
+        {
+            var signal = _signalsById[channelId];
+            if (signal.Kind != ChannelKind.AnalogInput) throw new ArgumentException("Expected an analog input.", nameof(channelId));
+            return signal.NominalValue;
+        }
+    }
+
+    public void SetAnalogInputTransmissionValue(string channelId, double? value)
+    {
+        if (value.HasValue && !double.IsFinite(value.Value)) throw new ArgumentOutOfRangeException(nameof(value));
+        lock (_sync)
+        {
+            var signal = _signalsById[channelId];
+            if (signal.Kind != ChannelKind.AnalogInput) throw new ArgumentException("Expected an analog input.", nameof(channelId));
+            double previous = signal.Value;
+            signal.SetAnalogTransmissionValue(value);
+            if (signal.Value != previous) _revision++;
+        }
+    }
 
     /// <summary>
     /// Requests a manual or simulation-component analog-input write.
@@ -426,20 +513,10 @@ public sealed class DeterministicSignalHub
                     _revision);
             }
 
-            int changedSignalCount = 0;
-            if (firstSignal!.IsOn != firstValue)
-            {
-                changedSignalCount++;
-            }
-
-            if (secondSignal!.IsOn != secondValue)
-            {
-                changedSignalCount++;
-            }
-
-            firstSignal.SetNominalValue(firstValue);
-            secondSignal.SetNominalValue(secondValue);
-            if (changedSignalCount > 0)
+            var firstChange = WriteDigitalValue(firstSignal!, firstValue);
+            var secondChange = WriteDigitalValue(secondSignal!, secondValue);
+            int changedSignalCount = (firstChange.Effective ? 1 : 0) + (secondChange.Effective ? 1 : 0);
+            if (changedSignalCount > 0 || firstChange.Nominal || secondChange.Nominal)
             {
                 _revision++;
             }
@@ -523,9 +600,10 @@ public sealed class DeterministicSignalHub
             }
 
             double previousValue = signal.Value;
+            double previousNominal = signal.NominalValue;
             signal.SetNominalValue(value);
             bool stateChanged = previousValue != signal.Value;
-            if (stateChanged)
+            if (stateChanged || previousNominal != signal.NominalValue)
             {
                 _revision++;
             }
@@ -621,15 +699,12 @@ public sealed class DeterministicSignalHub
                 }
             }
 
-            bool previousNominalValue = signal!.NominalValue == 1d;
-            bool previousValue = signal.IsOn;
-            signal.SetNominalValue(value);
-            bool stateChanged = previousValue != signal.IsOn;
+            bool previousValue = signal!.IsOn;
+            var change = WriteDigitalValue(signal, value);
             bool dependentOutputChanged = requestedKind == ChannelKind.DigitalInput
                 && !signal.IsOn
                 && DeactivateOutputsInterlockedBy(signal.Id);
-            bool nominalValueChanged = previousNominalValue != (signal.NominalValue == 1d);
-            if (nominalValueChanged || stateChanged || dependentOutputChanged)
+            if (change.Nominal || change.Effective || dependentOutputChanged)
             {
                 _revision++;
             }
@@ -641,9 +716,24 @@ public sealed class DeterministicSignalHub
                 value,
                 previousValue,
                 signal.IsOn,
-                stateChanged,
+                change.Effective,
                 _revision);
         }
+    }
+
+    private (bool Nominal, bool Effective) WriteDigitalValue(DeterministicSignalState signal, bool value)
+    {
+        bool previous = signal.IsOn;
+        bool nominalChanged = (signal.NominalValue == 1d) != value;
+        if (nominalChanged)
+        {
+            if (signal.Kind == ChannelKind.DigitalInput && _digitalInputTransmission is { } input)
+                signal.SetTransmissionValue(input(signal.Id, value));
+            else if (signal.Kind == ChannelKind.DigitalOutput && signal.InterlockIds.Count == 0 && _digitalOutputTransmission is { } output)
+                signal.SetTransmissionValue(output(signal.Id, value));
+        }
+        signal.SetNominalValue(value);
+        return (nominalChanged, previous != signal.IsOn);
     }
 
     private bool TryValidateDigitalOutputWrite(

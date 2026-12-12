@@ -167,7 +167,7 @@ public sealed record DeterministicSimulationCommandTracePackage(
             Directory.CreateDirectory(directory);
         }
 
-        AtomicEvidenceFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, SaveToJson(package)));
+        OpenVisionLab.IO.AtomicFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, SaveToJson(package)));
     }
 
     public static DeterministicSimulationCommandTracePackage? LoadFromJson(string path)

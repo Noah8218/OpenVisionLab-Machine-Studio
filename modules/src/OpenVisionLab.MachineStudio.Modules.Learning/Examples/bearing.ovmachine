@@ -1,0 +1,440 @@
+{
+  "schema": "1.22",
+  "id": "learning-bearing",
+  "name": "Bearing inspection",
+  "createdAt": "2026-12-13T00:00:00+09:00",
+  "modifiedAt": "2026-12-13T00:00:00+09:00",
+  "simulation": {
+    "fixedStepMilliseconds": 5,
+    "defaultTimeScale": 1,
+    "seed": 1001,
+    "testScenarioProfileId": "normal",
+    "testScenarioDurationCycles": 200,
+    "testScenarioBatchRepetitions": 3,
+    "testScenarioAssertions": [],
+    "activeLayoutId": "main-cell",
+    "automaticRun": {
+      "sequenceId": "sequence-bearing",
+      "startInputValue": true,
+      "repeat": false,
+      "repeatDelayMilliseconds": 0
+    }
+  },
+  "materialFlow": {
+    "enabled": true,
+    "workpieceName": "Wheel bearing",
+    "okRoute": "OK",
+    "ngRoute": "NG",
+    "totalFeedCount": 1
+  },
+  "stations": [
+    {
+      "id": "training-line",
+      "name": "Bearing inspection",
+      "units": [
+        {
+          "id": "bearing",
+          "name": "Bearing inspection",
+          "slotName": "",
+          "repeatCount": 1
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "main-cell",
+      "name": "Main Cell",
+      "gridSize": 10,
+      "snapToGrid": true,
+      "components": [
+        {
+          "id": "rotary-stage-1",
+          "name": "Bearing index table",
+          "kind": "RotaryStage",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 400,
+            "height": 400
+          },
+          "unitId": "bearing",
+          "zIndex": 20,
+          "behaviorBindingId": "axis-1",
+          "preset": "table"
+        },
+        {
+          "id": "feed-position-1",
+          "name": "Bearing infeed",
+          "kind": "FeedPosition",
+          "transform": {
+            "x": 160,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "bearing",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "rotary-stage-1"
+        },
+        {
+          "id": "camera-1",
+          "name": "Bearing camera",
+          "kind": "Camera",
+          "transform": {
+            "x": 0,
+            "y": 160,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 52,
+            "height": 67
+          },
+          "unitId": "bearing",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 125
+          },
+          "zIndex": 35,
+          "behaviorBindingId": "device.camera-1"
+        },
+        {
+          "id": "exit-position-1",
+          "name": "Bearing discharge",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": -160,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "bearing",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "rotary-stage-1",
+          "materialRoute": "COMMON"
+        }
+      ]
+    }
+  ],
+  "axes": [
+    {
+      "id": "axis-1",
+      "name": "Index axis",
+      "kind": "Rotary",
+      "unit": "deg",
+      "softLimitMin": 0,
+      "softLimitMax": 360000,
+      "homePosition": 0,
+      "maxVelocity": 90,
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "maxAcceleration": 900,
+      "maxDeceleration": 900,
+      "followingErrorLimit": 0.05,
+      "driveSignals": {
+        "servoOnChannelId": "do.axis-1.servo-on",
+        "inPositionChannelId": "di.axis-1.in-position",
+        "alarmChannelId": "di.axis-1.alarm",
+        "homedChannelId": "di.axis-1.homed"
+      }
+    }
+  ],
+  "devices": [
+    {
+      "id": "device.rotary-stage-1",
+      "name": "Rotary index table 1",
+      "kind": "IndexTable",
+      "mountPosition": {
+        "x": 40,
+        "y": 180,
+        "z": 0
+      },
+      "channelIds": [
+        "do.rotary-stage-1.index",
+        "di.rotary-stage-1.in-position",
+        "di.rotary-stage-1.home"
+      ],
+      "indexTable": {
+        "rotaryStageComponentId": "rotary-stage-1",
+        "stationCount": 4,
+        "radius": 160,
+        "indexCommandChannelId": "do.rotary-stage-1.index",
+        "inPositionChannelId": "di.rotary-stage-1.in-position",
+        "homeChannelId": "di.rotary-stage-1.home"
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.camera-1",
+      "name": "Bearing camera",
+      "kind": "Camera",
+      "mountPosition": {
+        "x": 0,
+        "y": 160,
+        "z": 0
+      },
+      "channelIds": [],
+      "camera": {
+        "exposureDelayMilliseconds": 20,
+        "transferDelayMilliseconds": 30,
+        "placeholderDecision": "Pass",
+        "numericalInput": {
+          "inputKind": "Image2D",
+          "fieldOfView": 120,
+          "cameraOffsetX": 0,
+          "cameraCenterY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "yaw": 0,
+          "tilt": 0,
+          "shake": 0,
+          "light": 1,
+          "noiseSigma": 4,
+          "blurRadius": 0,
+          "seed": 42,
+          "recipeName": "\uC678\uAD00\uAC80\uC0AC",
+          "version": 1,
+          "confirmedVersion": 1,
+          "defect": false,
+          "generationDelayMilliseconds": 700,
+          "responseDelayMilliseconds": 800
+        }
+      },
+      "properties": {}
+    }
+  ],
+  "channels": [
+    {
+      "id": "do.axis-1.servo-on",
+      "name": "Rotation Axis 1 Servo On",
+      "kind": "DigitalOutput",
+      "initialValue": 1,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.in-position",
+      "name": "Rotation Axis 1 In Position",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.alarm",
+      "name": "Rotation Axis 1 Servo Alarm",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.homed",
+      "name": "Rotation Axis 1 Homed",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.rotary-stage-1.index",
+      "name": "Rotary index table 1 Index Command",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.rotary-stage-1.in-position",
+      "name": "Rotary index table 1 In Position",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.rotary-stage-1.home",
+      "name": "Rotary index table 1 Home",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    }
+  ],
+  "sequences": [
+    {
+      "id": "sequence-bearing",
+      "name": "Bearing inspection",
+      "unitId": "bearing",
+      "watchdogTimeoutMs": 0,
+      "steps": [
+        {
+          "id": "auto.feed",
+          "name": "Feed Wheel bearing",
+          "action": "FeedUnitWorkpiece",
+          "targetId": "bearing",
+          "parameter": "",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.rotary-stage-1.index-1.on"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-1.on",
+          "name": "Index by 90 degrees",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-1.wait"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-1.wait",
+          "name": "Wait for the table to settle",
+          "action": "WaitSignal",
+          "targetId": "di.rotary-stage-1.in-position",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.rotary-stage-1.index-1.off"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-1.off",
+          "name": "Clear index command",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.camera-1.capture"
+        },
+        {
+          "id": "auto.camera-1.capture",
+          "name": "Trigger Bearing camera",
+          "action": "TriggerCamera",
+          "targetId": "device.camera-1",
+          "parameter": "\uC678\uAD00\uAC80\uC0AC",
+          "timeoutMs": 0,
+          "nextStepId": "auto.camera-1.result"
+        },
+        {
+          "id": "auto.camera-1.result",
+          "name": "Wait for Bearing camera",
+          "action": "WaitVisionResult",
+          "targetId": "device.camera-1",
+          "parameter": "",
+          "timeoutMs": 15000,
+          "nextStepId": "auto.rotary-stage-1.index-2.on",
+          "failureStepId": "auto.rotary-stage-1.index-2.on"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-2.on",
+          "name": "Index by 90 degrees",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-2.wait"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-2.wait",
+          "name": "Wait for the table to settle",
+          "action": "WaitSignal",
+          "targetId": "di.rotary-stage-1.in-position",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.rotary-stage-1.index-2.off"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-2.off",
+          "name": "Clear index command",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.eject"
+        },
+        {
+          "id": "auto.eject",
+          "name": "Discharge bearing",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "bearing",
+          "parameter": "auto",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-3.on"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-3.on",
+          "name": "Index by 90 degrees",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-3.wait"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-3.wait",
+          "name": "Wait for the table to settle",
+          "action": "WaitSignal",
+          "targetId": "di.rotary-stage-1.in-position",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.rotary-stage-1.index-3.off"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-3.off",
+          "name": "Clear index command",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-4.on"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-4.on",
+          "name": "Index by 90 degrees",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.rotary-stage-1.index-4.wait"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-4.wait",
+          "name": "Wait for the table to settle",
+          "action": "WaitSignal",
+          "targetId": "di.rotary-stage-1.in-position",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.rotary-stage-1.index-4.off"
+        },
+        {
+          "id": "auto.rotary-stage-1.index-4.off",
+          "name": "Clear index command",
+          "action": "SetSignal",
+          "targetId": "do.rotary-stage-1.index",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.complete"
+        },
+        {
+          "id": "auto.complete",
+          "name": "Finish cycle",
+          "action": "Complete",
+          "targetId": "",
+          "parameter": "",
+          "timeoutMs": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 공개 코어의 확장 계약과 모듈 로더. 모듈은 이 프로젝트의 public 형식과 코어의 public 형식만 쓴다. 코어는 모듈 이름 · 경로를 알지 못한다. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>OpenVisionLab.Machine.Extensibility</RootNamespace>
+    <AssemblyName>OpenVisionLab.Machine.Extensibility</AssemblyName>
+  </PropertyGroup>
+
+  <!-- 확장 지점이 코어 형식(실행 기록 · 레시피 · 고정 세트 · 점검 항목)을 주고받으므로 엔진 프로젝트를 참조한다. 엔진은 이 프로젝트를 참조하지 않는다. -->
+  <ItemGroup>
+    <ProjectReference Include="..\OpenVisionLab.Machine.Core\OpenVisionLab.Machine.Core.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Persistence\OpenVisionLab.Machine.Persistence.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Simulation\OpenVisionLab.Machine.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

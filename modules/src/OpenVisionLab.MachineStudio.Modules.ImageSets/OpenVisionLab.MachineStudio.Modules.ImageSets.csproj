@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ModuleFolderName>ImageSets</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="OpenVisionLab.MachineStudio.Extensibility" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Infrastructure\OpenVisionLab.Machine.Infrastructure.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.MachineStudio.Extensibility\OpenVisionLab.MachineStudio.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Localization\OpenVisionLab.Localization.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Wpf.Theme\OpenVisionLab.Wpf.Theme.csproj" Private="false" />
+  </ItemGroup>
+  <Import Project="..\..\build\Module.Deploy.targets" />
+</Project>

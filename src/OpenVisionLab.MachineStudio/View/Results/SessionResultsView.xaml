@@ -1,0 +1,273 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Results.SessionResultsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter"
+             xmlns:results="clr-namespace:OpenVisionLab.MachineStudio.View.Results"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme" FontSize="{DynamicResource Ovl.FontSize.Body}">
+    <!-- 기록 모듈이 없을 때의 결과 화면: 실행 고르기, 제품별 판정, 촬영 이미지. DataContext: RunHistoryViewModel. -->
+    <UserControl.Resources>
+        <converter:RunEvidenceTextConverter x:Key="EvidenceText" />
+        <converter:KoreanWordWrappingConverter x:Key="HistoryWordWrapping" />
+        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" /></Style>
+        <Style x:Key="HistorySecondaryText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- 기록 단추: 테마 단추(12/500 · 반경 4 · 상태 색은 테마). 높이 32는 기록 도구 줄 배치 값. -->
+        <Style x:Key="HistoryButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Height" Value="32" /><Setter Property="Margin" Value="0,0,8,4" />
+        </Style>
+        <Style x:Key="HistoryPrimaryButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+            <Setter Property="Height" Value="32" /><Setter Property="Margin" Value="0,0,8,4" />
+        </Style>
+        <Style x:Key="HistoryCellText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Margin" Value="4" /></Style>
+        <!-- 시안 C 4차: 제품 표는 한 줄 행(테마 표 행 높이 Ovl.Size.Table.Row). 넘치는 글은 줄임표로 자르고 전체 글은 칸 도움말로 보인다.
+             낱말 중간에서 줄이 바뀌던 것(예: "커넥터 케/이스")도 줄바꿈이 없어 생기지 않는다. -->
+        <Style x:Key="HistoryCellLine" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextWrapping" Value="NoWrap" /><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="Margin" Value="4,0" /><Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <!-- 요약 칸(RunResultCell): 뜻이 있으면 상태 점 + 글(OvlBadge Status, 색만으로 알리지 않게 글이 늘 함께 있다), 뜻이 없으면 글만. -->
+        <DataTemplate x:Key="HistoryResultCell">
+            <Grid Margin="4,0" VerticalAlignment="Center">
+                <ovl:OvlBadge Kind="Status" Tone="{Binding Tone}" Content="{Binding Text}" FontSize="{DynamicResource Ovl.FontSize.Body}" Visibility="{Binding HasDot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers><DataTrigger Binding="{Binding HasDot}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DataTemplate>
+        <!-- 표 머리는 룩의 표 머리 굵기(Ovl.FontWeight.TableHeader), 칸 글은 보통 굵기. -->
+        <Style x:Key="HistoryColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource MachineDataGridColumnHeaderStyle}"><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.TableHeader}" /></Style>
+        <Style TargetType="DataGrid" BasedOn="{StaticResource MachineReadOnlyDataGridStyle}"><Setter Property="RowHeight" Value="NaN" /><Setter Property="MinRowHeight" Value="30" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Regular}" /><Setter Property="ColumnHeaderStyle" Value="{StaticResource HistoryColumnHeader}" /><Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" /></Style>
+        <!-- 기록 탭(요약 · 촬영 · 비교 …)은 테마 탭 모양(Ovl.TabControl · 암시적 TabItem)을 그대로 쓴다. 지역 탭 템플릿(고름 = Surface.Selected + 아래 청록 2px)은 없앴다. -->
+
+        <!-- 촬영 목록 줄: 지역 카드 템플릿(raised 상자 + 고름 시 왼쪽 청록 4px) 대신 테마 목록 줄(암시적 ListBoxItem)의 고름 · 올림 모양을 쓴다. -->
+        <Style x:Key="HistoryCaptureItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Margin" Value="0,0,0,8" /><Setter Property="Padding" Value="10" />
+        </Style>
+
+    </UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <WrapPanel x:Name="RunAnalysisHeader" VerticalAlignment="Center">
+            <TextBlock x:Name="RunAnalysisTitle" Margin="0,0,8,0" VerticalAlignment="Center" Text="{Binding HeadlineTitle}" FontSize="{DynamicResource Ovl.FontSize.Title}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+            <!-- 상태 표식(Kind=Status: 점 + 글, 색만으로 알리지 않음). 누르면 [자세히]를 펼친다: 검증 목표가 미달이면 Warn이 되고 그 내용이 [자세히]에 있다. -->
+            <Button x:Name="RunOutcomeBadgeButton" Style="{StaticResource Ovl.Button.Subtle}" Padding="4,0" Margin="0,0,12,0" VerticalAlignment="Center"
+                    IsHitTestVisible="False" Focusable="False" AutomationProperties.Name="{Binding HeadlineStateText}"
+                    Visibility="{Binding HasHeadline, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ovl:OvlBadge x:Name="RunOutcomeBadge" Kind="Status" Tone="{Binding HeadlineStateTone}" Content="{Binding HeadlineStateText}" AutomationProperties.AutomationId="RunOutcomeBadge" />
+            </Button>
+            <!-- 실행 고르기 상자: 왼쪽 실행 목록을 접었을 때만 보인다(목록이 열려 있으면 같은 일을 목록이 한다). 목록을 접으면 이 상자가 실행을 고르는 유일한 곳이라 남긴다. -->
+            <Grid x:Name="RunAnalysisPickerRow" VerticalAlignment="Center">
+                <Grid.Style><Style TargetType="Grid"><Style.Triggers>
+                    <DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <DataTrigger Binding="{Binding DataContext.Navigation.IsResultsListExpanded, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers></Style></Grid.Style>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <TextBlock Text="{loc:Loc RunHistory.AnalysisRun}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <ComboBox x:Name="RunHistoryPicker" Grid.Column="1" ItemsSource="{Binding Runs}" SelectedItem="{Binding Selected, Mode=TwoWay}" DisplayMemberPath="SelectionText"
+                          MaxWidth="580" HorizontalAlignment="Left" MinWidth="240" AutomationProperties.Name="{loc:Loc RunHistory.AnalysisRun}">
+                    <ComboBox.Style><Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"><Style.Triggers><DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger></Style.Triggers></Style></ComboBox.Style>
+                </ComboBox>
+            </Grid>
+        </WrapPanel>
+        <StackPanel Grid.Row="1" Visibility="{Binding HasHeadline, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <results:RunOutcomeSummary x:Name="ArchivedRunOutcome" DataContext="{Binding OutcomeSummary}" OpenOutcomeCommand="{Binding DataContext.OpenOutcomeProductTraceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+            <TextBlock Text="{Binding HeadlineGoalWarning}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.warn}" Margin="0,2,0,0">
+                <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                    <DataTrigger Binding="{Binding HeadlineGoalWarning}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers></Style></TextBlock.Style>
+            </TextBlock>
+            <results:RunResultKpiStrip x:Name="RunResultKpiStrip" DataContext="{Binding ContextualKpis}" />
+        </StackPanel>
+        <Border x:Name="RunHistoryEmptyState" Grid.Row="2" Padding="32" MaxWidth="600" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
+                <TextBlock x:Name="RunHistoryEmptyTitle" Tag="{loc:Loc R40.ResultsEmptyTitle}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource HistoryWordWrapping}}"
+                           FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Title}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" LineHeight="24" LineStackingStrategy="BlockLineHeight"
+                           Foreground="{DynamicResource Ovl.text}" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock x:Name="RunHistoryEmptyHint" Tag="{loc:Loc R40.ResultsEmptyHint}" Text="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource HistoryWordWrapping}}"
+                           Margin="0,14,0,0" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" LineHeight="25.2" LineStackingStrategy="BlockLineHeight"
+                           Foreground="{DynamicResource Ovl.muted}" TextAlignment="Center" TextWrapping="Wrap" />
+                <Button x:Name="RunHistoryEmptyEquipmentButton" Margin="0,14,0,0" Content="{loc:Loc R40.ResultsEmptyAction}" AutomationProperties.Name="{loc:Loc R40.ResultsEmptyAction}"
+                        Command="{Binding DataContext.Navigation.OpenEquipmentWorkspaceCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource HistoryButton}"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Emphasis}" /><Setter Property="Padding" Value="11,5" /><Setter Property="Margin" Value="0,14,0,0" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="Background" Value="{DynamicResource Ovl.panel}" /></Style></Button.Style>
+                </Button>
+            </StackPanel>
+        </Border>
+        <TabControl x:Name="RunEvidenceTabs" Grid.Row="2" Margin="0,8,0,0" Style="{StaticResource Ovl.TabControl}" SelectedIndex="{Binding SelectedEvidenceTabIndex, Mode=TwoWay}"
+                    Visibility="{Binding HasHeadline, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TabItem Header="{loc:Loc RunHistory.Product}">
+                <!-- 시안 C: 제품 표에서 고른 NG 제품의 "NG인 이유" 카드가 표 바로 아래에 뜬다(처음에는 첫 NG 제품). 표 행은 ProductRows(고른 실행마다 한 번 만든 행). -->
+                <Grid Margin="0,6,0,0"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions><TextBlock x:Name="RunProductsHelp" Grid.Row="0" Margin="0,0,0,6" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc RunResult.ProductsHelp}" Visibility="Collapsed" /><DataGrid x:Name="RunProductsGrid" Grid.Row="1" ItemsSource="{Binding ProductRows}"
+                          RowHeight="{DynamicResource Ovl.Size.Table.Row}" MinRowHeight="{DynamicResource Ovl.Size.Table.Row}"
+                          SelectionMode="Single" SelectedItem="{Binding SelectedProductRow, Mode=TwoWay}" SelectionChanged="OnProductSelectionChanged">
+                    <!-- 시안 C 4차(한 줄 행): 열 순서는 시안(제품 · 판정 · 높이 편차 · 2D 검사 · 배출 · 택트)을 따르고, 시안에 없는 기존 정보(투입 구분 · 유닛 · 상태 · 제품명)는 지우지 않고 뒤에 둔다.
+                         카메라마다 한 줄씩 쓰던 [카메라] 칸은 [2D 검사] · [높이 편차] 요약으로 바꾸고, 카메라별 이름 · 태그 · 판정과 높이 NG 이유는 두 칸의 도움말(CameraTip)과 "NG인 이유" 카드가 보인다. -->
+                    <DataGrid.Columns>
+                        <!-- 시안 C: 제품 번호 읽는 법(R<실행 번호>-WP<순번> · FIX-<유닛> · 장비 잔류)은 늘 보이는 줄 대신 이 머리의 도움말로 보인다(위 RunProductsHelp는 접어 둠). 폭은 내용에 맞춘다. -->
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.ProductId}" Binding="{Binding ProductNumber}" Width="Auto">
+                            <DataGridTextColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc RunResult.ProductsHelp}" /></Style></DataGridTextColumn.HeaderStyle>
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource HistoryCellLine}"><Setter Property="ToolTip" Value="{Binding ProductIdTip}" /></Style></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTemplateColumn Header="{loc:Loc RunHistory.Verdict}" Width="Auto">
+                            <DataGridTemplateColumn.CellTemplate><DataTemplate><ContentPresenter Content="{Binding VerdictCell}" ContentTemplate="{StaticResource HistoryResultCell}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <!-- A안(2026-12-06): 오른쪽 칸에 있던 제품별 정답 대조를 여기로 옮겼다. 정답과 판정이 다르면 "NG · 놓친 NG" · "OK · 과검출"(점 + 글). -->
+                        <DataGridTemplateColumn Header="{loc:Loc RunResult.ColTruth}" Width="Auto">
+                            <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc Key=V26Ver.TruthTermsTip}" /></Style></DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.CellTemplate><DataTemplate><ContentPresenter Content="{Binding TruthCell}" ContentTemplate="{StaticResource HistoryResultCell}" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{loc:Loc RunHistory.Col.Height}" Width="Auto">
+                            <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc RunHistory.Col.HeightTip}" /></Style></DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.CellTemplate><DataTemplate><Border Background="Transparent" ToolTip="{Binding CameraTip}"><ContentPresenter Content="{Binding HeightCheck}" ContentTemplate="{StaticResource HistoryResultCell}" /></Border></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{loc:Loc RunHistory.Col.Check2D}" Width="Auto">
+                            <DataGridTemplateColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc RunHistory.Col.Check2DTip}" /></Style></DataGridTemplateColumn.HeaderStyle>
+                            <DataGridTemplateColumn.CellTemplate><DataTemplate><Border Background="Transparent" ToolTip="{Binding CameraTip}"><ContentPresenter Content="{Binding Check2D}" ContentTemplate="{StaticResource HistoryResultCell}" /></Border></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.Exit}" Binding="{Binding ExitText}" Width="2*" ElementStyle="{StaticResource HistoryCellLine}" />
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.Col.Tact}" Binding="{Binding Tact.Text}" Width="Auto">
+                            <DataGridTextColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc RunHistory.Col.TactTip}" /></Style></DataGridTextColumn.HeaderStyle>
+                            <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource HistoryCellLine}"><Setter Property="ToolTip" Value="{Binding Tact.Tip}" /></Style></DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <!-- 머리는 짧게("투입 구분"), 뜻(NG 샘플 = 결함을 넣어 투입하는 시험 제품)은 머리 도움말로: 긴 머리 글이 "…"로 잘리던 것을 고친다.
+                             도움말은 머리 스타일에 둔다. 머리 칸에 TextBlock을 직접 넣으면 이 화면의 TextBlock 기본 스타일(본문 크기)이 적용되어 다른 머리와 글자 크기 · 색이 달라진다. -->
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.FeedKindShort}" Binding="{Binding FeedKindText}" Width="Auto" ElementStyle="{StaticResource HistoryCellLine}">
+                            <DataGridTextColumn.HeaderStyle><Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource HistoryColumnHeader}"><Setter Property="ToolTip" Value="{loc:Loc RunHistory.FeedKind}" /></Style></DataGridTextColumn.HeaderStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.Unit}" Binding="{Binding UnitText, Converter={StaticResource EvidenceText}}" Width="*" ElementStyle="{StaticResource HistoryCellLine}" />
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.State}" Binding="{Binding State}" Width="Auto" ElementStyle="{StaticResource HistoryCellLine}" />
+                        <DataGridTextColumn Header="{loc:Loc RunHistory.ProductName}" Binding="{Binding Name}" Width="*" ElementStyle="{StaticResource HistoryCellLine}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Grid.Row="1" Text="{loc:Loc RunHistory.NoProducts}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HistorySecondaryText}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding HasProducts}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                <StackPanel Grid.Row="2">
+                    <Button x:Name="RunProductOpenTrace" HorizontalAlignment="Left" Style="{StaticResource HistoryButton}"
+                            Content="{loc:Loc RunOutcome.OpenProductTrace}" Command="{Binding OpenSelectedProductTraceCommand}"
+                            Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <results:RunResultNgCauseCard x:Name="RunResultNgCauseCard" />
+                </StackPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="{loc:Loc RunHistory.Images}">
+                <!-- 아래 여백 8: 마지막 줄(단추 · 오른쪽 촬영 설명)이 탭 본문 테두리에 붙지 않게 한다. -->
+                <DockPanel Margin="0,8,0,8">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6"
+                                Visibility="{Binding HasSelectedTraceProduct, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <WrapPanel>
+                            <TextBlock Text="{Binding SelectedTraceProduct.ProductNumber}" VerticalAlignment="Center"
+                                       FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Margin="0,0,8,0">
+                                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasMultipleTraceProducts}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                            <ComboBox x:Name="RunTraceProductPicker" ItemsSource="{Binding TraceProducts}" DisplayMemberPath="ProductNumber"
+                                      SelectedItem="{Binding SelectedTraceProduct, Mode=TwoWay}" MinWidth="118" Margin="0,0,8,0"
+                                      AutomationProperties.Name="{loc:Loc RunOutcome.SelectProduct}"
+                                      Visibility="{Binding HasMultipleTraceProducts, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Button x:Name="RunClearProductTrace" Content="{loc:Loc RunOutcome.ClearFilter}" Style="{StaticResource HistoryButton}"
+                                    Command="{Binding ClearProductTraceCommand}" Click="OnClearProductTraceClick"
+                                    Visibility="{Binding IsProductTraceFiltered, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </WrapPanel>
+                        <TextBlock x:Name="RunTraceLocation" Text="{Binding TraceLocationText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition x:Name="RunCaptureSidebarColumn">
+                        <ColumnDefinition.Style>
+                            <Style TargetType="ColumnDefinition">
+                                <Setter Property="Width" Value="240" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding (shell:ShellWindow.IsCompactLayout), RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                        <Setter Property="Width" Value="180" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding (shell:ShellWindow.IsCompactLayout), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                            <Condition Binding="{Binding SelectedCapture.PixelFormat}" Value="HeightMapFloat32LE" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Width" Value="220" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ColumnDefinition.Style>
+                    </ColumnDefinition></Grid.ColumnDefinitions>
+                    <DockPanel>
+                    <!-- 시안 historyImages: 큰 이미지 아래 [기준 이미지·촬영·검사 비교](비전 화면에 이 촬영 고정) · [이 이미지 재검사…]. -->
+                    <WrapPanel x:Name="RunCaptureActions" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <Button x:Name="RunCaptureOpenInputCap" Content="{loc:Loc RunHistory.OpenInputCap}" Command="{Binding OpenCaptureInVisionCommand}" Style="{StaticResource HistoryButton}" />
+                    </WrapPanel>
+                    <!-- 사용자 결정 2026-12-06: 높이 색 범례는 이미지 바로 아래에 두고, 고른 촬영이 높이(3D) 촬영일 때만 보인다(2D 촬영을 고르면 숨는다).
+                         DockPanel은 나중에 넣은 아래쪽 요소를 위에 쌓으므로 단추 줄 뒤에 둬야 이미지와 단추 사이에 놓인다.
+                         색 막대(파랑 · 초록 · 빨강)와 회색 바둑무늬는 높이맵 그림과 같은 데이터 색이라 테마 토큰으로 바꾸지 않는다. 글은 테마 보조 글(HistorySecondaryText)이다. -->
+                    <StackPanel x:Name="RunHistoryHeightLegend" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding HasHeightLegend, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Border Width="64" Height="10" VerticalAlignment="Center" Margin="0,0,8,0" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1">
+                            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#2563EB" Offset="0" /><GradientStop Color="#22C55E" Offset="0.5" /><GradientStop Color="#DC2626" Offset="1" /></LinearGradientBrush></Border.Background>
+                        </Border>
+                        <Border Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,8,0" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1">
+                            <Border.Background><DrawingBrush TileMode="Tile" Viewbox="0,0,6,6" ViewboxUnits="Absolute" Viewport="0,0,6,6" ViewportUnits="Absolute"><DrawingBrush.Drawing><DrawingGroup>
+                                <GeometryDrawing Brush="#BDBDBD"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,6,6" /></GeometryDrawing.Geometry></GeometryDrawing>
+                                <GeometryDrawing Brush="#7A7A7A"><GeometryDrawing.Geometry><GeometryGroup><RectangleGeometry Rect="0,0,3,3" /><RectangleGeometry Rect="3,3,3,3" /></GeometryGroup></GeometryDrawing.Geometry></GeometryDrawing>
+                            </DrawingGroup></DrawingBrush.Drawing></DrawingBrush></Border.Background>
+                        </Border>
+                        <TextBlock x:Name="RunHistoryHeightLegendText" VerticalAlignment="Center" Text="{Binding HeightLegendText}" Style="{StaticResource HistorySecondaryText}" />
+                    </StackPanel>
+                    <TextBlock x:Name="RunCaptureReadingByImage" DockPanel.Dock="Bottom" Text="{Binding CaptureReadingText}" TextWrapping="Wrap"
+                               FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Margin="0,4,0,0">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                            <DataTrigger Binding="{Binding CaptureReadingText}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <Border x:Name="RunCaptureFrame" MinHeight="100" Background="{DynamicResource Ovl.bg}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                        <Grid><TextBlock x:Name="RunCaptureStatus" Text="{Binding CaptureImageStatusText}" TextWrapping="Wrap" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HistorySecondaryText}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding CaptureImage}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                        </TextBlock>
+                            <Image x:Name="RunCaptureImage" Source="{Binding CaptureImage}" Stretch="Uniform" />
+                        </Grid>
+                    </Border>
+                    </DockPanel>
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <ListBox x:Name="RunCaptureThumbnails" ItemsSource="{Binding VisibleCaptureThumbnails}" SelectedItem="{Binding SelectedCaptureThumbnail, Mode=TwoWay}" SelectionChanged="OnCaptureSelectionChanged"
+                                 ItemContainerStyle="{StaticResource HistoryCaptureItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="{loc:Loc RunHistory.Images}">
+                            <ListBox.Style><Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
+                                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                                        <ScrollViewer x:Name="PART_ScrollViewer" Focusable="False" CanContentScroll="True" Padding="0,0,12,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"><ItemsPresenter /></ScrollViewer>
+                                    </Border>
+                                </ControlTemplate></Setter.Value></Setter>
+                                <Style.Triggers><DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger></Style.Triggers>
+                            </Style></ListBox.Style>
+                            <ListBox.ItemTemplate><DataTemplate><StackPanel>
+                                <Border Height="96" Background="{DynamicResource Ovl.bg}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}"><Grid>
+                                    <Image Source="{Binding Image}" Stretch="Uniform" />
+                                    <TextBlock Margin="8" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HistorySecondaryText}">
+                                        <Setter Property="Text" Value="{loc:Loc RunHistory.ImageUnreadable}" /><Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers><DataTrigger Binding="{Binding Image}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger><DataTrigger Binding="{Binding Record.Pixels}" Value="{x:Null}"><Setter Property="Text" Value="{loc:Loc RunHistory.ImageMissing}" /></DataTrigger></Style.Triggers>
+                                    </Style></TextBlock.Style></TextBlock>
+                                </Grid></Border>
+                                <TextBlock Text="{Binding CameraLabel}" Style="{StaticResource HistorySecondaryText}" Margin="0,6,0,0" />
+                                <TextBlock Text="{Binding ProductText, Converter={StaticResource EvidenceText}}" Style="{StaticResource HistorySecondaryText}" />
+                                <TextBlock Text="{Binding CaptureText}" ToolTip="{Binding AcquisitionIdTip}" Style="{StaticResource HistorySecondaryText}" />
+                                <TextBlock Text="{Binding Record.Verdict, Converter={StaticResource EvidenceText}}" Style="{StaticResource HistorySecondaryText}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                            </StackPanel></DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                        <ScrollViewer x:Name="RunCaptureDetailsScroll" Grid.Row="1" MaxHeight="140" Padding="0,0,12,4" ClipToBounds="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0"><StackPanel>
+                            <TextBlock x:Name="RunCaptureDescription" Text="{Binding CaptureDescription}" ToolTip="{Binding CaptureDescriptionTip}" Style="{StaticResource HistorySecondaryText}" />
+                            <StackPanel Margin="0,8,0,0">
+                                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+                                    <DataTrigger Binding="{Binding CaptureValidityMask}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers></Style></StackPanel.Style>
+                                <TextBlock Text="{loc:Loc RunHistory.CaptureValidityMask}" Style="{StaticResource HistorySecondaryText}" />
+                                <Image Source="{Binding CaptureValidityMask}" Height="80" HorizontalAlignment="Left" Stretch="Uniform"
+                                       AutomationProperties.Name="{loc:Loc RunHistory.CaptureValidityMask}" />
+                            </StackPanel>
+                        </StackPanel></ScrollViewer>
+                    </Grid>
+                </Grid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

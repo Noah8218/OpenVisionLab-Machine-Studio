@@ -1,0 +1,84 @@
+<!-- 테마 컨트롤 모음(설계 TC-3 · 6절, 시안 pixel_dock_controls_draft.html ?view=gallery). 개발판에서만 도움말 메뉴로 연다(ThemeGalleryViewModel.IsAvailable).
+     위쪽: 제목 · 개발 화면 안내 · 지금 팔레트 이름 · 견본(설정 창 색상 팔레트 줄과 같은 견본). 아래: 컨트롤 × 상태 칸은 창 코드(Build)가 시안 순서대로 만든다.
+     이 창은 개발 화면이라 내부 키(Ovl.Button.Primary 등)를 보조 글로 보인다(설계 6절). 색 · 글자 · 반경은 전부 테마 스타일 · 토큰이다. -->
+<Window x:Class="OpenVisionLab.MachineStudio.View.Diagnostics.ThemeGalleryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        Title="{loc:Loc Key=ThemeGallery.Title}" Width="1600" Height="1000" MinWidth="900" MinHeight="500"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="True" ResizeMode="CanResize"
+        Background="{DynamicResource Ovl.bg}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.AutomationId="ThemeGalleryWindow">
+    <Window.Resources>
+        <!-- 팔레트 견본: 설정 창 SetSwatch와 같은 모양(22px 네모 · 반경 5, 고른 견본은 2px 떨어진 2px Ovl.text 고리, 키보드 포커스는 Ovl.accent).
+             견본 색은 선택지의 Swatch(팔레트마다 고정 색)라 테마 자원이 아니다. 설정 창 스타일은 그 창 자원이라 여기서 같은 값으로 다시 적는다. -->
+        <Style x:Key="GallerySwatch" TargetType="RadioButton">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Ring" Margin="-4" CornerRadius="9" BorderThickness="2" BorderBrush="Transparent" />
+                            <Border CornerRadius="5" Background="{TemplateBinding Background}" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Ovl.text}" /></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Ovl.accent}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Height="48" Padding="20,0" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+            <DockPanel VerticalAlignment="Center" LastChildFill="False">
+                <TextBlock DockPanel.Dock="Left" Style="{DynamicResource Ovl.Text.Emphasis}" Text="{loc:Loc Key=ThemeGallery.Title}" VerticalAlignment="Center" />
+                <TextBlock DockPanel.Dock="Left" Style="{DynamicResource Ovl.Text.Caption}" Text="{loc:Loc Key=ThemeGallery.DevOnly}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                <ItemsControl x:Name="PaletteSwatches" DockPanel.Dock="Right" ItemsSource="{Binding PaletteOptions}" VerticalAlignment="Center" Focusable="False"
+                              KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle"
+                              AutomationProperties.Name="{loc:Loc Key=ThemeGallery.Palette}" AutomationProperties.AutomationId="ThemeGallery.Palette">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource GallerySwatch}" Background="{Binding Swatch}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                         Command="{Binding DataContext.SelectPaletteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}"
+                                         ToolTip="{Binding ToolTip}" AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding Value, StringFormat=ThemeGallery.Palette.{0}}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Ovl.Text.Section}" Text="{Binding PaletteName}" MinWidth="64" TextAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="ThemeGallery.PaletteName" />
+                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Ovl.Text.Caption}" Text="{loc:Loc Key=ThemeGallery.Palette}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <!-- 룩 줄(2026-12-05): 기본 룩과 실험 룩을 바꿔 본다. 저장하지 않고 창을 닫으면 연 때의 룩으로 돌아간다(ThemeGalleryViewModel.RestorePalette). -->
+                <ItemsControl x:Name="LookOptions" DockPanel.Dock="Right" ItemsSource="{Binding LookOptions}" Margin="0,0,20,0" VerticalAlignment="Center" Focusable="False"
+                              AutomationProperties.Name="{loc:Loc Key=ThemeGallery.Look}" AutomationProperties.AutomationId="ThemeGallery.Look">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <Border Style="{DynamicResource Ovl.Segment.Group}">
+                                <ItemsPresenter />
+                            </Border>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{DynamicResource Ovl.Segment}" GroupName="ThemeGalleryLook" Content="{Binding Label}" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                         Command="{Binding DataContext.SelectLookCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Value}"
+                                         AutomationProperties.Name="{Binding Label}" AutomationProperties.AutomationId="{Binding Value, StringFormat=ThemeGallery.Look.{0}}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Ovl.Text.Caption}" Text="{loc:Loc Key=ThemeGallery.Look}" Margin="0,0,8,0" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <!-- 가로 스크롤을 끄면 상태 격자의 칸(별 폭)이 창 폭에 맞춰 나뉜다. 좁은 창에서는 칸이 최소 폭(92)까지 줄어든다. -->
+        <ScrollViewer x:Name="GalleryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="Sections" Margin="20,20,20,48" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>

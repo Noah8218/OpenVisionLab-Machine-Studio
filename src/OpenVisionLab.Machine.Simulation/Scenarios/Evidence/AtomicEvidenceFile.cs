@@ -1,47 +1,16 @@
 namespace OpenVisionLab.Machine.Simulation.Scenarios;
 
 /// <summary>
-/// Owns temporary-file lifetime and replacement for Simulation artifacts.
-/// Callers retain validation, path preparation, serialization, and encoding.
+/// Preserves the public Simulation API for writing evidence files.
 /// </summary>
-internal static class AtomicEvidenceFile
+public static class AtomicEvidenceFile
 {
-    internal static void Write(string fullPath, Action<string> writeTemporaryFile)
-    {
-        var temporaryPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            // The synchronous writer must finish and close its file before replacement.
-            writeTemporaryFile(temporaryPath);
-            File.Move(temporaryPath, fullPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-    }
+    public static void Write(string fullPath, Action<string> writeTemporaryFile) =>
+        OpenVisionLab.IO.AtomicFile.Write(fullPath, writeTemporaryFile);
 
-    internal static async Task WriteAsync(
+    public static Task WriteAsync(
         string fullPath,
         Func<string, CancellationToken, Task> writeTemporaryFile,
-        CancellationToken cancellationToken = default)
-    {
-        var temporaryPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            await writeTemporaryFile(temporaryPath, cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryPath, fullPath, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-    }
+        CancellationToken cancellationToken = default) =>
+        OpenVisionLab.IO.AtomicFile.WriteAsync(fullPath, writeTemporaryFile, cancellationToken);
 }

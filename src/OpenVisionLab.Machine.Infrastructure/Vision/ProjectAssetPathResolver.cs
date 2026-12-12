@@ -100,6 +100,13 @@ public sealed class ProjectAssetPathResolver
         return asset;
     }
 
+    public ProjectAssetPath ResolveExistingFile(string projectRelativePath, out long length)
+    {
+        var asset = ResolveExistingFile(projectRelativePath);
+        length = new FileInfo(asset.FullPath).Length;
+        return asset;
+    }
+
     private void EnsureLinkedTargetsStayWithinProject(ProjectAssetPath asset)
     {
         var physicalProjectRoot = ResolveLinkTarget(new DirectoryInfo(ProjectRoot)) ?? ProjectRoot;

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="OpenVisionLab.Machine.Extensibility" HintPath="$(MachineStudioDir)/OpenVisionLab.Machine.Extensibility.dll" Private="false" />
+    <Reference Include="OpenVisionLab.Machine.Simulation" HintPath="$(MachineStudioDir)/OpenVisionLab.Machine.Simulation.dll" Private="false" />
+    <Reference Include="OpenVisionLab.Machine.Core" HintPath="$(MachineStudioDir)/OpenVisionLab.Machine.Core.dll" Private="false" />
+    <Compile Include="../Inspector/InspectionReply.cs" Link="InspectionReply.cs" />
+    <None Update="module.json;strings.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CheckHost" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(MachineStudioDir)/OpenVisionLab.Machine.Extensibility.dll')" Text="Set -p:MachineStudioDir to the absolute path of the Studio or Check build output." />
+  </Target>
+</Project>

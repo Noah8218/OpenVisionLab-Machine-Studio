@@ -1,0 +1,8 @@
+{
+  "id": "openvisionlab.executionconditions",
+  "displayNameKey": "Module.ExecutionConditions.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.Machine.Modules.Conditions.dll",
+  "localization": "module-text.tsv"
+}

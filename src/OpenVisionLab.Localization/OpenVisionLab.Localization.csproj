@@ -10,10 +10,12 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\LocalizationCatalog.tsv" />
+    <EmbeddedResource Include="Resources\PixelDockI18n.tsv" />
+    <EmbeddedResource Include="Resources\PixelDockI18nDirect.tsv" />
+    <EmbeddedResource Include="Resources\LegacyCatalogDefaults.tsv" />
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVisionLab.Machine.Core.Tests" />
   </ItemGroup>
 
 </Project>

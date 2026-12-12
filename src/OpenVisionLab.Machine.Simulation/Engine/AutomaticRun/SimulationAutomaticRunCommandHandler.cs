@@ -21,7 +21,8 @@ internal sealed record SimulationAutomaticRunCommandContext(
     DeterministicSignalHub SignalHub,
     IReadOnlyDictionary<string, DeterministicSequenceExecutor> SequenceExecutors,
     long CommandBoundaryTick,
-    TimeSpan CommandBoundaryTime);
+    TimeSpan CommandBoundaryTime,
+    Action? BeforeStartInput = null);
 
 internal sealed record SimulationAutomaticRunCommandEvent(
     string Category,
@@ -115,6 +116,7 @@ internal sealed class SimulationAutomaticRunCommandHandler
                 $"Automatic sequence '{configuration.SequenceId}' is not Ready; reset is required.");
         }
 
+        context.BeforeStartInput?.Invoke();
         SignalWriteResult? inputWrite = null;
         if (configuration.StartInputId is not null)
         {

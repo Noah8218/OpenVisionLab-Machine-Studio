@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenVisionLab.Machine.Core.Sequences;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(OpenVisionLab.Machine.Core.Kinds.OpenEnumJsonConverter<SequenceStepAction>))]
 public enum SequenceStepAction
 {
     None,
@@ -23,11 +23,24 @@ public enum SequenceStepAction
     ReceiveUnitWorkpiece,
     TransferUnitWorkpiece,
     EjectUnitWorkpiece,
-    BranchInspection
+    BranchInspection,
+    IfSignal,
+    Loop,
+    MarkWorkpiece,
+    CorrectPose,
+    WaitAnalogRange,
+    BranchAnalogRange
 }
 
 public sealed class SequenceStepDefinition
 {
+    /// <summary>
+    /// 이 판이 모르는 JSON 키를 읽은 그대로 보존해 다시 저장한다. 확장 모듈이 없는 판에서 열고 저장해도 모듈 값이 사라지지 않게 한다.
+    /// 코어는 내용을 해석하지 않는다. 이 판이 아는 키는 여기에 들어오지 않는다.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 
@@ -55,6 +68,26 @@ public sealed class SequenceStepDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DestinationUnitId { get; set; }
 
+    [JsonPropertyName("waitForHandoffAcknowledgement")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WaitForHandoffAcknowledgement { get; set; }
+
+    [JsonPropertyName("materialPositionId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MaterialPositionId { get; set; }
+
+    [JsonPropertyName("markText")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MarkText { get; set; }
+
+    [JsonPropertyName("correctionCaptureStepId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CorrectionCaptureStepId { get; set; }
+
+    [JsonPropertyName("maxCorrections")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaxCorrections { get; set; }
+
     [JsonPropertyName("workpieceComponentId")]
     public string? WorkpieceComponentId { get; set; }
 
@@ -75,4 +108,38 @@ public sealed class SequenceStepDefinition
 
     [JsonPropertyName("expectedState")]
     public string? ExpectedState { get; set; }
+
+    /// <summary>축 이송 라인스캔의 축 이동 방향(+1 / -1, 시야 기준이 아님). 0 = 지정 없음(저장하지 않음).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    [JsonPropertyName("scanSign")]
+    public int ScanSign { get; set; }
+
+    /// <summary>spec5 7.10: 이름 규칙. "auto" = 편집할 때마다 대상 · 동작으로 이름을 다시 만든다, "custom" = 사용자가 직접 지은 이름, null = 앱이 만든 이름(고정). 저장하지 않으면 null로 읽는다.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("nameMode")]
+    public string? NameMode { get; set; }
+
+    /// <summary>축 이동 스텝이 고른 축 티칭 위치 이름. 실행은 Parameter(값)만 쓰고 이 이름은 편집기 표시용이다. 저장하지 않으면 null로 읽는다.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("teachingPositionName")]
+    public string? TeachingPositionName { get; set; }
+
+    [JsonPropertyName("generatedVisionAggregation")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public GeneratedVisionAggregation GeneratedVisionAggregation { get; set; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum GeneratedVisionAggregation
+{
+    None,
+    Start,
+    Continue,
+    Finish
+}
+
+public static class SequenceStepNameMode
+{
+    public const string Auto = "auto";
+    public const string Custom = "custom";
 }

@@ -1,23 +1,53 @@
+using OpenVisionLab.Machine.Extensibility;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Devices;
+using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Snapshots;
+using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.MachineStudio.Model;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
 public sealed record EquipmentUnitSlotItem(string UnitId, string Name, string CapacityText, string InstanceId, string StateText, string ActivityText = "")
 {
-    public string InstanceLabel
+    private static readonly Regex WorkpieceOrdinal = new(@"/WP(\d+)$", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// 자리에 있는 제품의 화면 번호(실행 번호를 모를 때). 실행 제품 경로 키("〈레시피〉/unit-run0001/WP001")는 "WP001", 비어 있으면("—") 빈 글이라 줄을 접는다.
+    /// 경로 키 원문은 도움말(InstanceId)에만 둔다(AGENTS.md "사용자 화면에 내부 식별자를 그대로 쓰지 않는다", 시각 QA S-04).
+    /// </summary>
+    public string InstanceLabel => ProductNumber(InstanceId, null);
+
+    /// <summary>
+    /// 제품 번호 규칙(ScreenNames.Product와 같은 R〈실행 번호〉-WP〈순번〉). 실행 번호가 없으면 "WP001"이다.
+    /// 여러 제품을 쉼표로 이은 값은 하나씩 바꾼다. 경로 키 모양이 아닌 값(사용자가 정한 이름 · "초기 배치" 문구)은 그대로 둔다.
+    /// </summary>
+    /// <summary>
+    /// 제품 번호에 붙일 실행 번호: 실행 중이면 진행 중 실행이 받을 번호(RunHistory.ActiveRunNumber), 끝난 뒤에는 이번 세션 마지막 실행 번호 글("#3", RunHistory.SessionRunNumberText),
+    /// 둘 다 없으면 null. 유닛 자리 카드(SlotProductNumberConverter)와 장면 제품 이름표(MainViewModel.SceneProductRunNumber)가 같은 규칙을 쓴다.
+    /// </summary>
+    public static int? ProductRunNumber(bool activeRun, int activeRunNumber, string? sessionRunNumberText)
     {
-        get
+        if (activeRun && activeRunNumber > 0) return activeRunNumber;
+        return sessionRunNumberText is { Length: > 0 } session
+            && int.TryParse(session.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var finished) && finished > 0 ? finished : null;
+    }
+
+    public static string ProductNumber(string? instanceId, int? runNumber)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId) || instanceId == "—") return string.Empty;
+        return string.Join(", ", instanceId.Split(", ").Select(part =>
         {
-            var runOffset = InstanceId.IndexOf("/unit-run", StringComparison.Ordinal);
-            return runOffset >= 0 ? InstanceId[(runOffset + 1)..] : InstanceId;
-        }
+            if (WorkpieceOrdinal.Match(part) is not { Success: true } match
+                || !int.TryParse(match.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var ordinal)) return part;
+            var number = "WP" + ordinal.ToString("000", CultureInfo.InvariantCulture);
+            return runNumber is > 0 ? $"R{runNumber.Value.ToString(CultureInfo.InvariantCulture)}-{number}" : number;
+        }));
     }
 }
 public sealed record EquipmentUnitActivityItem(string UnitId, string Name, string StateText);
@@ -32,7 +62,7 @@ public sealed class EquipmentMaterialFlowViewModel : ViewModelBase
     public bool HasSlots => _slots.Count > 0;
     public IReadOnlyList<EquipmentUnitActivityItem> UnitActivities => _unitActivities;
 
-    public void Update(MachineProjectDocument project, IEnumerable<LayoutItem> items, SimulationSnapshot snapshot)
+    public void Update(MachineProjectDocument project, IEnumerable<LayoutItem> items, SimulationSnapshot snapshot, int? productRunNumber = null)
     {
         var layoutItems = items.ToArray();
         var units = project.Stations.SelectMany(station => station.Units)
@@ -48,7 +78,8 @@ public sealed class EquipmentMaterialFlowViewModel : ViewModelBase
                     && (part.Id == target || part.BehaviorBindingId == target))
                     || (entry.Step.WorkpieceComponentId is { } workpiece && part.Id == workpiece))))
                 .Select(entry => Format("Equipment.UnitCurrentTarget", string.IsNullOrWhiteSpace(entry.Step!.Name) ? entry.Step.Id : entry.Step.Name,
-                    OpenVisionLanguageService.T($"Equipment.State.{entry.Sequence.Status}") + (entry.Sequence.UnitId is null ? "" : $" · {entry.Sequence.CompletedCycles}/{entry.Sequence.RepeatCount}회"))).ToArray();
+                    OpenVisionLanguageService.T($"Equipment.State.{entry.Sequence.Status}")
+                        + (entry.Sequence.UnitId is null ? "" : " · " + Format("Equipment.UnitCycleCount", entry.Sequence.CompletedCycles, entry.Sequence.RepeatCount)))).ToArray();
             var equipment = parts.Where(part => part.Kind is LayoutItemKind.LinearStage or LayoutItemKind.RotaryStage
                     or LayoutItemKind.PneumaticCylinder or LayoutItemKind.Conveyor)
                 .Select(part => EquipmentStatusPresentation.Create(part, snapshot, project))
@@ -75,16 +106,18 @@ public sealed class EquipmentMaterialFlowViewModel : ViewModelBase
             if (project.MaterialFlow.Enabled)
             {
                 var slot = snapshot.UnitMaterialSlots.FirstOrDefault(slot => slot.UnitId == unit.Id);
+                // 2026-12-05(qa-fix-b 후속): 자리 상태 글을 카탈로그 키로 옮겼다(EN 화면에 한국어가 남았다). 이송 목적지는 유닛 키 대신 자리 이름이다.
+                var destination = slot is null ? null : units.FirstOrDefault(target => target.Id == slot.DestinationUnitId);
                 string slotState = slot?.State switch
                 {
-                    "Moving" => "이송 중 → " + (units.FirstOrDefault(target => target.Id == slot.DestinationUnitId)?.SlotName ?? slot.DestinationUnitId),
-                    "Reserved" => "작업물 도착 대기",
-                    "Occupied" when slot.Verdict is not null => "최종 " + slot.Verdict,
-                    "Occupied" when slot.RequiredInspectionCount > 0 => $"검사 {slot.InspectionCount}/{slot.RequiredInspectionCount}",
-                    "Occupied" => "작업물 있음",
+                    "Moving" => Format("Equipment.SlotMovingTo", destination is null ? "—" : SlotName(destination)),
+                    "Reserved" => OpenVisionLanguageService.T("Equipment.SlotArrivalWait"),
+                    "Occupied" when slot.Verdict is not null => Format("Equipment.SlotFinalVerdict", slot.Verdict),
+                    "Occupied" when slot.RequiredInspectionCount > 0 => Format("Equipment.SlotInspectionCount", slot.InspectionCount, slot.RequiredInspectionCount),
+                    "Occupied" => OpenVisionLanguageService.T("Equipment.SlotWorkpiecePresent"),
                     _ => OpenVisionLanguageService.T("Equipment.SlotEmpty")
                 };
-                return new EquipmentUnitSlotItem(unit.Id, string.IsNullOrWhiteSpace(unit.SlotName) ? unit.Name + " 자리" : unit.SlotName,
+                return new EquipmentUnitSlotItem(unit.Id, SlotName(unit),
                     OpenVisionLanguageService.T("Equipment.SlotCapacity"), slot?.InstanceId ?? "—", slotState,
                     unitActivities.First(activity => activity.UnitId == unit.Id).StateText);
             }
@@ -128,6 +161,8 @@ public sealed class EquipmentMaterialFlowViewModel : ViewModelBase
             return new EquipmentUnitSlotItem(unit.Id, name, OpenVisionLanguageService.T("Equipment.SlotCapacity"), instance, state,
                 unitActivities.First(activity => activity.UnitId == unit.Id).StateText);
         }).ToArray();
+        if (MachineModules.Current.Get<IMaterialHandlingShellModule>() is { } materialHandling)
+            slots = [.. slots, .. materialHandling.DescribePositions(snapshot, productRunNumber)];
         if (_slots.SequenceEqual(slots)) return;
         _slots = slots;
         OnPropertyChanged(nameof(Slots));
@@ -135,4 +170,8 @@ public sealed class EquipmentMaterialFlowViewModel : ViewModelBase
     }
 
     private static string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), args);
+
+    // 흐름 켠 자리 이름: 사용자가 정한 자리 이름, 없으면 "〈유닛 이름〉 자리"(Equipment.MaterialSlot).
+    private static string SlotName(MachineUnitDefinition unit) =>
+        string.IsNullOrWhiteSpace(unit.SlotName) ? Format("Equipment.MaterialSlot", unit.Name) : unit.SlotName;
 }

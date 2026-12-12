@@ -15,7 +15,13 @@ internal sealed class SimulationAutomaticRunRuntime
     private int _remainingDelayTicks;
     private int _repeatDelayTicks;
 
-    internal AutomaticRunConfiguration? Configuration => _configuration;
+    private bool? _repeatOverride;
+
+    // 이번 실행에만 반복 여부를 덮어쓴다. Reset()(엔진 초기화)에서 해제된다.
+    internal AutomaticRunConfiguration? Configuration =>
+        _repeatOverride is { } repeat ? _configuration is null ? null : _configuration with { Repeat = repeat } : _configuration;
+
+    internal void SetRepeatOverride(bool? repeat) => _repeatOverride = repeat;
     internal bool IsActive => _isActive;
     internal bool WaitingForRepeat => _waitingForRepeat;
     internal long CompletedCycleCount => _completedCycleCount;
@@ -81,7 +87,7 @@ internal sealed class SimulationAutomaticRunRuntime
     {
         ArgumentNullException.ThrowIfNull(sequenceExecutors);
         return new(
-            _configuration,
+            Configuration,
             new SimulationAutomaticRunCycleState(
                 activeSequenceId,
                 _isActive,
@@ -111,6 +117,7 @@ internal sealed class SimulationAutomaticRunRuntime
 
     internal void Reset()
     {
+        _repeatOverride = null;
         _isActive = false;
         _waitingForRepeat = false;
         _completedCycleCount = 0;

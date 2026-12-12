@@ -33,6 +33,9 @@ internal sealed record SimulationRunControlOutcome(
 
 internal sealed class SimulationRunControlCommandHandler
 {
+    // 자동 일시정지도 PauseReason을 User로 두므로, 재개 표시는 마지막 일시정지가 사용자 요청이었을 때만 쓴다.
+    private bool _lastPauseWasUserRequest;
+
     public SimulationRunControlOutcome Apply(
         SimulationCommand command,
         SimulationRunControlContext context)
@@ -68,16 +71,19 @@ internal sealed class SimulationRunControlCommandHandler
             TimeScale: command.TimeScale);
     }
 
-    private static SimulationRunControlOutcome ApplyPlay(
+    private SimulationRunControlOutcome ApplyPlay(
         SimulationCommand command,
         SimulationRunControlContext context)
     {
+        var resumedFromUserPause = _lastPauseWasUserRequest
+            && context.SequenceDebugState.CreateSnapshot().PauseReason == SequenceDebugPauseReason.User;
+        _lastPauseWasUserRequest = false;
         context.SequenceDebugState.ClearPendingSemanticStep();
         context.SequenceDebugState.SetPause(SequenceDebugPauseReason.None, null);
         return Accept(
             command,
             context,
-            "Simulation entered RealTime mode.",
+            resumedFromUserPause ? "Simulation resumed from pause." : "Simulation entered RealTime mode.",
             runMode: SimulationRunMode.RealTime,
             controlOwner: context.ControlOwner == SimulationControlOwner.Manual
                 ? SimulationControlOwner.Manual
@@ -87,18 +93,19 @@ internal sealed class SimulationRunControlCommandHandler
             pendingSteps: 0);
     }
 
-    private static SimulationRunControlOutcome ApplyPause(
+    private SimulationRunControlOutcome ApplyPause(
         SimulationCommand command,
         SimulationRunControlContext context)
     {
+        _lastPauseWasUserRequest = command is PauseCommand { IsUserRequest: true };
         context.SequenceDebugState.ClearPendingSemanticStep();
         context.SequenceDebugState.SetPause(
-            SequenceDebugPauseReason.User,
+            command is PauseCommand { IsRunCompletion: true } ? SequenceDebugPauseReason.SequenceCompleted : SequenceDebugPauseReason.User,
             context.CurrentSequenceStepId);
         return Accept(
             command,
             context,
-            "Simulation paused.",
+            command is PauseCommand { IsUserRequest: true } ? "Simulation paused by user." : "Simulation paused.",
             runMode: SimulationRunMode.Paused,
             pendingSteps: 0);
     }

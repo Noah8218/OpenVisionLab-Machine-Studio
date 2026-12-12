@@ -1,0 +1,82 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RunSettingsDialogView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio"
+        xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        FocusManager.FocusedElement="{Binding ElementName=FeedTextBox}"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{Binding TitleText}">
+    <Window.Resources>
+        <!-- 팝업 QA P2-28: 한글 낱말 안뿐 아니라 숫자 · 문장 부호와 붙은 어절("2번째는", "투입(시뮬레이션)")도 줄을 나누지 않는다. 표시 글에는 U+2060만 들어간다. -->
+        <ovl:OvlPhraseWrapConverter x:Key="WordWrapping" />
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.FieldLabel.Roomy}" />
+        <Style x:Key="MutedText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.faint}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="LineHeight" Value="18" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="TextWrapping" Value="Wrap" />
+            <Style.Triggers><DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+        </Style>
+        <Style x:Key="FieldCombo" TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        </Style>
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn" Style="{StaticResource Ovl.Dialog.Card}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock x:Name="TitleTextBlock" Text="{Binding TitleText}" Style="{StaticResource Ovl.Dialog.Title}" />
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}">
+                <StackPanel>
+                    <TextBlock x:Name="TargetLabelTextBlock" Text="{Binding TargetLabelText, Converter={StaticResource WordWrapping}}" Style="{StaticResource FieldLabel}" />
+                    <!-- 접근 이름은 라벨 TextBlock 대신 VM 원문 글에 묶는다(라벨은 줄바꿈 변환기가 U+2060을 끼워 넣어 LabeledBy로는 이름이 달라진다). -->
+                    <ComboBox x:Name="TargetComboBox" Style="{StaticResource FieldCombo}" ItemsSource="{Binding TargetOptions}" SelectedIndex="0" IsEnabled="False" ToolTip="{Binding NotReadyTooltip}" AutomationProperties.Name="{Binding TargetLabelText}" />
+                    <TextBlock x:Name="TargetNoteTextBlock" Text="{Binding TargetNoteText, Converter={StaticResource WordWrapping}}" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
+
+                    <Grid Margin="0,9,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasAdvancedMaterialSettings}" Value="False"><Setter Property="Grid.ColumnSpan" Value="3" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock x:Name="FeedLabelTextBlock" Style="{StaticResource FieldLabel}"><Run Text="{Binding FeedLabelNameText, Mode=OneWay}" /><Run Text=" " /><Run FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.faint}" Text="{Binding FeedUnitText, Mode=OneWay}" /></TextBlock>
+                            <TextBox x:Name="FeedTextBox" Style="{StaticResource Ovl.TextBox.Interactive}" AutomationProperties.Name="{Binding FeedLabelNameText}"
+                                     Text="{Binding FeedCountText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsFeedEditable}" />
+                            <TextBlock x:Name="FeedErrorTextBlock" Text="{Binding FeedErrorText, Converter={StaticResource WordWrapping}}" Style="{StaticResource MutedText}" Foreground="{DynamicResource Ovl.bad}" Margin="0,3,0,0" />
+                        </StackPanel>
+                        <shell:ModuleSlot x:Name="MaterialNgRuleSlot" Grid.Column="2" Slot="material.ng-rule" />
+                    </Grid>
+                    <shell:ModuleSlot x:Name="MaterialNgSettingsSlot" Slot="material.ng-settings" />
+
+                    <StackPanel Visibility="{Binding HasCaptureConditionSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock x:Name="ConditionLabelTextBlock" Text="{Binding ConditionLabelText, Converter={StaticResource WordWrapping}}" Style="{StaticResource FieldLabel}" Margin="0,12,0,3" />
+                    <ComboBox x:Name="ConditionComboBox" Style="{StaticResource FieldCombo}" ItemsSource="{Binding ConditionOptions}" SelectedIndex="{Binding ConditionIndex, Mode=TwoWay}" Loaded="OnConditionComboLoaded" AutomationProperties.Name="{Binding ConditionLabelText}" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="IntroFeedTextBlock" Text="{Binding IntroFeedText, Converter={StaticResource WordWrapping}}" Style="{StaticResource MutedText}" FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" Margin="0,12,0,0" />
+                    <TextBlock x:Name="IntroSavedTextBlock" Text="{Binding IntroSavedText, Converter={StaticResource WordWrapping}}" Style="{StaticResource MutedText}" FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" Margin="0,11,0,0" />
+
+                    <Button x:Name="FaultTestButton" Content="{Binding FaultButtonText}" Command="{Binding FaultTestCommand}" Style="{StaticResource Ovl.Button.Large}"
+                            Visibility="{Binding HasFaultTest, Converter={StaticResource BooleanToVisibilityConverter}}" HorizontalAlignment="Left" Margin="0,13,0,0" ToolTip="{Binding NotReadyTooltip}" ToolTipService.ShowOnDisabled="True" />
+                    <TextBlock x:Name="ApplyErrorTextBlock" Text="{Binding ApplyErrorText, Converter={StaticResource WordWrapping}}" Style="{StaticResource MutedText}" Foreground="{DynamicResource Ovl.bad}" Margin="0,10,0,0" />
+                </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CancelButton" Content="{Binding CancelText}" Style="{StaticResource Ovl.Button}" IsCancel="True" />
+                        <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Style="{StaticResource Ovl.Button.Primary}" IsDefault="True" IsEnabled="{Binding CanApply}" Margin="6,0,0,0" Command="{Binding ApplyCommand}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

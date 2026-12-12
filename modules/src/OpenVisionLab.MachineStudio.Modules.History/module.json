@@ -1,0 +1,9 @@
+{
+  "id": "openvisionlab.history",
+  "displayNameKey": "Module.History.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "requires": ["openvisionlab.analysis"],
+  "assembly": "OpenVisionLab.MachineStudio.Modules.History.dll",
+  "localization": "module-text.tsv"
+}

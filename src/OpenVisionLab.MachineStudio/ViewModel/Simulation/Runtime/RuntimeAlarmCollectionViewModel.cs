@@ -2,9 +2,11 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows.Input;
 using OpenVisionLab;
+using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Engine;
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 
@@ -79,7 +81,8 @@ public sealed class RuntimeAlarmItem : ViewModelBase
     }
 
     public RuntimeSequenceErrorLocation? ErrorLocation { get => _errorLocation; internal set => SetProperty(ref _errorLocation, value); }
-    public string FixLocationCaption => OpenVisionLanguageService.T("R24.Bottom.FixLocation", "수정 위치로", "Go to fix");
+    public string FixLocationCaption => OpenVisionLanguageService.T("RunCheck.Fix.GoToStepOpen");
+    public string FixLocationTooltip => OpenVisionLanguageService.T("RunCheck.Fix.GoToTooltip");
 
     public long FirstSeenTick { get; }
     public TimeSpan FirstSeenTime { get; }
@@ -174,6 +177,7 @@ public sealed class RuntimeAlarmItem : ViewModelBase
         ClearedAtText = clearedAtText;
         AcknowledgeActionText = acknowledgeActionText;
         OnPropertyChanged(nameof(FixLocationCaption));
+        OnPropertyChanged(nameof(FixLocationTooltip));
     }
 
     private void LastSeenTickChanged(long tick, TimeSpan time)
@@ -188,9 +192,13 @@ public sealed class RuntimeAlarmItem : ViewModelBase
 internal sealed class RuntimeAlarmCollectionViewModel : ViewModelBase
 {
     private const int AlarmHistoryRetentionLimit = 200;
+    // R5H3: 알람 목록의 시퀀스 오류 이름도 알람 띠와 같이 실행 시작 때의 끊김 조건으로 바꿔 보인다.
+    internal Func<VisionConditionsSnapshot?>? GetConditionsAtRunStart { get; set; }
     private readonly Func<bool> _isEnabled;
     private readonly Func<string, string> _sequenceName;
     private readonly Action<string> _setOperationStatus;
+    /// <summary>알람 행 대상 · 위치 이름을 찾을 현재 프로젝트(RuntimeDebuggerViewModel이 연결). null이면 ID를 그대로 쓴다.</summary>
+    internal Func<MachineProjectDocument?>? Project { get; set; }
     private readonly Dictionary<string, RuntimeAlarmItem> _activeAlarms = new(StringComparer.Ordinal);
     private SimulationSnapshot? _latestSnapshot;
     private IReadOnlyList<RuntimeAlarmHistoryFilterItem> _historyFilters = [];
@@ -432,26 +440,24 @@ internal sealed class RuntimeAlarmCollectionViewModel : ViewModelBase
     private IReadOnlyList<RuntimeAlarmProjection> BuildAlarmProjections(SimulationSnapshot snapshot)
     {
         var projections = new List<RuntimeAlarmProjection>();
-        foreach (var fault in snapshot.Faults)
-        {
-            projections.Add(new RuntimeAlarmProjection(
-                $"fault:{fault.Kind}:{fault.TargetId}",
-                fault.TargetId,
-                fault.Kind.ToString(),
-                "Debugger.RecoveryClearFault"));
-        }
+        var project = Project?.Invoke();
+        foreach (var fault in MachineModules.Current.Get<IConditionsShellModule>()?.GetFaultAlarms(snapshot, project) ?? [])
+            projections.Add(new RuntimeAlarmProjection(fault.Key, fault.Target, fault.State, fault.RecoveryKey));
 
         foreach (var sequence in snapshot.Sequences.Where(item => item.LastError is not null))
         {
             var error = sequence.LastError!;
+            // 상태 칸: 엔진 영어 원문 · 알람 코드 대신 알람 띠 제목과 같은 화면 문구. 원문은 띠의 [자세히] · 실행 기록에 남는다.
+            var message = RuntimeAlarmBandViewModel.DisconnectAlarmName(error.Code, GetConditionsAtRunStart?.Invoke())
+                ?? RuntimeAlarmBandViewModel.AlarmMessage(project ?? new MachineProjectDocument(), error);
             projections.Add(new RuntimeAlarmProjection(
                 $"sequence:{sequence.SequenceId}:{error.Code}:{error.StepId}",
                 _sequenceName(sequence.SequenceId),
-                $"{error.Code} · {error.Message}",
-                sequence.Status == SequenceExecutionStatus.Faulted
-                    ? "Debugger.RecoveryRetry"
-                    : "Debugger.RecoveryReset",
-                snapshot.ProjectId is { } projectId ? new RuntimeSequenceErrorLocation(projectId, error, null, snapshot.TickIndex) : null));
+                message,
+                "Alarm.Recovery.Sequence",
+                snapshot.ProjectId is not { } projectId ? null
+                    : project?.Id == projectId ? RuntimeSequenceErrorLocation.ForProject(project, error, null, snapshot.TickIndex)
+                    : new RuntimeSequenceErrorLocation(projectId, error, null, snapshot.TickIndex)));
         }
 
         foreach (var axis in snapshot.Axes.Where(item => item.DriveAlarmActive || item.State == AxisState.Error))
@@ -459,8 +465,8 @@ internal sealed class RuntimeAlarmCollectionViewModel : ViewModelBase
             projections.Add(new RuntimeAlarmProjection(
                 $"axis:{axis.Id}:{axis.DriveAlarmActive}:{axis.State}",
                 axis.Name,
-                axis.DriveAlarmActive ? "Drive alarm" : axis.State.ToString(),
-                "Debugger.RecoveryAxis"));
+                T(axis.DriveAlarmActive ? "Alarm.State.AxisDriveAlarm" : "Alarm.State.AxisError"),
+                "Alarm.Recovery.Axis"));
         }
 
         foreach (var component in snapshot.LayoutComponents.Where(item => item.CylinderState == PneumaticCylinderState.Fault))
@@ -468,8 +474,8 @@ internal sealed class RuntimeAlarmCollectionViewModel : ViewModelBase
             projections.Add(new RuntimeAlarmProjection(
                 $"equipment:{component.Id}:cylinder-fault",
                 component.Name,
-                "Cylinder fault",
-                "Debugger.RecoveryReset"));
+                T("Alarm.State.CylinderFault"),
+                "Alarm.Recovery.Sequence"));
         }
 
         AddInterlockAlarms(
@@ -521,8 +527,8 @@ internal sealed class RuntimeAlarmCollectionViewModel : ViewModelBase
             projections.Add(new RuntimeAlarmProjection(
                 $"interlock:{category}:{alarm.Name}:{alarm.State}",
                 alarm.Name,
-                alarm.State,
-                "Debugger.RecoveryInterlock"));
+                T("Alarm.State.Interlock"),
+                "Alarm.Recovery.Interlock"));
         }
     }
 

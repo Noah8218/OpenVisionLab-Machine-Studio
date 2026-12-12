@@ -1,0 +1,16 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.MaterialNgRuleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
+    <UserControl.Resources>
+        <ovl:OvlPhraseWrapConverter x:Key="WordWrapping" />
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock x:Name="NgRuleLabelTextBlock" Text="{Binding NgRuleLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
+        <ComboBox x:Name="NgRuleComboBox" Style="{DynamicResource FieldCombo}" ItemsSource="{Binding NgRuleOptions}" SelectedIndex="{Binding NgRuleIndex}" IsEnabled="{Binding IsNgEditable}" AutomationProperties.Name="{Binding NgRuleLabelText}" />
+        <TextBlock x:Name="NgNoteTextBlock" Text="{Binding NgNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
+        <TextBlock x:Name="NgSeedNoteTextBlock" Text="{Binding NgSeedNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,35 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Results.RunResultKpiStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             Focusable="False">
+    <!-- 시안 C 요약 숫자 줄(사용자 결정 2026-12-05): 제품 · OK · NG · 놓친 NG · 과검출 · 평균 택트.
+         DataContext는 Kpis(IReadOnlyList<RunResultKpi>)를 가진 화면 VM(가운데 결과 분석 · 오른쪽 실행 결과 칸)이다.
+         값(핵심 숫자) 위 · 이름 아래, 뜻과 세는 기준은 도움말 · 상태 줄 도움말로 보인다. 글자 크기는 사용자 단계(11/12/12.5/14/16)의 Title(16)이다. -->
+    <UserControl.Resources>
+        <!-- 값 글자색은 Tone(NG · 놓친 NG 있음 = bad, 과검출 있음 = warn, 값 없음 "—" = muted). 아래 이름이 뜻을 함께 말하므로 색만으로 알리지 않는다. -->
+        <Style x:Key="ResultKpiValue" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Title}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tone}" Value="Bad"><Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Warn"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger>
+                <DataTrigger Binding="{Binding Tone}" Value="Muted"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <ItemsControl x:Name="RunResultKpis" Focusable="False" ItemsSource="{Binding Kpis}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <StackPanel Margin="0,0,20,8" Background="Transparent" ToolTip="{Binding Tip}" shell:StatusHint.Text="{Binding Tip}"
+                            AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding AutomationName}" AutomationProperties.HelpText="{Binding Tip}">
+                    <TextBlock Style="{StaticResource ResultKpiValue}" Text="{Binding Value}" />
+                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Label}" />
+                </StackPanel>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Studio(WPF) 화면 확장 계약. 모듈의 화면 기여(도킹 칸 · 메뉴 · 설정 구획)와 모듈 문구를 정한다. 코어는 모듈 이름 · 경로를 알지 못한다. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- 모니터 작업 영역을 읽는 데만 쓴다(WindowWorkArea). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>OpenVisionLab.MachineStudio.Extensibility</RootNamespace>
+    <AssemblyName>OpenVisionLab.MachineStudio.Extensibility</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Infrastructure\OpenVisionLab.Machine.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+</Project>

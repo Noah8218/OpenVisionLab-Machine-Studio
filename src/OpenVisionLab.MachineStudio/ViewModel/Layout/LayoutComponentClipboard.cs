@@ -43,7 +43,8 @@ internal sealed class LayoutComponentClipboard
 
     public LayoutPasteResult Paste(
         MachineProjectDocument targetProject,
-        MachineLayoutDefinition targetLayout)
+        MachineLayoutDefinition targetLayout,
+        bool duplicate = false)
     {
         ArgumentNullException.ThrowIfNull(targetProject);
         ArgumentNullException.ThrowIfNull(targetLayout);
@@ -70,6 +71,14 @@ internal sealed class LayoutComponentClipboard
             return new LayoutPasteResult(false, Array.Empty<string>());
         }
 
+        var materialPosition = sourceComponents.FirstOrDefault(component => component.Kind is LayoutComponentKind.FeedPosition or LayoutComponentKind.ExitPosition or LayoutComponentKind.Robot);
+        if (materialPosition is not null)
+        {
+            // Feed positions, exit positions and robots are not pasted (conveyor/unit linking is undecided; a robot owns a device with channels); reject before NextComponentId throws.
+            var unsupportedError = new MachineProjectLayoutValidationError(MachineProjectLayoutValidationErrorCode.UnsupportedComponentKind, sourceLayout!.Id, materialPosition.Id, "Feed positions, exit positions and robots cannot be pasted; add them from the library.");
+            return new LayoutPasteResult(false, Array.Empty<string>(), unsupportedError);
+        }
+
         var usedComponentIds = targetProject.Layouts
             .SelectMany(layout => layout.Components)
             .Select(component => component.Id)
@@ -81,7 +90,11 @@ internal sealed class LayoutComponentClipboard
         var axisIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var deviceIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
         var channelIdMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        // spec5:676 — 이름 충돌은 같은 레이아웃 전체 장치 이름 기준이며, 이번에 함께 붙는 복사본끼리도 겹치지 않게 한다.
+        var usedNames = targetLayout.Components.Select(component => component.Name).ToHashSet(StringComparer.Ordinal);
         var pasteOffset = targetLayout.GridSize * (_pasteCount + 1);
+        var duplicateShiftX = duplicate ? ComputeDuplicateShiftX(sourceComponents, sourceLayout!.Components, sourceProject, targetProject, targetLayout) : 0d;
+        var sourceIds = sourceComponents.Select(component => component.Id).ToHashSet(StringComparer.Ordinal);
         var componentCount = targetLayout.Components.Count;
         var axisCount = targetProject.Axes.Count;
         var deviceCount = targetProject.Devices.Count;
@@ -93,11 +106,22 @@ internal sealed class LayoutComponentClipboard
             {
                 var sourceId = component.Id;
                 component.Id = componentIdMap[sourceId];
-                component.Name = $"{component.Name} Copy";
-                component.Transform.X += pasteOffset;
-                component.Transform.Y += pasteOffset;
+                component.Name = NextCopyName(component.Name, usedNames);
+                var axisCamera = duplicate ? AxisMountedCamera(component, sourceProject, sourceLayout!.Components, sourceIds) : null;
+                if (duplicate)
+                {
+                    // spec5:677 — 복제는 X만 옮기고 Y는 그대로 둔다. 축 장착 카메라는 transform 대신 offX를 늘린다.
+                    if (axisCamera is null) component.Transform.X += duplicateShiftX;
+                }
+                else
+                {
+                    component.Transform.X += pasteOffset;
+                    component.Transform.Y += pasteOffset;
+                }
                 if (component.MaterialConveyorId is { } materialConveyorId)
                     component.MaterialConveyorId = componentIdMap.GetValueOrDefault(materialConveyorId, materialConveyorId);
+                if (component.MountedOnComponentId is { } mountedOnComponentId)
+                    component.MountedOnComponentId = componentIdMap.GetValueOrDefault(mountedOnComponentId, mountedOnComponentId);
                 component.BehaviorBindingId = CloneBehaviorBinding(
                     sourceProject,
                     targetProject,
@@ -107,6 +131,10 @@ internal sealed class LayoutComponentClipboard
                     axisIdMap,
                     deviceIdMap,
                     channelIdMap);
+                if (axisCamera is not null &&targetProject.Devices.FirstOrDefault(device => device.Id == component.BehaviorBindingId)?.Camera is { Geometry: { } geometry } cloned)
+                {
+                    cloned.Geometry = geometry with { OffsetX = geometry.OffsetX + duplicateShiftX };
+                }
                 targetLayout.Components.Add(component);
             }
 
@@ -125,6 +153,92 @@ internal sealed class LayoutComponentClipboard
 
         _pasteCount++;
         return new LayoutPasteResult(true, sourceComponents.Select(component => component.Id).ToArray());
+    }
+
+    private static string NextCopyName(string sourceName, HashSet<string> usedNames)
+    {
+        // spec5:676 — 저장되는 이름이라 UI 언어와 무관하게 "복사"로 고정한다. 이미 "복사"로 끝나는 이름도 명세 그대로 "〈이름〉 복사 복사"가 된다.
+        const string suffix = "복사";
+        var name = $"{sourceName} {suffix}";
+        for (var number = 2; usedNames.Contains(name); number++) name = $"{sourceName} {suffix} {number}";
+        usedNames.Add(name);
+        return name;
+    }
+
+    private const double DuplicateGap = 20, DuplicateMaxX = 5000, DuplicateMaxOffsetX = 1000, DuplicateOverlapTolerance = 1;
+    private const int DuplicateMaxExtraShifts = 20;
+
+    // 축 장착 카메라(장착 스테이지가 복제 묶음 밖인 것)의 스테이지와 offX. 그 밖이면 null.
+    private static (LayoutComponentDefinition Stage, double OffsetX)? AxisMountedCamera(
+        LayoutComponentDefinition component,
+        MachineProjectDocument project,
+        IEnumerable<LayoutComponentDefinition> layoutComponents,
+        ISet<string>? bundleIds)
+    {
+        if (component.Kind != LayoutComponentKind.Camera || component.MountedOnComponentId is not { } stageId ||
+            bundleIds?.Contains(stageId) == true ||
+            layoutComponents.FirstOrDefault(item => item.Id == stageId) is not { Kind: LayoutComponentKind.LinearStage } stage ||
+            project.Devices.FirstOrDefault(device => device.Id == component.BehaviorBindingId)?.Camera?.Geometry is not { } geometry)
+        {
+            return null;
+        }
+
+        return (stage, geometry.OffsetX);
+    }
+
+    // spec5:677 복제 X 이동량(+는 오른쪽). 묶음 전체를 한 번에 계산한다.
+    // shortcut: 축 현재 위치·스테이지 회전은 무시(장착 카메라 X = 스테이지 transform.X + offX)하고 바닥 사각형은 회전을 반영한 축 정렬 상자다. 필요해지면 LayoutMountResolver 식으로 바꾼다.
+    private static double ComputeDuplicateShiftX(
+        IReadOnlyList<LayoutComponentDefinition> sources,
+        IReadOnlyList<LayoutComponentDefinition> sourceLayoutComponents,
+        MachineProjectDocument sourceProject,
+        MachineProjectDocument targetProject,
+        MachineLayoutDefinition targetLayout)
+    {
+        var bundleIds = sources.Select(component => component.Id).ToHashSet(StringComparer.Ordinal);
+        double CenterX(LayoutComponentDefinition component, IEnumerable<LayoutComponentDefinition> layoutComponents, MachineProjectDocument project, ISet<string>? ids) =>
+            AxisMountedCamera(component, project, layoutComponents, ids) is { } mounted ? mounted.Stage.Transform.X + mounted.OffsetX : component.Transform.X;
+
+        var items = sources.Select(component => (Component: component, X: CenterX(component, sourceLayoutComponents, sourceProject, bundleIds), Mounted: AxisMountedCamera(component, sourceProject, sourceLayoutComponents, bundleIds) is not null)).ToArray();
+        var left = items.Min(item => item.X - HalfExtentX(item.Component));
+        var right = items.Max(item => item.X + HalfExtentX(item.Component));
+        var step = right - left + DuplicateGap;
+        var direction = items.Any(item => item.X + step > DuplicateMaxX) ? -1 : 1;
+
+        bool InBounds(int multiple) => items.All(item => item.Mounted
+            ? Math.Abs(AxisMountedCamera(item.Component, sourceProject, sourceLayoutComponents, bundleIds)!.Value.OffsetX + (direction * step * multiple)) <= DuplicateMaxOffsetX
+            : Math.Abs(item.X + (direction * step * multiple)) <= DuplicateMaxX);
+        bool Overlaps(int multiple) => items.Any(item => targetLayout.Components.Any(other =>
+            other.Kind == item.Component.Kind && other.UnitId == item.Component.UnitId &&
+            Overlap(
+                item.X + (direction * step * multiple), HalfExtentX(item.Component),
+                CenterX(other, targetLayout.Components, targetProject, null), HalfExtentX(other)) > DuplicateOverlapTolerance &&
+            Overlap(item.Component.Transform.Y, HalfExtentY(item.Component), other.Transform.Y, HalfExtentY(other)) > DuplicateOverlapTolerance));
+
+        var chosen = 1;
+        for (var multiple = 1; multiple <= DuplicateMaxExtraShifts + 1; multiple++)
+        {
+            if (multiple > 1 && !InBounds(multiple)) break;
+            chosen = multiple;
+            if (!Overlaps(multiple)) break;
+        }
+
+        return direction * step * chosen;
+    }
+
+    private static double Overlap(double centerA, double halfA, double centerB, double halfB) =>
+        halfA + halfB - Math.Abs(centerA - centerB);
+
+    private static double HalfExtentX(LayoutComponentDefinition component)
+    {
+        var radians = component.Transform.RotationDegrees * Math.PI / 180d;
+        return (Math.Abs(Math.Cos(radians)) * component.Size.Width / 2d) + (Math.Abs(Math.Sin(radians)) * component.Size.Height / 2d);
+    }
+
+    private static double HalfExtentY(LayoutComponentDefinition component)
+    {
+        var radians = component.Transform.RotationDegrees * Math.PI / 180d;
+        return (Math.Abs(Math.Sin(radians)) * component.Size.Width / 2d) + (Math.Abs(Math.Cos(radians)) * component.Size.Height / 2d);
     }
 
     private static void RollbackPaste(
@@ -163,6 +277,7 @@ internal sealed class LayoutComponentClipboard
             LayoutComponentKind.Conveyor => "conveyor",
             LayoutComponentKind.Workpiece => "workpiece",
             LayoutComponentKind.Camera => "camera",
+            LayoutComponentKind.DigitalIo => "io",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
         };
         var id = $"{prefix}-{NextOrdinal(prefix, usedIds)}";
@@ -207,7 +322,14 @@ internal sealed class LayoutComponentClipboard
             return existingDeviceId;
         }
 
+        // A plain digital I/O is bound to one channel, not to an I/O block device.
+        if (component.Kind == LayoutComponentKind.DigitalIo && !sourceProject.Devices.Any(item => item.Id == sourceBindingId))
+        {
+            return CloneChannel(sourceProject, targetProject, sourceBindingId, component.Id, channelIdMap, omitSuffix: true, rename: (sourceProject.Channels.Single(item => item.Id == sourceBindingId).Name, component.Name));
+        }
+
         var device = sourceProject.Devices.Single(item => item.Id == sourceBindingId);
+        var sourceDeviceName = device.Name;
         var deviceId = NextUniqueId(
             $"device.{component.Id}",
             targetProject.Devices.Select(item => item.Id).Concat(deviceIdMap.Values));
@@ -216,7 +338,7 @@ internal sealed class LayoutComponentClipboard
         device.Name = $"{device.Name} Copy";
         device.MountPosition = new Coordinate3D(component.Transform.X, component.Transform.Y, device.MountPosition.Z);
         device.ChannelIds = device.ChannelIds
-            .Select(channelId => CloneChannel(sourceProject, targetProject, channelId, component.Id, channelIdMap))
+            .Select(channelId => CloneChannel(sourceProject, targetProject, channelId, component.Id, channelIdMap, rename: (sourceDeviceName, component.Name)))
             .ToList();
 
         if (device.Sensor is { } sensor)
@@ -253,7 +375,9 @@ internal sealed class LayoutComponentClipboard
         MachineProjectDocument targetProject,
         string sourceChannelId,
         string componentId,
-        IDictionary<string, string> channelIdMap)
+        IDictionary<string, string> channelIdMap,
+        bool omitSuffix = false,
+        (string From, string To)? rename = null)
     {
         if (channelIdMap.TryGetValue(sourceChannelId, out var existingChannelId))
         {
@@ -263,7 +387,7 @@ internal sealed class LayoutComponentClipboard
         var channel = sourceProject.Channels.Single(item => item.Id == sourceChannelId);
         var suffix = sourceChannelId[(sourceChannelId.LastIndexOf('.') + 1)..];
         var prefix = channel.Kind == ChannelKind.DigitalInput ? "di" : "do";
-        var baseId = $"{prefix}.{componentId}.{suffix}";
+        var baseId = omitSuffix ? $"{prefix}.{componentId}" : $"{prefix}.{componentId}.{suffix}";
         var channelId = baseId;
         var ordinal = 2;
         while (targetProject.Channels.Any(item => item.Id == channelId) ||
@@ -274,7 +398,8 @@ internal sealed class LayoutComponentClipboard
 
         channelIdMap[sourceChannelId] = channelId;
         channel.Id = channelId;
-        channel.Name = $"{channel.Name} Copy";
+        // spec5:676 채널 이름은 새 장치를 추가할 때와 같은 규칙("〈장치 이름〉 〈신호〉")이다. 원본 장치 이름으로 시작하면 그 앞부분만 새 장치 이름으로 바꾼다.
+        if (rename is { } map && channel.Name.StartsWith(map.From, StringComparison.Ordinal)) channel.Name = map.To + channel.Name[map.From.Length..];
         targetProject.Channels.Add(channel);
         return channelId;
     }

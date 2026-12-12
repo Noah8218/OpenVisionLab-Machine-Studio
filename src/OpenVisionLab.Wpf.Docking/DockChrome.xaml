@@ -1,0 +1,314 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ad="https://github.com/Dirkster99/AvalonDock"
+                    xmlns:local="clr-namespace:OpenVisionLab.Wpf.Docking">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/AvalonDock;component/Themes/generic.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+    <!-- 시안 v24(13차) 칸 경계 손잡이 줄: 경계 가운데에 32 px 줄을 늘 보이고 마우스를 올리면 실행 단추 색으로 바꾼다.
+         보이기는 단계별로 호스트가 정한다(Dock.GripVisibility, 지금은 2. 시퀀스 편집만). 끌기 동작은 AvalonDock 그대로다. -->
+    <Style TargetType="{x:Type ad:LayoutGridResizerControl}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ad:LayoutGridResizerControl}">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Border x:Name="Grip" Width="2" Height="32" CornerRadius="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Background="{DynamicResource Dock.Grip}" Visibility="{DynamicResource Dock.GripVisibility}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Cursor" Value="SizeNS">
+                            <Setter TargetName="Grip" Property="Width" Value="32" />
+                            <Setter TargetName="Grip" Property="Height" Value="2" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Grip" Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="DockTab" TargetType="TabItem">
+        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+        <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        <Setter Property="AutomationProperties.AutomationId" Value="{Binding ContentId}" />
+        <!-- 2026-12-05 사용자 지적(고른 탭 파란 밑줄 + 다른 탭 회색 바탕의 옛 모양): 테마 밑줄 탭(Ovl.TabItem.Underline)과 같은 모양으로 그린다.
+             바탕 없음 · 글자 muted, 올림 = text, 고름 = text · 굵기 Ovl.FontWeight.Strong · 아래 2px cta-bg, 키보드 포커스 = focus-ring 고리, 꺼짐 = dis-fg. 색은 모두 테마 상태 토큰이다.
+             C 시안: 밑줄은 글 폭(탭 안쪽 여백 왼쪽 · 오른쪽을 뺀 폭)이고 탭 아래 끝에 붙는다. 굵기는 머리 글(Header)에만 건다(TabItem에 걸면 머리 안의 다른 요소까지 굵어진다).
+             탭은 칸을 끌어 옮기는 손잡이이기도 하므로 누름 영역은 그대로 둔다. 아래 여백 7 = 예전 여백 5 + 밑줄 테두리 2라 탭 줄 높이(35)와 아래 칸 위치가 바뀌지 않는다. -->
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="10,5,10,7" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ContentPresenter x:Name="Header" Margin="{TemplateBinding Padding}" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"
+                                          TextElement.FontWeight="{DynamicResource Ovl.FontWeight.Label}" />
+                        <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Ovl.cta-bg}" Visibility="Hidden" IsHitTestVisible="False"
+                                Margin="{Binding Padding, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static local:DockPaneChrome.HorizontalPadding}}" />
+                        <Border x:Name="FocusRing" BorderThickness="{DynamicResource Ovl.Look.Focus.Thickness}" BorderBrush="{DynamicResource Ovl.focus-ring}" CornerRadius="{DynamicResource Ovl.Radius.Control}"
+                                Visibility="Collapsed" IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                            <Setter TargetName="Header" Property="TextElement.FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <!-- 항목이 하나뿐인 칸은 탭 줄을 두지 않는다(패널 내용의 머리가 이름을 대신한다).
+                 예외: DockAlwaysTabbedConverter가 참인 칸(2. 시퀀스 편집 3D · 트랙)은 탭이 끌어 옮기는 손잡이라 늘 보인다. -->
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=TabControl}, FallbackValue=1}" Value="1" />
+                    <Condition Binding="{Binding ContentId, Converter={x:Static local:DockAlwaysTabbedConverter.Instance}}" Value="False" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Collapsed" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <!-- 여러 패널이 한 칸을 나눌 때만 탭 줄이 보이며, 시안 하단 도크처럼 칸 위쪽에 둔다.
+         2026-12-05 C 룩 카드: 칸 묶음은 회색 바탕 위의 카드다. 면 = Background(Ovl.panel, 앱이 칸별로 바꿀 수 있다), 테두리 = Ovl.pane-line · Ovl.Look.Pane.Border,
+         반경 = Ovl.Radius.Pane. 틀 모양(맞닿는 쪽 각짐 포함)은 DockPaneChrome가 계산한 Effective* 값이다. 내용 자리(ContentPanel)는 둥근 모양으로 자르고(DockPaneChrome.ClipRadius),
+         테두리(Frame)는 내용 위에 그린다(내용 바탕이 테두리를 덮지 않게). 왼쪽으로 이어 붙인 칸(Join = Left)의 Frame은 칸 간격만큼 왼쪽으로 늘어나 사이 분할선 위에
+         위 · 아래 테두리를 잇는다(EffectiveFrameMargin. 분할선은 AvalonDock이 양식을 직접 정하므로 분할선 쪽에서는 그리지 않는다). 그래서 뿌리 Grid는 자르지 않는다.
+         틀 구조 제약: AvalonDock(TabControlEx)은 가상화를 끈 칸에서 템플릿 뿌리 Grid의 자식 [1] 또는 [2]인 Border의 Child를 자기 Grid로 바꾼다.
+         그래서 뿌리는 Grid, [1] = 탭 줄(Border 아님), [2] = ContentPanel(Border) 순서를 지킨다. 카드 면 · 테두리는 [0] · [3]이다. -->
+    <Style x:Key="DockTools" TargetType="ad:LayoutAnchorablePaneControl" BasedOn="{StaticResource AnchorablePaneControlStyle}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource DockTab}" />
+        <Setter Property="TabStripPlacement" Value="Top" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.pane-line}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- 안쪽 여백은 칸 묶음의 Padding이다(가상화를 끈 칸은 AvalonDock이 PART_SelectedContentHost 대신 넣는 Grid의 Margin을 Padding에 묶는다).
+             카드 틀에서는 내용이 카드 끝까지 닿고 테두리를 위에 그리므로 여백을 두지 않는다. -->
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="local:DockPaneChrome.CardRadius" Value="{DynamicResource Ovl.Radius.Pane}" />
+        <Setter Property="local:DockPaneChrome.CardBorder" Value="{DynamicResource Ovl.Look.Pane.Border}" />
+        <Setter Property="local:DockPaneChrome.CardGap" Value="{DynamicResource Ovl.Look.Pane.Gap}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ad:LayoutAnchorablePaneControl">
+                    <Grid SnapsToDevicePixels="True" KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="Card" Grid.RowSpan="2" Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}" />
+                        <ad:AnchorablePaneTabPanel x:Name="HeaderPanel" IsItemsHost="True" FlowDirection="LeftToRight" Margin="6,2,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1" />
+                        <Border x:Name="ContentPanel" Grid.Row="1" Background="{TemplateBinding Background}" ClipToBounds="True"
+                                local:DockPaneChrome.ClipRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}"
+                                KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                        <Border x:Name="Frame" Grid.RowSpan="2" Panel.ZIndex="2" IsHitTestVisible="False" BorderBrush="{TemplateBinding BorderBrush}" Margin="{TemplateBinding local:DockPaneChrome.EffectiveFrameMargin}"
+                                BorderThickness="{TemplateBinding local:DockPaneChrome.EffectiveBorder}"
+                                CornerRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Dock.Disabled}" />
+                        </Trigger>
+                        <!-- 이음 없는 칸(DockPaneChrome.IsSeamless, 앱이 칸별로 켠다): 칸 내용 자리를 앱이 정한 Background 한 색으로 칠하고 탭 줄 위 여백(2)을 없앤다.
+                             손잡이 줄(6, 투명) 자리도 같은 색이라 옆 칸과 위 끝부터 한 면으로 붙는다. 맞닿는 쪽 모서리 · 테두리는 DockPaneChrome.Join이 정한다. -->
+                        <Trigger Property="local:DockPaneChrome.IsSeamless" Value="True">
+                            <Setter TargetName="HeaderPanel" Property="Margin" Value="6,0,6,0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="DockChromeButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Dock.Foreground}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Dock.Hover}" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource Dock.Selected}" /><Setter Property="BorderBrush" Value="{DynamicResource Dock.Accent}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Dock.Disabled}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ad:AnchorablePaneTitle" BasedOn="{StaticResource AnchorablePaneTitleStyle}">
+        <Setter Property="Background" Value="{DynamicResource Dock.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Dock.Foreground}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ad:AnchorablePaneTitle">
+                    <Border x:Name="TitleBorder" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Dock.Selected}" BorderThickness="0,0,0,1">
+                        <DockPanel x:Name="TitleRow" MinHeight="28">
+                            <Button x:Name="HidePaneButton" DockPanel.Dock="Right" Style="{StaticResource DockChromeButton}"
+                                    Command="{Binding LayoutItem.HideCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                    ToolTip="{DynamicResource Dock.HideLabel}" AutomationProperties.Name="{DynamicResource Dock.HideLabel}">
+                                <Path Data="M 1,1 L 9,9 M 9,1 L 1,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" Width="10" Height="10" />
+                            </Button>
+                            <Button x:Name="AutoHidePaneButton" DockPanel.Dock="Right" Style="{StaticResource DockChromeButton}"
+                                    Command="{Binding LayoutItem.AutoHideCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                    ToolTip="{DynamicResource Dock.AutoHideLabel}" AutomationProperties.Name="{DynamicResource Dock.AutoHideLabel}">
+                                <Path Data="M 3,1 L 9,1 M 4,1 L 4,5 L 2,7 L 10,7 L 8,5 L 8,1 M 6,7 L 6,12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2" Width="12" Height="12" />
+                            </Button>
+                            <!-- 손잡이 모드에서는 글자가 접히므로 배경을 두어 빈 영역도 오른쪽 클릭을 받게 한다. -->
+                            <ad:DropDownControlArea Background="Transparent" DropDownContextMenu="{Binding Model.Root.Manager.AnchorableContextMenu, RelativeSource={RelativeSource TemplatedParent}}"
+                                                    DropDownContextMenuDataContext="{Binding LayoutItem, RelativeSource={RelativeSource TemplatedParent}}">
+                                <TextBlock x:Name="TitleText" Text="{Binding Model.Title, RelativeSource={RelativeSource TemplatedParent}}" Margin="8,4" TextTrimming="CharacterEllipsis" />
+                            </ad:DropDownControlArea>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- 화면에 붙어 있는 패널은 시안처럼 제목 줄을 두지 않는다. 패널 내용의 머리가 이름을 보여 준다.
+                             대신 6px 손잡이를 남겨 끌어서 옮기기와 오른쪽 클릭 패널 메뉴(숨기기·자동 숨김·떼어내기)는 그대로 쓴다.
+                             떠 있는 창과 자동 숨김으로 펼친 패널은 고정·닫기 단추가 필요하므로 제목 줄을 그대로 둔다. -->
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Model.IsFloating, RelativeSource={RelativeSource Self}}" Value="False" />
+                                <Condition Binding="{Binding Model.IsAutoHidden, RelativeSource={RelativeSource Self}}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="TitleRow" Property="MinHeight" Value="0" />
+                            <Setter TargetName="TitleRow" Property="Height" Value="6" />
+                            <Setter TargetName="TitleBorder" Property="BorderThickness" Value="0" />
+                            <Setter TargetName="TitleBorder" Property="Background" Value="Transparent" />
+                            <!-- 글자를 접으면 오른쪽 클릭이 패널 메뉴에 닿지 않는다. 글자는 투명하게 남겨 손잡이 전체가 클릭을 받게 한다. -->
+                            <Setter TargetName="TitleText" Property="Opacity" Value="0" />
+                            <Setter TargetName="TitleText" Property="Margin" Value="0" />
+                            <Setter TargetName="TitleText" Property="Height" Value="6" />
+                            <Setter TargetName="TitleText" Property="Background" Value="Transparent" />
+                            <Setter TargetName="HidePaneButton" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="AutoHidePaneButton" Property="Visibility" Value="Collapsed" />
+                            <Setter Property="Cursor" Value="SizeAll" />
+                            <Setter Property="ToolTip" Value="{Binding Model.Title, RelativeSource={RelativeSource Self}}" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Model.IsFloating, RelativeSource={RelativeSource Self}}" Value="False" />
+                                <Condition Binding="{Binding Model.IsAutoHidden, RelativeSource={RelativeSource Self}}" Value="False" />
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="TitleBorder" Property="Background" Value="{DynamicResource Ovl.hover}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="ad:LayoutDocumentTabItem" BasedOn="{StaticResource {x:Type ad:LayoutDocumentTabItem}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ad:LayoutDocumentTabItem">
+                    <DockPanel Background="Transparent">
+                        <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource DockChromeButton}"
+                                Command="{Binding LayoutItem.CloseCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                ToolTip="{DynamicResource Dock.CloseLabel}" AutomationProperties.Name="{DynamicResource Dock.CloseLabel}">
+                            <Path Data="M 1,1 L 9,9 M 9,1 L 1,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" Width="10" Height="10" />
+                        </Button>
+                        <TextBlock Text="{Binding Model.Title, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Model.CanClose, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="Close" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 작업 화면 문서는 늘 하나라서 문서 탭 줄과 ▼ 목록 단추를 두지 않는다. 패널을 문서 탭으로 붙여 둘 이상이 되면 탭만 보인다.
+         2026-12-05 C 룩 카드: 도구 칸(DockTools)과 같은 카드 틀이다. 뿌리 Grid 자식 순서 제약도 같다([1] 탭 줄, [2] ContentPanel). -->
+    <Style x:Key="DockDocuments" TargetType="ad:LayoutDocumentPaneControl" BasedOn="{StaticResource DocumentPaneControlStyle}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Dock.Foreground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.pane-line}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="local:DockPaneChrome.CardRadius" Value="{DynamicResource Ovl.Radius.Pane}" />
+        <Setter Property="local:DockPaneChrome.CardBorder" Value="{DynamicResource Ovl.Look.Pane.Border}" />
+        <Setter Property="local:DockPaneChrome.CardGap" Value="{DynamicResource Ovl.Look.Pane.Gap}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource DockTab}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ad:LayoutDocumentPaneControl">
+                    <Grid SnapsToDevicePixels="True" KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="Card" Grid.RowSpan="2" Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}" />
+                        <ad:DocumentPaneTabPanel x:Name="HeaderPanel" IsItemsHost="True" FlowDirection="LeftToRight" Margin="6,2,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1" />
+                        <Border x:Name="ContentPanel" Grid.Row="1" Background="{TemplateBinding Background}" ClipToBounds="True"
+                                local:DockPaneChrome.ClipRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}"
+                                KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        </Border>
+                        <Border x:Name="Frame" Grid.RowSpan="2" Panel.ZIndex="2" IsHitTestVisible="False" BorderBrush="{TemplateBinding BorderBrush}" Margin="{TemplateBinding local:DockPaneChrome.EffectiveFrameMargin}"
+                                BorderThickness="{TemplateBinding local:DockPaneChrome.EffectiveBorder}"
+                                CornerRadius="{TemplateBinding local:DockPaneChrome.EffectiveRadius}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Dock.Disabled}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <ControlTemplate x:Key="DockFloatingTemplate" TargetType="ad:LayoutFloatingWindowControl">
+        <Border x:Name="WindowBorder" Background="{DynamicResource Dock.Background}" BorderBrush="{DynamicResource Dock.Accent}" BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                <DockPanel Height="28" Background="{DynamicResource Dock.Selected}">
+                    <Button x:Name="FloatingCloseButton" DockPanel.Dock="Right" Style="{StaticResource DockChromeButton}"
+                            Command="{Binding HideWindowCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                            ToolTip="{DynamicResource Dock.HideLabel}" AutomationProperties.Name="{DynamicResource Dock.HideLabel}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            xmlns:shell="clr-namespace:Microsoft.Windows.Shell;assembly=AvalonDock">
+                        <Path Data="M 1,1 L 9,9 M 9,1 L 1,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.4" Width="10" Height="10" />
+                    </Button>
+                    <TextBlock Text="{TemplateBinding Title}" Foreground="{DynamicResource Dock.Foreground}" Margin="8,4" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <ContentPresenter Grid.Row="1" />
+            </Grid>
+        </Border>
+    </ControlTemplate>
+    <Style x:Key="DockFloatingTools" TargetType="ad:LayoutAnchorableFloatingWindowControl" BasedOn="{StaticResource {x:Type ad:LayoutAnchorableFloatingWindowControl}}">
+        <Setter Property="Background" Value="{DynamicResource Dock.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Dock.Foreground}" />
+        <Setter Property="Template" Value="{StaticResource DockFloatingTemplate}" />
+    </Style>
+    <Style x:Key="DockFloatingDocuments" TargetType="ad:LayoutDocumentFloatingWindowControl" BasedOn="{StaticResource {x:Type ad:LayoutDocumentFloatingWindowControl}}">
+        <Setter Property="Background" Value="{DynamicResource Dock.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource Dock.Foreground}" />
+        <Setter Property="Template" Value="{StaticResource DockFloatingTemplate}" />
+    </Style>
+</ResourceDictionary>

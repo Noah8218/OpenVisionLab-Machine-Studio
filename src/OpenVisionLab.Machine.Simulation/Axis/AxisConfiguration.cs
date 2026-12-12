@@ -11,4 +11,11 @@ public sealed class AxisConfiguration
     public double Acceleration { get; set; } = 500.0;
     public double Deceleration { get; set; } = 500.0;
     public double FollowingErrorLimit { get; set; } = 0.05;
+    public AxisDriveSignalConfiguration? DriveSignals { get; set; }
 }
+
+public sealed record AxisDriveSignalConfiguration(
+    string? ServoOnChannelId,
+    string? InPositionChannelId,
+    string? AlarmChannelId,
+    string? HomedChannelId);

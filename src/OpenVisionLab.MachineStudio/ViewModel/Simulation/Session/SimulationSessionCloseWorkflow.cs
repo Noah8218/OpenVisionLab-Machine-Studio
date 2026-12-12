@@ -1,3 +1,5 @@
+using OpenVisionLab.MachineStudio.Extensibility;
+
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
 internal enum SimulationSessionCloseOutcome
@@ -17,8 +19,8 @@ internal sealed record SimulationSessionCloseResult(
     ProjectSaveParticipantResult? Save = null,
     CameraAcquisitionParticipantResult? Camera = null,
     SimulationScenarioBatchParticipantResult? ScenarioBatch = null,
-    MultiAxisCommissioningParticipantResult? CommissioningValidation = null,
-    MachineIntegrationParticipantResult? Integration = null)
+    StudioSessionParticipantResult? Participants = null,
+    StudioSessionParticipantResult? Integration = null)
 {
     public bool IsApproved => Outcome == SimulationSessionCloseOutcome.Approved;
     public bool IsRetryable => Outcome == SimulationSessionCloseOutcome.UnsavedChangesRejected
@@ -36,8 +38,8 @@ internal sealed class SimulationSessionCloseWorkflow
     private readonly Func<TimeSpan, Task<ProjectSaveParticipantResult>> _observeProjectSave;
     private readonly Func<TimeSpan, Task<CameraAcquisitionParticipantResult>> _observeCameraAcquisition;
     private readonly Func<TimeSpan, Task<SimulationScenarioBatchParticipantResult>> _observeScenarioBatch;
-    private readonly Func<TimeSpan, Task<MultiAxisCommissioningParticipantResult>> _observeCommissioningValidation;
-    private readonly Func<TimeSpan, Task<MachineIntegrationParticipantResult>> _observeIntegration;
+    private readonly Func<TimeSpan, Task<StudioSessionParticipantResult>> _observeParticipants;
+    private readonly Func<TimeSpan, Task<StudioSessionParticipantResult>> _observeIntegration;
     private readonly Func<TimeSpan, CancellationToken, Task<RuntimeShutdownResult>> _shutdown;
     private readonly Action<bool> _setCloseAdmission;
     private readonly object _gate = new();
@@ -49,10 +51,10 @@ internal sealed class SimulationSessionCloseWorkflow
         Func<TimeSpan, Task<ProjectSaveParticipantResult>> observeProjectSave,
         Func<TimeSpan, Task<CameraAcquisitionParticipantResult>> observeCameraAcquisition,
         Func<TimeSpan, Task<SimulationScenarioBatchParticipantResult>> observeScenarioBatch,
-        Func<TimeSpan, Task<MultiAxisCommissioningParticipantResult>> observeCommissioningValidation,
+        Func<TimeSpan, Task<StudioSessionParticipantResult>> observeParticipants,
         Func<TimeSpan, CancellationToken, Task<RuntimeShutdownResult>> shutdown,
         Action<bool> setCloseAdmission,
-        Func<TimeSpan, Task<MachineIntegrationParticipantResult>>? observeIntegration = null)
+        Func<TimeSpan, Task<StudioSessionParticipantResult>>? observeIntegration = null)
     {
         _resolveUnsavedChanges = resolveUnsavedChanges
             ?? throw new ArgumentNullException(nameof(resolveUnsavedChanges));
@@ -62,11 +64,11 @@ internal sealed class SimulationSessionCloseWorkflow
             ?? throw new ArgumentNullException(nameof(observeCameraAcquisition));
         _observeScenarioBatch = observeScenarioBatch
             ?? throw new ArgumentNullException(nameof(observeScenarioBatch));
-        _observeCommissioningValidation = observeCommissioningValidation
-            ?? throw new ArgumentNullException(nameof(observeCommissioningValidation));
+        _observeParticipants = observeParticipants
+            ?? throw new ArgumentNullException(nameof(observeParticipants));
         _observeIntegration = observeIntegration
-            ?? (_ => Task.FromResult(new MachineIntegrationParticipantResult(
-                MachineIntegrationParticipantOutcome.Idle)));
+            ?? (_ => Task.FromResult(new StudioSessionParticipantResult(
+                StudioSessionParticipantOutcome.Idle)));
         _shutdown = shutdown ?? throw new ArgumentNullException(nameof(shutdown));
         _setCloseAdmission = setCloseAdmission
             ?? throw new ArgumentNullException(nameof(setCloseAdmission));
@@ -133,28 +135,28 @@ internal sealed class SimulationSessionCloseWorkflow
             var saveTask = _observeProjectSave(timeout);
             var cameraTask = _observeCameraAcquisition(timeout);
             var scenarioBatchTask = _observeScenarioBatch(timeout);
-            var commissioningValidationTask = _observeCommissioningValidation(timeout);
+            var participantsTask = _observeParticipants(timeout);
             var integrationTask = _observeIntegration(timeout);
             await Task.WhenAll(
                 saveTask,
                 cameraTask,
                 scenarioBatchTask,
-                commissioningValidationTask,
+                participantsTask,
                 integrationTask);
             var save = await saveTask;
             var camera = await cameraTask;
             var scenarioBatch = await scenarioBatchTask;
-            var commissioningValidation = await commissioningValidationTask;
+            var participants = await participantsTask;
             var integration = await integrationTask;
-            if (commissioningValidation.IsTimedOut)
+            if (participants.IsTimedOut)
             {
                 return new(
                     SimulationSessionCloseOutcome.Failed,
-                    Exception: commissioningValidation.Exception,
+                    Exception: participants.Exception,
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -166,7 +168,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -178,7 +180,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -190,7 +192,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -202,7 +204,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -213,7 +215,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration);
             }
 
@@ -226,7 +228,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration),
                 RuntimeShutdownOutcome.Incomplete => new(
                     SimulationSessionCloseOutcome.ShutdownIncomplete,
@@ -234,7 +236,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration),
                 RuntimeShutdownOutcome.Faulted => new(
                     SimulationSessionCloseOutcome.ShutdownFaulted,
@@ -242,7 +244,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration),
                 RuntimeShutdownOutcome.TimedOut => new(
                     SimulationSessionCloseOutcome.ShutdownTimedOut,
@@ -250,7 +252,7 @@ internal sealed class SimulationSessionCloseWorkflow
                     Save: save,
                     Camera: camera,
                     ScenarioBatch: scenarioBatch,
-                    CommissioningValidation: commissioningValidation,
+                    Participants: participants,
                     Integration: integration),
                 _ => throw new ArgumentOutOfRangeException(nameof(shutdown.Outcome))
             };

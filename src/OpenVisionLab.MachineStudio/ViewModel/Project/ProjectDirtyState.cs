@@ -33,6 +33,14 @@ internal sealed class ProjectDirtyState
         return SetDirty(false);
     }
 
+    internal string SavedEvidence => _savedEvidence;
+
+    internal void RestoreSavedEvidence(string evidence)
+    {
+        _savedEvidence = evidence;
+        Refresh();
+    }
+
     private bool SetDirty(bool value)
     {
         if (HasUnsavedChanges == value)

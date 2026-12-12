@@ -1,0 +1,93 @@
+{
+  "modules": [
+    {
+      "id": "openvisionlab.acquisition",
+      "assembly": "OpenVisionLab.Machine.Modules.Acquisition",
+      "folder": "Acquisition",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.analysis",
+      "assembly": "OpenVisionLab.Machine.Modules.Analysis",
+      "folder": "Analysis",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.executionconditions",
+      "assembly": "OpenVisionLab.Machine.Modules.Conditions",
+      "folder": "ExecutionConditions",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.materialhandling",
+      "assembly": "OpenVisionLab.Machine.Modules.MaterialHandling",
+      "folder": "MaterialHandling",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.safety",
+      "assembly": "OpenVisionLab.Machine.Modules.Safety",
+      "folder": "Safety",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.semiconductor",
+      "assembly": "OpenVisionLab.Machine.Modules.Semiconductor",
+      "folder": "Semiconductor",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.authoring",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.Authoring",
+      "folder": "Authoring",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.commissioning",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.Commissioning",
+      "folder": "Commissioning",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.conditions",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.Conditions",
+      "folder": "Conditions",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.diagnostics",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.Diagnostics",
+      "folder": "Diagnostics",
+      "libraries": [
+        "OpenVisionLab.Wpf.Charts.dll"
+      ]
+    },
+    {
+      "id": "openvisionlab.history",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.History",
+      "folder": "History",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.imagesets",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.ImageSets",
+      "folder": "ImageSets",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.learning",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.Learning",
+      "folder": "Learning",
+      "libraries": []
+    },
+    {
+      "id": "openvisionlab.sequenceediting",
+      "assembly": "OpenVisionLab.MachineStudio.Modules.SequenceEditing",
+      "folder": "SequenceEditing",
+      "libraries": []
+    }
+  ],
+  "shared": [
+    "OpenVisionLab.Machine.Conditions.Contracts"
+  ]
+}

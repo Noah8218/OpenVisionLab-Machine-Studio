@@ -3,7 +3,6 @@ using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Commands;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Layout;
 
 namespace OpenVisionLab.Machine.Simulation.Engine;
@@ -17,7 +16,7 @@ internal sealed record SimulationManualControlContext(
     IReadOnlyDictionary<string, DeterministicSequenceExecutor> SequenceExecutors,
     DeterministicSignalHub SignalHub,
     DeterministicMachineLayout? MachineLayout,
-    IReadOnlyDictionary<SimulationFaultKey, SimulationFaultSnapshot> ActiveFaults,
+    IFaultRuntimePort FaultEffects,
     long CommandBoundaryTick,
     TimeSpan CommandBoundaryTime,
     Func<bool, string> FormatSignal,
@@ -60,7 +59,8 @@ internal sealed class SimulationManualControlCommandHandler
                 or HomeAxisCommand
                 or JogAxisCommand
                 or StopAxisCommand
-                or StopAxesCommand => _axisCommandHandler.Apply(command, context),
+                or StopAxesCommand
+                or SetAxisPositionForceCommand =>_axisCommandHandler.Apply(command, context),
             TriggerVirtualCameraCommand => _cameraCommandHandler.Apply(command, context),
             SetCylinderCommand
                 or SetConveyorCommand

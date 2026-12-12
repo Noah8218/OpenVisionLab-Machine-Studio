@@ -1,0 +1,9 @@
+{
+  "id": "openvisionlab.learning",
+  "displayNameKey": "Module.Learning.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.MachineStudio.Modules.Learning.dll",
+  "examples": "Examples",
+  "localization": "module-text.tsv"
+}

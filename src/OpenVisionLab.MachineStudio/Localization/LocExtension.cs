@@ -5,6 +5,7 @@ using System.Windows.Markup;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Authoring;
+using OpenVisionLab.MachineStudio.Converter;
 using OpenVisionLab.MachineStudio.Models.Simulation;
 
 namespace OpenVisionLab.MachineStudio.Localization;
@@ -26,27 +27,40 @@ public sealed class LocExtension : MarkupExtension
 
     public static object RevisionSource => LocalizationBindingSource.Instance;
 
+    // 참이면 한글 낱말 중간 줄바꿈을 막는다(기존 KoreanWordWrappingConverter 사용). 줄이 바뀔 수 있는 본문에만 켠다.
+    public bool KoreanWordWrap { get; set; }
+
+    // 참이면 어절(숫자 · 괄호가 붙은 한글 포함) 안 줄바꿈을 막고, [단추 이름] · (괄호 설명)은 한 줄로 묶는다
+    // (KoreanPhraseWrappingConverter, KeepBracketsTogether). 표시 글자에 U+2060 · U+00A0이 들어가므로 글자 비교가 필요한 곳에는 켜지 않는다.
+    public bool PhraseWrap { get; set; }
+
     public override object ProvideValue(IServiceProvider serviceProvider)
     {
         return new Binding(nameof(LocalizationBindingSource.Revision))
         {
             Source = LocalizationBindingSource.Instance,
             Mode = BindingMode.OneWay,
-            Converter = new LocalizedTextConverter(Key)
+            Converter = new LocalizedTextConverter(Key, KoreanWordWrap, PhraseWrap)
         }.ProvideValue(serviceProvider);
     }
 
     private sealed class LocalizedTextConverter : IValueConverter
     {
         private readonly string key;
+        private readonly IValueConverter? wrapper;
 
-        public LocalizedTextConverter(string key)
+        public LocalizedTextConverter(string key, bool koreanWordWrap, bool phraseWrap)
         {
             this.key = key;
+            wrapper = phraseWrap ? new View.Inspector.KoreanPhraseWrappingConverter { KeepBracketsTogether = true }
+                : koreanWordWrap ? new KoreanWordWrappingConverter() : null;
         }
 
-        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-            OpenVisionLanguageService.T(key);
+        public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        {
+            string text = OpenVisionLanguageService.T(key);
+            return wrapper is null ? text : wrapper.Convert(text, targetType, parameter, culture);
+        }
 
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
             Binding.DoNothing;
@@ -162,46 +176,6 @@ public sealed class LocalizedSequenceTemplateNameConverter : IValueConverter, IM
             ? OpenVisionLanguageService.T($"R24.StepTemplateDescription.{template.Id}")
             : OpenVisionLanguageService.T($"Sequence.Template.{template.Id}", template.Name, template.Name);
     }
-
-    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
-        Convert(values.Length == 0 ? null : values[0], targetType, parameter, culture);
-
-    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
-        targetTypes.Select(_ => Binding.DoNothing).ToArray();
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-}
-
-public sealed class LocalizedFaultKindConverter : IValueConverter, IMultiValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is not OpenVisionLab.MachineStudio.ViewModel.SimulationFaultKindOption option
-            ? value?.ToString() ?? string.Empty
-            : OpenVisionLanguageService.T(
-                $"Fault.Kind.{option.Kind}",
-                option.Name,
-                option.Name);
-
-    public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
-        Convert(values.Length == 0 ? null : values[0], targetType, parameter, culture);
-
-    public object[] ConvertBack(object? value, Type[] targetTypes, object? parameter, CultureInfo culture) =>
-        targetTypes.Select(_ => Binding.DoNothing).ToArray();
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-}
-
-public sealed class LocalizedForcedValueConverter : IValueConverter, IMultiValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        value is not OpenVisionLab.MachineStudio.ViewModel.FaultForcedValueOption option
-            ? value?.ToString() ?? string.Empty
-            : OpenVisionLanguageService.T(
-                option.Value ? "Fault.ForceOn" : "Fault.ForceOff",
-                option.Name,
-                option.Name);
 
     public object Convert(object[] values, Type targetType, object? parameter, CultureInfo culture) =>
         Convert(values.Length == 0 ? null : values[0], targetType, parameter, culture);

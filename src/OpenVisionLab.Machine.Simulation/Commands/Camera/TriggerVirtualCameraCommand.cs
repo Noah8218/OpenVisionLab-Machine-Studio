@@ -29,7 +29,7 @@ public sealed class TriggerVirtualCameraCommand : SimulationCommand
         WaitForExternalResult = waitForExternalResult;
     }
 
-    private TriggerVirtualCameraCommand(string cameraId, string recipeId, string projectId, long runtimeGeneration, bool waitForExternalResult)
+    private TriggerVirtualCameraCommand(string cameraId, string recipeId, string projectId, long runtimeGeneration, bool waitForExternalResult, VirtualCameraCaptureInput? captureInput)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cameraId);
         ArgumentException.ThrowIfNullOrWhiteSpace(recipeId);
@@ -40,10 +40,11 @@ public sealed class TriggerVirtualCameraCommand : SimulationCommand
         RuntimeGeneration = runtimeGeneration;
         WaitForExternalResult = waitForExternalResult;
         GeneratesNumericalInput = true;
+        CaptureInput = captureInput;
     }
 
-    public static TriggerVirtualCameraCommand CreateNumerical(string cameraId, string recipeId, string projectId, long runtimeGeneration, bool waitForExternalResult = false) =>
-        new(cameraId, recipeId, projectId, runtimeGeneration, waitForExternalResult);
+    public static TriggerVirtualCameraCommand CreateNumerical(string cameraId, string recipeId, string projectId, long runtimeGeneration, bool waitForExternalResult = false, VirtualCameraCaptureInput? captureInput = null) =>
+        new(cameraId, recipeId, projectId, runtimeGeneration, waitForExternalResult, captureInput);
 
     public bool GeneratesNumericalInput { get; }
     public string CameraId { get; }
@@ -53,5 +54,6 @@ public sealed class TriggerVirtualCameraCommand : SimulationCommand
     public string? ProjectId { get; }
     public long? RuntimeGeneration { get; }
     public bool WaitForExternalResult { get; }
+    public VirtualCameraCaptureInput? CaptureInput { get; }
     public bool HasRuntimeIdentity => ProjectId is not null && RuntimeGeneration.HasValue;
 }

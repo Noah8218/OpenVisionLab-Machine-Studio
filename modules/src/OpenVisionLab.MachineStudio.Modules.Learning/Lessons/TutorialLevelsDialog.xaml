@@ -1,0 +1,58 @@
+<Window x:Class="OpenVisionLab.MachineStudio.Modules.Learning.Lessons.TutorialLevelsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme" xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Learning"
+        x:Name="Root"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        Title="{loc:Loc Key=Tutorial.FollowAlongTitle}" AutomationProperties.Name="{loc:Loc Key=Tutorial.FollowAlongTitle}" AutomationProperties.AutomationId="TutorialLevelsDialog">
+    <Border Margin="14">
+        <Border Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Loc Key=Tutorial.FollowAlongTitle}" />
+                </Border>
+
+                <!-- 레벨 단추 사이 8이 마지막 단추 아래에도 붙으므로 본문 아래 여백은 16 - 8 = 8 (시안 60: 단추 간격 9.2px = 8, 마지막 단추~푸터 18.6px = 16) -->
+                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}" Padding="16,16,16,8">
+                    <StackPanel>
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Margin="0,0,0,12"
+                                   Text="{loc:Loc Key=Tutorial.LevelsLead}" />
+                        <ItemsControl ItemsSource="{Binding Levels, ElementName=Root}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Ovl.Button}" Padding="12,10" Margin="0,0,0,8" HorizontalContentAlignment="Left" FontWeight="Normal"
+                                            Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}"
+                                            Click="OnLevelClick"
+                                            AutomationProperties.AutomationId="{Binding AutomationId}" AutomationProperties.Name="{Binding AutomationName}">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Text="{Binding NumberText}" />
+                                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Margin="4,0,0,0" Foreground="{DynamicResource Ovl.muted}"
+                                                           Text="{Binding LocalizedTitle}" />
+                                            </StackPanel>
+                                            <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding DetailParts}" Focusable="False" IsTabStop="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock x:Name="Sep" Text="·" Margin="3,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" />
+                                                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding}" /></StackPanel>
+                                                    <DataTemplate.Triggers><DataTrigger Binding="{Binding RelativeSource={RelativeSource PreviousData}}" Value="{x:Null}"><Setter TargetName="Sep" Property="Visibility" Value="Collapsed" /></DataTrigger></DataTemplate.Triggers></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" Margin="0,4,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource Ovl.cta-bg}"
+                                                       Text="{Binding LocalizedStatus}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <Button x:Name="CloseButton" HorizontalAlignment="Right" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
+                            Content="{loc:Tr 닫기}" AutomationProperties.AutomationId="TutorialCloseButton" AutomationProperties.Name="{loc:Tr 닫기}" />
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

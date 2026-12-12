@@ -1,0 +1,169 @@
+<!-- 룩(층 L2) "fluent" — C · Windows 11 정렬. 기본 룩이다(2026-12-05 사용자 결정: C, 기본 단추 Fluent, 고른 행은 둥근 짧은 강조 막대).
+     값 근거: 기준 시안 pixel_dock_c_draft.html의 [data-dir=c]와 dev21-par\modern-look\c-tokens.txt. 층 구조 설계(2026-12-05) 1.2 · 2.1절의 키 집합을 모두 정의한다.
+     이 파일에는 값(Color · 반경 · 두께 · 크기 · Visibility · 그림자 · 문자열)과 다른 키를 가리키는 ovl:OvlTokenRef만 둔다. 붓 · Style · ControlTemplate은 두지 않는다
+     (붓 Ovl.<이름>은 OvlTokenComposer가 Ovl.Color.<이름>에서 만든다). 팔레트 키 17개(accent · cta-bg …)는 정의하지 않는다(강조색은 팔레트 값을 쓴다).
+     반투명 검정(시안 rgba(0,0,0,a))은 #AA000000 반투명 색으로 그대로 쓴다. 놓이는 면 위에 겹쳐 보인다(대비 시험 LookContrastTests도 겹쳐서 잰다).
+     글자 크기 · 행 높이는 밀도 층(Normal: 11/12/12.5/14/16, 목록 줄 40, 표 28/24, 사용자 결정)이 정하고 이 룩은 바꾸지 않는다. 시안의 13/11.5/44는 쓰지 않는다.
+     어두운 색은 짝 파일 OpenVisionLab.Look.Fluent.Dark.xaml이 덮는다(어두운 테마는 검토하지 않았다).
+     새 룩은 이 파일을 복사해 값만 바꾼다(키를 더하거나 빼지 않는다. LookKeySetTests가 확인). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po">
+    <!-- 설명 값(코드가 읽는다) -->
+    <sys:String x:Key="Ovl.Look.Meta.Id">fluent</sys:String>
+    <sys:String x:Key="Ovl.Look.Meta.Density">Normal</sys:String>
+    <sys:Double x:Key="Ovl.Look.Meta.IconStroke">1.3</sys:Double>
+
+    <!-- (가) 색: 면. bg · chrome 시안 bg · chrome, panel = 패널 면(surface), panel2 · list-bg = 들어간 면(sunken), field-bg · list-field = 입력 칸(field · field2).
+         hover · list-hover = hover(검정 4%), sel = sel-bg(검정 5%), x-stepper-track = track(검정 5%). raised · field-hover · pressed-bg · dis-bg는 시안에 없어 Fluent 기본 앱 값에 맞춘 값이다. -->
+    <Color x:Key="Ovl.Color.bg">#FFF3F3F3</Color>
+    <Color x:Key="Ovl.Color.chrome">#FFF3F3F3</Color>
+    <Color x:Key="Ovl.Color.panel">#FFFBFBFB</Color>
+    <Color x:Key="Ovl.Color.panel2">#FFF6F6F6</Color>
+    <Color x:Key="Ovl.Color.raised">#FFF5F5F5</Color>
+    <Color x:Key="Ovl.Color.list-bg">#FFF6F6F6</Color>
+    <Color x:Key="Ovl.Color.field-bg">#FFFFFFFF</Color>
+    <Color x:Key="Ovl.Color.field-hover">#FFF9F9F9</Color>
+    <Color x:Key="Ovl.Color.list-field">#FFFFFFFF</Color>
+    <Color x:Key="Ovl.Color.list-hover">#0A000000</Color>
+    <Color x:Key="Ovl.Color.hover">#0A000000</Color>
+    <Color x:Key="Ovl.Color.sel">#0D000000</Color>
+    <Color x:Key="Ovl.Color.sel-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.pressed-bg">#0F000000</Color>
+    <Color x:Key="Ovl.Color.pressed-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.x-stepper-track">#0D000000</Color>
+    <!-- 글: text · muted · faint = text · text2 · text3, dis-fg = dis. -->
+    <Color x:Key="Ovl.Color.text">#FF1B1B1B</Color>
+    <Color x:Key="Ovl.Color.muted">#FF5F5F5F</Color>
+    <Color x:Key="Ovl.Color.faint">#FF616161</Color>
+    <Color x:Key="Ovl.Color.dis-fg">#FFA0A0A0</Color>
+    <Color x:Key="Ovl.Color.dis-bg">#FFF5F5F5</Color>
+    <Color x:Key="Ovl.Color.dis-line">#0F000000</Color>
+    <!-- 선: line = line(검정 8%), line2 = 테두리 있는 칸의 선(field-bd · btn-bd, 검정 9%). -->
+    <Color x:Key="Ovl.Color.line">#14000000</Color>
+    <Color x:Key="Ovl.Color.line2">#17000000</Color>
+    <!-- 기본 단추: btn-bg · btn-bd · btn-hover. -->
+    <Color x:Key="Ovl.Color.btn-bg">#FFFDFDFD</Color>
+    <Color x:Key="Ovl.Color.btn-line">#17000000</Color>
+    <Color x:Key="Ovl.Color.btn-hover">#FFF6F6F6</Color>
+    <!-- 상태: ok · warn · bad · info. 옅은 바탕(*-tint)은 시안에 없어 Windows 11 상태 막대 바탕과 같은 계열로 정했다(같은 계열 글 4.5:1 이상). -->
+    <Color x:Key="Ovl.Color.ok">#FF0E6E0E</Color>
+    <Color x:Key="Ovl.Color.warn">#FF875000</Color>
+    <Color x:Key="Ovl.Color.bad">#FFC42B1C</Color>
+    <Color x:Key="Ovl.Color.info">#FF005FB8</Color>
+    <Color x:Key="Ovl.Color.ok-tint">#FFDFF6DD</Color>
+    <Color x:Key="Ovl.Color.warn-tint">#FFFFF4CE</Color>
+    <Color x:Key="Ovl.Color.bad-tint">#FFFDE7E9</Color>
+    <Color x:Key="Ovl.Color.info-tint">#FFE6F0FA</Color>
+    <!-- 장면: 시안의 장면은 단순 도형이라 실제 장면 색은 바꾸지 않았다(c-tokens.txt 4절). 옛 값 그대로. -->
+    <Color x:Key="Ovl.Color.scene-floor">#FFE3EAF1</Color>
+    <Color x:Key="Ovl.Color.scene-floor-line">#FFC5D3E0</Color>
+    <Color x:Key="Ovl.Color.scene-grid">#FFCEDAE5</Color>
+    <Color x:Key="Ovl.Color.scene-text">#FF47637D</Color>
+    <Color x:Key="Ovl.Color.scene-halo">#FFF0F4F8</Color>
+    <Color x:Key="Ovl.Color.scene-label">#FF7390A6</Color>
+
+    <!-- (가) 색: 컨트롤 토큰(화면 XAML은 읽지 않는다).
+         btn-line-bottom · field-line-bottom은 평소 테두리(검정 9%) 위에 겹쳐 그리는 아래쪽 층의 색이다. 겹친 결과가 시안 값이 되도록 계산했다:
+           단추 1 - (1 - 0.09)(1 - 0.098) = 0.18(시안 btn-bd-b 검정 18%), 입력 칸 1 - (1 - 0.09)(1 - 0.361) = 0.42(시안 .fld 아래 검정 42%). -->
+    <Color x:Key="Ovl.Color.pane-line">#12000000</Color>
+    <ovl:OvlTokenRef x:Key="Ovl.Color.pane-gap" To="Ovl.Color.bg" />
+    <!-- 스크롤 손잡이(평소 · 올림 · 끌기)와 진행 막대 바탕(2026-12-05). 손잡이는 사용자 결정(평소 n5, 올림 n6)을 값으로 그대로 둔다. 진행 막대 바탕은 시안 track(검정 5%). -->
+    <ovl:OvlTokenRef x:Key="Ovl.Color.scroll-thumb" To="Ovl.Color.n5" />
+    <ovl:OvlTokenRef x:Key="Ovl.Color.scroll-thumb-hover" To="Ovl.Color.n6" />
+    <ovl:OvlTokenRef x:Key="Ovl.Color.progress-track" To="Ovl.Color.x-stepper-track" />
+    <Color x:Key="Ovl.Color.row-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.row-icon-bg">#00000000</Color>
+    <ovl:OvlTokenRef x:Key="Ovl.Color.sel-bar" To="Ovl.Color.accent" />
+    <Color x:Key="Ovl.Color.btn-line-bottom">#19000000</Color>
+    <ovl:OvlTokenRef x:Key="Ovl.Color.btn-on-bg" To="Ovl.Color.sel" />
+    <Color x:Key="Ovl.Color.btn-on-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.btn-inset">#00000000</Color>
+    <Color x:Key="Ovl.Color.field-line">#17000000</Color>
+    <Color x:Key="Ovl.Color.field-line-bottom">#5C000000</Color>
+    <ovl:OvlTokenRef x:Key="Ovl.Color.field-focus-line" To="Ovl.Color.accent" />
+    <ovl:OvlTokenRef x:Key="Ovl.Color.focus-ring" To="Ovl.Color.text" />
+    <Color x:Key="Ovl.Color.focus-gap">#FFFFFFFF</Color>
+    <Color x:Key="Ovl.Color.tag-bg">#0E000000</Color>
+    <Color x:Key="Ovl.Color.tag-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.tag-fg">#FF5F5F5F</Color>
+    <Color x:Key="Ovl.Color.thumb">#FFFFFFFF</Color>
+    <Color x:Key="Ovl.Color.thumb-line">#14000000</Color>
+    <Color x:Key="Ovl.Color.float-bg">#FFFCFCFC</Color>
+    <Color x:Key="Ovl.Color.float-line">#14000000</Color>
+    <Color x:Key="Ovl.Color.card-bg">#FFFFFFFF</Color>
+    <Color x:Key="Ovl.Color.card-line">#14000000</Color>
+    <Color x:Key="Ovl.Color.group-bg">#00000000</Color>
+    <Color x:Key="Ovl.Color.group-line">#00000000</Color>
+    <Color x:Key="Ovl.Color.idle">#FF616161</Color>
+    <!-- 아이콘 칸의 옅은 바탕(속성 머리의 26x26 아이콘 칸 등, 2026-12-06). 들어간 면(panel2)과 같은 값이다. -->
+    <ovl:OvlTokenRef x:Key="Ovl.Color.icon-cell" To="Ovl.Color.panel2" />
+
+    <!-- 그림자. sh-1 · sh-2는 화면이 직접 쓰는 옛 그림자라 값을 바꾸지 않았다. float = 시안 float-shadow 0 8px 16px 14%, dialog = 창 그림자 첫 겹 0 32px 64px 19%,
+         thumb = 세그먼트 흰 칸 0 1px 1px 8%(1px 테두리 고리는 thumb-line). row-selected · card는 이 룩에서 쓰지 않는다(Visibility 토큰이 접음, 불투명도 0). -->
+    <DropShadowEffect x:Key="Ovl.Shadow.sh-1" ShadowDepth="1" Direction="270" BlurRadius="2" Color="#0F172A" Opacity="0.122" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.sh-2" ShadowDepth="6" Direction="270" BlurRadius="18" Color="#0F172A" Opacity="0.180" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.row-selected" ShadowDepth="1" Direction="270" BlurRadius="2" Color="#000000" Opacity="0" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.thumb" ShadowDepth="1" Direction="270" BlurRadius="1" Color="#000000" Opacity="0.08" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.float" ShadowDepth="8" Direction="270" BlurRadius="16" Color="#000000" Opacity="0.14" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.card" ShadowDepth="1" Direction="270" BlurRadius="2" Color="#000000" Opacity="0" po:Freeze="True" />
+    <DropShadowEffect x:Key="Ovl.Shadow.dialog" ShadowDepth="32" Direction="270" BlurRadius="64" Color="#000000" Opacity="0.19" po:Freeze="True" />
+
+    <!-- (나) 반경: 컨트롤 4 · 면 · 카드 · 팝업 8 · 표식 4(사용자 지시). 세그먼트 묶음 4 / 흰 칸 3(시안 r-track · r-thumb). 목록 줄 8(시안 .row = r-surf). -->
+    <CornerRadius x:Key="Ovl.Radius.Control">4</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Field">4</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Surface">8</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Track">4</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Thumb">3</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Item">4</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Tag">4</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Row">8</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Pane">8</CornerRadius>
+    <CornerRadius x:Key="Ovl.Radius.Float">8</CornerRadius>
+    <!-- 왼쪽 막대가 있는 안내 상자(Ovl.Callout.Info): 막대 쪽은 각지고 오른쪽만 둥글다. -->
+    <CornerRadius x:Key="Ovl.Radius.Callout">0,4,4,0</CornerRadius>
+
+    <!-- (다) 모양 토큰. 고른 줄 = 옅은 채움 + 왼쪽 둥근 짧은 강조 막대(3 × 16, 반경 2). 기본 단추 = 옅은 테두리 + 아래쪽 진한 테두리, 눌림 안쪽 그림자 없음.
+         입력 칸 = 옅은 테두리 + 아래쪽 진한 테두리, 포커스는 아래 2px 강조색(고리 없음). 포커스 고리 = 흰 틈 1px + 진한 고리 2px(바깥 3).
+         장비 목록의 고른 행은 속성 열과 이어지는 모양을 C에서도 유지한다(사용자 결정 2026-12-05: Row.Attached.*). -->
+    <sys:Double x:Key="Ovl.Look.Row.Selected.Bar.Width">3</sys:Double>
+    <sys:Double x:Key="Ovl.Look.Row.Selected.Bar.Height">16</sys:Double>
+    <VerticalAlignment x:Key="Ovl.Look.Row.Selected.Bar.Alignment">Center</VerticalAlignment>
+    <CornerRadius x:Key="Ovl.Look.Row.Selected.Bar.Radius">2</CornerRadius>
+    <Visibility x:Key="Ovl.Look.Row.Selected.Shadow">Collapsed</Visibility>
+    <Thickness x:Key="Ovl.Look.Row.Divider">0</Thickness>
+    <CornerRadius x:Key="Ovl.Look.Row.Attached.Radius">8,0,0,8</CornerRadius>
+    <Thickness x:Key="Ovl.Look.Row.Attached.Margin">0</Thickness>
+    <Thickness x:Key="Ovl.Look.Button.Border">1</Thickness>
+    <Thickness x:Key="Ovl.Look.Button.BottomEdge">0,0,0,1</Thickness>
+    <Visibility x:Key="Ovl.Look.Button.Inset">Collapsed</Visibility>
+    <Thickness x:Key="Ovl.Look.Field.Border">1</Thickness>
+    <Thickness x:Key="Ovl.Look.Field.BottomEdge">0,0,0,1</Thickness>
+    <Visibility x:Key="Ovl.Look.Field.Focus.Ring">Collapsed</Visibility>
+    <Thickness x:Key="Ovl.Look.Field.Focus.BottomEdge">0,0,0,2</Thickness>
+    <Thickness x:Key="Ovl.Look.Focus.Thickness">2</Thickness>
+    <Thickness x:Key="Ovl.Look.Focus.Offset">-3</Thickness>
+    <Thickness x:Key="Ovl.Look.Pane.Gap">4</Thickness>
+    <Thickness x:Key="Ovl.Look.Pane.Inset">4</Thickness>
+    <Thickness x:Key="Ovl.Look.Pane.Border">1</Thickness>
+    <Visibility x:Key="Ovl.Look.Pane.Shadow">Collapsed</Visibility>
+    <Thickness x:Key="Ovl.Look.Tag.Border">1</Thickness>
+    <Visibility x:Key="Ovl.Look.Segment.Thumb.Shadow">Visible</Visibility>
+    <Visibility x:Key="Ovl.Look.Card.Shadow">Collapsed</Visibility>
+    <Thickness x:Key="Ovl.Look.Group.Padding">0,0,0,4</Thickness>
+    <Thickness x:Key="Ovl.Look.Table.RowDivider">0</Thickness>
+
+    <!-- (라) 굵기 의미 키: 어디를 굵게 하는지만 정한다(사용자 규칙: 굵은 글은 제목 · 고른 이름 · 주 단추 · 핵심 숫자에만). 단계의 실제 굵기는 글꼴 층(Typography)이 정한다.
+         Pretendard 기준 600(SemiBold). 기본 단추 · 표식 · 이름표 · 표 머리는 400. -->
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Title" To="Ovl.FontWeight.SemiBold" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Strong" To="Ovl.FontWeight.SemiBold" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Selected" To="Ovl.FontWeight.SemiBold" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Button" To="Ovl.FontWeight.Regular" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Label" To="Ovl.FontWeight.Regular" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.Tag" To="Ovl.FontWeight.Regular" />
+    <ovl:OvlTokenRef x:Key="Ovl.FontWeight.TableHeader" To="Ovl.FontWeight.Regular" />
+</ResourceDictionary>

@@ -16,6 +16,9 @@ jobs:
   release-candidate:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      DOTNET_ADD_GLOBAL_TOOLS_TO_PATH: 'false'
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: 'false'
 
     steps:
       - name: Checkout
@@ -32,7 +35,7 @@ jobs:
         shell: pwsh
         run: >-
           .\scripts\build-release-candidate.ps1
-          -ArtifactDirectory artifacts\release-candidate
+          -Community -ArtifactDirectory artifacts\release-candidate
 
       - name: Upload release candidate evidence
         if: always() && github.event_name == 'workflow_dispatch'

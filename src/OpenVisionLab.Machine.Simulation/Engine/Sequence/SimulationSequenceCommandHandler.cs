@@ -1,6 +1,5 @@
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Commands;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Sequences;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 
@@ -19,7 +18,7 @@ internal sealed record SimulationSequenceCommandState(
 internal sealed record SimulationSequenceCommandContext(
     SimulationSequenceCommandState State,
     IReadOnlyDictionary<string, DeterministicSequenceExecutor> SequenceExecutors,
-    IReadOnlyDictionary<SimulationFaultKey, SimulationFaultSnapshot> ActiveFaults,
+    IFaultRuntimePort FaultEffects,
     DeterministicSequenceDebugState SequenceDebugState,
     long CommandBoundaryTick,
     TimeSpan CommandBoundaryTime,
@@ -234,14 +233,8 @@ internal sealed class SimulationSequenceCommandHandler
                 $"Sequence '{retrySequence.SequenceId}' must be the active Faulted sequence or be explicitly reset for retry.");
         }
 
-        if (context.ActiveFaults.Count > 0)
-        {
-            return Reject(
-                command,
-                context,
-                SimulationCommandErrorCode.SequenceRetryRejected,
-                "Clear active simulation faults before retrying the sequence.");
-        }
+        if (context.FaultEffects.RejectSequenceRetry() is { } rejection)
+            return Reject(command, context, rejection.Code, rejection.Detail);
 
         var retried = retryAfterReset
             ? executor.Start()

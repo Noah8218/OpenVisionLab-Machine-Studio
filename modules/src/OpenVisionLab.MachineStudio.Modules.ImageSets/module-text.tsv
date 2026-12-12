@@ -1,0 +1,38 @@
+Key	Korean	English
+Module.ImageSets.Name	이미지 세트	Image sets
+Camera.ImageSet.SelectFolder	이미지 세트 폴더 선택	Select image set folder
+Camera.ImageSet.Skipped	파일 {0}개는 가져오지 않았습니다.	{0} files were not imported.
+Camera.ImageSet.Applied	{0}의 실행 입력은 {1}({2}장)입니다.	{0} uses {1} ({2} images).
+Camera.ImageSet.ImportButton	가져오기…	Import…
+Camera.ImageSet.UseSet	이 세트로 적용	Apply this set
+Camera.ImageSet.Importing	이미지를 읽는 중…	Reading images…
+Camera.ImageSet.BlockedBusy	이미지 세트를 가져오는 중입니다. 끝난 뒤 다시 여세요.	An image set is being imported. Open this again when it finishes.
+Camera.ImageSet.BlockedNoCamera	이미지 세트를 받을 카메라가 없습니다. 3. 비전 설정에서 카메라를 고른 뒤 다시 여세요.	No camera to receive the image set. Pick a camera in 3. Vision Setup, then open this again.
+Camera.ImageSet.BlockedUnsaved	이미지 세트는 레시피 폴더에 저장합니다. 레시피를 먼저 저장한 뒤 다시 여세요.	Image sets are stored in the recipe folder. Save the recipe first, then open this again.
+Camera.ImageSet.ImportDialog.Title	이미지 세트 가져오기	Import image set
+Camera.ImageSet.ImportDialog.Body	{0}의 실행 입력으로 쓸 이미지를 고릅니다. 한 사이클 안의 촬영은 같은 이미지를 씁니다.	Choose images to use as the run input of {0}. Captures within a cycle use the same image.
+Camera.ImageSet.ImportDialog.Close	닫기	Close
+Camera.ImageSet.ImportDialog.SelectFolder	폴더 선택…	Select folder…
+Camera.ImageSet.ImportDialog.SelectFiles	파일 선택…	Select files…
+Camera.ImageSet.SelectFiles	이미지 파일 선택	Select image files
+Camera.ImageSet.ImportButtonName	이미지 세트 가져오기	Import image set
+Camera.ImageSet.SetListName	이미지 세트 목록	Image set list
+Camera.ImageSet.Viewer.TruthLine	정답 {0}	Truth {0}
+Camera.ImageSet.Viewer.TruthNone	없음	none
+Camera.ImageSet.Viewer.TruthOk	OK(정상)	OK (normal)
+Camera.ImageSet.Viewer.TruthNg	NG(결함)	NG (defect)
+ImageSets.Local.Name	가져온 이미지 세트	Imported image set
+ImageSets.Local.FileFilter	이미지와 정답 파일|*.png;*.jpg;*.jpeg;*.bmp;*.pgm;manifest.json	Images and truth file|*.png;*.jpg;*.jpeg;*.bmp;*.pgm;manifest.json
+ImageSets.Local.NotApplied	카메라에 적용한 이미지 세트가 없습니다.	No image set is applied to the camera.
+ImageSets.Local.Clear	세트 해제	Detach set
+ImageSets.Local.Review	이미지와 정답 확인	Review images and labels
+ImageSets.Local.File	이미지 파일	Image file
+ImageSets.Local.Unlabel	정답 지우기	Clear label
+ImageSets.Local.Order	가져온 이미지를 파일 이름 순서로 제품마다 한 장씩 사용합니다. 숫자는 작은 값부터 정렬합니다.	Use one image per product in file name order. Numbers are sorted by value.
+ImageSets.Local.Formats	PNG, JPEG, BMP, PGM(P5, 8비트) 파일을 최대 500장까지 가져옵니다. 한 변은 4,096픽셀 이하, 파일은 각각 64 MiB 이하여야 합니다. 정답이 있으면 manifest.json도 함께 고르세요.	Import up to 500 PNG, JPEG, BMP or PGM (P5, 8-bit) files. Each side can be up to 4,096 pixels and each file up to 64 MiB. Include manifest.json to import labels.
+ImageSets.Local.Missing	이미지를 열 수 없습니다. 레시피 폴더의 파일을 확인하거나 원본을 다시 가져오세요.	Cannot open this image. Check the file in the recipe folder or import the original again.
+ImageSets.Local.CameraRequired	일반 2D 카메라를 고른 뒤 다시 시도하세요.	Select a standard 2D camera and try again.
+ImageSets.Local.Locked	지금은 이미지 소스를 바꿀 수 없습니다. 실행을 종료한 뒤 다시 시도하세요.	The image source is locked. End the run and try again.
+ImageSets.Local.Failed	이미지를 복사할 수 없습니다. 원본을 읽을 수 있는지, 레시피 폴더에 저장할 수 있는지 확인하세요.	Could not copy the images. Check that the originals are readable and the recipe folder is writable.
+ImageSets.Local.NoImages	읽을 수 있는 이미지가 없습니다. 파일 형식과 이미지 크기를 확인하세요.	No readable images were found. Check the file format and image dimensions.
+ImageSets.Local.ManifestError	정답 파일을 읽을 수 없습니다. manifest.json의 형식과 크기를 확인하거나 이미지만 고르세요.	Could not read the labels. Check the format and size of manifest.json or select only images.

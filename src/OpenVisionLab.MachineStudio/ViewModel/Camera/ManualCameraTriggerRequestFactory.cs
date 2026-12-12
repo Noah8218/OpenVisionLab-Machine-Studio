@@ -21,7 +21,8 @@ internal sealed record ManualCameraTriggerRequestInput(
     VirtualCameraDefinition? CameraDefinition,
     VirtualSingleImageSourceDefinition? SourceDefinition,
     int SimulationSeed,
-    bool WaitForExternalResult = false);
+    bool WaitForExternalResult = false,
+    VirtualCameraCaptureInput? CaptureInput = null);
 
 /// <summary>
 /// Builds the immutable input for one manual camera trigger. Runtime state,
@@ -36,6 +37,7 @@ internal sealed class ManualCameraTriggerRequestFactory
         ArgumentNullException.ThrowIfNull(input);
 
         if (!input.IsAllowed
+            || input.CaptureInput is { Mode: VirtualCameraCaptureMode.Scene or VirtualCameraCaptureMode.Sample }
             || string.IsNullOrWhiteSpace(input.SessionId)
             || input.DocumentRevision <= 0
             || string.IsNullOrWhiteSpace(input.ProjectPath)

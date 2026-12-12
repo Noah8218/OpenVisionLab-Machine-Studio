@@ -126,11 +126,11 @@ internal sealed class SimulationRuntimeShutdownWorkflow
                 await BoundedShutdownCoordinator.AwaitStageAsync(batchTask, stage, deadline);
             }
 
-            stage = "CommissioningValidation";
-            if (_runtimeResources.CommissioningValidationTask is { } commissioningTask)
+            stage = "SessionParticipants";
+            if (_runtimeResources.ParticipantTask is { } participantTask)
             {
                 await BoundedShutdownCoordinator.AwaitStageAsync(
-                    commissioningTask,
+                    participantTask,
                     stage,
                     deadline);
             }

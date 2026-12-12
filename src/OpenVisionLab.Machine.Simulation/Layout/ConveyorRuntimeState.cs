@@ -12,6 +12,10 @@ internal sealed class ConveyorRuntimeState : LayoutComponentRuntimeState
     public ConveyorRuntimeConfiguration ConveyorConfiguration { get; }
     public bool IsRunning { get; private set; }
     public ConveyorDirection Direction { get; private set; }
+    public double EncoderPositionMillimeters { get; private set; }
+    public double TravelThisTick => IsRunning ? ConveyorConfiguration.TravelPerTick * (Direction == ConveyorDirection.Forward ? 1 : -1) : 0;
+
+    public void AdvanceEncoder() => EncoderPositionMillimeters += TravelThisTick;
 
     public void Tick(bool runCommand, bool reverseCommand)
     {
@@ -24,6 +28,7 @@ internal sealed class ConveyorRuntimeState : LayoutComponentRuntimeState
         base.Reset();
         IsRunning = false;
         Direction = ConveyorDirection.Forward;
+        EncoderPositionMillimeters = 0;
     }
 
     public override LayoutComponentSnapshot CaptureSnapshot() =>
@@ -40,5 +45,6 @@ internal sealed class ConveyorRuntimeState : LayoutComponentRuntimeState
             null,
             ConveyorRunning: IsRunning,
             ConveyorDirection: Direction,
-            ConveyorSpeedUnitsPerSecond: ConveyorConfiguration.SpeedUnitsPerSecond);
+            ConveyorSpeedUnitsPerSecond: ConveyorConfiguration.SpeedUnitsPerSecond)
+        { ConveyorEncoderPositionMillimeters = EncoderPositionMillimeters };
 }

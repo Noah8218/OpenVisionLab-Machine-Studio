@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class InspectionHandoffDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("cameraId")]
     public string CameraId { get; set; } = string.Empty;
 

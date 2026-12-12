@@ -54,6 +54,7 @@ public sealed class ProjectDocumentStore
     {
         ArgumentNullException.ThrowIfNull(json);
         json = json.TrimStart('\uFEFF');
+        RejectUnsupportedSchemaBeforeBinding(json);
         var doc = JsonSerializer.Deserialize<MachineProjectDocument>(json, Options)
                   ?? throw new ProjectDocumentLoadException(
                       ProjectDocumentLoadErrorCode.EmptyDocument,
@@ -64,14 +65,9 @@ public sealed class ProjectDocumentStore
             doc.Schema = MachineProjectDocument.CurrentSchema;
         }
 
-        if (!Version.TryParse(doc.Schema, out var schemaVersion)
-            || schemaVersion > CurrentSchemaVersion)
+        if (!IsSupportedSchema(doc.Schema))
         {
-            throw new ProjectDocumentLoadException(
-                ProjectDocumentLoadErrorCode.UnsupportedSchema,
-                $"Unsupported machine project schema '{doc.Schema}'. " +
-                $"The latest supported schema is '{MachineProjectDocument.CurrentSchema}'.",
-                doc.Schema);
+            throw CreateUnsupportedSchemaException(doc.Schema);
         }
 
         doc.Simulation ??= new SimulationDefinition();
@@ -96,6 +92,41 @@ public sealed class ProjectDocumentStore
 
         return doc;
     }
+
+    // A newer file can contain enum values this build cannot bind; read its schema first so it is rejected as unsupported, not treated as corrupt.
+    private static void RejectUnsupportedSchemaBeforeBinding(string json)
+    {
+        string? schema;
+        try
+        {
+            using var probe = JsonDocument.Parse(json);
+            schema = probe.RootElement.ValueKind == JsonValueKind.Object
+                && probe.RootElement.TryGetProperty("schema", out var schemaElement)
+                && schemaElement.ValueKind == JsonValueKind.String
+                    ? schemaElement.GetString()
+                    : null;
+        }
+        catch (JsonException)
+        {
+            // Malformed JSON keeps the typed deserializer's existing error below.
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(schema) && !IsSupportedSchema(schema))
+        {
+            throw CreateUnsupportedSchemaException(schema);
+        }
+    }
+
+    private static bool IsSupportedSchema(string schema) =>
+        Version.TryParse(schema, out var schemaVersion) && schemaVersion <= CurrentSchemaVersion;
+
+    private static ProjectDocumentLoadException CreateUnsupportedSchemaException(string schema) =>
+        new(
+            ProjectDocumentLoadErrorCode.UnsupportedSchema,
+            $"Unsupported machine project schema '{schema}'. " +
+            $"The latest supported schema is '{MachineProjectDocument.CurrentSchema}'.",
+            schema);
 
     /// <summary>
     /// Creates the canonical on-disk JSON payload without mutating the document.

@@ -5,7 +5,7 @@ using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.IO.Channels;
 using OpenVisionLab.Machine.Simulation.Axis;
-using OpenVisionLab.Machine.Simulation.Faults;
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.MachineStudio.Model;
@@ -43,12 +43,11 @@ public sealed record EquipmentStatusPresentation(
             ? snapshot.Axes.FirstOrDefault(candidate =>
                 string.Equals(candidate.Id, item.BehaviorBindingId, StringComparison.Ordinal))
             : null;
-        var fault = snapshot.Faults.FirstOrDefault(candidate =>
-            TargetsItem(candidate, item, project));
+        var faultState = MachineModules.Current.Get<IConditionsShellModule>()?.GetEquipmentFaultState(snapshot, item, project);
         var sensorSignal = item.Kind == LayoutItemKind.DigitalSensor
             ? ResolveSensorSignal(runtime, snapshot)
             : null;
-        var isFaulted = fault is not null
+        var isFaulted = faultState is not null
             || runtime?.CylinderState == PneumaticCylinderState.Fault;
 
         var presentation = item.Kind switch
@@ -76,9 +75,7 @@ public sealed record EquipmentStatusPresentation(
         return isFaulted
             ? presentation with
             {
-                StateText = fault is null
-                    ? OpenVisionLanguageService.T("Equipment.Fault")
-                    : FormatFaultKind(fault.Kind),
+                StateText = faultState ?? OpenVisionLanguageService.T("Equipment.Fault"),
                 ConditionText = OpenVisionLanguageService.T("Equipment.Fault"),
                 IsActive = false,
                 IsFaulted = true
@@ -236,47 +233,11 @@ public sealed record EquipmentStatusPresentation(
             false,
             false);
 
-    private static bool TargetsItem(
-        SimulationFaultSnapshot fault,
-        LayoutItem item,
-        MachineProjectDocument project)
-    {
-        if (string.Equals(fault.TargetId, item.Id, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (item.Kind is LayoutItemKind.LinearStage or LayoutItemKind.RotaryStage &&
-            string.Equals(fault.TargetId, item.BehaviorBindingId, StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        if (item.Kind != LayoutItemKind.DigitalSensor)
-        {
-            return false;
-        }
-
-        var outputChannelId = project.Devices.FirstOrDefault(device =>
-            string.Equals(device.Id, item.BehaviorBindingId, StringComparison.Ordinal))?.Sensor?.OutputChannelId;
-        return !string.IsNullOrWhiteSpace(outputChannelId)
-            && string.Equals(fault.TargetId, outputChannelId, StringComparison.Ordinal);
-    }
-
     private static string FormatPosition(double x, double y) => string.Format(
         CultureInfo.CurrentCulture,
         OpenVisionLanguageService.T("Equipment.PositionFormat"),
         x,
         y);
-
-    private static string FormatFaultKind(SimulationFaultKind kind) => kind switch
-    {
-        SimulationFaultKind.StuckDigitalInput => OpenVisionLanguageService.T("Equipment.FaultStuckInput"),
-        SimulationFaultKind.CylinderTravelBlocked => OpenVisionLanguageService.T("Equipment.FaultTravelBlocked"),
-        SimulationFaultKind.AxisMotionBlocked => OpenVisionLanguageService.T("Equipment.FaultAxisMotionBlocked"),
-        SimulationFaultKind.AxisFollowingError => OpenVisionLanguageService.T("Equipment.FaultAxisFollowingError"),
-        _ => kind.ToString().ToUpperInvariant()
-    };
 
     private static string LocalizeLayoutKind(LayoutItemKind kind) => kind switch
     {

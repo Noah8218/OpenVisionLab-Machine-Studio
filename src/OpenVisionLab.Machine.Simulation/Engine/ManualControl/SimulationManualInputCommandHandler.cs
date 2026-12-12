@@ -1,6 +1,5 @@
 using OpenVisionLab.Machine.IO.Channels;
 using OpenVisionLab.Machine.Simulation.Commands;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Layout;
 
 namespace OpenVisionLab.Machine.Simulation.Engine;
@@ -64,26 +63,9 @@ internal sealed class SimulationManualInputCommandHandler
         SetVirtualInputForceCommand setInputForce,
         SimulationManualControlContext context)
     {
-        if (context.ControlOwner != SimulationControlOwner.Manual)
-        {
-            return SimulationManualControlCommandHandler.Reject(
-                command,
-                context,
-                SimulationCommandErrorCode.ControlOwnerNotAllowed,
-                $"Manual input forcing is unavailable while owner is {context.ControlOwner}.");
-        }
-
-        if (context.ActiveFaults.ContainsKey(
-                new SimulationFaultKey(
-                    SimulationFaultKind.StuckDigitalInput,
-                    setInputForce.ChannelId)))
-        {
-            return SimulationManualControlCommandHandler.Reject(
-                command,
-                context,
-                SimulationCommandErrorCode.SignalWriteRejected,
-                $"Input '{setInputForce.ChannelId}' has an active stuck-input fault.");
-        }
+        // 라이브 I/O 강제는 실행 중에도 즉시 적용(spec5:1606), 소유자 무관.
+        if (context.FaultEffects.RejectDigitalInputForce(setInputForce.ChannelId) is { } rejection)
+            return SimulationManualControlCommandHandler.Reject(command, context, rejection.Code, rejection.Detail);
 
         DigitalInputOverrideResult inputOverride = context.SignalHub.SetDigitalInputOverride(
             setInputForce.ChannelId,
@@ -95,7 +77,9 @@ internal sealed class SimulationManualInputCommandHandler
                 context,
                 inputOverride.ErrorCode == SignalHubErrorCode.ChannelNotFound
                     ? SimulationCommandErrorCode.SignalNotFound
-                    : SimulationCommandErrorCode.SignalWriteRejected,
+                    : inputOverride.ErrorCode == SignalHubErrorCode.ChannelKindMismatch
+                        ? SimulationCommandErrorCode.ForceTagReadOnly
+                        : SimulationCommandErrorCode.SignalWriteRejected,
                 $"Input '{setInputForce.ChannelId}' force failed: {inputOverride.ErrorCode}.");
         }
 
@@ -108,7 +92,7 @@ internal sealed class SimulationManualInputCommandHandler
         string action = setInputForce.ForcedValue.HasValue
             ? $"forced {context.FormatSignal(setInputForce.ForcedValue.Value)}"
             : "force cleared";
-        return SimulationManualControlCommandHandler.Accept(
+        SimulationManualControlOutcome accepted = SimulationManualControlCommandHandler.Accept(
             command,
             context,
             $"Input '{setInputForce.ChannelId}' {action}.",
@@ -117,6 +101,23 @@ internal sealed class SimulationManualInputCommandHandler
                 code,
                 $"{setInputForce.ChannelId} {action}; effective = " +
                 $"{context.FormatSignal(inputOverride.CurrentValue ?? false)}."));
+        if (setInputForce.ForcedValue is not bool forcedValue)
+        {
+            return accepted;
+        }
+
+        // spec5 A절: 강제가 걸린 사실을 로그·타이밍 기록에 남기려고 FORCED 이벤트를 더한다(해제는 제외).
+        return accepted with
+        {
+            Events =
+            [
+                .. accepted.Events!,
+                new SimulationManualControlEvent(
+                    "I/O",
+                    "Forced",
+                    $"FORCED {setInputForce.ChannelId} {(forcedValue ? "ON" : "OFF")}")
+            ]
+        };
     }
 
     private static SimulationManualControlOutcome ApplyDigitalSensorForce(
@@ -145,15 +146,8 @@ internal sealed class SimulationManualInputCommandHandler
                 $"Digital sensor '{setSensorForce.SensorId}' was not found.");
         }
 
-        if (context.ActiveFaults.ContainsKey(
-                new SimulationFaultKey(SimulationFaultKind.StuckDigitalInput, inputChannelId!)))
-        {
-            return SimulationManualControlCommandHandler.Reject(
-                command,
-                context,
-                SimulationCommandErrorCode.DigitalSensorInterlocked,
-                $"Digital sensor '{setSensorForce.SensorId}' has an active stuck-input fault.");
-        }
+        if (context.FaultEffects.RejectDigitalInputForce(inputChannelId!, setSensorForce.SensorId) is { } rejection)
+            return SimulationManualControlCommandHandler.Reject(command, context, rejection.Code, rejection.Detail);
 
         DigitalInputOverrideResult inputOverride = context.SignalHub.SetDigitalInputOverride(
             inputChannelId,

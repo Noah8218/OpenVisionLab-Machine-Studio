@@ -23,6 +23,7 @@ internal sealed class CameraSelectionWorkflow
     private readonly Action _notifyCameraCommissioningChanged;
     private string? _selectedCameraId;
     private string? _selectedCameraRecipe;
+    private bool _isSelecting;
 
     internal CameraSelectionWorkflow(
         Func<MachineProjectDocument> projectAccessor,
@@ -82,7 +83,27 @@ internal sealed class CameraSelectionWorkflow
         EnsureSelectedCameraRecipe(project);
     }
 
+    // 선택을 알리는 동안 뷰 바인딩이 되돌려 부르는 재진입 선택은 무시한다. 좌측 카메라 목록(InspectionCameraList)의 SelectionChanged가 알림 도중
+    // 아직 이전 id인 명령 인자로 SelectCameraCommand를 다시 실행해 방금 고른 카메라를 이전 카메라로 덮어썼다.
     internal void SelectVirtualCamera(string? cameraId)
+    {
+        if (_isSelecting)
+        {
+            return;
+        }
+
+        _isSelecting = true;
+        try
+        {
+            SelectVirtualCameraCore(cameraId);
+        }
+        finally
+        {
+            _isSelecting = false;
+        }
+    }
+
+    private void SelectVirtualCameraCore(string? cameraId)
     {
         var project = _projectAccessor();
         if (cameraId is null && project.Devices.Any(device => device.Kind == DeviceKind.Camera))
@@ -130,7 +151,8 @@ internal sealed class CameraSelectionWorkflow
         _notifyCameraCommissioningChanged();
     }
 
-    private void EnsureSelectedCameraRecipe(MachineProjectDocument project)
+    /// <summary>선택 카메라의 레시피를 시퀀스 촬영 스텝에 있는 값으로 맞춘다. 바뀌었으면 true.</summary>
+    internal bool EnsureSelectedCameraRecipe(MachineProjectDocument project)
     {
         var recipes = GetCameraRecipes(project, _selectedCameraId);
         var next = recipes.Contains(_selectedCameraRecipe, StringComparer.Ordinal)
@@ -138,11 +160,12 @@ internal sealed class CameraSelectionWorkflow
             : recipes.FirstOrDefault();
         if (string.Equals(_selectedCameraRecipe, next, StringComparison.Ordinal))
         {
-            return;
+            return false;
         }
 
         _selectedCameraRecipe = next;
         _notifyPropertyChanged(SelectedCameraRecipePropertyName);
+        return true;
     }
 
     private static IReadOnlyList<string> GetCameraRecipes(

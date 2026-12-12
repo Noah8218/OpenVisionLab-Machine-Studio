@@ -1,0 +1,69 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceStepInsertPopup"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio;assembly=OpenVisionLab.MachineStudio"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        Title="{Binding Title}" Width="460" SizeToContent="Height" MaxHeight="700"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="PopupText" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Dialog.Text}" />
+        <!-- TC-5b: 단추 모양 · 크기는 테마 Ovl.Button. 이 창은 단추 사이 간격만 정한다. -->
+        <Style x:Key="PopupButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Margin" Value="0,0,8,6" />
+        </Style>
+    </Window.Resources>
+    <!-- 시안 #25 r42-slide-in(.r42-popover): 170ms · 위 5px에서 내려오며 opacity .3→1. 동작 줄이기는 OvlMotion이 건너뛴다. -->
+    <Border ovl:OvlMotion.Enter="r42-slide-in" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Surface}">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border Padding="18,13" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                <TextBlock x:Name="PopupTitle" Style="{StaticResource PopupText}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Text="{Binding Title}" />
+            </Border>
+            <ScrollViewer Grid.Row="1" Padding="18,6,18,10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <StackPanel x:Name="BranchPathPanel" Margin="0,8,0,0" Visibility="{Binding ShowConnectionList, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock x:Name="BranchPathHeading" Style="{StaticResource PopupText}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Text="{Binding BranchPathHeading}" />
+                        <ListBox x:Name="BranchPathList" Margin="0,4,0,0" ItemsSource="{Binding BranchOptions}" SelectedItem="{Binding SelectedBranchOption, Mode=TwoWay}" DisplayMemberPath="Label" />
+                    </StackPanel>
+                    <TextBlock x:Name="DevicesHeading" Style="{StaticResource PopupText}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Margin="0,8,0,4" Text="{Binding DevicesHeading}" />
+                    <ListBox x:Name="DeviceList" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice, Mode=TwoWay}" DisplayMemberPath="DisplayName" MaxHeight="170" />
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding HasAxisTarget, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource PopupText}" Text="{loc:Loc Key=Seq.Insert.AxisTarget}" />
+                        <TextBox x:Name="InsertAxisTarget" Width="110" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="{loc:Loc Key=Seq.Insert.AxisTarget}"
+                                 Text="{Binding AxisTargetText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <ItemsControl x:Name="ActionButtons" Margin="0,10,0,0" ItemsSource="{Binding Actions}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Button Style="{StaticResource PopupButton}" Content="{Binding Label}" Command="{Binding DataContext.InsertCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="DeviceNotice" Style="{StaticResource PopupText}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Notice}" />
+                    <TextBlock x:Name="PusherPath" Style="{StaticResource PopupText}" Margin="0,8,0,0" Text="{Binding PusherPathText}" />
+                    <TextBlock x:Name="PusherGuide" Style="{StaticResource PopupText}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding PusherGuideText}" />
+                    <TextBlock x:Name="PusherWarning" Style="{StaticResource PopupText}" Margin="0,8,0,0" Foreground="{DynamicResource Ovl.bad}" Text="{Binding PusherWarningText}" />
+                    <Button x:Name="AddBranchButton" HorizontalAlignment="Left" Margin="0,6,0,0" Style="{StaticResource PopupButton}" Content="{Binding AddBranchLabel}" Command="{Binding AddBranchCommand}" Visibility="{Binding ShowAddBranch, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <Button x:Name="DelayButton" HorizontalAlignment="Left" Margin="0,10,0,0" Style="{StaticResource PopupButton}" Content="{Binding DelayAction.Label}" Command="{Binding InsertCommand}" CommandParameter="{Binding DelayAction}" />
+                    <Button x:Name="LoopButton" HorizontalAlignment="Left" Margin="0,6,0,0" Style="{StaticResource PopupButton}" Content="{Binding LoopAction.Label}" Command="{Binding InsertCommand}" CommandParameter="{Binding LoopAction}" />
+                    <TextBlock x:Name="PopupNote" Style="{StaticResource PopupText}" Margin="0,6,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{Binding NoteText}" />
+                    <TextBlock x:Name="PopupError" Style="{StaticResource PopupText}" Margin="0,6,0,0" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </StackPanel>
+            </ScrollViewer>
+            <!-- 단추가 창 폭(460)을 넘으면 다음 줄로 넘긴다(빈 유닛에서 [현재 장치로 기본 스텝 초안]까지 네 개가 보일 때). -->
+            <WrapPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,0,18,14">
+                <Button x:Name="CycleDraftButton" Style="{StaticResource PopupButton}" Content="{loc:Loc Key=Seq.Draft.OpenCycle}" Command="{Binding OpenCycleDraftCommand}"
+                        Visibility="{Binding CanOfferCycleDraft, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <Button x:Name="BlockTemplateButton" shellmod:ModuleGate.Module="authoring" Style="{StaticResource PopupButton}" Content="{loc:Loc Key=Seq.Block.Open}" Command="{Binding OpenBlockTemplateCommand}" />
+                <!-- 시안 직접 연결(r43WireSelect "연결 초안…" → r43WireDraft): 센서 대기 → 명령 스텝 초안. 이 창이 고른 삽입 위치를 넘긴다. -->
+                <Button x:Name="SensorCommandDraftButton" shellmod:ModuleGate.Module="authoring" Style="{StaticResource PopupButton}" Margin="6,0,0,0" Content="{loc:Tr 연결 초안…}"
+                        ToolTip="{loc:Tr 센서 → 명령 · 시퀀스 초안}" AutomationProperties.Name="{loc:Tr 센서 → 명령 · 시퀀스 초안…}" Command="{Binding OpenSensorCommandDraftCommand}" />
+                <Button x:Name="CloseButton" IsCancel="True" Style="{StaticResource PopupButton}" Margin="8,0,0,0" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
+            </WrapPanel>
+        </Grid>
+    </Border>
+</Window>

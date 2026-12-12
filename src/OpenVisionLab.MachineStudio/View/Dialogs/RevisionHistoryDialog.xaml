@@ -1,0 +1,74 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RevisionHistoryDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme" xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        Title="{loc:Loc Key=Revision.Title}" AutomationProperties.Name="{loc:Loc Key=Revision.Title}" AutomationProperties.AutomationId="RevisionHistoryDialog">
+    <Border Margin="14">
+        <!-- 시안 dialog.wide: 공통 틀에서 폭만 900 -->
+        <Border Style="{StaticResource Ovl.Dialog.Card}" Width="900" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Loc Key=Revision.Title}" />
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}">
+                    <StackPanel>
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" Margin="0,0,0,12" Style="{StaticResource Ovl.Text.Muted.Wrap}"
+                                   Text="{loc:Loc Key=Revision.CounterNote}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="260" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <ComboBox x:Name="RevisionCombo" Style="{StaticResource Ovl.ComboBox}" Width="260" VerticalAlignment="Top"
+                                      ItemsSource="{Binding Revisions}" DisplayMemberPath="Text"
+                                      SelectedItem="{Binding SelectedRevision, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="RevisionHistoryCombo" AutomationProperties.Name="{loc:Loc Key=Revision.Label}" />
+                            <StackPanel Grid.Column="2">
+                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Text="{loc:Loc Key=Revision.CurrentNote}"
+                                           AutomationProperties.AutomationId="RevisionHistoryCurrentText">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedRevision.IsCurrent}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ScrollViewer MaxHeight="235" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ScrollViewer.Style>
+                                        <Style TargetType="ScrollViewer">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedRevision.IsCurrent}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ScrollViewer.Style>
+                                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                                               Text="{Binding SelectedRevision.Comparison}"
+                                               AutomationProperties.AutomationId="RevisionHistoryComparison" />
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 팝업 QA P2-25: 동작 단추([이 리비전으로 복원])는 설명 글 밑이 아니라 아래 띠에 [닫기]와 함께 둔다. -->
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button Command="{Binding RestoreCommand}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}"
+                                Content="{loc:Tr 이 리비전으로 복원}" AutomationProperties.AutomationId="RevisionHistoryRestoreButton" AutomationProperties.Name="{loc:Tr 이 리비전으로 복원}" />
+                        <Button Margin="6,0,0,0" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
+                                Content="{loc:Tr 닫기}" AutomationProperties.AutomationId="RevisionHistoryCloseButton" AutomationProperties.Name="{loc:Tr 닫기}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

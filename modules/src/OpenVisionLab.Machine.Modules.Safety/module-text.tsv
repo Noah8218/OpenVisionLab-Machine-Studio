@@ -1,0 +1,7 @@
+Key	Korean	English
+Module.Safety.Name	작업자 안전 인터록	Operator safety interlock
+Sequence.AdditionalSignal	함께 ON이어야 하는 입력 (선택)	Input required ON at the same time (optional)
+Sequence.InterlockSignal	가상 커튼 정상 입력 (선택)	Virtual curtain clear input (optional)
+Sequence.ResetSignal	가상 리셋 입력	Virtual reset input
+Alarm.Msg.OperatorInterlock	가상 커튼 차단으로 실행이 멈췄습니다. 커튼을 정상으로 돌린 뒤 명시적으로 리셋하고 새 실행을 시작하세요.	Execution stopped because the virtual curtain was interrupted. Clear the curtain, reset explicitly, then start a new run.
+Sequence.StepIssue.OperatorInputConflict	버튼·커튼·리셋에 서로 다른 입력을 고르세요.	Choose different inputs for the buttons, curtain and reset.

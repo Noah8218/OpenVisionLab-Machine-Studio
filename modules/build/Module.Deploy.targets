@@ -1,0 +1,12 @@
+<Project>
+  <!-- The shell owns shared runtime dependencies. Each extension supplies its own manifest and resources. -->
+  <Target Name="DeployModule" AfterTargets="Build" Condition="'$(ModuleFolderName)' != '' and '$(ModulesDeployRoot)' != ''">
+    <ItemGroup>
+      <_Payload Include="$(TargetPath);$(MSBuildProjectDirectory)\module.json" />
+      <_Payload Include="$(MSBuildProjectDirectory)\module-text.tsv" Condition="Exists('$(MSBuildProjectDirectory)\module-text.tsv')" />
+      <_Payload Include="$(TargetDir)$(TargetName).deps.json" Condition="Exists('$(TargetDir)$(TargetName).deps.json')" />
+      <_Payload Include="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'OpenVisionLab.Wpf.Charts' and '%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_Payload)" DestinationFolder="$(ModulesDeployRoot)\$(ModuleFolderName)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

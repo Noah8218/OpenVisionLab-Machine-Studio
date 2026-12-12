@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenVisionLab.Machine.Core.Devices;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(OpenVisionLab.Machine.Core.Kinds.OpenEnumJsonConverter<DeviceKind>))]
 public enum DeviceKind
 {
     Camera,
@@ -18,5 +18,7 @@ public enum DeviceKind
     Sorter,
     Inspection,
     Oht,
-    Prealigner
+    Prealigner,
+    IoBlock,
+    IndexTable
 }

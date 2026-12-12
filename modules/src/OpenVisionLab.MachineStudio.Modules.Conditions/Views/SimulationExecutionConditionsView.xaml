@@ -1,0 +1,316 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.SimulationExecutionConditionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
+             xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio">
+    <UserControl.Resources>
+        <converter:BooleanToVisibilityConverter x:Key="ConditionVisibility" />
+        <Style x:Key="ConditionLabel" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+            <Setter Property="Margin" Value="0,7,0,3" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="ConditionAction" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Margin" Value="0,4,6,0" />
+        </Style>
+        <Style x:Key="ConditionFieldLabel" TargetType="TextBlock" BasedOn="{StaticResource ConditionLabel}">
+            <Setter Property="DockPanel.Dock" Value="Left" />
+            <Setter Property="Width" Value="98" />
+            <Setter Property="Margin" Value="0,0,7,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ConditionField" TargetType="DockPanel"><Setter Property="Margin" Value="0,4,0,2" /></Style>
+        <DataTemplate x:Key="NamedChoiceTemplate">
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource Ovl.panel}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer x:Name="ConditionsScroll" Padding="10,4,14,8" ClipToBounds="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <b:Interaction.Behaviors><behavior:KeepFocusedRowVisibleBehavior /></b:Interaction.Behaviors>
+            <StackPanel DataContext="{Binding ExecutionConditions}">
+                <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource ConditionVisibility}, ConverterParameter=invert}">
+                <TextBlock Text="{loc:Loc Key=Sim.Conditions.Device}" Style="{StaticResource ConditionLabel}" />
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBox x:Name="ExecutionConditionsDeviceSearch" Text="{Binding DeviceSearchText, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,0,6,0" AutomationProperties.Name="{loc:Loc Key=Equipment.OutlineSearchName}" ToolTip="{loc:Loc Key=Sim.Conditions.DeviceSearch}" />
+                    <TextBlock Text="{loc:Loc Key=Sim.Conditions.DeviceSearch}" VerticalAlignment="Center" Margin="9,0,9,0"
+                               Foreground="{DynamicResource Ovl.muted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=ExecutionConditionsDeviceSearch}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <ComboBox x:Name="ExecutionConditionsDeviceCategory" Grid.Column="1" MinWidth="82" ItemsSource="{Binding DeviceCategories}"
+                              SelectedValuePath="Key" DisplayMemberPath="LabelText" SelectedValue="{Binding DeviceCategory, Mode=TwoWay}"
+                              AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.DeviceCategory}" />
+                </Grid>
+                <ComboBox x:Name="ExecutionConditionsDevice" ItemsSource="{Binding DeviceChoices}" SelectedValue="{Binding SelectedDevice, Mode=TwoWay}"
+                          SelectedValuePath="Item" DisplayMemberPath="Caption" IsSynchronizedWithCurrentItem="False" MaxDropDownHeight="260"
+                          AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Device}" />
+                <TextBlock Text="{Binding SelectedDeviceFilterNotice}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap">
+                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedDeviceFilterNotice}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{loc:Loc Key=Equipment.OutlineNoFilterMatches}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
+                           Visibility="{Binding HasNoDeviceChoices, Converter={StaticResource ConditionVisibility}}" />
+                <TextBlock Margin="0,7,0,0" Text="{Binding NoTargetsText}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
+                           Visibility="{Binding HasNoTargets, Converter={StaticResource ConditionVisibility}}" />
+                <TextBlock x:Name="HandoffSetupNotice" Margin="0,7,0,0" Text="{loc:Loc Key=Sim.Conditions.HandoffSetupNotice}"
+                           TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
+                           Visibility="{Binding HasHandoffSetupNotice, Converter={StaticResource ConditionVisibility}}" />
+                <TextBlock Text="{loc:Loc Key=Sim.Conditions.LocalResponderRequired}" Style="{StaticResource ConditionLabel}"
+                           Visibility="{Binding RequiresLocalResponder, Converter={StaticResource ConditionVisibility}}" />
+                <TextBlock Text="{loc:Loc Key=Sim.Conditions.Applied}" Style="{StaticResource ConditionLabel}" />
+                <ListBox x:Name="AppliedExecutionConditions" ItemsSource="{Binding Applied}" SelectedItem="{Binding SelectedRule, Mode=TwoWay}"
+                         AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Applied}" MaxHeight="160" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" CommandParameter="{Binding}" Margin="6,0,0,0"
+                                        Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}">
+                                        <Setter Property="Content" Value="{loc:Loc Key=Sim.Conditions.Off}" />
+                                        <Setter Property="ToolTip" Value="{loc:Loc Key=Sim.Conditions.Enable}" />
+                                        <Style.Triggers><DataTrigger Binding="{Binding Enabled}" Value="True">
+                                            <Setter Property="Content" Value="{loc:Loc Key=Sim.Conditions.On}" />
+                                            <Setter Property="ToolTip" Value="{loc:Loc Key=Sim.Conditions.Disable}" />
+                                        </DataTrigger></Style.Triggers>
+                                    </Style></Button.Style>
+                                </Button>
+                                <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{Binding Rule.TargetId}"><Run Text="{Binding Device, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Effect, Mode=OneWay}" /></TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <WrapPanel Margin="0,0,0,5">
+                    <Button x:Name="AddExecutionCondition" Content="{loc:Loc Key=Sim.Conditions.Add}" Command="{Binding AddCommand}" Style="{StaticResource ConditionAction}" />
+                    <Button Content="{loc:Loc Key=Sim.Conditions.Edit}" Command="{Binding EditCommand}" Style="{StaticResource ConditionAction}" />
+                    <Button Content="{loc:Loc Key=Sim.Conditions.Remove}" Command="{Binding RemoveCommand}" Style="{StaticResource ConditionAction}" />
+                </WrapPanel>
+                <Expander Header="{loc:Loc Key=Sim.Conditions.Bundles}" Margin="0,5,0,5">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.BundleName}" Style="{StaticResource ConditionLabel}" />
+                        <TextBox x:Name="ExecutionConditionsBundleName" MaxLength="32" Text="{Binding BundleName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.BundleName}" />
+                        <Button x:Name="SaveExecutionConditionsBundle" Content="{loc:Loc Key=Sim.Conditions.BundleSave}" Command="{Binding SaveBundleCommand}"
+                                Style="{StaticResource ConditionAction}" HorizontalAlignment="Left" />
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.BundleSelect}" Style="{StaticResource ConditionLabel}" />
+                        <ComboBox x:Name="ExecutionConditionsBundles" ItemsSource="{Binding Bundles}" SelectedItem="{Binding SelectedBundle, Mode=TwoWay}"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.BundleSelect}" />
+                        <Button x:Name="LoadExecutionConditionsBundle" Content="{loc:Loc Key=Sim.Conditions.BundleLoad}" Command="{Binding LoadBundleCommand}"
+                                Style="{StaticResource ConditionAction}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Expander>
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel DataContext="{Binding DataContext.RunTests, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Expander x:Name="NamedExecutionTestsEditor" Expanded="OnNamedExecutionTestsExpanded" Header="{loc:Loc Key=Sim.RunEvidence.Tests}" Margin="0,5,0,5">
+                        <StackPanel>
+                            <ComboBox x:Name="NamedExecutionTests" ItemsSource="{Binding Tests}" TextSearch.TextPath="Name" ItemTemplate="{StaticResource NamedChoiceTemplate}"
+                                      SelectedItem="{Binding SelectedTest, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                      AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Tests}" />
+                            <TextBlock Text="{Binding TestSettings}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" />
+                            <WrapPanel>
+                                <Button Content="{loc:Loc Key=Sim.RunEvidence.RunTest}" Command="{Binding RunTestCommand}" Style="{StaticResource ConditionAction}" />
+                                <Button Content="{loc:Loc Key=Sim.RunEvidence.NewTest}" Command="{Binding NewTestCommand}" Style="{StaticResource ConditionAction}" />
+                            </WrapPanel>
+                            <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.Name}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="NamedExecutionTestName" MaxLength="48" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Name}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.ExpectedStep}" Style="{StaticResource ConditionLabel}" />
+                            <ComboBox x:Name="NamedExecutionTestStep" ItemsSource="{Binding Steps}" TextSearch.TextPath="Name" ItemTemplate="{StaticResource NamedChoiceTemplate}"
+                                      SelectedItem="{Binding Step, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                      AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.ExpectedStep}" />
+                            <DockPanel Style="{StaticResource ConditionField}">
+                                <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.OptionalProduct}" Style="{StaticResource ConditionFieldLabel}" />
+                                <TextBox x:Name="NamedExecutionTestProduct" Text="{Binding ProductNumber, UpdateSourceTrigger=PropertyChanged}" MaxLength="9"
+                                         AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.OptionalProduct}"
+                                         ToolTip="{loc:Loc Key=Sim.RunEvidence.OptionalProductHint}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource ConditionField}">
+                                <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.Visit}" Style="{StaticResource ConditionFieldLabel}" />
+                                <TextBox Text="{Binding Visit, UpdateSourceTrigger=PropertyChanged}" MaxLength="9"
+                                         AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Visit}" />
+                            </DockPanel>
+                            <ComboBox SelectedIndex="{Binding Expected, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                      AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.ExpectedEnd}">
+                                <ComboBoxItem Content="{loc:Loc Key=Sim.RunEvidence.TimedStop}" />
+                                <ComboBoxItem Content="{loc:Loc Key=Sim.RunEvidence.TimedComplete}" />
+                            </ComboBox>
+                            <DockPanel Style="{StaticResource ConditionField}">
+                                <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.Wait}" Style="{StaticResource ConditionFieldLabel}" />
+                                <TextBox x:Name="NamedExecutionTestWait" Text="{Binding Milliseconds, UpdateSourceTrigger=PropertyChanged}" MaxLength="9"
+                                         AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Wait}" />
+                            </DockPanel>
+                            <local:RecipeTestProductExpectationsView />
+                            <CheckBox Content="{loc:Loc Key=Sim.RunEvidence.ReplaceConditions}" IsChecked="{Binding ReplaceConditions}"
+                                      Margin="0,4" />
+                            <Button x:Name="ApplyNamedExecutionTest" Content="{loc:Loc Key=Sim.RunEvidence.ApplyTest}" Command="{Binding ApplyTestCommand}"
+                                    Style="{StaticResource ConditionAction}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="SortDeadlineEditor" Header="{loc:Loc Key=Sim.RunEvidence.Deadline}" Margin="0,5,0,5">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.Camera}" Style="{StaticResource ConditionLabel}" />
+                            <ComboBox x:Name="SortDeadlineCamera" ItemsSource="{Binding Cameras}" DisplayMemberPath="Name" SelectedItem="{Binding Camera, Mode=TwoWay}"
+                                      Style="{StaticResource Ovl.ComboBox}" AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.Camera}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.RunEvidence.DecisionStep}" Style="{StaticResource ConditionLabel}" />
+                            <ComboBox x:Name="SortDeadlineDecisionStep" ItemsSource="{Binding DecisionSteps}" DisplayMemberPath="Name"
+                                      SelectedItem="{Binding DecisionStep, Mode=TwoWay}" Style="{StaticResource Ovl.ComboBox}"
+                                      AutomationProperties.Name="{loc:Loc Key=Sim.RunEvidence.DecisionStep}" />
+                            <WrapPanel>
+                                <Button x:Name="ApplySortDeadline" Content="{loc:Loc Key=Sim.RunEvidence.ApplyDeadline}" Command="{Binding ApplyDeadlineCommand}" Style="{StaticResource ConditionAction}" />
+                                <Button Content="{loc:Loc Key=Sim.Conditions.Remove}" Command="{Binding RemoveDeadlineCommand}" Style="{StaticResource ConditionAction}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                    <TextBlock Text="{Binding TargetNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                </StackPanel>
+                <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource ConditionVisibility}}">
+                    <StackPanel DataContext="{Binding Draft}">
+                        <TextBlock Text="{Binding Target.Name}" ToolTip="{Binding Target.Value.TargetId}" Style="{StaticResource Ovl.Text.Value}" Margin="0,9,0,7" TextWrapping="Wrap" />
+                        <DockPanel Style="{StaticResource ConditionField}">
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.Effect}" Style="{StaticResource ConditionFieldLabel}" />
+                        <ComboBox x:Name="ExecutionConditionEffect" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target, Mode=TwoWay}"
+                                  TextSearch.TextPath="Name" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Effect}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource ConditionField}">
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.Step}" Style="{StaticResource ConditionFieldLabel}" />
+                        <ComboBox x:Name="ExecutionConditionStep" ItemsSource="{Binding StepChoices}" TextSearch.TextPath="Name"
+                                  SelectedItem="{Binding SelectedStep, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Step}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource ConditionField}">
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.Occurrence}" Style="{StaticResource ConditionFieldLabel}" />
+                        <ComboBox x:Name="ExecutionConditionOccurrence" ItemsSource="{Binding Occurrences}" SelectedValuePath="Value" DisplayMemberPath="Name"
+                                  SelectedValue="{Binding Occurrence, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Occurrence}" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource ConditionField}" Visibility="{Binding IsNth, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.EventNumber}" Style="{StaticResource ConditionFieldLabel}" />
+                            <TextBox x:Name="ExecutionConditionEventNumber" Text="{Binding EventNumber, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.EventNumber}" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource ConditionField}" Visibility="{Binding IsProbability, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.Probability}" Style="{StaticResource ConditionFieldLabel}" />
+                            <TextBox x:Name="ExecutionConditionProbability" Text="{Binding Probability, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Probability}" />
+                        </DockPanel>
+                        <DockPanel Style="{StaticResource ConditionField}" Visibility="{Binding UsesDelay, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.Delay}" Style="{StaticResource ConditionFieldLabel}" />
+                            <TextBox x:Name="ExecutionConditionDelay" Text="{Binding Delay, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Delay}" />
+                        </DockPanel>
+                        <StackPanel Visibility="{Binding UsesDelayRange, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.DelayMaximum}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionDelayMaximum" Text="{Binding DelayMaximum, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.DelayMaximum}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.DelayRangeHint}" Style="{StaticResource ConditionLabel}" />
+                        </StackPanel>
+                        <TextBlock Text="{loc:Loc Key=Sim.Conditions.LocalResponderHint}" Style="{StaticResource ConditionLabel}"
+                                   Visibility="{Binding UsesLocalResponder, Converter={StaticResource ConditionVisibility}}" />
+                        <StackPanel Visibility="{Binding IsAxisOffset, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.AxisOffset}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionAxisOffset" Text="{Binding AxisOffset, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.AxisOffset}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.AxisOffsetHint}" Style="{StaticResource ConditionLabel}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsCarryDrop, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.CarryDelay}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionCarryDelay" Text="{Binding Delay, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.CarryDelay}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsSlip, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.SlipRangeHint}" Style="{StaticResource ConditionLabel}" TextWrapping="Wrap" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.SlipStart}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionSlipStart" Text="{Binding SlipStart, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.SlipStart}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.SlipEnd}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionSlipEnd" Text="{Binding SlipEnd, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.SlipEnd}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.SlipPercent}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionSlipPercent" Text="{Binding SlipPercent, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.SlipPercent}" />
+                        </StackPanel>
+                        <CheckBox Content="{loc:Loc Key=Sim.Conditions.ForceOn}" IsChecked="{Binding ForcedValue, Mode=TwoWay}"
+                                  Visibility="{Binding IsForced, Converter={StaticResource ConditionVisibility}}" />
+                        <StackPanel Visibility="{Binding IsAnalogExcursion, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{Binding AnalogValueCaption}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionAnalogValue" Text="{Binding AnalogExcursion, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{Binding AnalogValueCaption}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.AnalogInstantHint}" Style="{StaticResource ConditionLabel}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsAnalogDrift, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{Binding AnalogDeltaCaption}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionAnalogDelta" Text="{Binding AnalogDrift, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{Binding AnalogDeltaCaption}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding UsesDuration, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.Duration}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox x:Name="ExecutionConditionDuration" Text="{Binding Duration, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Duration}" />
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsPlacement, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.PlacementHint}" Style="{StaticResource ConditionLabel}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.PlacementX}" Style="{StaticResource ConditionLabel}" />
+                            <UniformGrid Columns="2">
+                                <TextBox Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementX}" Margin="0,0,3,0" />
+                                <TextBox Text="{Binding XMaximum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementXMax}" />
+                            </UniformGrid>
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.PlacementY}" Style="{StaticResource ConditionLabel}" />
+                            <UniformGrid Columns="2">
+                                <TextBox Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementY}" Margin="0,0,3,0" />
+                                <TextBox Text="{Binding YMaximum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementYMax}" />
+                            </UniformGrid>
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.PlacementAngle}" Style="{StaticResource ConditionLabel}" />
+                            <UniformGrid Columns="2">
+                                <TextBox Text="{Binding Rotation, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementAngle}" Margin="0,0,3,0" />
+                                <TextBox Text="{Binding RotationMaximum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.PlacementAngleMax}" />
+                            </UniformGrid>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding IsVibration, Converter={StaticResource ConditionVisibility}}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.Shake}" Style="{StaticResource ConditionLabel}" />
+                            <TextBox Text="{Binding X, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Shake}" />
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.ShakeHint}" Style="{StaticResource ConditionLabel}" />
+                        </StackPanel>
+                        <DockPanel Style="{StaticResource ConditionField}">
+                            <TextBlock Text="{loc:Loc Key=Sim.Conditions.Seed}" Style="{StaticResource ConditionFieldLabel}" />
+                            <TextBox Text="{Binding Seed, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sim.Conditions.Seed}" />
+                        </DockPanel>
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock Text="{Binding Error}" ToolTip="{Binding ErrorDetail}" Foreground="{DynamicResource Ovl.bad}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </ScrollViewer>
+        <WrapPanel Grid.Row="1" Margin="10,3,6,9"
+                   Visibility="{Binding ExecutionConditions.IsEditing, Converter={StaticResource ConditionVisibility}, ConverterParameter=invert}">
+            <Button x:Name="RunWithConditionsButton" Content="{loc:Loc Key=Sim.Conditions.Run}" Command="{Binding RunWithExecutionConditionsCommand}"
+                    Style="{StaticResource Ovl.Button.Primary}" Margin="0,4,6,0" />
+            <Button x:Name="RunWithNoConditionsButton" Content="{loc:Loc Key=Sim.Conditions.Baseline}" Command="{Binding RunWithoutExecutionConditionsCommand}"
+                    Style="{StaticResource ConditionAction}" Visibility="{Binding ExecutionConditions.RequiresLocalResponder, Converter={StaticResource ConditionVisibility}, ConverterParameter=invert}" />
+            <Button x:Name="RunWithLocalBaselineButton" Content="{loc:Loc Key=Sim.Conditions.LocalBaseline}" Command="{Binding RunWithLocalBaselineCommand}"
+                    Style="{StaticResource ConditionAction}" Visibility="{Binding ExecutionConditions.HasLocalResponder, Converter={StaticResource ConditionVisibility}}" />
+            <Button x:Name="ExecutionConditionsHistoryButton" Content="{loc:Loc Key=RunHistory.ViewTitle}"
+                    Command="{Binding OpenExecutionConditionsHistoryCommand}" Style="{StaticResource ConditionAction}" />
+        </WrapPanel>
+        <WrapPanel Grid.Row="1" Margin="10,3,6,9"
+                   Visibility="{Binding ExecutionConditions.IsEditing, Converter={StaticResource ConditionVisibility}}">
+            <Button x:Name="ApplyExecutionCondition" Content="{loc:Loc Key=Sim.Conditions.Apply}" Command="{Binding ExecutionConditions.ApplyCommand}" Style="{StaticResource Ovl.Button.Primary}" Margin="0,4,6,0" />
+            <Button x:Name="CancelExecutionCondition" Content="{loc:Loc Key=Project.Cancel}" Command="{Binding ExecutionConditions.CancelCommand}" Style="{StaticResource ConditionAction}" />
+            <Button Content="{loc:Loc Key=Sim.Conditions.Fold}" Command="{Binding Navigation.ToggleSimulationConditionsCommand}" Style="{StaticResource ConditionAction}" />
+        </WrapPanel>
+    </Grid>
+</UserControl>

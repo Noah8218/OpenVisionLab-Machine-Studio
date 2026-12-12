@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenVisionLab.Machine.Simulation.Camera;
+using OpenVisionLab.MachineStudio.ViewModel;
 
 namespace OpenVisionLab.MachineStudio.Converter;
 
@@ -15,16 +16,11 @@ public sealed class NumericalFramePreviewConverter : IValueConverter
         if (parameter as string == "height")
         {
             if (input.Frame.PixelFormat != "HeightMapFloat32LE") return null;
-            double minimum = input.Samples.Min(), span = Math.Max(input.Samples.Max() - minimum, double.Epsilon);
-            var pixels = new byte[input.Samples.Count * 4];
-            for (int index = 0; index < input.Samples.Count; index++)
-            {
-                double normalized = Math.Clamp((input.Samples[index] - minimum) / span, 0, 1);
-                pixels[index * 4] = (byte)((1 - normalized) * 255);
-                pixels[index * 4 + 1] = (byte)((1 - Math.Abs(normalized * 2 - 1)) * 255);
-                pixels[index * 4 + 2] = (byte)(normalized * 255);
-                pixels[index * 4 + 3] = 255;
-            }
+            var visible = input.Frame.RawRaster?.ValidityMask is { } mask
+                ? input.Samples.Select((sample, index) => mask[index] != 0 ? sample : double.NaN).ToArray()
+                : input.Samples;
+            var finite = visible.Where(double.IsFinite).DefaultIfEmpty();
+            var pixels = HeightSimulatorModel.RenderBgra(visible, input.Frame.Width, finite.Min(), finite.Max());
             var heightImage = BitmapSource.Create(input.Frame.Width, input.Frame.Height, 96, 96, PixelFormats.Bgra32, null, pixels, input.Frame.Width * 4);
             heightImage.Freeze();
             return heightImage;

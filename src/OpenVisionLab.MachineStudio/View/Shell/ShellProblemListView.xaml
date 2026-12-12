@@ -1,0 +1,146 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.ShellProblemListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             x:Name="ProblemListRoot" Width="360" AutomationProperties.Name="{loc:Loc Key=Shell.Problems.Title}">
+    <!-- 시안 v24 E17 · E18 · E19 [문제 목록](활동 막대 · 상태 줄 "문제 n건"). n은 적용된 설정 기준이다.
+         행 = "카메라 이름 · 태그 · 묶음" + 상태(문제 있음 / 적용하면 해결 / 해결됨) + 원인과 고칠 방법, 문제 있음이면 아래에 고치기 단추.
+         행을 누르면 1. 장비 배치에서 그 칸으로(시점은 그대로), [장면에서 보기]만 시점을 옮긴다. 고치기는 초안에 넣고 그 칸을 강조한다(적용은 사용자).
+         DataContext는 MainViewModel이고, 셸이 열 때 RefreshProblemListRows로 행을 다시 만든다. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <!-- 문제 행: 테마 약한 단추(Ovl.Button.Subtle: 올림 · 누름 · 포커스 고리는 테마 템플릿). 행 글은 보통 굵기(Label)로 둔다. -->
+        <Style x:Key="ProblemRowButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Label}" />
+        </Style>
+        <Style x:Key="ProblemFixButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="Margin" Value="0,0,6,4" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.r8}" Margin="6"
+            Effect="{DynamicResource Ovl.Shadow.float}">
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Padding="12,8" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                <TextBlock x:Name="ProblemListHeader" FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}">
+                    <Run Text="{loc:Loc Key=Shell.Problems.Title}" /><Run Text="  " /><Run Text="{Binding ProblemListCount, Mode=OneWay}" Foreground="{DynamicResource Ovl.muted}" />
+                </TextBlock>
+            </Border>
+            <TextBlock x:Name="ProblemListEmpty" DockPanel.Dock="Top" Margin="12,10" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Shell.Problems.Empty}">
+                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                    <DataTrigger Binding="{Binding HasAnyProblemListRows}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                </Style.Triggers></Style></TextBlock.Style>
+            </TextBlock>
+            <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                <!-- 알람 띠 모듈이 없을 때 마지막 실행이 멈춘 이유. -->
+                <TextBlock x:Name="RunAlarmProblemRow" Margin="12,10,12,4" TextWrapping="Wrap" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.bad}" Text="{Binding RunAlarmProblemText}"
+                           Visibility="{Binding HasRunAlarmProblem, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <!-- 시퀀스 연결 문제(끝나지 않는 순환 · 실행되지 않는 스텝): 카메라 행과 같은 모양, 고치기 단추 없이 누르면 그 스텝으로 간다. -->
+                <ItemsControl x:Name="SequenceProblemListItems" ItemsSource="{Binding SequenceProblemRows}" Margin="4,4,4,0"
+                              Visibility="{Binding HasSequenceProblemRows, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button x:Name="SequenceProblemListItem" Style="{StaticResource ProblemRowButton}" Margin="0,0,0,4" Click="OnProblemClick"
+                                    Command="{Binding DataContext.GoToSequenceProblemCommand, ElementName=ProblemListRoot}" CommandParameter="{Binding}"
+                                    shell:StatusHint.Text="{loc:Loc Key=Shell.Problems.SeqRowTip}" ToolTip="{Binding DetailText}"
+                                    AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding DetailText}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <Path Width="13" Height="13" Margin="0,2,9,0" VerticalAlignment="Top" Stretch="Uniform" Stroke="{DynamicResource Ovl.warn}" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                          Data="M12 3 L22 20 H2 Z M12 9v5 M12 17v.5" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="SequenceProblemTitle" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="SequenceProblemDetail" Margin="0,2,0,0" FontSize="{DynamicResource Ovl.FontSize.11.5}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding DetailText}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Top" FontSize="{DynamicResource Ovl.FontSize.11.5}" Foreground="{DynamicResource Ovl.warn}" Text="{Binding StateText}" />
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl x:Name="ProblemListItems" ItemsSource="{Binding Camera.ProblemListRows}" Margin="4">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel x:Name="ProblemListRow" Margin="0,0,0,4">
+                                <Button x:Name="ProblemListItem" Style="{StaticResource ProblemRowButton}" Click="OnProblemClick"
+                                        Command="{Binding DataContext.GoToCameraProblemCommand, ElementName=ProblemListRoot}" CommandParameter="{Binding}"
+                                        shell:StatusHint.Text="{loc:Loc Key=V26B.RowTip}" ToolTip="{Binding DetailText}"
+                                        AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding DetailText}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <!-- 상태 표지: 문제 있음 = 주황 삼각형, 적용하면 해결 = 청록 점, 해결됨 = 옅은 점(체크 표시는 쓰지 않는다). -->
+                                        <Grid Width="14" Margin="0,2,8,0" VerticalAlignment="Top">
+                                            <Path x:Name="ProblemOpenMark" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Ovl.warn}" StrokeThickness="1.7" StrokeLineJoin="Round"
+                                                  Data="M12 3 L22 20 H2 Z M12 9v5 M12 17v.5" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Ellipse Width="7" Height="7" Margin="0,3,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{DynamicResource Ovl.cta-bg}"
+                                                     Visibility="{Binding IsResolvesOnApply, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <Ellipse Width="7" Height="7" Margin="0,3,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Fill="{DynamicResource Ovl.muted}"
+                                                     Visibility="{Binding IsResolved, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        </Grid>
+                                        <StackPanel Grid.Column="1">
+                                            <TextBlock x:Name="ProblemListTitle" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Title}" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="ProblemListDetail" Margin="0,2,0,0" FontSize="{DynamicResource Ovl.FontSize.11.5}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding DetailText}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="ProblemListState" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Top" FontSize="{DynamicResource Ovl.FontSize.11.5}" Text="{Binding StateText}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsResolvesOnApply}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsResolved}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Button>
+                                <!-- 고치기(E18 · E19): 문제 있음일 때만. 설명 한 줄 + 단추. 누르면 초안에 넣고 그 칸을 강조한다. -->
+                                <ItemsControl x:Name="ProblemListFixGroups" Margin="28,2,6,0" ItemsSource="{Binding FixGroups}" Focusable="False"
+                                              Visibility="{Binding HasFixes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,2">
+                                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.11}" Margin="0,0,0,3" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Caption}" TextWrapping="Wrap" />
+                                                <ItemsControl ItemsSource="{Binding Fixes}" Focusable="False" Visibility="{Binding HasFixes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button x:Name="ProblemFixButton" Style="{StaticResource ProblemFixButton}" Content="{Binding Label}" Click="OnProblemClick"
+                                                                    Command="{Binding DataContext.ApplyCameraProblemFixCommand, ElementName=ProblemListRoot}" CommandParameter="{Binding}"
+                                                                    ToolTip="{loc:Loc Key=V26B.FixTip}" shell:StatusHint.Text="{loc:Loc Key=V26B.FixTip}" AutomationProperties.HelpText="{Binding Note}" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button x:Name="ProblemShowInScene" Margin="28,0,0,0" HorizontalAlignment="Left" Padding="0" Height="20" MinHeight="20" FontSize="{DynamicResource Ovl.FontSize.11.5}"
+                                        Content="{loc:Loc Key=V26B.ShowInScene}" Click="OnProblemClick"
+                                        Command="{Binding DataContext.ShowCameraProblemInSceneCommand, ElementName=ProblemListRoot}" CommandParameter="{Binding}"
+                                        ToolTip="{loc:Loc Key=V26B.ShowInSceneTip}" shell:StatusHint.Text="{loc:Loc Key=V26B.ShowInSceneTip}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Link}">
+                                            <Setter Property="Visibility" Value="Visible" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Button}" />
+                                            <Style.Triggers><DataTrigger Binding="{Binding IsResolved}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

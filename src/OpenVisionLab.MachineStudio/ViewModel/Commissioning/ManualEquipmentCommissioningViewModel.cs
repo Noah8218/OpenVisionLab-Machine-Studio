@@ -136,15 +136,15 @@ public sealed class ManualEquipmentCommissioningViewModel : ViewModelBase, IDisp
     public bool IsStartingManualControl => _isStartingManualControl;
     public bool IsManualControlAdmissionLocked => _isManualControlAdmissionLocked;
     public string StartManualControlText => OpenVisionLanguageService.T(
-        "Equipment.EnterManualCommissioning", "수동 시운전 시작", "Start manual commissioning");
+        "Equipment.EnterManualCommissioning", "수동 조작 시작", "Start manual commissioning");
     public string ManualControlOwnerText => IsReady ? _presentation.ManualControlOwnerText : string.Empty;
     public string ManualControlHintText => !IsReady ? string.Empty
         : _sessionCloseRequested
-            ? OpenVisionLanguageService.T("Equipment.ManualHint.Closing", "종료 중에는 수동 시운전을 시작할 수 없습니다.", "Manual commissioning cannot start while closing.")
+            ? OpenVisionLanguageService.T("Equipment.ManualHint.Closing", "종료 중에는 수동 조작을 시작할 수 없습니다.", "Manual commissioning cannot start while closing.")
         : _isStartingManualControl
             ? OpenVisionLanguageService.T("Equipment.ManualHint.Busy", "수동 제어를 준비하고 있습니다. 완료까지 기다려 주세요.", "Manual control is being prepared. Wait for it to finish.")
         : _prepareManualControlAsync is null && _lastProjection?.IsRunMode == false
-            ? OpenVisionLanguageService.T("Equipment.ManualHint.RunMode", "운전 모드로 전환한 뒤 수동 시운전을 시작하세요.", "Switch to Run mode before starting manual commissioning.")
+            ? OpenVisionLanguageService.T("Equipment.ManualHint.RunMode", "실행 모드로 전환한 뒤 수동 조작을 시작하세요.", "Switch to Run mode before starting manual commissioning.")
         : _manualEntryNotice is null ? _presentation.ManualControlHintText : OpenVisionLanguageService.T(_manualEntryNotice);
     public bool CanStartManualEquipmentControl => CanExecute(_prepareManualControlAsync is null
         ? _presentation.CanStartManualEquipmentControl : _presentation.CanPrepareManualControl);
@@ -265,6 +265,9 @@ public sealed class ManualEquipmentCommissioningViewModel : ViewModelBase, IDisp
     }
 
     private bool IsReady => !_disposed && _presentation.HasProjection;
+
+    /// <summary>시운전 모듈의 장치 명령 단추가 묻는 흐름 조건(IStudioCommands.CanSendDeviceCommand). 장치별 조건은 모듈이 더한다.</summary>
+    internal bool CanSendDeviceCommand => CanExecute(true);
 
     private bool CanExecute(bool presentationGate) =>
         IsReady && !_sessionCloseRequested && !_isStartingManualControl && presentationGate;

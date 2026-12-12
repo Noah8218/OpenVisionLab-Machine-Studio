@@ -1,70 +1,182 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Scene.MaterialFlowSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
-             Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+             Visibility="{Binding IsPanelOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
     <UserControl.InputBindings><KeyBinding Key="Escape" Command="{Binding CancelCommand}" /></UserControl.InputBindings>
     <Grid Background="Transparent" KeyboardNavigation.TabNavigation="Cycle">
-        <Border Background="{DynamicResource Surface.Root}" Opacity="0.7" />
-        <Border Margin="16" Padding="20" MaxWidth="700" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="{DynamicResource Surface.Raised}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="8">
-            <DockPanel MaxHeight="710">
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                    <TextBlock Text="{Binding ValidationText}" TextWrapping="Wrap" Margin="0,0,0,4" Foreground="{DynamicResource Text.Primary}" AutomationProperties.Name="{Binding ValidationText}" />
-                <WrapPanel HorizontalAlignment="Right">
-                    <Button Content="{loc:Loc Shell.Defaults}" Command="{Binding ResetCommand}" Style="{StaticResource GlobalCommandButtonStyle}" Margin="0,0,6,4" />
-                    <Button Content="{loc:Loc Project.Cancel}" Command="{Binding CancelCommand}" Style="{StaticResource GlobalCommandButtonStyle}" Margin="0,0,6,4" />
-                    <Button Content="{loc:Loc MaterialFlow.Apply}" Command="{Binding ApplyCommand}" Style="{StaticResource PrimaryCommandButtonStyle}" Margin="0,0,0,4" AutomationProperties.Name="{loc:Loc MaterialFlow.ApplySettings}" />
-                </WrapPanel>
+        <Border Background="{DynamicResource Ovl.bg}" Opacity="0.7" />
+        <Border Margin="16" Padding="20" MinWidth="560" MaxWidth="700" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{DynamicResource Ovl.raised}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Surface}">
+            <Grid MaxHeight="710">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{loc:Loc MaterialFlow.SettingsTitle}" Margin="0,0,0,12"
+                           FontSize="{DynamicResource Ovl.FontSize.Title}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                           Foreground="{DynamicResource Ovl.text}" />
+                <TabControl x:Name="SettingsTabs" Grid.Row="1" Style="{StaticResource Ovl.TabControl.Underline}">
+                    <TabItem x:Name="ConnectionsTab" Header="{loc:Loc MaterialFlow.ConnectionsTab}">
+                        <ScrollViewer x:Name="ConnectionScroll" IsTabStop="False"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,12,8,0">
+                                <TextBlock Text="{loc:Loc MaterialFlow.NoPositions}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Secondary.Wrap}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasItems, ElementName=PositionConnections}" Value="False">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl x:Name="PositionConnections" ItemsSource="{Binding Positions}" IsEnabled="{Binding CanEdit}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,8" Margin="0,0,0,8" BorderBrush="{DynamicResource Ovl.line2}"
+                                                    BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="1.2*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="ConnectionPositionName" Text="{Binding Name}" TextWrapping="Wrap" />
+                                                        <TextBlock Foreground="{DynamicResource Ovl.muted}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="{loc:Loc MaterialFlow.FeedPosition}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsExit}" Value="True">
+                                                                            <Setter Property="Text" Value="{loc:Loc MaterialFlow.ExitPosition}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1">
+                                                        <StackPanel>
+                                                            <StackPanel.Style>
+                                                                <Style TargetType="StackPanel">
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding IsBuffer}" Value="True" />
+                                                                                <Condition Binding="{Binding HasItems, ElementName=ConnectionChoice}" Value="False" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </MultiDataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </StackPanel.Style>
+                                                        <TextBlock Text="{loc:Loc MaterialFlow.PositionConveyor}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                                                        <ComboBox x:Name="ConnectionChoice" ItemsSource="{Binding Conveyors}"
+                                                                  DisplayMemberPath="Name" SelectedValuePath="Id"
+                                                                  SelectedValue="{Binding ConveyorId, Mode=TwoWay}"
+                                                                  AutomationProperties.AutomationId="MaterialTransportSelector"
+                                                                  AutomationProperties.LabeledBy="{Binding ElementName=ConnectionPositionName}"
+                                                                  MinHeight="32" Margin="0,4,0,0">
+                                                            <ComboBox.Style>
+                                                                <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="HasItems" Value="False">
+                                                                            <Setter Property="IsEnabled" Value="False" />
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </ComboBox.Style>
+                                                        </ComboBox>
+                                                        <TextBlock Text="{loc:Loc Scene.MaterialPositionUnlinked}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Secondary.Wrap}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Setter Property="Margin" Value="0,4,0,0" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding HasItems, ElementName=ConnectionChoice}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        </StackPanel>
+                                                        <StackPanel>
+                                                            <StackPanel.Style>
+                                                                <Style TargetType="StackPanel">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding IsExit}" Value="True" />
+                                                                                <Condition Binding="{Binding DataContext.HasAdvancedMaterialSettings, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="False" />
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </MultiDataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </StackPanel.Style>
+                                                            <TextBlock Text="{loc:Loc MaterialFlow.ExitRoute}" Foreground="{DynamicResource Ovl.muted}" />
+                                                            <ComboBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Route}"
+                                                                      MinHeight="36" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
+                                                        </StackPanel>
+                                                        <StackPanel Visibility="{Binding IsBuffer, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                            <TextBlock Style="{StaticResource Ovl.Text.Secondary.Wrap}"><Run Text="{loc:Loc MaterialSlots.ReceivingUnit}" /><Run Text=" · " /><Run Text="{Binding ReceivingUnitName, Mode=OneWay}" /></TextBlock>
+                                                            <TextBlock Style="{StaticResource Ovl.Text.Secondary.Wrap}"><Run Text="{loc:Loc MaterialSlots.ReceivingRobot}" /><Run Text=" · " /><Run Text="{Binding ReceivingRobotName, Mode=OneWay}" /></TextBlock>
+                                                            <Button Content="{loc:Loc MaterialFlow.EditReceivingTargets}" Command="{Binding DataContext.EditReceivingTargetsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                                    HorizontalAlignment="Left" Margin="0,4,0,0" Style="{StaticResource Ovl.Button}"
+                                                                    AutomationProperties.AutomationId="MaterialEditReceivingTargets" AutomationProperties.HelpText="{Binding Name}" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="{loc:Loc MaterialFlow.ProductQuantityTab}">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,12,8,0" IsEnabled="{Binding CanEdit}">
+                                <TextBlock Text="{loc:Loc MaterialFlow.SaveHint}" Margin="0,8,0,16" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.ProductName}" Foreground="{DynamicResource Ovl.muted}" />
+                                <TextBox x:Name="MaterialWorkpieceNameTextBox" Text="{Binding WorkpieceName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.ProductName}" />
+                                <CheckBox Content="{loc:Loc MaterialFlow.EnableTransfer}" IsChecked="{Binding Enabled}" Margin="0,0,0,14" AutomationProperties.Name="{loc:Loc MaterialFlow.EnableTransfer}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.RepeatCountHint}" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
+                                <TextBox Text="{Binding RepeatCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UsesLegacyRepeats}" MaxLength="3" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.RepeatCount}" />
+                                <CheckBox Content="{loc:Loc MaterialFlow.UseTotalSupply}" IsChecked="{Binding UseTotalFeedCount}" Margin="0,8,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.UseTotalSupply}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.TotalSupply}" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
+                                <TextBox Text="{Binding TotalFeedCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UseTotalFeedCount}" MaxLength="3" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.TotalSupply}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.SupplyCompletionHint}" Margin="0,0,0,12" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.OkRoute}" Foreground="{DynamicResource Ovl.muted}" />
+                                <TextBox Text="{Binding OkRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.OkRoute}" />
+                                <TextBlock Text="{loc:Loc MaterialFlow.NgRoute}" Foreground="{DynamicResource Ovl.muted}" />
+                                <TextBox Text="{Binding NgRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.NgRoute}" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem x:Name="PositionSlotsTab" Header="{loc:Loc MaterialFlow.PositionSlotsTab}"
+                             Visibility="{Binding HasAdvancedMaterialSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <shell:ModuleSlot x:Name="PositionSlotsEditor" Slot="material.position-slots" />
+                    </TabItem>
+                </TabControl>
+                <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                    <TextBlock Text="{Binding ValidationText}" TextWrapping="Wrap" Margin="0,0,0,4"
+                               Foreground="{DynamicResource Ovl.text}" AutomationProperties.LiveSetting="Polite" />
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button Content="{loc:Loc Shell.Defaults}" Command="{Binding ResetCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                        <Button Content="{loc:Loc Project.Cancel}" Command="{Binding CancelCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                        <Button Content="{loc:Loc MaterialFlow.Apply}" Command="{Binding ApplyCommand}" Style="{StaticResource Ovl.Button.Primary}"
+                                Margin="0,0,0,4" AutomationProperties.Name="{loc:Loc MaterialFlow.ApplySettings}" />
+                    </WrapPanel>
                 </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,14,0">
-                <StackPanel IsEnabled="{Binding CanEdit}">
-                    <TextBlock Text="{loc:Loc MaterialFlow.SettingsTitle}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.SaveHint}" TextWrapping="Wrap" Margin="0,8,0,16" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.ProductName}" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox x:Name="MaterialWorkpieceNameTextBox" Text="{Binding WorkpieceName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.ProductName}" />
-                    <CheckBox Content="{loc:Loc MaterialFlow.EnableTransfer}" IsChecked="{Binding Enabled}" Margin="0,0,0,14" AutomationProperties.Name="{loc:Loc MaterialFlow.EnableTransfer}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.CurrentUnit}" Foreground="{DynamicResource Text.Secondary}" />
-                    <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding SelectedUnit}" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotUnit}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <TextBlock Text="{loc:Loc MaterialFlow.SlotName}" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox Text="{Binding SlotName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotName}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.RepeatCountHint}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox Text="{Binding RepeatCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UsesLegacyRepeats}" MaxLength="3" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.RepeatCount}" />
-                    <CheckBox Content="{loc:Loc MaterialFlow.UseTotalSupply}" IsChecked="{Binding UseTotalFeedCount}" Margin="0,8,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.UseTotalSupply}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.TotalSupply}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox Text="{Binding TotalFeedCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UseTotalFeedCount}" MaxLength="3" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.TotalSupply}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.SupplyCompletionHint}" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.OkRoute}" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox Text="{Binding OkRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.OkRoute}" />
-                    <TextBlock Text="{loc:Loc MaterialFlow.NgRoute}" Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBox Text="{Binding NgRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.NgRoute}" />
-                    <ItemsControl ItemsSource="{Binding Positions}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Padding="12" Margin="0,0,0,10" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="4">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                        <TextBlock Text="{loc:Loc MaterialFlow.PositionUnit}" Foreground="{DynamicResource Text.Secondary}" Margin="0,8,0,0" />
-                                        <ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding UnitId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.PositionUnit}" />
-                                        <TextBlock Text="{loc:Loc MaterialFlow.PositionConveyor}" Foreground="{DynamicResource Text.Secondary}" />
-                                        <ComboBox ItemsSource="{Binding Conveyors}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ConveyorId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.PositionConveyor}" />
-                                        <StackPanel Visibility="{Binding IsExit, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Text="{loc:Loc MaterialFlow.ExitRoute}" Foreground="{DynamicResource Text.Secondary}" />
-                                            <ComboBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Route}" MinHeight="36" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{loc:Loc MaterialFlow.SequenceHint}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
-                </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

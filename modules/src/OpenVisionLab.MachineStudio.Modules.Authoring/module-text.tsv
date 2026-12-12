@@ -1,0 +1,91 @@
+Key	Korean	English
+Module.Authoring.Name	장비 · 시퀀스 작성 도구	Equipment and sequence authoring tools
+Vision.Latency.Title	NG 응답 지연 3D 시연	3D NG response latency demo
+Vision.Latency.Close	지연 시연 닫기	Close latency demo
+Vision.Latency.Approaching	이송 중 ({0:0.##} mm/s) · {1} 진입 전	Conveying ({0:0.##} mm/s) · approaching {1}
+Vision.Latency.Waiting	비전 연산 대기 {2}/{3} ms · 제품 X={4:0} mm	Waiting for vision {2}/{3} ms · product X={4:0} mm
+Vision.Latency.WaitingPastPusher	비전 연산 대기 {2}/{3} ms · 제품 X={4:0} mm · 푸셔 통과	Waiting for vision {2}/{3} ms · product X={4:0} mm · past pusher
+Vision.Latency.Judged	NG 응답 수신 ({3} ms) · {6} 도달 대기	NG response received ({3} ms) · approaching {6}
+Vision.Latency.Diverted	PASS · 응답 {3} ms (한계 {5} ms 이내) · {6} 정상 분리	PASS · response {3} ms (limit {5} ms) · diverted by {6}
+Vision.Latency.Escaped	FAIL · 지연 미배출 · 응답 {3} ms > 한계 {5} ms · 제품 X={4:0} mm	FAIL · missed reject · response {3} ms > limit {5} ms · product X={4:0} mm
+Ghost.PickerLabel	별도 임시 조건 · {0}개	Separate temporary conditions · {0}
+Ghost.NameLabel	초안 이름	Draft name
+Ghost.NameError	초안 이름은 1~60자로 입력하세요.	Enter a draft name of 1 to 60 characters.
+Ghost.SourceLabel	원본 출처	Source
+Ghost.DefaultName	Ghost 편차 초안 {0}	Ghost deviation draft {0}
+Ghost.Empty	아직 초안이 없습니다. 촬영·검사에서 유효한 2D 영상을 열고 장면 겹쳐 보기의 새 실험 초안으로 복사를 누르세요.	No drafts yet. Open a valid 2D image in Capture and inspection, then choose Copy as new experiment draft in the scene overlay.
+Ghost.ColItem	항목	Item
+Ghost.ColValue	원값 · 새 조건 제안	Original value · proposed condition value
+Ghost.ColBasis	근거 · 적용 여부	Basis · applied
+Ghost.Applied	적용	Apply
+Ghost.Excluded	복사 제외	Not copied
+Ghost.ExcludedSummary	복사 제외 {0}개 · 원값은 초안에 보존	{0} not copied · original values kept in the draft
+Ghost.AddButton	새 촬영 조건으로 추가	Add as new capture condition
+Ghost.AddedState	새 조건 추가됨 · {0}	New condition added · {0}
+Ghost.Added	새 조건 {0}를 추가했습니다. 기존 조건과 다음 실행 선택은 그대로입니다.	Added new condition {0}. Existing conditions and the next-run selection are unchanged.
+Ghost.Copied	새 임시 조건에 복사했습니다. 레시피·실행 조건·원본 영상은 변경하지 않았습니다.	Copied to a new temporary condition. The recipe, run conditions, and source image are not changed.
+Ghost.Basis.Pitch	원값 × 촬영 분해능 {0} mm/px	Original value × capture resolution {0} mm/px
+Ghost.Basis.Direct	원값 그대로	Original value as is
+Ghost.Basis.Gain	원값(%) ÷ 100	Original value (%) ÷ 100
+Ghost.Basis.NoValue	값 없음 → 복사 제외	No value → not copied
+Ghost.Basis.NotFinite	유한한 숫자가 아님 → 복사 제외	Not a finite number → not copied
+Ghost.Basis.NoPitch	촬영 분해능 없음 → 복사 제외(근거: 촬영 분해능 미기록 · px 그대로 보관)	No capture resolution → not copied (reason: capture resolution not recorded · px kept as is)
+Ghost.Basis.Tilt	영상 투영과 제품 기울기 모델이 다름 → 복사 제외	Image projection and product tilt use different models → not copied
+Ghost.Basis.OutOfRange	계산값 {0} {1}이(가) 허용 범위 {2}~{3} 밖 → 복사 제외	Computed {0} {1} is outside the allowed range {2} to {3} → not copied
+Ghost.Preview.Title	Ghost · 미적용 영상 변형 미리보기	Ghost · Unapplied image transform preview
+Ghost.Preview.Guide	선택한 보관 픽셀의 단순 2D 표시 실험입니다. 장치 위치·실제 광학·기구 충돌·3D 기울기를 검증하지 않습니다. 카메라 시야(FOV) 판정은 미확인입니다. 원본·레시피·실행 기록에 적용하거나 덮어쓰지 않습니다.	A simple 2D display experiment on the selected stored pixels. It does not verify device position, real optics, mechanical collision, or 3D tilt. The camera field of view (FOV) check is unconfirmed. Nothing is applied to or overwrites the original, the recipe, or run records.
+Ghost.Preview.OriginalCaption	원본 · {0}	Original · {0}
+Ghost.Preview.GhostCaption	미적용 Ghost · 단순 영상 투영	Unapplied Ghost · simple image projection
+Ghost.Preview.X	가로 위치	Horizontal position
+Ghost.Preview.Y	세로 위치	Vertical position
+Ghost.Preview.Angle	회전	Rotation
+Ghost.Preview.Tilt	기울기(투영 예시)	Tilt (projection example)
+Ghost.Preview.Gain	밝기	Brightness
+Ghost.Preview.X.Auto	가로 위치 미적용 미리보기	Horizontal position unapplied preview
+Ghost.Preview.Y.Auto	세로 위치 미적용 미리보기	Vertical position unapplied preview
+Ghost.Preview.Angle.Auto	회전 미적용 미리보기	Rotation unapplied preview
+Ghost.Preview.Tilt.Auto	기울기 미적용 미리보기	Tilt unapplied preview
+Ghost.Preview.Gain.Auto	밝기 미적용 미리보기	Brightness unapplied preview
+Ghost.Preview.BoundsInside	영상 표시 · 캔버스 안에 표시 · 이동 X {0} px / Y {1} px. 제품 ROI·실제 카메라 시야(FOV) 판정은 미확인입니다.	Image shown · inside the canvas · shift X {0} px / Y {1} px. Product ROI and real camera field of view (FOV) checks are unconfirmed.
+Ghost.Preview.BoundsClipped	영상 표시 · 캔버스 밖은 잘림: {0} · 이동 X {1} px / Y {2} px. 제품 ROI·실제 카메라 시야(FOV) 판정은 미확인입니다.	Image shown · parts outside the canvas are clipped: {0} · shift X {1} px / Y {2} px. Product ROI and real camera field of view (FOV) checks are unconfirmed.
+Ghost.Preview.Side.Left	왼쪽 {0} px	left {0} px
+Ghost.Preview.Side.Right	오른쪽 {0} px	right {0} px
+Ghost.Preview.Side.Top	위 {0} px	top {0} px
+Ghost.Preview.Side.Bottom	아래 {0} px	bottom {0} px
+Ghost.Preview.Note	표시된 경계 이탈은 변형한 영상 외곽이 원래 영상 사각형을 벗어났다는 뜻입니다. 제품 외곽·실제 카메라 시야의 합격/불합격이 아닙니다.	A shown boundary excursion only means the transformed image outline left the original image rectangle. It is not a pass/fail result for the product outline or the real camera field of view.
+Ghost.Preview.Copy	새 실험 초안으로 복사 →	Copy to a new experiment draft →
+Ghost.Preview.CopyTip	원본 영상과 기존 조건은 유지하고 별도 초안만 만듭니다.	Keeps the original image and existing conditions; only a separate draft is created.
+Ghost.Preview.Close	닫기	Close
+Ghost.Provenance.Unknown	미기록	Not recorded
+Seq.TimeoutHint	기다리는 최대 시간 · 넘으면 오류로 멈춥니다	Maximum wait · stops with an error when exceeded
+Seq.Block.EditName	블록 템플릿 삽입: {0}	Insert step block: {0}
+Seq.Block.Inserted	블록 템플릿을 삽입했습니다 · 스텝 {0}개	Inserted step block · {0} steps
+Seq.Record.Start	○ 클릭 순서 기록	○ Record click order
+Seq.Record.Pending	● 클릭 기록 · {0}개 미적용	● Recording · {0} pending
+Seq.Record.SceneHint	Scene 클릭 → 동작 초안 · 장치 동작 없음	Scene click adds a draft action without actuating equipment
+Seq.Record.SelectUnit	지원 장치가 있는 유닛을 선택하고 편집 상태에서 기록하세요.	Select a unit with supported devices and start recording in edit mode.
+Seq.Record.ForeignUnit	기록 대상 유닛 밖의 장치입니다. 다른 유닛 동작을 섞지 않았습니다.	This device belongs to another unit. No action was recorded.
+Seq.Record.Limit	160개 동작 한도입니다. 현재 기록을 검토하세요.	The recording holds 160 actions. Review the current recording.
+Seq.Record.Unsupported	이 장치에는 기록할 기본 동작이 없습니다.	This device has no recordable default action.
+Seq.Record.Stale	기록 시작 이후 레시피가 바뀌었습니다. 기록을 검토하거나 취소하세요.	The recipe changed after recording started. Review or cancel the recording.
+Seq.Record.InvalidAction	{0}의 동작 대상이나 이동 목표를 확인하세요.	Check the action target or move position for {0}.
+Seq.Record.EditName	클릭 기록 스텝 적용	Apply recorded click steps
+Seq.Record.Applied	클릭 기록 적용 · 자동 실행 없음	Recording applied · No automatic run
+Seq.Record.Title	클릭 순서 스텝 기록 · 미적용 초안	Recorded click order · unapplied draft
+Seq.Record.Position	기록 삽입 위치	Recording insertion position
+Seq.Record.Action	기록 동작	Recorded action
+Seq.Record.Goal	목표 mm	Target mm
+Seq.Record.Exclude	제외	Exclude
+Seq.Record.Continue	계속 기록	Continue recording
+Seq.Record.Cancel	기록 취소	Discard recording
+Seq.Record.ReviewLinks	적용 전 연결 검토	Review draft connections
+Seq.Record.Choose	장치 고르기	Choose device
+Seq.Record.Undo	마지막 기록 취소	Undo last recorded action
+Seq.Record.First	처음	At the start
+Seq.Record.ApplyReviewTitle	클릭 기록 스텝 적용 · 적용 전 검토	Apply recorded click steps · Review before applying
+Blueprint.ExternalLinks	바깥 연결의 새 대상	External link destinations
+Blueprint.ExternalLinkNumber	바깥 연결 {0}	External link {0}
+Blueprint.KeepLink	기존 대상 유지	Keep current destination
+Blueprint.NoCompatibleTarget	연결할 수 있는 대상이 없습니다.	No compatible destination is available.
+Blueprint.WriteLink	다른 스텝에서 쓰는 대상은 목록에 나오지 않습니다.	Destinations written by other steps are unavailable.
+Blueprint.ReadLink	기존 입력을 함께 쓰거나 다른 대상을 고를 수 있습니다.	Share the existing input or select another destination.

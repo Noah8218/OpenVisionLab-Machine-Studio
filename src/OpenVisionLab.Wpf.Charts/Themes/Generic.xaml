@@ -1,0 +1,54 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:charts="clr-namespace:OpenVisionLab.Wpf.Charts">
+    <Style x:Key="Chart.RulerLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+    </Style>
+    <Style x:Key="Chart.BandLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style x:Key="Chart.Gridline" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style TargetType="{x:Type charts:SignalTracePlot}">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Cross" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type charts:SignalTracePlot}">
+                    <Grid Background="{TemplateBinding Background}">
+                        <UniformGrid Columns="6">
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                            <Border Style="{StaticResource Chart.Gridline}" />
+                        </UniformGrid>
+                        <Polyline Points="{TemplateBinding Points}"
+                                  Stretch="Fill"
+                                  Stroke="{DynamicResource Text.Primary}"
+                                  StrokeThickness="1.2" />
+                        <Viewbox Stretch="Fill" IsHitTestVisible="False">
+                                <Canvas Width="{x:Static charts:SignalTraceGeometry.CoordinateWidth}" Height="28">
+                                <Line X1="0" X2="0" Y2="28" StrokeThickness="2" StrokeDashArray="3,2" Stroke="{DynamicResource Ovl.accent}"
+                                      Canvas.Left="{TemplateBinding FirstCursorX}" />
+                                <Line X1="0" X2="0" Y2="28" StrokeThickness="2" StrokeDashArray="1,2" Stroke="{DynamicResource Ovl.accent}"
+                                      Canvas.Left="{TemplateBinding SecondCursorX}" />
+                                <Line X1="0" X2="0" Y2="28" StrokeThickness="2" Stroke="{DynamicResource Ovl.accent}"
+                                      Canvas.Left="{TemplateBinding ScrubLineX}" />
+                            </Canvas>
+                        </Viewbox>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

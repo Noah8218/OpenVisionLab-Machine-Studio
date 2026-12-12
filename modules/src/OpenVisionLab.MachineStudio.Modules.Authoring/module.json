@@ -1,0 +1,8 @@
+{
+  "id": "openvisionlab.authoring",
+  "displayNameKey": "Module.Authoring.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.MachineStudio.Modules.Authoring.dll",
+  "localization": "module-text.tsv"
+}

@@ -32,7 +32,13 @@ public sealed record LayoutComponentSnapshot(
     string? TransferOwnerId = null,
     WaferHandlerOwnershipState? TransferOwnershipState = null,
     string? WorkpieceInstanceId = null,
-    bool? IsWorkpiecePresent = null);
+    bool? IsWorkpiecePresent = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? RetainedFeedUnitId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? ConveyorEncoderPositionMillimeters { get; init; }
+}
 
 public enum ConveyorDirection
 {
@@ -185,4 +191,20 @@ public sealed record PrealignerSnapshot(
     bool IsAlignmentAccepted,
     bool IsAlignmentReady,
     bool IsAlignmentComplete);
+
+/// <summary>Robot tool centre point and gripper state; the scene draws the arm from this. TargetPointId is the last commanded point. LastPlacedOnComponentId is the conveyor or rotary-stage component id of the last release spot; null elsewhere.</summary>
+public sealed record RobotSnapshot(
+    string DeviceId,
+    string? ComponentId,
+    double TcpX,
+    double TcpY,
+    bool IsMoving,
+    string? TargetPointId,
+    bool GripClosed,
+    string? HeldUnitId,
+    string? HeldInstanceId,
+    string? LastPlacedOnComponentId = null)
+{
+    internal string? LastDroppedInstanceId { get; init; }
+}
 

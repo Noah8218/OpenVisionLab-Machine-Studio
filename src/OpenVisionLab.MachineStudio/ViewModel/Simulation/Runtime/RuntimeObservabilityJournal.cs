@@ -60,7 +60,8 @@ internal sealed class RuntimeObservabilityJournal
         string category,
         string message,
         long tickIndex,
-        SimulationOperationalDiagnostic? diagnostic = null)
+        SimulationOperationalDiagnostic? diagnostic = null,
+        string? displayMessage = null)
     {
         Record(
             diagnostic ?? new SimulationOperationalDiagnostic(
@@ -78,14 +79,24 @@ internal sealed class RuntimeObservabilityJournal
             $"Runtime.Category.{category}",
             category,
             category);
-        var line = $"[{time:hh\\:mm\\:ss\\.fff}] {localizedCategory} · {SimulationLogEntry.LocalizeMessage(message)}";
+        // displayMessage는 호출한 쪽이 레시피 이름으로 옮긴 화면 문구다(예: 이미지 생성 실패, ImageGenerationEventText).
+        // 화면 줄에는 그 문구만 쓰고, 콘솔 · 파일 로그 줄에는 지원용으로 엔진 원문(카메라 · 촬영 ID, 오류 코드)을 덧붙인다.
+        var line = $"[{time:hh\\:mm\\:ss\\.fff}] {localizedCategory} · {displayMessage ?? SimulationLogEntry.LocalizeMessage(message)}";
         _logMessages.Add(line);
         while (_logMessages.Count > _logMessageRetentionLimit)
         {
             _logMessages.RemoveAt(0);
         }
 
-        _logger.Log(line);
+        var logLine = displayMessage is null ? line : line + " | " + message;
+        _logger.Log(logLine);
+
+        // 파일 로그(CONFIG\LOG)는 알람 · 경고와 실행 제어 기록("Simulation": 시작 · 일시 정지 · 정지 · 거부)만 남긴다.
+        // 틱마다 나오는 일반 이벤트까지 남기면 파일이 커지고 문제 줄을 찾기 어렵다.
+        var severity = diagnostic?.Severity ?? SeverityForCategory(category);
+        if (severity == SimulationLogSeverity.Alarm) StudioLog.Write("ALARM", logLine);
+        else if (severity == SimulationLogSeverity.Warning) StudioLog.Write("WARN", logLine);
+        else if (category == "Simulation") StudioLog.Write("RUN", logLine);
     }
 
     internal void Record(
@@ -103,6 +114,9 @@ internal sealed class RuntimeObservabilityJournal
             _logger.Log(diagnostic.ToDiagnosticLine());
         }
     }
+
+    internal static SimulationLogSeverity SeverityForEvent(string code, string category) =>
+        code is "AutomaticExternalInspectionTimedOut" or "AutomaticExternalInspectionFailedClosed" or "ImageGenerationTimedOut" or "ImageGenerationFailed" ? SimulationLogSeverity.Alarm : SeverityForCategory(category);
 
     internal static SimulationLogSeverity SeverityForCategory(string category) =>
         category switch

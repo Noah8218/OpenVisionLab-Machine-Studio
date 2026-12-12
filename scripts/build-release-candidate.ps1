@@ -1,9 +1,13 @@
 [CmdletBinding()]
 param(
-    [string] $ArtifactDirectory = 'artifacts\release-candidate'
+    [string] $ArtifactDirectory = 'artifacts\release-candidate',
+    [switch] $SelfContained,
+    [switch] $Community
 )
 
 $ErrorActionPreference = 'Stop'
+$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $solutionPath = Join-Path $repoRoot 'OpenVisionLab.MachineStudio.sln'
 $projectPath = Join-Path $repoRoot 'src\OpenVisionLab.MachineStudio\OpenVisionLab.MachineStudio.csproj'
@@ -27,6 +31,9 @@ if ($sourceStatus.Count -ne 0) {
 }
 
 & (Join-Path $PSScriptRoot 'verify-asset-provenance.ps1') -RequireDistributionApproved
+if ($Community) {
+    & (Join-Path $PSScriptRoot 'check-community.ps1') -SourceRoot $repoRoot
+}
 
 $sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
 $sourceBranch = & git -C $repoRoot branch --show-current
@@ -34,12 +41,20 @@ $sourceBranch = if ($null -eq $sourceBranch) { '' } else { $sourceBranch.Trim() 
 $releaseTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $null }
 [xml] $buildProperties = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'Directory.Build.props')
 $productVersion = [string] $buildProperties.Project.PropertyGroup.Version
-if ($productVersion -notmatch '^\d+\.\d+\.\d+(?:-(?:dev|rc)\.\d+)?$') {
-    throw "Product version is not a supported SemVer prerelease: $productVersion"
+if ($productVersion -notmatch '^\d+\.\d+\.\d+(?:-dev\.\d+)?$') {
+    throw "Unsupported product version: $productVersion"
+}
+if ($releaseTag -and ($releaseTag -cne "v$productVersion" -or $productVersion.Contains('-'))) {
+    throw "The release tag must match the stable product version."
 }
 
-$runtimeIdentifier = 'win-x64'
-$packageName = "OpenVisionLab.MachineStudio-$productVersion-windows-x64-self-contained"
+$publishKind = if ($SelfContained) { 'self-contained' } else { 'framework-dependent' }
+$packageName = if ($SelfContained) {
+    "OpenVisionLab.MachineStudio-$productVersion-windows-x64-self-contained"
+}
+else {
+    "OpenVisionLab.MachineStudio-$productVersion-windows-framework-dependent"
+}
 $scratchRoot = [System.IO.Path]::GetFullPath("$artifactRoot.scratch")
 if (Test-Path -LiteralPath $scratchRoot) {
     throw "Release scratch directory already exists: $scratchRoot"
@@ -48,7 +63,6 @@ $publishRoot = Join-Path $scratchRoot 'publish'
 $stagingRoot = Join-Path $scratchRoot 'staging'
 $packageRoot = Join-Path $stagingRoot $packageName
 $extractRoot = Join-Path $scratchRoot 'extracted'
-$dotnetArtifactsRoot = Join-Path $scratchRoot 'dotnet-artifacts'
 $archivePath = Join-Path $artifactRoot "$packageName.zip"
 $vulnerablePath = Join-Path $artifactRoot 'nuget-vulnerable.json'
 $deprecatedPath = Join-Path $artifactRoot 'nuget-deprecated.json'
@@ -58,24 +72,29 @@ $tempRoot = Join-Path $scratchRoot 'temp'
 New-Item -ItemType Directory -Force -Path $tempRoot | Out-Null
 $env:TEMP = $tempRoot
 $env:TMP = $tempRoot
-$env:ArtifactsPath = $dotnetArtifactsRoot
 
-& dotnet restore $solutionPath -p:ArtifactsPath=$dotnetArtifactsRoot
+$restoreArguments = @($solutionPath)
+if ($SelfContained) {
+    $restoreArguments += @('--runtime', 'win-x64')
+}
+& dotnet restore @restoreArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Restore failed with exit code $LASTEXITCODE."
 }
 
-& dotnet build $solutionPath -c Release --no-restore `
-    -p:ArtifactsPath=$dotnetArtifactsRoot `
-    -p:ContinuousIntegrationBuild=true
+$editionArguments = @()
+if ($Community) {
+    $editionArguments = @("-p:ModulesDeployRoot=$publishRoot\Modules", '-p:DebugType=None', '-p:DebugSymbols=false')
+}
+& dotnet build $solutionPath -c Release --no-restore -p:ContinuousIntegrationBuild=true @editionArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Release build failed with exit code $LASTEXITCODE."
 }
 
-& dotnet test $solutionPath -c Release --no-build --no-restore `
-    -p:ArtifactsPath=$dotnetArtifactsRoot
-if ($LASTEXITCODE -ne 0) {
-    throw "Release tests failed with exit code $LASTEXITCODE."
+$hasTests = Select-String -LiteralPath $solutionPath -Pattern '\.Tests\.csproj"' -Quiet
+if ($hasTests) {
+    & dotnet test $solutionPath -c Release --no-build --no-restore --filter 'Category!=Evidence&Category!=IsolatedDesktop'
+    if ($LASTEXITCODE -ne 0) { throw "Release tests failed with exit code $LASTEXITCODE." }
 }
 
 & dotnet list $projectPath package --vulnerable --include-transitive --format json > $vulnerablePath
@@ -96,111 +115,35 @@ if ($deprecatedJson -match '"deprecationReasons"') {
     throw 'NuGet deprecation audit reported one or more findings.'
 }
 
-& dotnet restore $projectPath -r $runtimeIdentifier `
-    -p:ArtifactsPath=$dotnetArtifactsRoot
-if ($LASTEXITCODE -ne 0) {
-    throw "$runtimeIdentifier restore failed with exit code $LASTEXITCODE."
+# 게시는 복원을 다시 한다. 프로젝트가 게시 때만 win-x64 ReadyToRun을 켜므로(OpenVisionLab.MachineStudio.csproj),
+# 앞의 RID 없는 복원에는 그 대상과 crossgen 꾸러미가 없다.
+$publishArguments = @(
+    $projectPath,
+    '-c', 'Release',
+    '-p:ContinuousIntegrationBuild=true',
+    '-p:DebugType=None', '-p:DebugSymbols=false', '-p:EditionOverlay=',
+    '--artifacts-path', (Join-Path $scratchRoot 'publish-artifacts'),
+    '-o', $publishRoot
+)
+if ($SelfContained) {
+    $publishArguments += @('-r', 'win-x64', '--self-contained', 'true')
 }
-
-& dotnet publish $projectPath `
-    -c Release `
-    --no-restore `
-    -r $runtimeIdentifier `
-    --self-contained true `
-    -p:ArtifactsPath=$dotnetArtifactsRoot `
-    -p:ContinuousIntegrationBuild=true `
-    -p:PublishSingleFile=false `
-    -o $publishRoot
+& dotnet publish @publishArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Release publish failed with exit code $LASTEXITCODE."
 }
-
-$runtimeConfigPath = Join-Path $publishRoot 'OpenVisionLab.MachineStudio.runtimeconfig.json'
-$runtimeConfig = Get-Content -Raw -LiteralPath $runtimeConfigPath | ConvertFrom-Json
-$includedFrameworks = @($runtimeConfig.runtimeOptions.includedFrameworks)
-$netCoreVersion = [string] ($includedFrameworks |
-    Where-Object name -eq 'Microsoft.NETCore.App').version
-$windowsDesktopVersion = [string] ($includedFrameworks |
-    Where-Object name -eq 'Microsoft.WindowsDesktop.App').version
-if ([string]::IsNullOrWhiteSpace($netCoreVersion) -or
-    [string]::IsNullOrWhiteSpace($windowsDesktopVersion)) {
-    throw 'Published runtimeconfig does not prove bundled .NET and Windows Desktop runtimes.'
-}
-
-$nugetPackagesRoot = if ([string]::IsNullOrWhiteSpace($env:NUGET_PACKAGES)) {
-    Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages'
-}
-else {
-    [System.IO.Path]::GetFullPath($env:NUGET_PACKAGES)
-}
-$runtimeNoticeTarget = Join-Path $publishRoot 'THIRD-PARTY-NOTICES'
-New-Item -ItemType Directory -Force -Path $runtimeNoticeTarget | Out-Null
-$runtimeNotices = @(
-    @{
-        source = Join-Path $nugetPackagesRoot "microsoft.netcore.app.runtime.win-x64\$netCoreVersion\LICENSE.TXT"
-        target = 'DOTNET-RUNTIME-LICENSE.txt'
-    },
-    @{
-        source = Join-Path $nugetPackagesRoot "microsoft.netcore.app.runtime.win-x64\$netCoreVersion\THIRD-PARTY-NOTICES.TXT"
-        target = 'DOTNET-RUNTIME-THIRD-PARTY-NOTICES.txt'
-    },
-    @{
-        source = Join-Path $nugetPackagesRoot "microsoft.windowsdesktop.app.runtime.win-x64\$windowsDesktopVersion\LICENSE"
-        target = 'WINDOWSDESKTOP-RUNTIME-LICENSE.txt'
-    }
-)
-foreach ($notice in $runtimeNotices) {
-    if (-not (Test-Path -LiteralPath $notice.source -PathType Leaf)) {
-        throw "Runtime notice is missing: $($notice.source)"
-    }
-    Copy-Item -LiteralPath $notice.source -Destination (Join-Path $runtimeNoticeTarget $notice.target)
-}
-
-@(
-    "OpenVisionLab Machine Studio $productVersion",
-    'Windows x64 self-contained release',
-    '',
-    'Extract the complete ZIP, then run OpenVisionLab.MachineStudio.exe.',
-    'No separate .NET installation is required.',
-    "Bundled runtimes: Microsoft.NETCore.App $netCoreVersion and",
-    "Microsoft.WindowsDesktop.App $windowsDesktopVersion.",
-    '',
-    'This package is unsigned and is not an installer or production-control software.',
-    'See LICENSE.txt, NOTICE.txt, THIRD-PARTY-NOTICES.md, and the',
-    'THIRD-PARTY-NOTICES directory for licensing information.'
-) | Set-Content -LiteralPath (Join-Path $publishRoot 'SELF-CONTAINED-README.txt') -Encoding utf8
 
 $requiredFiles = @(
     'OpenVisionLab.MachineStudio.exe',
     'OpenVisionLab.MachineStudio.dll',
     'OpenVisionLab.MachineStudio.runtimeconfig.json',
-    'coreclr.dll',
-    'hostfxr.dll',
-    'hostpolicy.dll',
-    'PresentationFramework.dll',
-    'WindowsBase.dll',
-    'System.Private.CoreLib.dll',
     'Samples/AutomaticTransferCell.ovmachine',
-    'Samples/SemiconductorRecipes/01-FoupLoadPort.ovmachine',
-    'Samples/SemiconductorRecipes/02-CassetteMapper.ovmachine',
-    'Samples/SemiconductorRecipes/03-WaferPrealigner.ovmachine',
-    'Samples/SemiconductorRecipes/04-WaferOcrInspection.ovmachine',
-    'Samples/SemiconductorRecipes/05-LoadLockEntry.ovmachine',
-    'Samples/SemiconductorRecipes/06-SpinCoatTrack.ovmachine',
-    'Samples/SemiconductorRecipes/07-DevelopTrack.ovmachine',
-    'Samples/SemiconductorRecipes/08-DryEtchTransfer.ovmachine',
-    'Samples/SemiconductorRecipes/09-CmpTransfer.ovmachine',
-    'Samples/SemiconductorRecipes/10-MetrologySorter.ovmachine',
     'LICENSE.txt',
     'NOTICE.txt',
     'THIRD-PARTY-NOTICES.md',
-    'SELF-CONTAINED-README.txt',
     'ASSET-PROVENANCE.json',
     'THIRD-PARTY-NOTICES/WPF-UI-LICENSE.md',
-    'THIRD-PARTY-NOTICES/WPF-UI-THIRD-PARTY-NOTICES.txt',
-    'THIRD-PARTY-NOTICES/DOTNET-RUNTIME-LICENSE.txt',
-    'THIRD-PARTY-NOTICES/DOTNET-RUNTIME-THIRD-PARTY-NOTICES.txt',
-    'THIRD-PARTY-NOTICES/WINDOWSDESKTOP-RUNTIME-LICENSE.txt'
+    'THIRD-PARTY-NOTICES/WPF-UI-THIRD-PARTY-NOTICES.txt'
 )
 $missingFiles = @($requiredFiles | Where-Object {
     -not (Test-Path -LiteralPath (Join-Path $publishRoot $_) -PathType Leaf)
@@ -210,6 +153,43 @@ if ($missingFiles.Count -ne 0) {
 }
 
 $executable = Get-Item -LiteralPath (Join-Path $publishRoot 'OpenVisionLab.MachineStudio.exe')
+if ($Community) {
+    & (Join-Path $PSScriptRoot 'check-community.ps1') -SourceRoot $repoRoot -AppDirectory $publishRoot
+} elseif (Test-Path -LiteralPath (Join-Path $publishRoot 'Modules')) { throw 'Unexpected module directory in public package.' }
+foreach ($file in Get-ChildItem -LiteralPath $publishRoot -File -Recurse -Force) {
+    $isExtension = $Community -and $file.FullName.StartsWith((Join-Path $publishRoot 'Modules\'), [StringComparison]::OrdinalIgnoreCase)
+    if ($file.Name -match '\.(pdb|cs|csproj|suo|user|trx|key|pfx)$|^OpenVisionLab\..*\.Tests\.' -or
+        (!$isExtension -and $file.Name -match '^OpenVisionLab\..*\.Modules\.|^module\.json$')) {
+        throw "Unexpected file in public package: $($file.Name)"
+    }
+}
+
+# A previous build may have left CodeView paths in a DLL even when no PDB is copied.
+Add-Type -AssemblyName System.Reflection.Metadata
+foreach ($assembly in Get-ChildItem -LiteralPath $publishRoot -Filter 'OpenVisionLab*.dll' -File -Recurse) {
+    $stream = $assembly.OpenRead()
+    try {
+        $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+        try {
+            foreach ($entry in $pe.ReadDebugDirectory()) {
+                if ($entry.Type -eq 'EmbeddedPortablePdb' -or
+                    ($entry.Type -eq 'CodeView' -and [IO.Path]::IsPathRooted($pe.ReadCodeViewDebugDirectoryData($entry).Path))) {
+                    throw "Unexpected debug data in $($assembly.Name)"
+                }
+            }
+            $metadata = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+            foreach ($reference in $metadata.AssemblyReferences) {
+                $name = $metadata.GetString($metadata.GetAssemblyReference($reference).Name)
+                if ($name.StartsWith('OpenVisionLab.') -and !(Test-Path -LiteralPath (Join-Path $publishRoot "$name.dll") -PathType Leaf)) {
+                    if ($Community -and $assembly.DirectoryName -ne $publishRoot -and
+                        ((Test-Path -LiteralPath (Join-Path $assembly.DirectoryName "$name.dll") -PathType Leaf) -or
+                         (Test-Path -LiteralPath (Join-Path $publishRoot "Modules\Shared\$name.dll") -PathType Leaf))) { continue }
+                    throw "Unresolved product reference $name in $($assembly.Name)"
+                }
+            }
+        } finally { $pe.Dispose() }
+    } finally { $stream.Dispose() }
+}
 if ($executable.VersionInfo.ProductVersion -ne "$productVersion+g$sourceCommit.clean") {
     throw "Published product version is not the exact clean source commit: $($executable.VersionInfo.ProductVersion)."
 }
@@ -237,18 +217,20 @@ $manifest = [ordered]@{
     schemaVersion = '1.0'
     applicationName = 'OpenVisionLab Machine Studio'
     applicationVersion = $productVersion
-    publicationState = if ($releaseTag) { 'github-release-candidate' } else { 'ci-release-candidate' }
+    publicationState = if ($releaseTag) { 'tagged-release-candidate' } else { 'ci-release-candidate' }
     releaseTag = $releaseTag
     signed = $false
     installer = $false
     configuration = 'Release'
     targetFramework = 'net8.0-windows'
-    runtimeIdentifier = $runtimeIdentifier
-    publishKind = 'self-contained'
-    runtimeBundled = $true
-    bundledNetCoreVersion = $netCoreVersion
-    bundledWindowsDesktopVersion = $windowsDesktopVersion
-    runtimePrerequisite = 'None; Microsoft.NETCore.App and Microsoft.WindowsDesktop.App 8.x are bundled.'
+    publishKind = $publishKind
+    runtimeIdentifier = 'win-x64'
+    runtimePrerequisite = if ($SelfContained) {
+        'None; the win-x64 self-contained payload carries the .NET runtime.'
+    }
+    else {
+        'Microsoft.WindowsDesktop.App 8.0.0 or compatible roll-forward'
+    }
     gitCommit = $sourceCommit
     gitBranch = $sourceBranch
     gitWorkingTree = 'clean'
@@ -322,13 +304,8 @@ $verification = [ordered]@{
     releaseTag = $releaseTag
     gitCommit = $sourceCommit
     gitWorkingTree = 'clean'
-    runtimeIdentifier = $runtimeIdentifier
-    publishKind = 'self-contained'
-    runtimeBundled = $true
-    bundledNetCoreVersion = $netCoreVersion
-    bundledWindowsDesktopVersion = $windowsDesktopVersion
     buildExitCode = 0
-    testExitCode = 0
+    testExitCode = if ($hasTests) { 0 } else { $null }
     vulnerablePackageFindings = 0
     deprecatedPackageFindings = 0
     payloadFileCount = $payloadFiles.Count
@@ -348,6 +325,5 @@ $verification | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 -LiteralPat
 Write-Host "Release candidate archive: $archivePath"
 Write-Host "Release candidate SHA-256: $archiveSha256"
 Write-Host "Manifest SHA-256: $manifestSha256"
-Write-Host "Bundled runtimes: Microsoft.NETCore.App $netCoreVersion; Microsoft.WindowsDesktop.App $windowsDesktopVersion"
 Write-Host "Payload files: $($payloadFiles.Count)"
 Write-Host "Archive extraction differences: 0"

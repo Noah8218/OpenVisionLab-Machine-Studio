@@ -24,6 +24,15 @@ internal sealed class LayoutSelectionCommandWorkflow
     {
         if (parameter is string direction)
         {
+            if (direction is "Left" or "Right" && _layout.HasXLockedMountedCameraSelected)
+            {
+                _setStatus(OpenVisionLanguageService.T(
+                    "Status.MountedCameraMoveXBlocked",
+                    "축과 함께 그룹 이동하거나 축을 선택하세요.",
+                    "Move it together with the axis as a group, or select the axis."));
+                return;
+            }
+
             _layout.NudgeSelection(direction);
         }
     }

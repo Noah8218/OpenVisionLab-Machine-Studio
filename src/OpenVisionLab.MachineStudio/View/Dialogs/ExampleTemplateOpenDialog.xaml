@@ -1,0 +1,46 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.ExampleTemplateOpenDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        Title="{loc:Tr 예제·템플릿 열기}" SizeToContent="Height" Width="668" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" UseLayoutRounding="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=CloseButton}"
+        Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{loc:Tr 예제·템플릿 열기}" AutomationProperties.AutomationId="ExampleTemplateOpenDialog">
+    <!-- 바깥 여백 14는 그림자가 잘리지 않게 두는 투명 영역(RunStartDialogView와 같다). 창 높이 상한은 코드에서 정한다(783.5 + 28, 작업 영역 안). -->
+    <Border Margin="14">
+        <Border Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" TextWrapping="Wrap" Text="{loc:Tr 예제·템플릿 열기}" />
+                </Border>
+                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}" Padding="0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="ExampleTemplateOpenDialog.List">
+                        <ItemsControl x:Name="ExampleList" ItemsSource="{Binding Rows}" Focusable="False" Margin="16"><!-- 시안 `dialog .dbody`는 본문 자신이 스크롤 상자라 여백 16이 스크롤 안쪽이다(목록이 푸터 선까지 잘림). 그래서 본문 여백 대신 목록 여백으로 둔다. -->
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource Ovl.Button.Large}" Margin="0,0,0,6" HorizontalAlignment="Stretch"
+                                            Command="{Binding DataContext.SelectExampleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                            Content="{Binding Caption}" AutomationProperties.Name="{Binding Caption}" AutomationProperties.AutomationId="{Binding AutomationId}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CloseButton" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True"
+                                Content="{loc:Tr 닫기}" AutomationProperties.Name="{loc:Tr 닫기}" AutomationProperties.AutomationId="ExampleTemplateOpenDialog.Close" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

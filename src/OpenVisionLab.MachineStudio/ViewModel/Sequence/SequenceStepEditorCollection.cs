@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using OpenVisionLab.Machine.Core.Axes;
+using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Authoring;
 using OpenVisionLab.Machine.Sequence.Compilation;
@@ -28,7 +29,13 @@ internal sealed class SequenceStepEditorCollection : IDisposable
         SequenceStepAction.ReceiveUnitWorkpiece,
         SequenceStepAction.TransferUnitWorkpiece,
         SequenceStepAction.EjectUnitWorkpiece,
-        SequenceStepAction.BranchInspection
+        SequenceStepAction.BranchInspection,
+        SequenceStepAction.IfSignal,
+        SequenceStepAction.WaitAnalogRange,
+        SequenceStepAction.BranchAnalogRange,
+        SequenceStepAction.Loop,
+        SequenceStepAction.MarkWorkpiece,
+        SequenceStepAction.CorrectPose
     };
 
     private readonly SequenceStepTemplateCatalog _templateCatalog;
@@ -67,7 +74,8 @@ internal sealed class SequenceStepEditorCollection : IDisposable
         IReadOnlyList<SequenceAuthoringTarget> authoringTargets,
         IReadOnlyList<SequenceAuthoringTarget> workpieceTargets,
         IReadOnlyList<SequenceExpectedStateTarget> expectedStateTargets,
-        IReadOnlyList<VirtualAxisDefinition> axes)
+        IReadOnlyList<VirtualAxisDefinition> axes,
+        IReadOnlyList<DeviceDefinition> devices)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -88,7 +96,15 @@ internal sealed class SequenceStepEditorCollection : IDisposable
                 sequenceTargets,
                 workpieceTargets,
                 expectedStateTargets,
-                authoringTargets.Where(target => target.Kind == SequenceAuthoringTargetKind.Unit && target.Id != sequence.UnitId).ToArray()) { AxisDefinitions = axes };
+                authoringTargets.Where(target => target.Kind == SequenceAuthoringTargetKind.Unit && target.Id != sequence.UnitId).ToArray())
+            {
+                AxisDefinitions = axes,
+                SequenceSteps = sequence.Steps,
+                MaterialTargets = authoringTargets.Where(target => target.Kind is SequenceAuthoringTargetKind.FeedPosition or SequenceAuthoringTargetKind.ExitPosition).ToArray(),
+                StepOrder = id => sequence.Steps.FindIndex(step => step.Id == id) + 1,
+                StepLabel = id => Find(id) is { } target ? $"{target.Order:00} {target.DisplayName}" : null,
+                CameraLookup = id => devices.FirstOrDefault(device => device.Id == id)?.Camera
+            };
             item.DefinitionChanged += OnStepDefinitionChanged;
             Items.Add(item);
         }
@@ -102,6 +118,38 @@ internal sealed class SequenceStepEditorCollection : IDisposable
         foreach (SequenceStepEditorItem step in Items)
         {
             step.RefreshLocalization();
+        }
+    }
+
+    /// <summary>첫 스텝에서 NextStepId(비면 다음 순서)·FailureStepId·ErrorStepId를 따라 닿지 않는 스텝에 경고를 켠다.</summary>
+    internal void SetReachability(SequenceDefinition sequence)
+    {
+        ArgumentNullException.ThrowIfNull(sequence);
+        var steps = sequence.Steps;
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<int>();
+        if (steps.Count != 0) pending.Push(0);
+        while (pending.Count != 0)
+        {
+            int index = pending.Pop();
+            var step = steps[index];
+            if (step is null || !visited.Add(step.Id)) continue;
+            bool terminal = step.Action is SequenceStepAction.Complete or SequenceStepAction.None;
+            if (!terminal)
+            {
+                string? next = string.IsNullOrWhiteSpace(step.NextStepId)
+                    ? (index + 1 < steps.Count ? steps[index + 1]?.Id : null)
+                    : step.NextStepId;
+                foreach (string? id in new[] { next, step.FailureStepId, step.ErrorStepId })
+                {
+                    int target = string.IsNullOrWhiteSpace(id) ? -1 : steps.FindIndex(candidate => candidate?.Id == id);
+                    if (target >= 0) pending.Push(target);
+                }
+            }
+        }
+        foreach (SequenceStepEditorItem item in Items)
+        {
+            item.SetUnreachable(!visited.Contains(item.Id));
         }
     }
 

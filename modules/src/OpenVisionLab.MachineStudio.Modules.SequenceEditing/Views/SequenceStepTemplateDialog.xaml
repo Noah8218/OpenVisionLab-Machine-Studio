@@ -1,0 +1,309 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceStepTemplateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell;assembly=OpenVisionLab.MachineStudio"
+        Title="{loc:Loc Key=R24.AddStepTitle}" Width="928" SizeToContent="Height" MaxHeight="900"
+        WindowStartupLocation="Manual" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}" UseLayoutRounding="False"
+        AutomationProperties.AutomationId="SequenceStepTemplateDialog">
+    <!-- TC-5b(2026-12-05): 창 글자는 본문 단계(12.5) 하나로 둔다(좁은 창에서 13 → 12.5로 줄이던 트리거는 같은 값이 되어 없앴다). 색 · 반경 · 단추 모양은 테마. -->
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <conv:KoreanWordWrappingConverter x:Key="AxisNameWrapping" />
+        <conv:SequenceTargetCaptionConverter x:Key="StepTargetCaptionConverter" />
+        <DataTemplate x:Key="StepTargetTemplate">
+            <TextBlock Text="{Binding Converter={StaticResource StepTargetCaptionConverter}}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+        </DataTemplate>
+        <loc:LocalizedSequenceTemplateNameConverter x:Key="TemplateNameConverter" />
+        <Style x:Key="DialogTextStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=Window}}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=Button}}" Value="False"><Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 템플릿 줄 단추: 테마 약한 단추(Ovl.Button.Subtle: 바탕 · 테두리 없음, 올림 · 누름 · 포커스 · 꺼짐은 테마). 두 줄 글이라 높이는 내용을 따른다. -->
+        <Style x:Key="TemplateButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}">
+            <Setter Property="Height" Value="Auto" /><Setter Property="Padding" Value="6,4" />
+            <Setter Property="FontWeight" Value="Normal" /><Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style x:Key="DialogCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}" />
+        <!-- 역할 검증 3회차(비전 얼라인): "종류" 항목의 접근성 이름이 카탈로그 정의의 영어 이름(ToString, "Move axis to home")이었다. 보이는 글과 같은 KO/EN 이름을 준다. -->
+        <Style x:Key="TemplateItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource Ovl.ComboBoxItem}">
+            <Setter Property="AutomationProperties.Name">
+                <Setter.Value>
+                    <MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <!-- 2026-12-05 사용자 지적(창이 오른쪽 아래에 떠서 아래가 잘림): 테마 대화상자 틀(Ovl.Dialog.*). 바깥 여백 14는 카드 그림자가 잘리지 않게 두는 투명 영역이다.
+         창 폭(시안 dialog.wide 900)과 높이 상한(소유 창 높이 - 60)은 코드가 소유 창에 맞추고, 크기가 바뀔 때마다 소유 창 가운데에 둔다. 넘치는 내용은 본문 스크롤로 본다. -->
+    <Border Margin="14">
+    <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" Width="Auto">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border Style="{StaticResource Ovl.Dialog.Header}">
+                <TextBlock Style="{StaticResource Ovl.Dialog.Title}" TextWrapping="Wrap"><Run Text="{loc:Loc Key=R24.AddStepTitle}" /><Run Text=" — " /><Run Text="{Binding SequenceUnitNameText, Mode=OneWay, Converter={StaticResource AxisNameWrapping}}" /></TextBlock>
+            </Border>
+            <ScrollViewer x:Name="BodyScroll" Grid.Row="1" Padding="16" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Margin="0,0,0,10" Text="{loc:Loc Key=R24.AddStepHint}" />
+                    <!-- 원인 카드(사용자 결정 2026-12-05): 분기가 있는 시퀀스에서 고른 스텝 뒤에 넣을 수 없을 때만 이유와 고칠 방법을 보인다. 그때 아래 작성 칸 · 종류 줄은 꺼진다. -->
+                    <Border x:Name="StepInsertBlockedNotice" Margin="0,0,0,12" Padding="12,9" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource Ovl.warn}" Background="{DynamicResource Ovl.warn-tint}" CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StepInsertBlockedText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding StepInsertBlockedText}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock x:Name="StepInsertBlockedText" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding StepInsertBlockedText}" />
+                    </Border>
+                    <Border x:Name="AxisStepAuthoring" Padding="12" Margin="0,0,0,14" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line2}" CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AxisStepTargets.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTitle}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTarget}" />
+                            <!-- 축 후보가 여럿이면 대상을 고르도록 안내한다. -->
+                            <Grid Margin="0,3,0,8">
+                                <ComboBox x:Name="AxisStepTarget" ItemsSource="{Binding AxisStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" AutomationProperties.Name="{loc:Loc Key=R40.AxisStepTarget}">
+                                    <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock x:Name="AxisStepTargetPlaceholder" Margin="9,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DialogTextStyle}">
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+                                            <Setter Property="Text" Value="{loc:Loc Key=R40.AxisStepTargetPlaceholder}" />
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedItem, ElementName=AxisStepTarget}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                            <ComboBox x:Name="AxisStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding AxisStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTemplateId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
+                            <TextBlock x:Name="AxisStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding AxisStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R24.StepListValue}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="AxisStepPreviewValue" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding AxisStepPreviewValue}" />
+                                <TextBlock x:Name="AxisStepTimeoutLabel" Grid.Column="2" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="12,0,8,0" />
+                                <TextBlock x:Name="AxisStepPreviewTimeout" Grid.Column="3" Style="{StaticResource DialogTextStyle}" Text="{Binding AxisStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{loc:Loc Key=R40.AxisStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddAxisStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddAxisStepCommand}" />
+                        </StackPanel>
+                    </Border>
+                    <Expander x:Name="CameraStepAuthoring" Header="{loc:Loc Key=R40.CameraStepTitle}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.CameraStepTarget}" />
+                            <ComboBox x:Name="CameraStepTarget" ItemsSource="{Binding CameraStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding CameraStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseCameraStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.CameraStepTarget}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action.TriggerCamera}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+                            <TextBlock x:Name="CameraStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding CameraStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R24.Inspector.CameraRecipeId}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="CameraStepPreviewRecipe" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding CameraStepPreviewRecipe}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="12,0,8,0" />
+                                <TextBlock x:Name="CameraStepPreviewTimeout" Grid.Column="3" Style="{StaticResource DialogTextStyle}" Text="{Binding CameraStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="CameraStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding CameraStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddCameraStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddCameraStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="SignalStepAuthoring" Header="{loc:Loc Key=R40.SignalStepTitle}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.SignalStepTarget}" />
+                            <ComboBox x:Name="SignalStepTarget" ItemsSource="{Binding SignalStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SignalStepTarget}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                            <ComboBox x:Name="SignalStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding SignalStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
+                            <TextBlock x:Name="SignalStepPreviewKind" Style="{StaticResource DialogTextStyle}" Text="{Binding SignalStepTargetKindText}" Margin="0,3,0,0" />
+                            <TextBlock x:Name="SignalStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding SignalStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <StackPanel Visibility="{Binding HasSignalAnalogRange, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{Binding SignalStepTarget.EngineeringUnit}" />
+                                <Grid Margin="0,4,0,8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogMinimum}" />
+                                        <TextBox x:Name="SignalAnalogMinimum" Style="{StaticResource Ovl.TextBox}" Text="{Binding SignalMinimum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogMinimum}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogMaximum}" />
+                                        <TextBox x:Name="SignalAnalogMaximum" Style="{StaticResource Ovl.TextBox}" Text="{Binding SignalMaximum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogMaximum}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid x:Name="SignalAnalogDestinations" Visibility="{Binding HasSignalAnalogBranch, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                      IsVisibleChanged="OnSignalAnalogDestinationsVisibilityChanged" Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogInRange}" />
+                                        <ComboBox x:Name="SignalAnalogInRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalInRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="28" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogInRange}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                        <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogOutsideRange}" />
+                                        <ComboBox x:Name="SignalAnalogOutsideRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalOutsideRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="28" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogOutsideRange}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="SignalAnalogError" Text="{Binding SignalStepError}" Foreground="{DynamicResource Ovl.bad}"
+                                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R24.StepListValue}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="SignalStepPreviewValue" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding SignalStepPreviewValue}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="12,0,8,0" />
+                                <TextBlock x:Name="SignalStepPreviewTimeout" Grid.Column="3" Style="{StaticResource DialogTextStyle}" Text="{Binding SignalStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="SignalStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding SignalStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddSignalStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddSignalStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="SubsequenceStepAuthoring" Header="{loc:Loc Key=Sequence.Action.CallSubsequence}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.SubsequenceStepTarget}" />
+                            <ComboBox x:Name="SubsequenceStepTarget" ItemsSource="{Binding SubsequenceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SubsequenceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SubsequenceStepTarget}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock x:Name="SubsequenceStepAction" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action.CallSubsequence}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+                            <TextBlock x:Name="SubsequenceStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding SubsequenceStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="SubsequenceStepPreviewTimeout" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding SubsequenceStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="SubsequenceStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding SubsequenceStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddSubsequenceStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddSubsequenceStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="UnitStepAuthoring" Header="{loc:Loc Key=R40.UnitStepTitle}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.UnitStepTarget}" />
+                            <TextBlock x:Name="UnitStepTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepTargetText, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,8" />
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                            <ComboBox x:Name="UnitStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding UnitStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding UnitStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
+                            <Grid Margin="0,3,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R24.StepListValue}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="UnitStepPreviewValue" Grid.Column="1" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepPreviewValue}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="12,0,8,0" />
+                                <TextBlock x:Name="UnitStepPreviewTimeout" Grid.Column="3" Style="{StaticResource DialogTextStyle}" Text="{Binding UnitStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="UnitStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddUnitStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddUnitStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="TransferStepAuthoring" Header="{loc:Loc Key=R40.TransferStepTitle}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.UnitStepTarget}" />
+                            <TextBlock x:Name="TransferStepOwner" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepTargetText, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,8" />
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.TransferStepTarget}" />
+                            <ComboBox x:Name="TransferStepTarget" ItemsSource="{Binding TransferStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.TransferStepTarget}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.DestinationUnit}" />
+                            <ComboBox x:Name="TransferStepDestination" ItemsSource="{Binding TransferStepDestinations}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepDestinationId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.DestinationUnit}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
+                            <TextBlock x:Name="TransferStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding TransferStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,0" />
+                            <TextBlock x:Name="TransferStepPreviewDestination" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding TransferStepDestination.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R24.Inspector.TransferTime}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="TransferStepPreviewValue" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding TransferStepPreviewValue}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="12,0,8,0" />
+                                <TextBlock x:Name="TransferStepPreviewTimeout" Grid.Column="3" Style="{StaticResource DialogTextStyle}" Text="{Binding TransferStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="TransferStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding TransferStepHint}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddTransferStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddTransferStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="WorkpieceStepAuthoring" Header="{loc:Loc Key=R40.WorkpieceStepTitle}" IsExpanded="False" Margin="0,0,0,14">
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.WorkpieceStepTarget}" />
+                            <ComboBox x:Name="WorkpieceStepTarget" ItemsSource="{Binding WorkpieceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.WorkpieceStepTarget}">
+                                <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                            <ComboBox x:Name="WorkpieceStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding WorkpieceStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
+                            <TextBlock x:Name="WorkpieceStepPreviewTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding WorkpieceStepTarget.Name, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTimeoutLabel}" Margin="0,0,8,0" />
+                                <TextBlock x:Name="WorkpieceStepPreviewTimeout" Grid.Column="1" Style="{StaticResource DialogTextStyle}" Text="{Binding WorkpieceStepPreviewTimeout}" />
+                            </Grid>
+                            <TextBlock x:Name="WorkpieceStepHint" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding WorkpieceStepHint, Converter={StaticResource AxisNameWrapping}}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,8" />
+                            <Button x:Name="AddWorkpieceStepButton" HorizontalAlignment="Right" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.AddStepTitle}" Command="{Binding AddWorkpieceStepCommand}" />
+                        </StackPanel>
+                    </Expander>
+                    <TextBlock Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=R40.StepDirectAddHint}" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding Templates}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Button Style="{StaticResource TemplateButtonStyle}" Command="{Binding DataContext.AddStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Click="CloseDialog">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap">
+                                        <TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap">
+                                        <TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}" ConverterParameter="description"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text>
+                                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource DialogTextStyle}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl x:Name="RobotStepKinds" ItemsSource="{Binding RobotStepKinds}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Button Style="{StaticResource TemplateButtonStyle}" Command="{Binding DataContext.AddRobotStepKindCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Text="{Binding Label}" />
+                            </Button>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="RobotStepKindStatus" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Margin="6,6,0,0" Text="{Binding StructuralEditStatus}" />
+                    <StackPanel x:Name="NotInScopeNotice" Margin="6,14,0,0" IsHitTestVisible="False">
+                        <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.dis-fg}" Text="{loc:Loc Key=Seq.NotInScope.Title}" />
+                        <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.dis-fg}" Text="{loc:Loc Key=Seq.NotInScope.Timeout}" />
+                        <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.dis-fg}" Text="{loc:Loc Key=Seq.NotInScope.AndOr}" />
+                        <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.dis-fg}" Text="{loc:Loc Key=Seq.NotInScope.UnitBranch}" />
+                        <TextBlock Style="{StaticResource DialogTextStyle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.dis-fg}" Text="{loc:Loc Key=Seq.NotInScope.Interlock}" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                    <Button x:Name="CloseButton" IsCancel="True" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+    </Border>
+</Window>

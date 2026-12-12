@@ -16,7 +16,17 @@ public enum CompiledSequenceStepKind
     Complete,
     Delay,
     UnitOperation,
-    BranchInspection
+    BranchInspection,
+    IfSignal,
+    Loop,
+    MarkWorkpiece,
+    CorrectPose,
+    AnalogRange
+}
+
+public interface IAnalogInputStep
+{
+    string ChannelId { get; }
 }
 
 public abstract record CompiledSequenceStep(
@@ -40,6 +50,8 @@ public sealed record WaitSignalStep(
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, Timeout)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.WaitSignal;
+    public Extensions.IWaitSignalCondition? Condition { get; init; }
+    internal bool MissingExtension { get; init; }
 }
 
 public sealed record SetSignalStep(
@@ -48,8 +60,9 @@ public sealed record SetSignalStep(
     string SignalId,
     bool Value,
     string? NextStepId,
-    string? ErrorStepId)
-    : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, TimeSpan.Zero)
+    string? ErrorStepId,
+    TimeSpan Timeout = default)
+    : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, Timeout)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.SetSignal;
 }
@@ -66,6 +79,7 @@ public sealed record MoveAxisStep(
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, MotionTimeout)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.MoveAxis;
+    public string? MaterialPositionId { get; init; }
 }
 
 public sealed record WaitAxisDoneStep(
@@ -87,7 +101,8 @@ public sealed record TriggerCameraStep(
     string RecipeId,
     string? NextStepId,
     string? ErrorStepId,
-    string? WorkpieceComponentId = null)
+    string? WorkpieceComponentId = null,
+    int ScanSign = 0)
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, TimeSpan.Zero)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.TriggerCamera;
@@ -126,6 +141,7 @@ public sealed record WaitVisionResultStep(
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, Timeout)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.WaitVisionResult;
+    public GeneratedVisionAggregation GeneratedVisionAggregation { get; init; }
 }
 
 public sealed record CallSubsequenceStep(
@@ -140,16 +156,33 @@ public sealed record CallSubsequenceStep(
 }
 
 public sealed record UnitOperationStep(string Id, string Name, SequenceStepAction Action, string UnitId, string? DestinationUnitId,
-    string? ConveyorId, string Route, TimeSpan Duration, string? NextStepId, string? ErrorStepId, TimeSpan Timeout)
+    string? ConveyorId, string Route, TimeSpan Duration, string? NextStepId, string? ErrorStepId, TimeSpan Timeout, string? ExitId = null)
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, Timeout)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.UnitOperation;
+    public string? FeedPositionId { get; init; }
+    public string? MaterialPositionId { get; init; }
+    public bool WaitForHandoffAcknowledgement { get; init; }
 }
 
 public sealed record BranchInspectionStep(string Id, string Name, string UnitId, string FailureStepId, string? NextStepId, string? ErrorStepId)
     : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, TimeSpan.Zero)
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.BranchInspection;
+}
+
+/// <summary>조건 분기: 입력 신호를 한 번 읽어 기대값과 같으면 NextStepId(OK), 다르면 FailureStepId(NG)로 간다. 기다리지 않는다.</summary>
+public sealed record IfSignalStep(string Id, string Name, string SignalId, bool ExpectedValue, string FailureStepId, string? NextStepId, string? ErrorStepId)
+    : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, TimeSpan.Zero)
+{
+    public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.IfSignal;
+}
+
+/// <summary>반복: 이 스텝에 도착한 횟수가 Count보다 작으면 LoopToStepId(앞쪽 스텝)로 되돌아가고, Count와 같아지면 횟수를 지우고 NextStepId로 간다. 몸통은 총 Count회 실행된다.</summary>
+public sealed record LoopStep(string Id, string Name, int Count, string LoopToStepId, string? NextStepId, string? ErrorStepId)
+    : CompiledSequenceStep(Id, Name, NextStepId, ErrorStepId, TimeSpan.Zero)
+{
+    public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.Loop;
 }
 
 public sealed record DelayStep(string Id, string Name, TimeSpan Duration, string? NextStepId, string? ErrorStepId)

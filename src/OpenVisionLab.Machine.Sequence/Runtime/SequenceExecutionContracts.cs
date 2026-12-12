@@ -27,7 +27,10 @@ public enum SequenceExecutionErrorCode
     VisionResultNotTriggered,
     VisionResultReadFailed,
     VisionResultFaulted,
-    VisionResultTimedOut
+    VisionResultTimedOut,
+    TriggerInputTimedOut,
+    BranchInspectionMissing,
+    FeatureInterrupted
 }
 
 public sealed record SequenceExecutionError(
@@ -35,7 +38,11 @@ public sealed record SequenceExecutionError(
     string SequenceId,
     string? StepId,
     string Message,
-    SequenceContextError? ContextError = null);
+    SequenceContextError? ContextError = null,
+    double? LimitMilliseconds = null)
+{
+    public string? UserMessageKey { get; init; }
+}
 
 public sealed record SequenceExecutionSnapshot(
     string SequenceId,
@@ -51,7 +58,8 @@ public sealed record SequenceExecutionSnapshot(
     IReadOnlyList<string>? CallStack = null,
     string? UnitId = null,
     int CompletedCycles = 0,
-    int RepeatCount = 1);
+    int RepeatCount = 1,
+    string? WaitingTriggerInputId = null);
 
 public sealed record SequenceExecutionResult(
     SequenceExecutionSnapshot Snapshot,

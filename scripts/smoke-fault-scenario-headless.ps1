@@ -14,7 +14,7 @@ $parserScript = Join-Path $PSScriptRoot "read-fault-scenario-mismatch.ps1"
 
 if ([string]::IsNullOrWhiteSpace($ArtifactsDirectory))
 {
-    $ArtifactsDirectory = "D:\OpenVisionLab-TestData\OpenVisionLab-Machine-Studio\artifacts\fault-smoke"
+    $ArtifactsDirectory = ".\artifacts\fault-smoke"
 }
 $resolvedArtifactsDirectory = [System.IO.Path]::GetFullPath($ArtifactsDirectory)
 

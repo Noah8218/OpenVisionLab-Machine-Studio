@@ -1,0 +1,292 @@
+<!-- Generated file: do not edit by hand. Source: spec\foundation\icons\*.svg (PixelDock proposal icons), generator: spec\tools\gen_icons_xaml.py, icon count: 77. -->
+<!-- 손으로 더한 아이콘 5개(2026-12-06, 아이콘 수 82): defect.* = 비전 설정 2D 영상 불량 주입 단추(정상 · 스크래치 · 코너 찍힘 · 과노출 · 위치 틀어짐).
+     시안에 없는 아이콘이라 생성기 원본(svg)이 없다. 같은 단추 줄이 쓰던 r44 세트와 같은 규칙: 24 격자, 선 1.7, 둥근 끝 · 둥근 이음, 단색 선(글자색).
+     정상 · 스크래치 · 코너 찍힘은 같은 제품 사각형(4~20, 반경 2)에 표시만 다르고, 과노출은 해, 위치 틀어짐은 기준 모서리 표시와 기울어진 사각형이다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme">
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.defect.chip" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M6,4 H13 L15,9 L20,11 V18 A2,2 0 0 1 18,20 H6 A2,2 0 0 1 4,18 V6 A2,2 0 0 1 6,4 Z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.defect.exposure" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M8,12 A4,4 0 1 1 16,12 A4,4 0 1 1 8,12 Z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.defect.normal" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M6,4 H18 A2,2 0 0 1 20,6 V18 A2,2 0 0 1 18,20 H6 A2,2 0 0 1 4,18 V6 A2,2 0 0 1 6,4 Z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M8 12.5l2.7 2.7L16 9.5" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.defect.pose" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 7V3h4M11 3h4v4M3 11v4h4" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.96,8.38 L20.62,10.96 L18.04,20.62 L8.38,18.04 Z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.defect.scratch" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M6,4 H18 A2,2 0 0 1 20,6 V18 A2,2 0 0 1 18,20 H6 A2,2 0 0 1 4,18 V6 A2,2 0 0 1 6,4 Z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M7.5 15.5l8-8M11 17l5-5" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.chevronDown" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M6 9l6 6 6-6" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.close" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M6 6l12 12M18 6L6 18" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.dockBottom" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M3 14h18" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.dockOpen" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M6 15l6-6 6 6" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.dockRight" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M4,4 H20 A1,1 0 0 1 21,5 V19 A1,1 0 0 1 20,20 H4 A1,1 0 0 1 3,19 V5 A1,1 0 0 1 4,4 Z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M14 4v16" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.edit" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M4 20l4-1 11-11-3-3L5 16z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.goto" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M7 17L17 7M8 7h9v9" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.insert" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M3,12 A9,9 0 1 1 21,12 A9,9 0 1 1 3,12 Z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M12 8v8M8 12h8" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.maximize" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.minus" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M5 12h14" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.pause" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M8 5v14M16 5v14" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.play" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M7 4l13 8-13 8z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.plus" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M12 5v14M5 12h14" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.stepOnce" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M5 4l10 8-10 8z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M19 5v14" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.ico.stop" ViewBox="0,0,24,24" DefaultSize="14,14">
+        <ovl:OvlIconPart Data="M6,6 H18 V18 H6 Z" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.misc.chev" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M6 9l6 6 6-6" Stroke="True" StrokeWidth="2" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.misc.observed-dot" ViewBox="0,0,16,16" DefaultSize="16,16">
+        <ovl:OvlIconPart Data="M3,8 A5,5 0 1 1 13,8 A5,5 0 1 1 3,8 Z" Fill="True" FillBrush="#16816e" Stroke="True" StrokeWidth="1" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.misc.r47-signal-stroke" ViewBox="0,0,36,6" DefaultSize="36,6">
+        <ovl:OvlIconPart Data="M1 3H35" Stroke="True" StrokeWidth="2" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.branch" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 2v7M5 22v-8l7-5 7 5v8M2 19l3 3 3-3m8 0 3 3 3-3" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.camera" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 7h4l2-3h6l2 3h4v13H3zm9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.check" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6zm-5 10 3 3 7-7" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.cube" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m12 2 9 5v10l-9 5-9-5V7zm0 10L3 7m9 5 9-5m-9 5v10" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.eye" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm10-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.fit" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.folder" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M2 6h8l3 3h9v12H2z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.grid" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 3h18v18H3zm0 6h18M3 15h18M9 3v18m6-18v18" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.inspect" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 6 6" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.layers" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m12 2 10 6-10 6L2 8zm-9 11 9 6 9-6M3 18l9 5 9-5" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.move" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.network" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M9 3h6v6H9zM2 17h6v5H2zm14 0h6v5h-6M12 9v5M5 17v-3h14v3" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.play" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m7 3 14 9-14 9z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.plus" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 3v18M3 12h18" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.rule" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 5h18M3 12h18M3 19h18M8 2v6m8 1v6m-9 1v6" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.select" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m4 3 15 8-7 2-3 7z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.stop" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M5 5h14v14H5z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.target" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 0v5m0 14v5M0 12h5m14 0h5" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.wait" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M7 2h10M7 22h10M8 2v5l8 10v5M16 2v5L8 17v5" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.wire" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m13 2-9 12h7l-1 8 10-13h-7z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.r44.zone" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4M8 8h8v8H8z" Stroke="True" StrokeWidth="1.7" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.axis" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 5h18v14H3ZM3 12h18" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M9,8 H13 A1,1 0 0 1 14,9 V15 A1,1 0 0 1 13,16 H9 A1,1 0 0 1 8,15 V9 A1,1 0 0 1 9,8 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.camera2d" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M5,6 H19 A2,2 0 0 1 21,8 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 V8 A2,2 0 0 1 5,6 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M8,12.5 A4,4 0 1 1 16,12.5 A4,4 0 1 1 8,12.5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="m7 6 2-3h6l2 3" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.camera3d" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m12 3 8 5v9l-8 5-8-5V8l8-5ZM4 8l8 5 8-5M12 13v9" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M9 9h6" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.conveyor" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M7,7 H17 A5,5 0 0 1 22,12 V12 A5,5 0 0 1 17,17 H7 A5,5 0 0 1 2,12 V12 A5,5 0 0 1 7,7 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M5,12 A2,2 0 1 1 9,12 A2,2 0 1 1 5,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M15,12 A2,2 0 1 1 19,12 A2,2 0 1 1 15,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M6 17v4M18 17v4" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.cube" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m12 3 9 5v9l-9 5-9-5V8l9-5Zm-9 5 9 5 9-5M12 13v9M7.5 5.5l9 5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.cylinder" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4,6 H13 A1,1 0 0 1 14,7 V17 A1,1 0 0 1 13,18 H4 A1,1 0 0 1 3,17 V7 A1,1 0 0 1 4,6 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M14 10h7v4h-7M7 3v3M7 18v3" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.exit" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 17h18v4H3ZM12 14V3M7 8l5-5 5 5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.feeder" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 17h18v4H3ZM12 2v11M7 8l5 5 5-5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.fit" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M8,7 H16 A1,1 0 0 1 17,8 V16 A1,1 0 0 1 16,17 H8 A1,1 0 0 1 7,16 V8 A1,1 0 0 1 8,7 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.folder" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 5h7l2 3h9v12H3V5Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.fullscreen" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.height" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M7 3v18M3 7l4-4 4 4M3 17l4 4 4-4M14 7h7M14 12h5M14 17h7" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.history" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 10a8 8 0 1 1 2 8M4 4v6h6M12 7v5l4 2" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.image" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M5,3 H19 A2,2 0 0 1 21,5 V19 A2,2 0 0 1 19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M6.5,8 A1.5,1.5 0 1 1 9.5,8 A1.5,1.5 0 1 1 6.5,8 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="m3 17 6-6 4 4 4-5 4 5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.io" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M7,5 H17 A2,2 0 0 1 19,7 V17 A2,2 0 0 1 17,19 H7 A2,2 0 0 1 5,17 V7 A2,2 0 0 1 7,5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M8 2v3M16 2v3M8 19v3M16 19v3M2 8h3M2 16h3M19 8h3M19 16h3M9 9h6v6H9Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.iox" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M7,3 H17 A2,2 0 0 1 19,5 V19 A2,2 0 0 1 17,21 H7 A2,2 0 0 1 5,19 V5 A2,2 0 0 1 7,3 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.4,7.5 A1.6,1.6 0 1 1 13.6,7.5 A1.6,1.6 0 1 1 10.4,7.5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.4,12 A1.6,1.6 0 1 1 13.6,12 A1.6,1.6 0 1 1 10.4,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.4,16.5 A1.6,1.6 0 1 1 13.6,16.5 A1.6,1.6 0 1 1 10.4,16.5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.left" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 11a8 8 0 1 1 2 7M4 5v6h6" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.minus" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M5 12h14" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.move" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.pause" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M8 4v16M16 4v16" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.plan" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4,3 H20 A1,1 0 0 1 21,4 V20 A1,1 0 0 1 20,21 H4 A1,1 0 0 1 3,20 V4 A1,1 0 0 1 4,3 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10 3v8h11M3 14h8v7" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.play" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m7 4 13 8-13 8Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.plus" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M12 5v14M5 12h14" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.redo" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m16 5 5 5-5 5M21 10h-11a6 6 0 0 0-6 6v3" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.reset" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 11a8 8 0 1 1 2 7M4 5v6h6" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.right" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M20 11a8 8 0 1 0-2 7M20 5v6h-6" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.robot" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 20h7M7.5 20V9l5-4 6 3" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M5.9,9 A1.6,1.6 0 1 1 9.1,9 A1.6,1.6 0 1 1 5.9,9 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M18.5 8v4M16 14h5l-1 3h-3z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.save" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.scope" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M12 7v10M7 12h10" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.search" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4,11 A7,7 0 1 1 18,11 A7,7 0 1 1 4,11 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="m20 20-3.5-3.5" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.select" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m5 3 14 9-7 1-3 7-4-17Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.sensor" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3 7h8v10H3ZM15 8a6 6 0 0 1 0 8M18 4a11 11 0 0 1 0 16" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.settings" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M4 6h16M4 12h16M4 18h16" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M6,6 A2,2 0 1 1 10,6 A2,2 0 1 1 6,6 Z" Fill="True" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M14,12 A2,2 0 1 1 18,12 A2,2 0 1 1 14,12 Z" Fill="True" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M8,18 A2,2 0 1 1 12,18 A2,2 0 1 1 8,18 Z" Fill="True" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.step" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m4 5 11 7-11 7ZM19 4v16" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.stop" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M6,5 H18 A1,1 0 0 1 19,6 V18 A1,1 0 0 1 18,19 H6 A1,1 0 0 1 5,18 V6 A1,1 0 0 1 6,5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.structure" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M9,2 H15 A1,1 0 0 1 16,3 V6 A1,1 0 0 1 15,7 H9 A1,1 0 0 1 8,6 V3 A1,1 0 0 1 9,2 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M3,16 H8 A1,1 0 0 1 9,17 V20 A1,1 0 0 1 8,21 H3 A1,1 0 0 1 2,20 V17 A1,1 0 0 1 3,16 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M16,16 H21 A1,1 0 0 1 22,17 V20 A1,1 0 0 1 21,21 H16 A1,1 0 0 1 15,20 V17 A1,1 0 0 1 16,16 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M12 7v5M5.5 16v-4h13v4" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.table" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="M3.5,12 A8.5,8.5 0 1 1 20.5,12 A8.5,8.5 0 1 1 3.5,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.4,12 A1.6,1.6 0 1 1 13.6,12 A1.6,1.6 0 1 1 10.4,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.6,5.5 A1.4,1.4 0 1 1 13.4,5.5 A1.4,1.4 0 1 1 10.6,5.5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M17.1,12 A1.4,1.4 0 1 1 19.9,12 A1.4,1.4 0 1 1 17.1,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M10.6,18.5 A1.4,1.4 0 1 1 13.4,18.5 A1.4,1.4 0 1 1 10.6,18.5 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+        <ovl:OvlIconPart Data="M4.1,12 A1.4,1.4 0 1 1 6.9,12 A1.4,1.4 0 1 1 4.1,12 Z" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+    <ovl:OvlIconDefinition x:Key="Ovl.Icon.studio.undo" ViewBox="0,0,24,24" DefaultSize="24,24">
+        <ovl:OvlIconPart Data="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 6 6v3" Stroke="True" StrokeWidth="1.65" LineCap="Round" LineJoin="Round" />
+    </ovl:OvlIconDefinition>
+</ResourceDictionary>

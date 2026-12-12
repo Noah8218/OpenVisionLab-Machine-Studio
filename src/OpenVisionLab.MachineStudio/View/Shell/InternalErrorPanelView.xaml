@@ -1,0 +1,36 @@
+﻿<UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.InternalErrorPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             HorizontalAlignment="Stretch" VerticalAlignment="Top"
+             AutomationProperties.AutomationId="InternalErrorPanel"
+             AutomationProperties.LiveSetting="Assertive">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <!-- 빨간 띠 위 단추: 테마 단추(Ovl.Button: 반경 · 올림 · 누름 · 포커스 고리 · 꺼짐)에 패널 바탕과 띠 색 글자만 얹는다. -->
+        <Style x:Key="InternalErrorPanelButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.x-danger-bg}" />
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Ovl.x-danger-bg}" Padding="14,10"
+            Visibility="{Binding InternalError.IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <StackPanel>
+            <TextBlock Text="{Binding InternalError.MessageText}" Foreground="{DynamicResource Ovl.cta-fg}" FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
+            <!-- 좁으면 단추가 다음 줄로 넘어간다. -->
+            <WrapPanel Orientation="Horizontal">
+                <Button x:Name="InternalErrorRestore" Margin="0,8,8,0" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="InternalErrorRestore"
+                        Command="{Binding InternalError.RestoreCommand}" Content="{loc:Loc Key=InternalError.Restore}"
+                        AutomationProperties.Name="{loc:Loc Key=InternalError.Restore}"
+                        Style="{StaticResource InternalErrorPanelButtonStyle}" />
+                <Button x:Name="InternalErrorCopy" Margin="0,8,8,0" HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="InternalErrorCopy"
+                        Command="{Binding InternalError.CopyCommand}" Content="{loc:Loc Key=InternalError.Copy}"
+                        AutomationProperties.Name="{loc:Loc Key=InternalError.Copy}"
+                        Style="{StaticResource InternalErrorPanelButtonStyle}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

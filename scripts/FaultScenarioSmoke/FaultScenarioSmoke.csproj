@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" />
+    <ProjectReference Include="..\..\modules\src\OpenVisionLab.Machine.Conditions.Contracts\OpenVisionLab.Machine.Conditions.Contracts.csproj" />
+    <ProjectReference Include="..\..\modules\src\OpenVisionLab.Machine.Modules.Conditions\OpenVisionLab.Machine.Modules.Conditions.csproj" />
+  </ItemGroup>
+</Project>

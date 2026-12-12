@@ -4,7 +4,34 @@ Releases use plain version numbers from 0.2.0 on; earlier entries keep their
 development labels. The entries below record versions delivered to the public
 source repository; older history remains in Git.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- Try five guided examples and check each task against the simulation record.
+- Build an external inspection module with the Mono8 sample in the inspection SDK.
+- Move a recipe, its revisions and referenced project files in a single
+  `.ovmachinepack` file. Import checks each file and opens a new editable copy.
+- Reconnect a moved specimen folder and check that it matches the active cameras.
+- Choose a fixed industrial specimen or shuffle samples by industry. Cameras
+  inspecting the same product use the same specimen within an industry.
+  Capture history records the selected sample.
+- Reuse the .NET libraries for specimen loading, textured surface geometry,
+  atomic file writes and recipe copies outside the WPF application.
+
+### Changed
+
+- Improve simulated scratch contrast on dark industrial specimens.
+- The core build focuses on equipment layout, generated sequences,
+  built-in image and height checks, and cycle results. Recipes retain
+  settings for optional features when saved in the core. A run requiring
+  unavailable equipment or processing reports the missing capability.
+- The module loader checks dependencies before activation. The public
+  example uses the conveyor inspection cell with ordinary camera decisions.
+- Recipe exports verify current and historical inputs. Save As keeps relative
+  paths and protects assets when a document was saved before cleanup failed.
+- The inspection cell uses localized names for new equipment and sequence
+  steps. Saved recipe names remain unchanged.
 
 ## [0.2.0] - 2026-11-29
 

@@ -1,15 +1,20 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using OpenVisionLab.Machine.IO.Channels;
+using OpenVisionLab.Machine.Core.History;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Engine;
-using OpenVisionLab.Machine.Simulation.Faults;
+using OpenVisionLab.Machine.Simulation.History;
 using OpenVisionLab.Machine.Simulation.Layout;
-using OpenVisionLab.Machine.Simulation.Scenarios;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 
 namespace OpenVisionLab.Machine.Simulation.Snapshots;
+
+public interface ISimulationRecovery
+{
+    IReadOnlyList<string> RecoverySignalIds { get; }
+}
 
 public sealed class SimulationSnapshot
 {
@@ -19,6 +24,12 @@ public sealed class SimulationSnapshot
     public long RuntimeGeneration { get; }
     [JsonIgnore]
     public string? ResetRetrySequenceId { get; }
+    [JsonIgnore]
+    public RunCylinderStopRecord? CylinderStop { get; internal set; }
+    // Populated by the engine before publishing the snapshot. Historical JSON does not carry live observations.
+    [JsonIgnore]
+    public ImmutableArray<ObservedSequenceConnection> ObservedSequenceConnections { get; internal set; } = [];
+    public IReadOnlyList<MutualSignalWait> MutualSignalWaits { get; internal set; } = [];
     public TimeSpan SimulationTime { get; }
     public long TickIndex { get; }
     public SimulationRunMode RunMode { get; }
@@ -32,11 +43,16 @@ public sealed class SimulationSnapshot
     public IReadOnlyList<VirtualCameraSnapshot> Cameras { get; }
     public AutomaticRunSnapshot AutomaticRun { get; }
     public IReadOnlyList<LayoutComponentSnapshot> LayoutComponents { get; }
-    public IReadOnlyList<SimulationFaultSnapshot> Faults { get; }
-    public DeterministicConditionScenarioSnapshot ConditionScenario { get; }
+    public IReadOnlyDictionary<string, object> Extensions { get; }
     public IReadOnlyList<PickPlaceWorkpieceSnapshot> Workpieces { get; }
     public IReadOnlyList<UnitMaterialSlotSnapshot> UnitMaterialSlots { get; }
+    [JsonIgnore]
+    internal bool TracksUnitMaterial { get; init; }
     public IReadOnlyList<UnitMaterialExitSnapshot> UnitMaterialExits { get; }
+    public IReadOnlyList<MaterialPositionSnapshot> MaterialPositions { get; init; } = [];
+    public IReadOnlyList<MaterialHandoffSnapshot> MaterialHandoffs { get; init; } = [];
+    [JsonIgnore]
+    public ISimulationRecovery? Recovery { get; }
     public UnitMaterialSupplySnapshot? MaterialSupply { get; }
     public IReadOnlyList<LoadLockSnapshot> LoadLocks { get; }
     public IReadOnlyList<WaferHandlerSnapshot> WaferHandlers { get; }
@@ -44,6 +60,7 @@ public sealed class SimulationSnapshot
     public IReadOnlyList<InspectionHandoffSnapshot> InspectionHandoffs { get; }
     public IReadOnlyList<OhtHandoffSnapshot> OhtHandoffs { get; }
     public IReadOnlyList<PrealignerSnapshot> Prealigners { get; }
+    public IReadOnlyList<RobotSnapshot> Robots { get; }
     public SequenceDebugSnapshot SequenceDebug { get; }
 
     public SimulationSnapshot(
@@ -140,8 +157,7 @@ public sealed class SimulationSnapshot
         IEnumerable<VirtualCameraSnapshot> cameras,
         AutomaticRunSnapshot automaticRun,
         IEnumerable<LayoutComponentSnapshot> layoutComponents,
-        IEnumerable<SimulationFaultSnapshot>? faults = null,
-        DeterministicConditionScenarioSnapshot? conditionScenario = null,
+        IReadOnlyDictionary<string, object>? extensions = null,
         IEnumerable<PickPlaceWorkpieceSnapshot>? workpieces = null,
         IEnumerable<LoadLockSnapshot>? loadLocks = null,
         IEnumerable<WaferHandlerSnapshot>? waferHandlers = null,
@@ -156,8 +172,10 @@ public sealed class SimulationSnapshot
         string? resetRetrySequenceId = null,
         IEnumerable<UnitMaterialSlotSnapshot>? unitMaterialSlots = null,
         IEnumerable<UnitMaterialExitSnapshot>? unitMaterialExits = null,
-        UnitMaterialSupplySnapshot? materialSupply = null)
+        UnitMaterialSupplySnapshot? materialSupply = null,
+        IEnumerable<RobotSnapshot>? robots = null)
     {
+        Robots = (robots ?? []).OrderBy(robot => robot.DeviceId, StringComparer.Ordinal).ToImmutableList();
         MaterialSupply = materialSupply;
         ProjectId = projectId;
         RuntimeGeneration = runtimeGeneration;
@@ -177,11 +195,13 @@ public sealed class SimulationSnapshot
         Cameras = cameras.ToImmutableList();
         AutomaticRun = automaticRun ?? throw new ArgumentNullException(nameof(automaticRun));
         LayoutComponents = layoutComponents.ToImmutableList();
-        Faults = (faults ?? Array.Empty<SimulationFaultSnapshot>())
-            .OrderBy(fault => fault.Kind)
-            .ThenBy(fault => fault.TargetId, StringComparer.Ordinal)
-            .ToImmutableList();
-        ConditionScenario = conditionScenario ?? DeterministicConditionScenarioSnapshot.NotConfigured;
+        Extensions = extensions?.ToImmutableDictionary(StringComparer.Ordinal) ?? ImmutableDictionary<string, object>.Empty;
+        foreach (var item in Extensions)
+            if (item.Value is ISimulationRecovery recovery)
+            {
+                Recovery = recovery;
+                break;
+            }
         Workpieces = (workpieces ?? Array.Empty<PickPlaceWorkpieceSnapshot>())
             .OrderBy(workpiece => workpiece.Id, StringComparer.Ordinal)
             .ToImmutableList();

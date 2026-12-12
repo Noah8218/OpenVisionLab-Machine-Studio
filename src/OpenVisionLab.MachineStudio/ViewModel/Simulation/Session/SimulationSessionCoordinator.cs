@@ -2,6 +2,7 @@ using OpenVisionLab.Machine.Simulation.Engine;
 using OpenVisionLab.Machine.Simulation.Events;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.MachineStudio.ViewModel.Simulation;
+using OpenVisionLab.MachineStudio.Model;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -24,6 +25,8 @@ internal sealed record SimulationSessionStartup
     internal required Action NotifyCommandsChanged { get; init; }
     internal required Func<Action, Task> Dispatch { get; init; }
     internal Func<Action, Task>? DispatchAfterDispose { get; init; }
+    /// <summary>스냅샷 적용 사이에 UI 스레드가 Background 우선순위 작업까지 처리하도록 기다린다. 없으면 기다리지 않는다.</summary>
+    internal Func<CancellationToken, Task>? YieldToInput { get; init; }
     internal required Action<SimulationSnapshot> PublishSnapshot { get; init; }
     internal required Action OnInitialRuntimeApplied { get; init; }
     internal required Action<string> OnInitialConfigurationRejected { get; init; }
@@ -34,13 +37,13 @@ internal sealed record SimulationSessionStartup
     internal Action<SimulationEventJournalSnapshot>? OnCanonicalJournalCompleted { get; init; }
     internal Func<CancellationToken, Task<bool>>? PrepareAutomaticExternalInspection { get; init; }
     internal required SimulationWorkspaceViewModel Workspace { get; init; }
-    internal SimulationScenarioBatchViewModel? ScenarioBatch { get; init; }
-    internal MultiAxisCommissioningViewModel? MultiAxisCommissioning { get; init; }
+    internal IRunEvidence? RunEvidence { get; init; }
+    internal StudioSessionParticipants? Participants { get; init; }
     internal required Func<TimeSpan, Task<ProjectSaveParticipantResult>> ObserveProjectSave { get; init; }
     internal required Func<TimeSpan, Task<CameraAcquisitionParticipantResult>> ObserveCameraAcquisition { get; init; }
     internal required Func<TimeSpan, Task<SimulationScenarioBatchParticipantResult>> ObserveScenarioBatch { get; init; }
-    internal required Func<TimeSpan, Task<MultiAxisCommissioningParticipantResult>> ObserveCommissioningValidation { get; init; }
-    internal required Func<TimeSpan, Task<MachineIntegrationParticipantResult>> ObserveIntegration { get; init; }
+    internal required Func<TimeSpan, Task<OpenVisionLab.MachineStudio.Extensibility.StudioSessionParticipantResult>> ObserveParticipants { get; init; }
+    internal required Func<TimeSpan, Task<StudioSessionParticipantResult>> ObserveIntegration { get; init; }
     internal required Func<Task<bool>> ResolveUnsavedChanges { get; init; }
     internal required Action<bool> SetCloseAdmission { get; init; }
     internal required Action<SimulationRuntimeShutdownDiagnostic> RecordShutdownDiagnostic { get; init; }
@@ -61,6 +64,7 @@ internal sealed class SimulationSessionCoordinator : IDisposable
     private SimulationRuntimeShutdownWorkflow? _runtimeShutdown;
     private SimulationSessionCloseWorkflow? _closeWorkflow;
     private Action<bool>? _setCloseAdmission;
+    private LiveFolderSession? _liveFolder;
     private bool _started;
     private bool _disposeRequested;
 
@@ -78,7 +82,7 @@ internal sealed class SimulationSessionCoordinator : IDisposable
         {
             FixedStep = fixedStep,
             AutomaticExternalInspectionWallTimeout = automaticExternalInspectionWallTimeout
-                ?? SimulationSettings.DefaultAutomaticExternalInspectionWallTimeout
+                ?? TimeSpan.FromSeconds(120) // Studio safety cap; the step timeoutMs (real time) normally closes first.
         });
     }
 
@@ -108,6 +112,13 @@ internal sealed class SimulationSessionCoordinator : IDisposable
                 throw new ObjectDisposedException(nameof(SimulationSessionCoordinator));
             }
 
+            if (LiveFolderLaunch.Read(Environment.GetCommandLineArgs()[1..]) is { } selection)
+            {
+                var engine = (FixedStepSimulationEngine)_engine;
+                _liveFolder = LiveFolderSession.Start(selection, startup.ProjectId, startup.InitialRuntime,
+                    engine.TrySetLiveCaptureMailbox, Console.WriteLine);
+            }
+
             _runControl = new(
                 _engine,
                 _fixedStep,
@@ -126,20 +137,29 @@ internal sealed class SimulationSessionCoordinator : IDisposable
                 startup.Dispatch,
                 startup.PublishSnapshot,
                 startup.ApplySnapshot,
-                startup.OnInitialRuntimeApplied,
-                startup.OnInitialConfigurationRejected,
+                () =>
+                {
+                    startup.OnInitialRuntimeApplied();
+                    _liveFolder?.Ready();
+                },
+                reason =>
+                {
+                    _liveFolder?.Reject(reason);
+                    startup.OnInitialConfigurationRejected(reason);
+                },
                 startup.OnRuntimeEvent,
                 startup.OnTerminated,
                 startup.OnUnhandledException,
                 startup.OnCanonicalEvent,
                 startup.OnCanonicalJournalCompleted,
-                startup.CanApplySnapshot);
+                startup.CanApplySnapshot,
+                startup.YieldToInput);
             _runtimeResources = new(
                 _engine,
                 _runtimeLoop,
                 startup.Workspace,
-                startup.ScenarioBatch,
-                startup.MultiAxisCommissioning);
+                startup.RunEvidence,
+                startup.Participants);
             _runtimeShutdown = new(
                 _engine,
                 _runtimeLoop,
@@ -153,7 +173,7 @@ internal sealed class SimulationSessionCoordinator : IDisposable
                 startup.ObserveProjectSave,
                 startup.ObserveCameraAcquisition,
                 startup.ObserveScenarioBatch,
-                startup.ObserveCommissioningValidation,
+                startup.ObserveParticipants,
                 (timeout, cancellationToken) => ShutdownAsync(timeout, cancellationToken),
                 startup.SetCloseAdmission,
                 startup.ObserveIntegration);
@@ -166,8 +186,26 @@ internal sealed class SimulationSessionCoordinator : IDisposable
 
     internal Task<RuntimeShutdownResult> ShutdownAsync(
         TimeSpan timeout,
-        CancellationToken cancellationToken = default) =>
-        RequireShutdownWorkflow().ShutdownAsync(timeout, cancellationToken);
+        CancellationToken cancellationToken = default) => _liveFolder is { } live
+            ? ShutdownWithLiveFolderAsync(live, timeout, cancellationToken)
+            : RequireShutdownWorkflow().ShutdownAsync(timeout, cancellationToken);
+
+    private async Task<RuntimeShutdownResult> ShutdownWithLiveFolderAsync(
+        LiveFolderSession live, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var workflow = RequireShutdownWorkflow();
+        if (timeout <= TimeSpan.Zero) return await workflow.ShutdownAsync(timeout, cancellationToken);
+        var allowance = TimeSpan.FromMilliseconds(Math.Min(250, timeout.TotalMilliseconds));
+        var writer = live.CloseAsync(allowance);
+        try
+        {
+            return await workflow.ShutdownAsync(timeout, cancellationToken);
+        }
+        finally
+        {
+            await writer;
+        }
+    }
 
     internal Task<SimulationSessionCloseResult> RequestCloseAsync(TimeSpan timeout) =>
         RequireCloseWorkflow().RequestCloseAsync(timeout);

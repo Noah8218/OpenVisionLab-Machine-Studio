@@ -1,0 +1,58 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequencePlaybackBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             AutomationProperties.Name="{loc:Loc Key=Seq.Playback.BarName}">
+    <!-- 시안 v24(12차) 2. 시퀀스 편집 맨 위 재생 막대: 처음 · 이전 · 재생/멈춤 · 다음 · 시간 · 실행 전 예상 시간 · [기본 배치].
+         모든 칸(3D · 흐름도 · 스텝 표 · 장치별 트랙)이 이 재생 헤드를 따른다. 단추 상태 색은 테마 스타일(Ovl.Button)만 쓴다. -->
+    <UserControl.Resources>
+        <!-- TC-5b: 높이 · 글자 · 굵기는 테마 단추(보통 28, 12/500). 이 막대는 좁은 여백(Ovl.Pad.Control.Small)과 단추 사이 간격만 정한다. -->
+        <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control.Small}" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style x:Key="BarPrimary" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+            <Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+    </UserControl.Resources>
+    <Border Height="40" Padding="10,0" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+        <DockPanel LastChildFill="False" VerticalAlignment="Center">
+            <Button x:Name="PlaybackFirstButton" DockPanel.Dock="Left" Content="|&lt;" Style="{StaticResource BarButton}"
+                    Command="{Binding SequencePlayback.FirstCommand}"
+                    ToolTip="{loc:Loc Key=Seq.Playback.First}" AutomationProperties.Name="{loc:Loc Key=Seq.Playback.First}" />
+            <Button x:Name="PlaybackPreviousButton" DockPanel.Dock="Left" Content="&lt;" Style="{StaticResource BarButton}"
+                    Command="{Binding SequencePlayback.PreviousCommand}"
+                    ToolTip="{loc:Loc Key=Seq.Playback.Previous}" AutomationProperties.Name="{loc:Loc Key=Seq.Playback.Previous}" />
+            <Button x:Name="PlaybackPlayButton" DockPanel.Dock="Left" Style="{StaticResource BarPrimary}"
+                    Command="{Binding SequencePlayback.PlayPauseCommand}"
+                    Content="{Binding SequencePlayback.PlayText}" AutomationProperties.Name="{Binding SequencePlayback.PlayText}" />
+            <Button x:Name="PlaybackNextButton" DockPanel.Dock="Left" Content="&gt;" Style="{StaticResource BarButton}"
+                    Command="{Binding SequencePlayback.NextCommand}"
+                    ToolTip="{loc:Loc Key=Seq.Playback.Next}" AutomationProperties.Name="{loc:Loc Key=Seq.Playback.Next}" />
+            <TextBlock x:Name="PlaybackTimeText" DockPanel.Dock="Left" Margin="8,0,0,0" VerticalAlignment="Center"
+                       FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Typography.NumeralAlignment="Tabular"
+                       Foreground="{DynamicResource Ovl.text}" Text="{Binding SequencePlayback.TimeText}" />
+            <TextBlock x:Name="PlaybackEstimateNote" DockPanel.Dock="Left" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                       Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Seq.Playback.Estimated}"
+                       TextTrimming="CharacterEllipsis" ToolTip="{loc:Loc Key=Seq.Playback.EstimatedTip}" />
+            <Button x:Name="PlaybackDefaultLayoutButton" DockPanel.Dock="Right" Margin="0" Style="{StaticResource BarButton}"
+                    Content="{loc:Loc Key=Seq.Playback.DefaultLayout}" Command="{Binding Navigation.ResetWorkspaceDockCommand}"
+                    ToolTip="{loc:Loc Key=Seq.Playback.DefaultLayoutTip}" AutomationProperties.Name="{loc:Loc Key=Seq.Playback.DefaultLayout}" />
+            <!-- 시안 v24(11차): 유닛이 여럿이면 재생할 유닛(시퀀스)을 고른다. 하나뿐이면 숨긴다. -->
+            <StackPanel x:Name="PlaybackUnitPicker" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,10,0">
+                <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+                    <DataTrigger Binding="{Binding SequenceEditor.Sequences.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <DataTrigger Binding="{Binding SequenceEditor.Sequences.Count}" Value="1"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers></Style></StackPanel.Style>
+                <TextBlock VerticalAlignment="Center" Margin="0,0,6,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Seq.Playback.Unit}" />
+                <ComboBox x:Name="PlaybackUnitCombo" MinWidth="140" MaxWidth="220" Height="{DynamicResource Ovl.Size.Control.Medium}" VerticalContentAlignment="Center"
+                          ItemsSource="{Binding SequenceEditor.Sequences}" DisplayMemberPath="Name"
+                          SelectedItem="{Binding SequenceEditor.PlaybackSequence, Mode=TwoWay}"
+                          AutomationProperties.Name="{loc:Loc Key=Seq.Playback.Unit}" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

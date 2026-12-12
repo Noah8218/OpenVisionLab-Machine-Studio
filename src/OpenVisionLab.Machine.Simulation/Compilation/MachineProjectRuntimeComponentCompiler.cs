@@ -61,7 +61,8 @@ internal sealed class MachineProjectRuntimeComponentCompiler
                         axis.Id,
                         axis.HomePosition,
                         transform,
-                        size));
+                        size)
+                    { MountedOnStageId = component.MountedOnComponentId });
                     break;
 
                 case LayoutComponentKind.RotaryStage:

@@ -1,0 +1,771 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.SimulationOverlayCardsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             x:Name="SimulationCardsRoot" SizeChanged="OnProgressAreaSizeChanged"
+             FontFamily="{DynamicResource Ovl.Font.Base}">
+    <UserControl.Resources>
+        <!-- 시안 `.r94-card`는 공용 Ovl.Card.Overlay. 이 화면 전용 양식은 치수(안쪽 여백 · 칸 간격)만 덮어쓴다. -->
+        <!-- 시안 v26 R14: 실행 요약은 칸 넷을 늘어놓은 카드 대신 "이름 값 보조" 한 줄 띠다. 칸은 테두리 없이 간격으로만 나눈다. -->
+        <Style x:Key="OverlayCard.Value" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Value}"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" /><Setter Property="Margin" Value="0,0,6,0" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style x:Key="OverlayCard.Cell" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,16,0" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="OverlayCard.CellLabel" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}"><Setter Property="Margin" Value="0,0,6,0" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <!-- 접기 단추(시안 `.r94-fold`): 공용 Ovl.ToggleButton의 22 정사각형. 접힌 상태는 IsChecked. -->
+        <Style x:Key="OverlayCard.Collapse" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="Width" Value="22" /><Setter Property="Height" Value="22" /><Setter Property="MinHeight" Value="22" /><Setter Property="Padding" Value="0" /><Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="ToolTip" Value="{loc:Tr 접기}" />
+            <Setter Property="Content" Value=" " />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <ovl:OvlIcon Size="14">
+                            <ovl:OvlIcon.Style>
+                                <Style TargetType="ovl:OvlIcon">
+                                    <Setter Property="Kind" Value="ico.dockOpen" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+                                            <Setter Property="Kind" Value="ico.chevronDown" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ovl:OvlIcon.Style>
+                        </ovl:OvlIcon>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="ToolTip" Value="{loc:Tr 펼치기}" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="OverlayCard.Tab" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Tab.Panel}">
+            <Setter Property="Margin" Value="0,0,2,0" />
+        </Style>
+        <Style x:Key="OverlayCard.ActionButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}"><Setter Property="MinHeight" Value="24.3" /><Setter Property="Padding" Value="9,0" /></Style>
+        <!-- 시안 r94Render: 장치나 스텝이 없으면 다른 카드 대신 "시뮬레이션 준비" 카드 하나만 보인다. 스텝 수는 단계 막대 "2. 시퀀스 편집 (n)"과 같은 값이다. -->
+        <Style x:Key="OverlayCard.HiddenWhenNotReady" TargetType="Grid">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Layout.Items.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                <DataTrigger Binding="{Binding SequenceEditor.StepCount}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="OverlayCard.ActionToggle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="MinHeight" Value="24.3" /><Setter Property="Padding" Value="9,0" />
+        </Style>
+        <!-- 목록 줄(사용자 결정 2026-12-05): 줄마다 두르던 테두리 상자를 없애고 테마 목록 칸(ListBoxItem 암시적 양식: 올림 · 고름 표시)을 쓴다.
+             화면은 줄 높이(30 ÷ 1.15 = 26)와 스크롤 막대 자리(오른쪽 23)만 정한다. -->
+        <Style x:Key="OverlayCard.RowItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="MinHeight" Value="26" /><Setter Property="Margin" Value="0,0,23,1" />
+        </Style>
+        <!-- 바탕 없는 테마 목록(Ovl.ListBox.Plain)에 위 줄 양식과, 카드 폭 안에서 줄 글을 줄임표로 자르기 위한 가로 스크롤 끔만 덮어쓴다. -->
+        <Style x:Key="OverlayCard.List" TargetType="ListBox" BasedOn="{StaticResource Ovl.ListBox.Plain}">
+            <Setter Property="ItemContainerStyle" Value="{StaticResource OverlayCard.RowItem}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style x:Key="OverlayCard.RowText" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}" />
+        <Style x:Key="OverlayCard.AlarmCount" TargetType="Run">
+            <Setter Property="Text" Value="{Binding RunHistory.LatestAlarmStopCount, Mode=OneWay}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="True"><Setter Property="Text" Value="1" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <!-- 카드 틀: 호스트(장면 영역)의 가장자리 정렬과 Margin으로만 앵커를 잡는다. 다음 카드는 같은 Grid에 같은 방식으로 추가한다. -->
+    <Grid>
+      <!-- 왼쪽 카드 열: 실행 요약 · 최근 촬영(남는 높이) · 진행. 같은 Grid의 행이라 장면이 낮아져도 서로 겹치지 않는다. -->
+      <Grid x:Name="SimulationLeftCards" HorizontalAlignment="Left" Style="{StaticResource OverlayCard.HiddenWhenNotReady}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Border x:Name="SimulationSummaryCard" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="12,6,6,6" Style="{StaticResource Ovl.Card.Overlay}">
+            <StackPanel Orientation="Horizontal">
+                <StackPanel x:Name="SimulationSummaryCells" Orientation="Vertical" Margin="0,1,0,0">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationSummaryCollapseButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <WrapPanel x:Name="SimulationSummaryCellRow" Orientation="Horizontal">
+                        <Border x:Name="SimulationSummaryRunCell" Style="{StaticResource OverlayCard.Cell}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Tr 실행}" />
+                                <TextBlock x:Name="SimulationSummaryRunText" Text="{Binding SimulationSummaryStateText, Mode=OneWay}">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource OverlayCard.Value}"><Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSimulationGoalWarning}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger>
+                                    </Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                <TextBlock x:Name="SimulationSummarySecondsText" Style="{StaticResource OverlayCard.CellLabel}" ToolTip="{loc:Tr 시뮬레이션 시간 · 이송 · 대기처럼 시간이 걸리는 스텝이 없으면 바로 끝납니다}" Text="{Binding SimulationSummarySecondsText, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SimulationSummaryValidationCell" shellmod:ModuleGate.Module="verification" Style="{StaticResource OverlayCard.Cell}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Tr 검증 조건}" />
+                                <TextBlock x:Name="SimulationSummaryValidationStateText" Style="{StaticResource OverlayCard.Value}" Text="{Binding SimulationSummaryValidationStateText, Mode=OneWay}" />
+                                <TextBlock x:Name="SimulationSummaryValidationCountText" Style="{StaticResource OverlayCard.CellLabel}" Text="{Binding SimulationSummaryValidationCountText, Mode=OneWay}" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SimulationSummaryVerdictCell" Style="{StaticResource OverlayCard.Cell}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Tr 판정}" />
+                                <TextBlock x:Name="SimulationSummaryProductText" Text="{Binding SimulationSummaryProductText, Mode=OneWay}">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource OverlayCard.Value}"><Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSimulationTruthWarning}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /><Setter Property="ToolTip" Value="{Binding SimulationTruthWarningTooltipText}" /></DataTrigger>
+                                    </Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                <!-- 실행도 이번 세션 기록도 없으면 값이 "현재 실행 없음"이라 뒤에 붙는 "이번 실행"이 문장처럼 읽혔다(시각 QA S-12). 그때는 보조 글을 접는다. -->
+                                <TextBlock x:Name="SimulationSummaryVerdictSubText" Text="{Binding SimulationSummaryCountsText, Mode=OneWay}">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource OverlayCard.CellLabel}"><Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasActiveSimulationRun}" Value="False" />
+                                                <Condition Binding="{Binding RunHistory.HasSessionRun}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SimulationSummaryAlarmCell" Style="{StaticResource OverlayCard.Cell}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Tr 알람 · 이상 조건}" />
+                                <TextBlock x:Name="SimulationSummaryAlarmText" Style="{StaticResource OverlayCard.Value}">
+                                    <TextBlock.Text><MultiBinding StringFormat="{}{0} · {1}"><Binding Path="BottomAlarmCount" Mode="OneWay" /><Binding Path="FaultManager.ActiveFaultCount" Mode="OneWay" /></MultiBinding></TextBlock.Text>
+                                </TextBlock>
+                                <TextBlock x:Name="SimulationSummaryAlarmSubText">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource OverlayCard.CellLabel}">
+                                            <Setter Property="Text" Value="{loc:Tr 정상}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding FaultManager.HasActiveFaults}" Value="True"><Setter Property="Text" Value="{Binding FaultManager.ActiveFaultCountText}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+                    <!-- 켜진 이상 조건이 있으면 같은 시뮬레이션에서 설비 이상 편집으로 이동한다. -->
+                    <StackPanel x:Name="SimulationSummaryFaultLine" Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FaultManager.HasActiveFaults}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock x:Name="SimulationSummaryFaultText" Style="{StaticResource Ovl.Text.Label}" VerticalAlignment="Center"><Run Text="{loc:Loc Key=Sim.FaultLine.Head}" /><Run Text=" " /><Run Text="{Binding FaultManager.ActiveFaultCount, Mode=OneWay}" /><Run Text="{loc:Loc Key=Sim.FaultLine.Tail}" /></TextBlock>
+                        <Button x:Name="SimulationSummaryFaultEditButton" Style="{StaticResource OverlayCard.ActionButton}" Margin="10,0,0,0" Command="{Binding OpenLegacyFaultEditorCommand}" Content="{loc:Loc Key=Sim.FaultLine.EditButton}" />
+                    </StackPanel>
+                </StackPanel>
+                <WrapPanel Margin="4,4,8,0" MaxWidth="390">
+                    <WrapPanel.Style>
+                        <Style TargetType="WrapPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationSummaryCollapseButton}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </WrapPanel.Style>
+                    <TextBlock Style="{StaticResource Ovl.Text.Label}" Margin="0,0,8,0" Text="{loc:Tr 실행}" />
+                    <TextBlock Style="{StaticResource Ovl.Text.Value}" Margin="0,0,8,0">
+                        <Run Text="{Binding SimulationSummaryStateText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding SimulationSummarySecondsText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Ovl.Text.Label}">
+                        <Run Text="{Binding Verification.ListTabText, Mode=OneWay, StringFormat='{}{0} · ', FallbackValue=''}" /><Run Text="{Binding SimulationSummaryProductText, Mode=OneWay}" />
+                    </TextBlock>
+                </WrapPanel>
+                <ToggleButton x:Name="SimulationSummaryCollapseButton" IsChecked="{Binding CardFolds.Summary, ElementName=SimulationCardsRoot, Mode=TwoWay}" Style="{StaticResource OverlayCard.Collapse}" Margin="-4,0,0,0" AutomationProperties.Name="{loc:Tr 실행 요약}">
+                </ToggleButton>
+            </StackPanel>
+        </Border>
+        <!-- 진행 카드(B9): 장면 왼쪽 아래 가장자리 앵커. 실행 뒤 장면 크기가 바뀌어도 가장자리 기준으로 같이 움직인다(B17). -->
+        <!-- 폭은 대기 · 실행 · 일시정지에서 같은 값(ProgressCardWidth)이다. 오른쪽 목록 카드와 겹치지 않는 상한은 OnProgressAreaSizeChanged가 정한다. -->
+        <Border x:Name="SimulationProgressCard" Grid.Row="2" HorizontalAlignment="Left" VerticalAlignment="Bottom" Width="352" Padding="12,10,12,8" Style="{StaticResource Ovl.Card.Overlay}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel>
+                    <Grid x:Name="SimulationProgressHead" SizeChanged="OnProgressHeadingSizeChanged">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <!-- 머리는 대기 · 실행 · 일시정지 모두 한 줄이다(시각 QA S-11: 대기는 두 줄, 실행 중은 한 줄이라 [단계 목록] 자리가 움직였다).
+                             상태 글은 자르지 않고, 남는 폭이 모자라면 제목만 줄임표로 자른다(제목 최대 폭은 OnProgressHeadingSizeChanged가 정한다). -->
+                        <StackPanel x:Name="SimulationProgressHeading" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="SimulationProgressTitleText" Style="{StaticResource Ovl.Text.CardTitle}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       TextTrimming="CharacterEllipsis" Text="{Binding SimulationProgressTitleText, Mode=OneWay}"
+                                       ToolTip="{Binding SimulationProgressTitleText}" />
+                            <TextBlock x:Name="SimulationProgressStatusText" Style="{StaticResource Ovl.Text.Value}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                       Text="{Binding SimulationProgressStatusText, Mode=OneWay}" SizeChanged="OnProgressHeadingSizeChanged"
+                                       ToolTip="{Binding SimulationProgressStatusText}" AutomationProperties.Name="{Binding SimulationProgressStatusText}" />
+                        </StackPanel>
+                        <ToggleButton x:Name="SimulationReceiveQueueButton" Grid.Column="1" Height="22" MinHeight="22" Margin="0,-2.5,0,-2.5" Padding="7,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding ReceiveQueue.IsOpen, ElementName=SimulationCardsRoot, Mode=TwoWay}"
+                                      Content="{Binding ReceiveQueue.ToggleText, ElementName=SimulationCardsRoot}"
+                                      AutomationProperties.Name="{Binding ReceiveQueue.ToggleText, ElementName=SimulationCardsRoot}"
+                                      AutomationProperties.HelpText="{Binding ReceiveQueue.ToggleHint, ElementName=SimulationCardsRoot}"
+                                      ToolTip="{Binding ReceiveQueue.ToggleHint, ElementName=SimulationCardsRoot}">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+                                    <Setter Property="IsEnabled" Value="{Binding ReceiveQueue.HasSnapshot, ElementName=SimulationCardsRoot}" />
+                                    <!-- 시안 진행 카드에는 수신 대기 단추가 없다. 기다리는 개체가 있거나 상세가 열려 있을 때만 보인다. -->
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ReceiveQueue.HasWaiting, ElementName=SimulationCardsRoot}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                        <Trigger Property="IsChecked" Value="True"><Setter Property="Visibility" Value="Visible" /></Trigger>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationProgressCollapseButton}" Value="True">
+                                            <Setter Property="IsEnabled" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                        </ToggleButton>
+                        <!-- 사용자 결정 2026-12-05: 시뮬레이션 위 줄에 있던 [단계 목록]을 진행 카드 머리(접기 단추 옆)로 옮겼다.
+                             아래 단계 목록 칸(simulation.steps)만 열고 닫으며 오른쪽 장치 칸은 건드리지 않는다. -->
+                        <CheckBox x:Name="SimulationStepListToggle" Grid.Column="2" Height="22" MinHeight="22" Margin="6,-2.5,0,-2.5" Padding="7,0" VerticalAlignment="Top"
+                                  FontSize="{DynamicResource Ovl.FontSize.11}"
+                                  Content="{loc:Loc Key=SimView.StepList}" AutomationProperties.Name="{loc:Loc Key=SimView.StepList}"
+                                  IsChecked="{Binding Navigation.IsSimulationStepListOpen, Mode=TwoWay}" Style="{StaticResource Ovl.ToggleButton}" />
+                    </Grid>
+                    <Grid>
+                    <Grid x:Name="SimulationProgressChipRow" Margin="0,6,0,0">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationReceiveQueueButton}" Value="True"><Setter Property="Visibility" Value="Hidden" /></DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding StepPaneVisible, ElementName=SimulationCardsRoot}" Value="True" />
+                                            <Condition Binding="{Binding IsChecked, ElementName=SimulationReceiveQueueButton}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </MultiDataTrigger>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationProgressCollapseButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <!-- 시안 v26 R14: 진행은 둥근 칩 줄 대신 번호 · 이름 목록이다(여섯 줄이 보이고 넘치면 휠로 내림, 현재 스텝 따라가기는 유지). -->
+                        <!-- 높이: 여섯 줄(20 × 6). 현재 스텝 아래 대기 줄(18)이 보이면 그만큼 늘려 여섯 줄을 그대로 보인다(사용자 결정 2026-12-05 D1 b). -->
+                        <ScrollViewer x:Name="SimulationProgressScroll"
+                                      Focusable="True" ScrollChanged="OnProgressScrollChanged"
+                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden"
+                                      AutomationProperties.Name="{Binding SimulationProgressTitleText}"
+                                      PanningMode="VerticalOnly" PreviewMouseWheel="OnProgressMouseWheel"
+                                      PreviewKeyDown="OnProgressKeyDown" PreviewMouseLeftButtonDown="OnProgressScrollBarDown"
+                                      IsVisibleChanged="OnProgressVisibilityChanged">
+                            <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer" BasedOn="{StaticResource Ovl.ScrollViewer.Thin}">
+                                    <Setter Property="MaxHeight" Value="138" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value=""><Setter Property="MaxHeight" Value="120" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value="{x:Null}"><Setter Property="MaxHeight" Value="120" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Style>
+                            <ItemsControl x:Name="SimulationProgressChips">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Vertical" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- 줄: 번호(지난 스텝 ✓ · 알람 !) + 스텝 이름. 현재 스텝은 옅은 강조 바탕(accent-tint, 지금 진행 중인 것)과 굵은 이름이다. 알람 · 정지 상태는 머리 글("알람 · 6 / 26")이 글로 알린다. 현재 스텝이 기다리는 중이면 그 아래 대기 줄이 붙는다. -->
+                                    <Border MinHeight="20" Padding="6,0,4,0" CornerRadius="{DynamicResource Ovl.Radius.Control}" ToolTip="{Binding ToolTipText}">
+                                        <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="Transparent" /><Style.Triggers><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></DataTrigger></Style.Triggers></Style></Border.Style>
+                                        <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Height="20">
+                                            <TextBlock Width="22" FontSize="{DynamicResource Ovl.FontSize.11}" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{Binding NumberText}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Style.Triggers><DataTrigger Binding="{Binding IsPassed}" Value="True"><Setter Property="Text" Value="✓" /><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Text" Value="{Binding NumberText}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></DataTrigger><DataTrigger Binding="{Binding StopKind}" Value="alarm"><Setter Property="Text" Value="!" /><Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /></DataTrigger><DataTrigger Binding="{Binding StopKind}" Value="stop"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}"><Style.Triggers><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                        </StackPanel>
+                                        <!-- 사용자 결정 2026-12-05(D1 b): 현재 스텝이 기다리는 중이면 "무엇을 · 목표 대기 · 지금 실제 · 경과 / 제한" 한 줄(MainViewModel.SimulationProgressWaitText).
+                                             현재 스텝이 아니거나 기다리는 스텝이 아니면 접힌다. 줄이 넘치면 줄임표로 자르고 전체 글은 도움말로 보인다. -->
+                                        <TextBlock x:Name="SimulationProgressWaitLine" Height="16" Margin="22,0,0,2" FontSize="{DynamicResource Ovl.FontSize.11}" Foreground="{DynamicResource Ovl.text}"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                                   AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="" />
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                            <Setter Property="Text" Value="{Binding DataContext.SimulationProgressWaitText, RelativeSource={RelativeSource AncestorType=UserControl}, FallbackValue=''}" />
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <!-- 시안 r94 진행 목록: 아래에 스텝이 더 있으면 목록 끝에 흐린 "…" 한 줄을 번호 칸에 맞춰 둔다(시각 QA S-10: 오른쪽 아래에 따로 떠 있었다).
+                             목록이 넘치지 않으면 접고, 끝까지 내렸으면 자리만 남겨(Hidden) 휠로 내리는 동안 카드 높이가 흔들리지 않게 한다(OnProgressScrollChanged). -->
+                        <TextBlock x:Name="SimulationProgressMoreText" Grid.Row="1" Text="…" Height="14" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="14" LineStackingStrategy="BlockLineHeight"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource Ovl.muted}" Visibility="Collapsed" IsHitTestVisible="False" />
+                    </Grid>
+                        <Canvas Margin="0,6,0,0">
+                            <Canvas.Style>
+                                <Style TargetType="Canvas"><Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsChecked, ElementName=SimulationReceiveQueueButton}" Value="True" />
+                                                <Condition Binding="{Binding IsChecked, ElementName=SimulationProgressCollapseButton}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Canvas.Style>
+                            <ScrollViewer x:Name="SimulationReceiveQueueDetails"
+                                          DataContext="{Binding ReceiveQueue, ElementName=SimulationCardsRoot}"
+                                          Width="{Binding ActualWidth, ElementName=SimulationProgressChipRow}"
+                                          Height="{Binding ActualHeight, ElementName=SimulationProgressChipRow}"
+                                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="True"
+                                          AutomationProperties.Name="{loc:Loc Key=SimView.ReceiveQueueDetails}">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Loc Key=SimView.ReceiveQueueEmpty}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                                <Style.Triggers><DataTrigger Binding="{Binding HasWaiting}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding Units}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,4,5">
+                                                    <ItemsControl ItemsSource="{Binding Lines}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="{DynamicResource Ovl.Font.Mono}" /></DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Canvas>
+                    </Grid>
+                </StackPanel>
+                <ToggleButton x:Name="SimulationProgressCollapseButton" IsChecked="{Binding CardFolds.Progress, ElementName=SimulationCardsRoot, Mode=TwoWay}" Grid.Column="1" Style="{StaticResource OverlayCard.Collapse}" Margin="8,-4,-5,0" AutomationProperties.Name="{loc:Tr 진행}">
+                </ToggleButton>
+            </Grid>
+        </Border>
+        <!-- 최근 촬영(시안 49): 현재 실행의 촬영과 카드 전용 카메라 선택. -->
+        <Grid Grid.Row="1" SizeChanged="OnRecentCaptureSlotSizeChanged">
+        <Border x:Name="SimulationRecentCaptureCard" HorizontalAlignment="Left" VerticalAlignment="Top" Width="224" MaxHeight="340" Margin="0,8,0,8" Padding="12,10"
+                DataContext="{Binding RecentCapture, ElementName=SimulationCardsRoot}">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Ovl.Card.Overlay}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Displayed}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        <Trigger Property="MaxHeight" Value="0"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <StackPanel Margin="0,0,22,0">
+                        <TextBlock Style="{StaticResource Ovl.Text.CardTitle}" VerticalAlignment="Center"><Run Text="{loc:Tr 최근 촬영}" /><Run x:Name="SimulationRecentCountRun" Text="{Binding CaptureCount, Mode=OneWay, StringFormat=' · {0} '}" /><Run Text="{loc:Tr 장}" /></TextBlock>
+                        <TextBlock x:Name="SimulationRecentVerdictText" Margin="0,3,0,0" Text="{Binding VerdictText, Mode=OneWay}" TextWrapping="Wrap">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Value}"><Style.Triggers><DataTrigger Binding="{Binding VerdictText}" Value="OK"><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                    <ToggleButton x:Name="SimulationRecentCollapseButton" IsChecked="{Binding CardFolds.RecentCapture, ElementName=SimulationCardsRoot, Mode=TwoWay}" Style="{StaticResource OverlayCard.Collapse}" Margin="0,-3,-5,0" HorizontalAlignment="Right" AutomationProperties.Name="{loc:Tr 최근 촬영}">
+                    </ToggleButton>
+                </Grid>
+                <Grid x:Name="SimulationRecentCaptureBody">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid.Style><Style TargetType="Grid"><Style.Triggers>
+                        <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationRecentCollapseButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        <Trigger Property="MaxHeight" Value="0"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                    </Style.Triggers></Style></Grid.Style>
+                    <ScrollViewer Grid.Row="0" MaxHeight="59" Margin="0,0,0,6" Padding="0,0,10,0" Focusable="False"
+                                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasCameraChoices, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <ItemsControl x:Name="SimulationRecentCameraList" ItemsSource="{Binding Choices}" AutomationProperties.Name="{loc:Tr 카메라 고르기}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Height="25" MinHeight="25" Margin="0,0,0,3" Padding="5,0" HorizontalContentAlignment="Stretch"
+                                        Command="{Binding DataContext.ChooseCameraCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                        ToolTip="{Binding DiagnosticName}" AutomationProperties.Name="{Binding Label}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDisplayed}" Value="True">
+                                                    <Setter Property="AutomationProperties.ItemStatus" Value="{loc:Loc Key=Shell.Selected}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /></Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.11}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="RecentCameraSelectedMark" Grid.Column="1" Text="✓" HorizontalAlignment="Right" FontSize="{DynamicResource Ovl.FontSize.11}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Hidden" />
+                                                    <Style.Triggers><DataTrigger Binding="{Binding IsDisplayed}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </ScrollViewer>
+                    <Button x:Name="SimulationRecentImageButton" Grid.Row="1" Padding="1" Style="{StaticResource Ovl.Button}" Command="{Binding OpenResultCommand}" ToolTip="{loc:Tr 실행 결과 보기}" AutomationProperties.Name="{loc:Tr 실행 결과 보기}">
+                        <Image x:Name="SimulationRecentImage" Stretch="Uniform" Source="{Binding Displayed.Image, Mode=OneWay}" />
+                    </Button>
+                    <TextBlock x:Name="SimulationRecentCaptionText" Grid.Row="2" Style="{StaticResource Ovl.Text.Muted}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Caption, Mode=OneWay}" ToolTip="{Binding Caption}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+        </Grid>
+      </Grid>
+      <!-- 오른쪽 카드 열: 선택 장치는 내용 높이, 목록은 남는 높이를 사용한다. -->
+      <Grid x:Name="SimulationRightCards" HorizontalAlignment="Right" Style="{StaticResource OverlayCard.HiddenWhenNotReady}" SizeChanged="OnRightCardsSizeChanged">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <!-- 시안 v26 R14: 선택 장치 카드는 상태 줄 "장면 선택"과 겹쳐 뺐다(이름 · 요소는 남겨 두고 보이지 않게 한다). -->
+        <Border x:Name="SimulationSelectedDeviceCard" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top" Width="320" Margin="0,0,43.5,0" Padding="12,10" Style="{StaticResource Ovl.Card.Overlay}" Visibility="Collapsed">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Margin="0">
+                    <TextBlock Style="{StaticResource Ovl.Text.CardTitle}" VerticalAlignment="Top" Height="18.3" Margin="0,0,28,0" TextTrimming="CharacterEllipsis"><Run Text="{loc:Tr 선택 장치}" /><Run Text="{Binding Layout.SelectedDeviceUnitSuffix, Mode=OneWay}" /></TextBlock>
+                    <ToggleButton x:Name="SimulationSelectedCollapseButton" IsChecked="{Binding CardFolds.SelectedDevice, ElementName=SimulationCardsRoot, Mode=TwoWay}" Style="{StaticResource OverlayCard.Collapse}" Margin="0,-3,-5,0" HorizontalAlignment="Right" AutomationProperties.Name="{loc:Tr 선택 장치}">
+                    </ToggleButton>
+                </Grid>
+                <StackPanel Margin="0,0,23,0">
+                    <DockPanel>
+                        <!-- 채널 코드 칩: 앱의 채널 정의에서 만든 코드(SelectedDeviceChannelCode)가 있을 때만 보인다. -->
+                        <Border x:Name="SimulationSelectedChannelChip" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center" MinHeight="18" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="6,0">
+                            <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Ovl.Chip}"><Style.Triggers><DataTrigger Binding="{Binding HasSelectedDeviceChannelCode}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Border.Style>
+                            <TextBlock x:Name="SimulationSelectedChannelChipText" Style="{StaticResource Ovl.Text.Muted}" Text="{Binding SelectedDeviceChannelCode, Mode=OneWay}" />
+                        </Border>
+                        <TextBlock x:Name="SimulationSelectedNameText" Height="19.1" TextTrimming="CharacterEllipsis" Text="{Binding Layout.EquipmentSelectionNameText, Mode=OneWay}" ToolTip="{Binding Layout.EquipmentSelectionNameText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Value}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding Layout.HasSelection}" Value="False"><Setter Property="Text" Value="{loc:Tr 선택됨: 없음}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock x:Name="SimulationSelectedDetailText" Visibility="Collapsed" Style="{StaticResource Ovl.Text.Muted}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" Text="{Binding Layout.EquipmentSelectionDetailText, Mode=OneWay}" ToolTip="{Binding Layout.EquipmentSelectionDetailText}" />
+                <StackPanel >
+                    <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=SimulationSelectedCollapseButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                    <!-- 상태 배지 · 신호 요약: 기존 SelectedEquipmentStatus(스냅샷에서 만든 읽기 전용 투영)의 값을 그대로 보여 준다. 선택이 없으면 접힌다. -->
+                    <Border x:Name="SimulationSelectedStateBadge" Margin="0,7,0,0" Padding="8,2" MinWidth="54" HorizontalAlignment="Left" CornerRadius="{DynamicResource Ovl.Radius.Control}" >
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource Ovl.sel}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedEquipmentStatus}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedEquipmentStatus.IsActive}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding SelectedEquipmentStatus.IsFaulted}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal"><Border Style="{StaticResource Ovl.StatusDot}" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock x:Name="SimulationSelectedStateText" Style="{StaticResource Ovl.Text.Value}" FontSize="{DynamicResource Ovl.FontSize.12}" Text="{Binding SelectedSimulationStateText, Mode=OneWay}" /></StackPanel>
+                    </Border>
+                    <Grid x:Name="SimulationSelectedSignalRow" Margin="0,9.6,0,0">
+                        <Grid.Style><Style TargetType="Grid"><Style.Triggers><Trigger Property="Tag" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="SimulationSelectedSignalLabelText" FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Label}" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding SelectedDeviceSignalLabel, Mode=OneWay}" ToolTip="{Binding SelectedDeviceSignalLabel}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource Ovl.Text.Label}" Text="{Binding Tag.DirectionText, ElementName=SimulationSelectedSignalRow}" />
+                        <TextBlock x:Name="SimulationSelectedSignalValueText" Grid.Column="2" HorizontalAlignment="Right" FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Value}" Text="{Binding Tag.ValueText, ElementName=SimulationSelectedSignalRow}" />
+                    </Grid>
+                    <ItemsControl x:Name="SimulationSelectedOtherSignals">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,2,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="40" /></Grid.ColumnDefinitions>
+                                    <TextBlock FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Label}" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding DisplayName}" ToolTip="{Binding DisplayName}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Ovl.Text.Label}" Text="{Binding DirectionText}" />
+                                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Value}" Text="{Binding ValueText}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid x:Name="SimulationSelectedPositionRows" Margin="0,1.7,0,0">
+                        <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding Layout.HasSelection}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Height="18.3" Padding="0,1.1,0,0" Style="{StaticResource Ovl.Text.Label}" Text="{loc:Tr 위치 X}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Height="18.3" Padding="0,2.6,0,0" FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Value}" FontSize="{DynamicResource Ovl.FontSize.11.5}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{Binding Layout.SelectedItem.Position.X, Mode=OneWay, StringFormat={}{0:0.##} mm}" />
+                        <TextBlock Grid.Row="1" Margin="0,1.7,0,0" Height="18.3" Padding="0,1.1,0,0" Style="{StaticResource Ovl.Text.Label}" Text="{loc:Tr 위치 Y}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,1.7,0,0" Height="18.3" Padding="0,2.6,0,0" FontFamily="{DynamicResource Ovl.Font.MonoDisplay}" Style="{StaticResource Ovl.Text.Value}" FontSize="{DynamicResource Ovl.FontSize.11.5}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{Binding Layout.SelectedItem.Position.Y, Mode=OneWay, StringFormat={}{0:0.##} mm}" />
+                    </Grid>
+                    <WrapPanel Margin="0,8,0,0">
+                        <!-- 위치 찾기 · 따라보기는 장면 시점만 다루므로 ViewModel을 거치지 않고 이 뷰의 이벤트 · 속성으로 SceneDocumentView에 넘긴다. -->
+                        <Button x:Name="SimulationSelectedLocateButton" Style="{StaticResource OverlayCard.ActionButton}" IsEnabled="{Binding Layout.HasSelection}" Margin="0,0,6,4" Click="OnLocateClick">
+                            <StackPanel Orientation="Horizontal"><ovl:OvlIcon Kind="studio.scope" Size="17" Margin="0,0,5,0" VerticalAlignment="Center" /><TextBlock Text="{loc:Tr 위치 찾기}" VerticalAlignment="Center" /></StackPanel>
+                        </Button>
+                        <ToggleButton x:Name="SimulationSelectedFollowButton" Style="{StaticResource OverlayCard.ActionToggle}" Content="{loc:Tr 따라보기}" IsEnabled="{Binding Layout.HasSelection}" Margin="0,0,6,4"
+                                      IsChecked="{Binding IsSelectionFollowing, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}" />
+                        <Button x:Name="SimulationSelectedPropertiesButton" Style="{StaticResource OverlayCard.ActionButton}" Content="{loc:Tr 속성 열기}" Margin="0,0,0,4"
+                                Command="{Binding Navigation.OpenEquipmentInspectorCommand}" CommandParameter="{Binding Layout.HasSelection}" />
+                    </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <!-- 위쪽 여백(장면 도구 열 아래부터 시작)과 장치 목록의 보이는 줄 수는 FitDeviceListCard가 정한다(시각 QA S-01 · S-07). -->
+        <Border x:Name="SimulationDeviceListCard" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="300" MaxHeight="334" Padding="12,10"
+                SizeChanged="OnProgressAreaSizeChanged" IsVisibleChanged="OnDeviceListVisibilityChanged">
+            <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Ovl.Card.Overlay}"><Style.Triggers>
+                <DataTrigger Binding="{Binding ConditionsPaneVisible, ElementName=SimulationCardsRoot}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers></Style></Border.Style>
+            <DockPanel>
+                <Grid x:Name="SimulationListHeader" DockPanel.Dock="Top" Margin="0,0,0,6" SizeChanged="OnRightCardsSizeChanged">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Ovl.Text.CardTitle}" VerticalAlignment="Center" Text="{loc:Tr 목록}" />
+                    <WrapPanel Grid.Column="1" HorizontalAlignment="Right" Margin="0,0,6,0" AutomationProperties.Name="{loc:Tr 목록 종류}">
+                        <WrapPanel.Style>
+                            <Style TargetType="WrapPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListCollapseButton}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </WrapPanel.Style>
+                        <RadioButton x:Name="SimulationListDevicesTab" GroupName="SimulationListKind" IsChecked="True" Style="{StaticResource OverlayCard.Tab}">
+                            <TextBlock><Run Text="{loc:Tr 장치}" /><Run Text=" " /><Run Text="{Binding Layout.Items.Count, Mode=OneWay}" /></TextBlock>
+                        </RadioButton>
+                        <RadioButton x:Name="SimulationListAlarmsTab" GroupName="SimulationListKind" Style="{StaticResource OverlayCard.Tab}">
+                            <TextBlock><Run Text="{loc:Tr 알람}" /><Run Text=" " /><Run Style="{StaticResource OverlayCard.AlarmCount}" /></TextBlock>
+                        </RadioButton>
+                        <!-- 검증 탭: Verification(검증 조건 목록)의 필터와 무관한 전체 TC. 머리글은 결과가 없으면 "검증 실행 전". -->
+                        <RadioButton x:Name="SimulationListValidationTab" shellmod:ModuleGate.Module="verification" GroupName="SimulationListKind" Style="{StaticResource OverlayCard.Tab}">
+                            <TextBlock x:Name="SimulationListValidationTabText" Text="{Binding Verification.ListTabText, Mode=OneWay}" />
+                        </RadioButton>
+                    </WrapPanel>
+                    <ToggleButton x:Name="SimulationListCollapseButton" IsChecked="{Binding CardFolds.DeviceList, ElementName=SimulationCardsRoot, Mode=TwoWay}" Grid.Column="2" Style="{StaticResource OverlayCard.Collapse}" Margin="0,-3,-5,0" AutomationProperties.Name="{loc:Tr 목록}">
+                    </ToggleButton>
+                </Grid>
+                <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Value}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListCollapseButton}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                    <Run Text="{loc:Tr 장치}" /><Run Text=" " /><Run Text="{Binding Layout.Items.Count, Mode=OneWay}" />
+                    <Run Text=" · " /><Run Text="{loc:Tr 알람}" /><Run Text=" " /><Run Style="{StaticResource OverlayCard.AlarmCount}" />
+                    <Run Text="{Binding Verification.ListTabText, Mode=OneWay, StringFormat=' · {0}', FallbackValue=''}" />
+                </TextBlock>
+                <Grid>
+                    <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListCollapseButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                    <!-- 넘친 행은 스크롤로 접근하고 전체 장치 이름은 접근성 이름과 툴팁으로 유지한다. -->
+                    <ListBox x:Name="SimulationDeviceList" AutomationProperties.Name="{loc:Tr 장치}" ItemsSource="{Binding SimulationDeviceRows, Mode=OneWay}" SelectedValuePath="Item" SelectedValue="{Binding Layout.SelectedItem, Mode=TwoWay}" SizeChanged="OnRightCardsSizeChanged">
+                        <!-- 줄 안쪽 여백은 왼쪽 · 오른쪽 모두 10(시각 QA S-08: 오른쪽이 5라 상태 글 "대기"가 테두리에 붙었다). -->
+                        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem" BasedOn="{StaticResource OverlayCard.RowItem}"><Setter Property="Padding" Value="10,0,10,0" /><Setter Property="AutomationProperties.Name" Value="{Binding Item.CurrentName}" /></Style></ListBox.ItemContainerStyle>
+                        <ListBox.Style>
+                            <Style TargetType="ListBox" BasedOn="{StaticResource OverlayCard.List}">
+                                <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListDevicesTab}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <!-- 상태 점: 공용 Ovl.StatusDot. 가동 = ok, 고장 = bad, 그 밖에는 기본(x-status-dot). -->
+                                    <Border x:Name="SimulationDeviceRowDot" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsActive}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.ok}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsFaulted}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.bad}" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Style="{StaticResource OverlayCard.RowText}" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Item.CurrentName}" ToolTip="{Binding Item.CurrentName}" />
+                                    <!-- 사용자 결정 2026-12-05(D4 b): 장비 목록 · 속성 열과 같은 화면 태그(CV-01 · AX-01 …). 0부터 세는 채널 코드는 진단용 도움말에만 둔다.
+                                         글꼴도 장비 배치 목록의 태그(EquipmentOutlineView: 본문 글꼴 11 · muted · 보통 굵기)와 같게 한다(시안 v28 "목록 카드 태그를 다른 화면과 같게", 시각 QA S-08). -->
+                                    <TextBlock x:Name="SimulationDeviceRowCode" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding DisplayTag, Mode=OneWay}" ToolTip="{Binding ChannelCodeToolTip, Mode=OneWay}" />
+                                    <TextBlock x:Name="SimulationDeviceRowState" Grid.Column="3" Style="{StaticResource OverlayCard.RowText}" Margin="8,0,0,0" Text="{Binding StateText, Mode=OneWay}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <!-- 알람 탭(시안 r94List): 가장 최근 실행의 알람 정지 한 줄 · 지난 실행 안내 한 줄, 그 아래 켜진 이상 조건 목록. -->
+                    <Grid x:Name="SimulationAlarmPanel" Margin="0,0,8,0">
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListAlarmsTab}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="0,0,0,4">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RunHistory.HasLatestAlarmStop}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock x:Name="SimulationAlarmStopRow" Foreground="{DynamicResource Ovl.text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                            <Setter Property="Text" Value="{Binding RunHistory.LatestAlarmStopText, Mode=OneWay}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="True">
+                                                    <Setter Property="Text" Value="{Binding RuntimeAlarmBand.TitleText, Mode=OneWay}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button HorizontalAlignment="Left" Margin="0,3,0,0"
+                                        Content="{loc:Loc Key=Alarm.BandGoCause}" Command="{Binding RuntimeAlarmBand.GoToCauseCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource OverlayCard.ActionButton}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RuntimeAlarmBand.CanGoToCause}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                            <!-- 알람 정지도 켜진 이상 조건도 없을 때만 보인다. -->
+                            <TextBlock x:Name="SimulationAlarmEmptyText" Grid.Row="1" Margin="0,0,0,4" Text="{loc:Loc Key=R24.Bottom.AlarmsEmpty}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding RunHistory.HasLatestAlarmStop}" Value="False" />
+                                                    <Condition Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="False" />
+                                                    <Condition Binding="{Binding FaultManager.HasActiveFaults}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock x:Name="SimulationAlarmPastNote" Grid.Row="2" Margin="0,0,0,4" TextWrapping="Wrap" Text="{Binding RunHistory.PastAlarmStopNoteText, Mode=OneWay}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RunHistory.HasPastAlarmStopNote}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsRunning}" Value="True" />
+                                                    <Condition Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <shellmod:ModuleSlot Grid.Row="3" Slot="simulation.fault-list" />
+                    </Grid>
+                    <ListBox x:Name="SimulationValidationList" ItemsSource="{Binding Verification.AllCases, Mode=OneWay}">
+                        <!-- 검증 탭 줄(사용자 결정 2026-12-05): 항목 이름 + 오른쪽 "● 상태"(점 + 글, 규칙 37). 예전 상태 알약은 쓰지 않는다. 줄 바탕은 테마 목록 칸이 그린다. -->
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource OverlayCard.RowItem}" />
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.Style>
+                            <Style TargetType="ListBox" BasedOn="{StaticResource OverlayCard.List}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding IsChecked, ElementName=SimulationListValidationTab}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource OverlayCard.RowText}" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Title}" ToolTip="{Binding Title}" />
+                                    <ovl:OvlBadge x:Name="SimulationValidationRowState" Grid.Column="1" Margin="8,0,0,0" Kind="Status" Tone="{Binding RowStateTone}" Content="{Binding RowStateText}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </DockPanel>
+        </Border>
+      </Grid>
+      <!-- 시안 r94Render "시뮬레이션 준비"(r94-empty): 장면 가운데(가로 50% · 세로 40%) 폭 380. 장치가 없으면 1단계, 스텝이 없으면 2단계로 가는 단추를 보인다. -->
+      <Grid x:Name="SimulationEmptyCardHost">
+        <Grid.Style>
+          <Style TargetType="Grid">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Layout.Items.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+              <DataTrigger Binding="{Binding SequenceEditor.StepCount}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Grid.Style>
+        <Grid.RowDefinitions><RowDefinition Height="4*" /><RowDefinition Height="Auto" /><RowDefinition Height="6*" /></Grid.RowDefinitions>
+        <Border x:Name="SimulationEmptyCard" Grid.Row="1" HorizontalAlignment="Center" Width="380" Margin="0,-100,0,0" Padding="12,10" Style="{StaticResource Ovl.Card.Overlay}"
+                AutomationProperties.Name="{loc:Tr 시뮬레이션 준비}">
+          <StackPanel>
+            <WrapPanel Margin="0,0,0,8">
+            <TextBlock Style="{StaticResource Ovl.Text.Label}" VerticalAlignment="Bottom" Margin="0,0,8,1" Text="{loc:Tr 시뮬레이션 뷰}" />
+            <TextBlock x:Name="SimulationEmptyTitleText" FontWeight="{DynamicResource Ovl.FontWeight.Title}">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Value}">
+                  <Setter Property="Text" Value="{loc:Tr 스텝이 없습니다}" />
+                  <Style.Triggers><DataTrigger Binding="{Binding Layout.Items.Count}" Value="0"><Setter Property="Text" Value="{loc:Tr 장치가 없습니다}" /></DataTrigger></Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+            </WrapPanel>
+            <TextBlock x:Name="SimulationEmptyMessageText" Margin="0,0,0,10" TextWrapping="Wrap" LineHeight="18">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted}">
+                  <Setter Property="Text" Value="{loc:Tr 2. 시퀀스 편집에서 스텝을 만들면 실행할 수 있습니다.}" />
+                  <Style.Triggers><DataTrigger Binding="{Binding Layout.Items.Count}" Value="0"><Setter Property="Text" Value="{loc:Tr 1. 장비 배치에서 컨베이어·센서·카메라 같은 장치를 추가하면 여기에 장면이 그려집니다.}" /></DataTrigger></Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+            <Button x:Name="SimulationEmptyGoEditButton" HorizontalAlignment="Left">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource OverlayCard.ActionButton}">
+                  <Setter Property="Content" Value="{loc:Tr 2. 시퀀스 편집으로}" />
+                  <Setter Property="Command" Value="{Binding Navigation.OpenProcessWorkspaceCommand}" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Navigation.HasSequenceEditing}" Value="False">
+                      <Setter Property="Content" Value="{loc:Tr 1. 장비 배치로}" />
+                      <Setter Property="Command" Value="{Binding Navigation.OpenEquipmentWorkspaceCommand}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Layout.Items.Count}" Value="0">
+                      <Setter Property="Content" Value="{loc:Tr 1. 장비 배치로}" />
+                      <Setter Property="Command" Value="{Binding Navigation.OpenEquipmentWorkspaceCommand}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+            </Button>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+</UserControl>

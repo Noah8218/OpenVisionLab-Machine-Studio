@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,16 +13,28 @@ public sealed class ComboBoxSelectionCommandBehavior : Behavior<ComboBox>
     public static readonly DependencyProperty CommandProperty = DependencyProperty.Register(
         nameof(Command), typeof(ICommand), typeof(ComboBoxSelectionCommandBehavior), new PropertyMetadata(null));
 
+    public static readonly DependencyProperty RestoreBoundSelectionOnItemsChangedProperty = DependencyProperty.Register(
+        nameof(RestoreBoundSelectionOnItemsChanged), typeof(bool), typeof(ComboBoxSelectionCommandBehavior),
+        new PropertyMetadata(false, (element, _) => ((ComboBoxSelectionCommandBehavior)element).ObserveItems()));
+
     private bool _isKeyboardSelection;
     private bool _isRefreshingSelection;
     private bool _hasPendingKeyboardCommit;
     private object? _selectionBeforeKeyboardCommit;
     private DispatcherOperation? _keyboardCommitOperation;
+    private DispatcherOperation? _itemsRefreshOperation;
+    private bool _isRefreshingItems;
 
     public ICommand? Command
     {
         get => (ICommand?)GetValue(CommandProperty);
         set => SetValue(CommandProperty, value);
+    }
+
+    public bool RestoreBoundSelectionOnItemsChanged
+    {
+        get => (bool)GetValue(RestoreBoundSelectionOnItemsChangedProperty);
+        set => SetValue(RestoreBoundSelectionOnItemsChangedProperty, value);
     }
 
     protected override void OnAttached()
@@ -30,6 +43,9 @@ public sealed class ComboBoxSelectionCommandBehavior : Behavior<ComboBox>
         AssociatedObject.PreviewKeyDown += OnPreviewKeyDown;
         AssociatedObject.PreviewKeyUp += OnPreviewKeyUp;
         AssociatedObject.SelectionChanged += OnSelectionChanged;
+        AssociatedObject.Loaded += OnLoaded;
+        AssociatedObject.Unloaded += OnUnloaded;
+        ObserveItems();
     }
 
     protected override void OnDetaching()
@@ -37,8 +53,59 @@ public sealed class ComboBoxSelectionCommandBehavior : Behavior<ComboBox>
         AssociatedObject.PreviewKeyDown -= OnPreviewKeyDown;
         AssociatedObject.PreviewKeyUp -= OnPreviewKeyUp;
         AssociatedObject.SelectionChanged -= OnSelectionChanged;
+        AssociatedObject.Loaded -= OnLoaded;
+        AssociatedObject.Unloaded -= OnUnloaded;
+        ((INotifyCollectionChanged)AssociatedObject.Items).CollectionChanged -= OnItemsChanged;
+        ClearItemsRefresh();
         ClearPendingKeyboardCommit();
         base.OnDetaching();
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e) => ObserveItems();
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        ((INotifyCollectionChanged)AssociatedObject.Items).CollectionChanged -= OnItemsChanged;
+        ClearItemsRefresh();
+        if (RestoreBoundSelectionOnItemsChanged) ClearPendingKeyboardCommit();
+    }
+
+    private void ObserveItems()
+    {
+        if (AssociatedObject is null) return;
+        ((INotifyCollectionChanged)AssociatedObject.Items).CollectionChanged -= OnItemsChanged;
+        ClearItemsRefresh();
+        if (!RestoreBoundSelectionOnItemsChanged || !AssociatedObject.IsLoaded) return;
+        ((INotifyCollectionChanged)AssociatedObject.Items).CollectionChanged += OnItemsChanged;
+        QueueItemsRefresh();
+    }
+
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        ClearPendingKeyboardCommit();
+        QueueItemsRefresh();
+    }
+
+    private void QueueItemsRefresh()
+    {
+        if (_itemsRefreshOperation?.Status == DispatcherOperationStatus.Pending) return;
+        _isRefreshingItems = true;
+        _itemsRefreshOperation = AssociatedObject.Dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(() =>
+        {
+            _itemsRefreshOperation = null;
+            try
+            {
+                if (RestoreBoundSelectionOnItemsChanged && AssociatedObject is { IsLoaded: true }) RefreshSelectedValue();
+            }
+            finally { _isRefreshingItems = false; }
+        }));
+    }
+
+    private void ClearItemsRefresh()
+    {
+        if (_itemsRefreshOperation?.Status == DispatcherOperationStatus.Pending) _itemsRefreshOperation.Abort();
+        _itemsRefreshOperation = null;
+        _isRefreshingItems = false;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -71,7 +138,7 @@ public sealed class ComboBoxSelectionCommandBehavior : Behavior<ComboBox>
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isRefreshingSelection || (!AssociatedObject.IsDropDownOpen && !_isKeyboardSelection))
+        if (_isRefreshingSelection || _isRefreshingItems || (!AssociatedObject.IsDropDownOpen && !_isKeyboardSelection))
         {
             return;
         }

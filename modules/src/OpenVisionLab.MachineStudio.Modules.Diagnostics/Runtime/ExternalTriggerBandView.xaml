@@ -1,0 +1,43 @@
+﻿<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Diagnostics.ExternalTriggerBandView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             HorizontalAlignment="Left" VerticalAlignment="Top" MaxWidth="584"
+             AutomationProperties.AutomationId="r5zdWait">
+    <!-- R5ZD1 대기 띠: 알람 띠와 같은 자리(ShellWindow 작업면 맨 위, RuntimeAlarmBandHost 바로 아래 칸). 바깥 여백은 Border에 둔다: 숨으면 여백까지 자리가 없어져야 아래 칸이 밀리지 않는다. 어두운 패널 + 밝은 글자(Ovl.panel / Ovl.text)로 대비 4.5:1 이상. 띠가 보이면 코드 비하인드가 안내 TextBlock에서 LiveRegionChanged를 올려 낭독기가 알린다. -->
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.accent}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="12,8,12,4"
+            IsVisibleChanged="OnBandVisibleChanged">
+        <Border.Style>
+            <!-- 알람 띠(같은 자리)가 보이는 동안에는 숨긴다. 알람에도 [트리거 입력 보내기]가 있다. -->
+            <Style TargetType="Border">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding ExternalTriggerBand.IsVisible}" Value="True" />
+                            <Condition Binding="{Binding RuntimeAlarmBand.IsVisible}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Visible" />
+                    </MultiDataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.35" Color="Black" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock x:Name="BandTitle" Text="{Binding ExternalTriggerBand.TitleText}" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding ExternalTriggerBand.TitleText}" Foreground="{DynamicResource Ovl.text}" FontSize="13" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" />
+            <WrapPanel Orientation="Horizontal">
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ExternalTriggerBandSend" Margin="0,8,8,0" Padding="10,4"
+                        AutomationProperties.AutomationId="ExternalTriggerBandSend"
+                        Command="{Binding ExternalTriggerBand.SendTriggerCommand}" Content="{loc:Loc Key=R5ZD1.SendTrigger}"
+                        AutomationProperties.Name="{loc:Loc Key=R5ZD1.SendTrigger}" ToolTip="{loc:Loc Key=R5ZD1.SendTriggerTip}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ExternalTriggerBandAuto" Margin="0,8,8,0" Padding="10,4"
+                        AutomationProperties.AutomationId="ExternalTriggerBandAuto"
+                        Command="{Binding ExternalTriggerBand.SwitchToAutoCommand}" Content="{loc:Loc Key=R5ZD1.SendAuto}"
+                        AutomationProperties.Name="{loc:Loc Key=R5ZD1.SendAuto}" ToolTip="{Binding ExternalTriggerBand.SwitchToAutoTip}"
+                        ToolTipService.ShowOnDisabled="True" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

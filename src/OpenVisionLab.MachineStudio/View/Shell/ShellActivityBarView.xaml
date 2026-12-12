@@ -1,0 +1,69 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.ShellActivityBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             Width="40" AutomationProperties.Name="{loc:Loc Key=Shell.ActivityBar.Name}">
+    <!-- 시안 v24(7차, 사용자 결정 "B 구조로 가자") 맨 왼쪽 40 px 활동 막대. 1 · 2 · 3단계에서 보인다.
+         [목록 열기/닫기](Ctrl+B) · [장치 목록] · [스텝 목록] · 구분선 · [속성 열 열기/닫기](Ctrl+Alt+B) · [장치 추가].
+         눌림 상태는 ToggleButton의 IsChecked(단방향 바인딩)로 보이고 화면 읽기도 그 상태를 읽는다. 상태 색은 테마 스타일(Ovl.ToggleButton · Ovl.Button)만 쓴다. -->
+    <UserControl.Resources>
+        <Style x:Key="ActivityToggle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ActivityButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Width" Value="32" /><Setter Property="Height" Value="32" /><Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ActivityIcon" TargetType="Path">
+            <Setter Property="Width" Value="18" /><Setter Property="Height" Value="18" /><Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
+            <Setter Property="StrokeThickness" Value="1.6" /><Setter Property="StrokeLineJoin" Value="Round" />
+            <Setter Property="StrokeStartLineCap" Value="Round" /><Setter Property="StrokeEndLineCap" Value="Round" />
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,1,0" Padding="0,6,0,0">
+        <StackPanel>
+            <ToggleButton x:Name="ActivityListToggle" Style="{StaticResource ActivityToggle}"
+                          Command="{Binding Navigation.ToggleLeftPanelCommand}" IsChecked="{Binding Navigation.IsLeftPanelOpen, Mode=OneWay}"
+                          ToolTip="{loc:Loc Key=Shell.ActivityBar.ListTip}" AutomationProperties.Name="{loc:Loc Key=Shell.ActivityBar.List}">
+                <Path Style="{StaticResource ActivityIcon}" Data="M3 4h18v16H3Z M9 4v16" />
+            </ToggleButton>
+            <ToggleButton x:Name="ActivityDeviceList" Style="{StaticResource ActivityToggle}"
+                          Command="{Binding Navigation.ToggleDeviceListCommand}" IsChecked="{Binding Navigation.IsDeviceListOpen, Mode=OneWay}"
+                          ToolTip="{loc:Loc Key=Shell.ActivityBar.DevicesTip}" AutomationProperties.Name="{loc:Loc Key=Shell.ActivityBar.Devices}">
+                <Path Style="{StaticResource ActivityIcon}" Data="M12 3l8 4.5v9L12 21l-8-4.5v-9Z M12 12l8-4.5 M12 12v9 M12 12L4 7.5" />
+            </ToggleButton>
+            <ToggleButton x:Name="ActivityStepList" Style="{StaticResource ActivityToggle}"
+                          Command="{Binding Navigation.ToggleStepListCommand}" IsChecked="{Binding Navigation.IsStepListOpen, Mode=OneWay}"
+                          ToolTip="{loc:Loc Key=Shell.ActivityBar.StepsTip}" AutomationProperties.Name="{loc:Loc Key=Shell.ActivityBar.Steps}">
+                <Path Style="{StaticResource ActivityIcon}" Data="M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01" />
+            </ToggleButton>
+            <Border Height="1" Margin="8,4,8,8" Background="{DynamicResource Ovl.line2}" />
+            <ToggleButton x:Name="ActivityInspectorToggle" Style="{StaticResource ActivityToggle}"
+                          Command="{Binding Navigation.ToggleInspectorCommand}" IsChecked="{Binding Navigation.IsInspectorOpen, Mode=OneWay}"
+                          ToolTip="{loc:Loc Key=Shell.ActivityBar.InspectorTip}" AutomationProperties.Name="{loc:Loc Key=Shell.ActivityBar.Inspector}">
+                <Path Style="{StaticResource ActivityIcon}" Data="M3 4h18v16H3Z M15 4v16" />
+            </ToggleButton>
+            <!-- 시안 v26 R11: 장치 추가는 속성 열 [장치 추가] 탭과 목록 [+ 추가]만 남긴다(활동 막대 +는 같은 곳을 여는 중복이라 뺌). -->
+            <!-- [문제 목록](S08): 상태 줄 "문제 n건"과 같은 목록을 오른쪽에 연다. 문제가 있으면 건수를 아이콘 오른쪽 아래에 보인다. -->
+            <Button x:Name="ActivityProblems" Style="{StaticResource ActivityButton}" Click="OnProblemsClick"
+                    ToolTip="{loc:Loc Key=Shell.Problems.Tip}" AutomationProperties.Name="{Binding Camera.ProjectProblemCountText}">
+                <Grid Width="24" Height="22">
+                    <Path Style="{StaticResource ActivityIcon}" Data="M12 3 L22 20 H2 Z M12 9v5 M12 17v.5" />
+                    <Border x:Name="ActivityProblemCount" HorizontalAlignment="Right" VerticalAlignment="Bottom" MinWidth="14" Height="14" Padding="3,0" CornerRadius="4"
+                            Background="{DynamicResource State.Warning}">
+                        <Border.Style><Style TargetType="Border"><Style.Triggers>
+                            <DataTrigger Binding="{Binding Camera.ProjectProblemCount}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers></Style></Border.Style>
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="9.5" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="White" Text="{Binding Camera.ProjectProblemCount}" />
+                    </Border>
+                </Grid>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

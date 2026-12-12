@@ -1,0 +1,47 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.SceneLayerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{loc:Tr 레이어 · 격리 설정}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <!-- 팝업 QA P2-26: 창 제목은 메뉴 이름(보기·창 › 레이어·격리 설정…)과 같게 쓴다. -->
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Tr 레이어 · 격리 설정}" />
+                </Border>
+                <StackPanel Grid.Row="1" Margin="16">
+                    <TextBlock TextWrapping="Wrap" Text="{loc:Tr 표시만 바꿉니다. 장치·레시피·검사 결과를 삭제하거나 실행에서 건너뛰지 않습니다.}" />
+                    <ItemsControl x:Name="LayerList" Margin="0,4,0,0" ItemsSource="{Binding Layers}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="0,10,0,0" Style="{StaticResource Ovl.CheckBox}" FontSize="{DynamicResource Ovl.FontSize.Body}" IsChecked="{Binding IsVisible}" AutomationProperties.Name="{Binding Name}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.11}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Description}"
+                                                   Visibility="{Binding HasDescription, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox x:Name="IsolateCheck" Margin="0,10,0,0" Style="{StaticResource Ovl.CheckBox}" FontSize="{DynamicResource Ovl.FontSize.Body}" IsChecked="{Binding IsIsolated}" Content="{loc:Tr 현재 범위만 격리}" />
+                </StackPanel>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button Content="{loc:Tr 취소}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True" Click="OnCancelClick" />
+                        <Button x:Name="LayerApplyButton" Content="{loc:Tr 표시 적용}" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True" Command="{Binding ApplyCommand}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

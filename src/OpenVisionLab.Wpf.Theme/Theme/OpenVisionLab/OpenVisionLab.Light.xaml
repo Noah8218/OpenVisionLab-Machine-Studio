@@ -1,0 +1,131 @@
+<!-- 모드 기본 사전(Light, 층 L1). 룩이 바꾸지 않는 색(n0~n9 · ink · teal-* · r49-* · r51-* · studio-* · x-*)과 팔레트 키 17개의 기본값만 둔다.
+     면 · 글 · 선 · 상태 · 컨트롤 색, 반경, 모양 토큰, 굵기 의미 키는 룩 파일(Looks\OpenVisionLab.Look.<이름>.xaml)이 소유한다(층 구조 설계 2026-12-05).
+     이 파일은 OvlTokenComposer가 읽어 적용 사전(OvlTokenDictionary)에 넣는다. 앱 묶음(OpenVisionLab.xaml)에 직접 병합하지 않는다.
+     처음에는 spec\tools\gen_theme_xaml.py가 만든 파일이었으나 그 뒤 손으로 고쳤다(생성기는 옛 경로 · Pd 접두사라 다시 돌리지 않는다). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme"
+                    mc:Ignorable="po">
+    <sys:Int32 x:Key="Ovl.Meta.VariableCount">105</sys:Int32>
+    <SolidColorBrush x:Key="Ovl.sk-ink" Color="#FF0F172A" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.accent">#FF087F73</Color>
+    <SolidColorBrush x:Key="Ovl.accent" Color="#FF087F73" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.accent2">#FFE4F4EF</Color>
+    <SolidColorBrush x:Key="Ovl.accent2" Color="#FFE4F4EF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.workspace-accent">#FF087F73</Color>
+    <SolidColorBrush x:Key="Ovl.workspace-accent" Color="#FF087F73" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.workspace-soft">#FFE9F5F1</Color>
+    <SolidColorBrush x:Key="Ovl.workspace-soft" Color="#FFE9F5F1" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-ink">#FF1F2328</Color>
+    <SolidColorBrush x:Key="Ovl.studio-ink" Color="#FF1F2328" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-muted">#FF59636E</Color>
+    <SolidColorBrush x:Key="Ovl.studio-muted" Color="#FF59636E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-edge">#FFE5E7EB</Color>
+    <SolidColorBrush x:Key="Ovl.studio-edge" Color="#FFE5E7EB" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-selected">#FFE4F4EF</Color>
+    <SolidColorBrush x:Key="Ovl.studio-selected" Color="#FFE4F4EF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-run">#FF21679D</Color>
+    <SolidColorBrush x:Key="Ovl.studio-run" Color="#FF21679D" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.studio-active-text">#FF0F766E</Color>
+    <SolidColorBrush x:Key="Ovl.studio-active-text" Color="#FF0F766E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r49-accent">#FF2563EB</Color>
+    <SolidColorBrush x:Key="Ovl.r49-accent" Color="#FF2563EB" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r49-tint">#FFF1F5F9</Color>
+    <SolidColorBrush x:Key="Ovl.r49-tint" Color="#FFF1F5F9" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-navy">#FF0F172A</Color>
+    <SolidColorBrush x:Key="Ovl.r51-navy" Color="#FF0F172A" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-slate">#FF1E293B</Color>
+    <SolidColorBrush x:Key="Ovl.r51-slate" Color="#FF1E293B" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-border">#FFCBD5E1</Color>
+    <SolidColorBrush x:Key="Ovl.r51-border" Color="#FFCBD5E1" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-border-subtle">#FFE2E8F0</Color>
+    <SolidColorBrush x:Key="Ovl.r51-border-subtle" Color="#FFE2E8F0" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-surface">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.r51-surface" Color="#FFFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-surface-alt">#FFF8FAFC</Color>
+    <SolidColorBrush x:Key="Ovl.r51-surface-alt" Color="#FFF8FAFC" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-accent">#FF0F766E</Color>
+    <SolidColorBrush x:Key="Ovl.r51-accent" Color="#FF0F766E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-accent-dark">#FF0369A1</Color>
+    <SolidColorBrush x:Key="Ovl.r51-accent-dark" Color="#FF0369A1" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.r51-teal">#FF0D9488</Color>
+    <SolidColorBrush x:Key="Ovl.r51-teal" Color="#FF0D9488" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.overlay">#EBFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.overlay" Color="#EBFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n0">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.n0" Color="#FFFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n1">#FFF8FAFC</Color>
+    <SolidColorBrush x:Key="Ovl.n1" Color="#FFF8FAFC" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n2">#FFF1F5F9</Color>
+    <SolidColorBrush x:Key="Ovl.n2" Color="#FFF1F5F9" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n3">#FFE2E8F0</Color>
+    <SolidColorBrush x:Key="Ovl.n3" Color="#FFE2E8F0" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n4">#FFCBD5E1</Color>
+    <SolidColorBrush x:Key="Ovl.n4" Color="#FFCBD5E1" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n5">#FF94A3B8</Color>
+    <SolidColorBrush x:Key="Ovl.n5" Color="#FF94A3B8" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n6">#FF64748B</Color>
+    <SolidColorBrush x:Key="Ovl.n6" Color="#FF64748B" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n7">#FF475569</Color>
+    <SolidColorBrush x:Key="Ovl.n7" Color="#FF475569" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n8">#FF334155</Color>
+    <SolidColorBrush x:Key="Ovl.n8" Color="#FF334155" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.n9">#FF1E293B</Color>
+    <SolidColorBrush x:Key="Ovl.n9" Color="#FF1E293B" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.ink">#FF0F172A</Color>
+    <SolidColorBrush x:Key="Ovl.ink" Color="#FF0F172A" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.teal-600">#FF0D9488</Color>
+    <SolidColorBrush x:Key="Ovl.teal-600" Color="#FF0D9488" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.teal-700">#FF0F766E</Color>
+    <SolidColorBrush x:Key="Ovl.teal-700" Color="#FF0F766E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.teal-800">#FF087F73</Color>
+    <SolidColorBrush x:Key="Ovl.teal-800" Color="#FF087F73" po:Freeze="True" />
+    <sys:String x:Key="Ovl.Raw.chev">url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359636e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E&quot;)</sys:String>
+    <Color x:Key="Ovl.Color.cta-bg">#FF0F766E</Color>
+    <SolidColorBrush x:Key="Ovl.cta-bg" Color="#FF0F766E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.cta-fg">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.cta-fg" Color="#FFFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.accent-fg">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.accent-fg" Color="#FFFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.accent-tint">#FFDCF1EC</Color>
+    <SolidColorBrush x:Key="Ovl.accent-tint" Color="#FFDCF1EC" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-cta-hover">#FF0D6B64</Color>
+    <SolidColorBrush x:Key="Ovl.x-cta-hover" Color="#FF0D6B64" po:Freeze="True" />
+    <!-- 위험 단추 바탕: 밝은 모드는 룩의 실패색(Ovl.Color.bad)을 따른다(C #C42B1C, 2026-12-05). 붓은 합칠 때 만든다. 어두운 모드는 흰 글자 대비 때문에 따로 둔 값(#BE123C)이다. -->
+    <ovl:OvlTokenRef x:Key="Ovl.Color.x-danger-bg" To="Ovl.Color.bad" />
+    <Color x:Key="Ovl.Color.x-danger-fg">#FFFFFFFF</Color>
+    <SolidColorBrush x:Key="Ovl.x-danger-fg" Color="#FFFFFFFF" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-status-dot">#FFA2B2C0</Color>
+    <SolidColorBrush x:Key="Ovl.x-status-dot" Color="#FFA2B2C0" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-input-focus-ring">#2E0F766E</Color>
+    <SolidColorBrush x:Key="Ovl.x-input-focus-ring" Color="#2E0F766E" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-input-invalid">#FFDC2626</Color>
+    <SolidColorBrush x:Key="Ovl.x-input-invalid" Color="#FFDC2626" po:Freeze="True" />
+    <!-- A2 장면 안 글자(S3 · S4 · S5): 시안 인라인 색. 토큰이 없어 추가한다. -->
+    <Color x:Key="Ovl.Color.x-scene-feed">#FF98722B</Color>
+    <SolidColorBrush x:Key="Ovl.x-scene-feed" Color="#FF98722B" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-scene-ok">#FF218764</Color>
+    <SolidColorBrush x:Key="Ovl.x-scene-ok" Color="#FF218764" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-scene-ng">#FFA34F68</Color>
+    <SolidColorBrush x:Key="Ovl.x-scene-ng" Color="#FFA34F68" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-scene-stop">#FF8F6B12</Color>
+    <SolidColorBrush x:Key="Ovl.x-scene-stop" Color="#FF8F6B12" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-scene-push">#FF1F7A6D</Color>
+    <SolidColorBrush x:Key="Ovl.x-scene-push" Color="#FF1F7A6D" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-axis-x">#FFDC2626</Color>
+    <SolidColorBrush x:Key="Ovl.x-axis-x" Color="#FFDC2626" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-axis-y">#FF16A34A</Color>
+    <SolidColorBrush x:Key="Ovl.x-axis-y" Color="#FF16A34A" po:Freeze="True" />
+    <Color x:Key="Ovl.Color.x-axis-z">#FF2563EB</Color>
+    <SolidColorBrush x:Key="Ovl.x-axis-z" Color="#FF2563EB" po:Freeze="True" />
+    <!-- TC-6b2(2026-12-05 사용자 결정): 장면 범례 "프로필(3D) 센서" 색. 옛 State.Forced(#7655AA)와 같은 값, 팔레트가 바꾸지 않는다. theme-extras.tsv에 같은 줄을 적었다. -->
+    <Color x:Key="Ovl.Color.x-sensor-3d">#FF7655AA</Color>
+    <SolidColorBrush x:Key="Ovl.x-sensor-3d" Color="#FF7655AA" po:Freeze="True" />
+    <!-- 판정 전 제품 색(2026-12-06 사용자 결정): 센서 · 판정 전 범례가 같은 주황(Ovl.warn)이라 구분되지 않았다. 중립 회색으로 두고 판정 뒤 OK(초록) · NG(빨강)로 바뀐다.
+         3D 장면 제품 상자(MachineScene3DViewport.CreatePalette → Scene3DPalette.Workpiece), 2D 장면 제품, 두 장면 범례 견본이 이 키 하나를 읽는다. 팔레트가 바꾸지 않는다. -->
+    <Color x:Key="Ovl.Color.x-product-pending">#FF82808E</Color>
+    <SolidColorBrush x:Key="Ovl.x-product-pending" Color="#FF82808E" po:Freeze="True" />
+</ResourceDictionary>

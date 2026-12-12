@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class OhtHandoffDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("transportConveyorComponentId")]
     public string TransportConveyorComponentId { get; set; } = string.Empty;
 

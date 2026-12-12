@@ -92,7 +92,7 @@ internal sealed class SimulationCommandPresentationDispatcher
     }
 
     internal async Task<SimulationCommandResult> DispatchFaultAsync(
-        SimulationCommand command)
+        SimulationCommand command, bool isInject)
     {
         ArgumentNullException.ThrowIfNull(command);
         var result = await _engine.EnqueueCommandAsync(command);
@@ -101,7 +101,6 @@ internal sealed class SimulationCommandPresentationDispatcher
             return result;
         }
 
-        var isInject = command is InjectSimulationFaultCommand;
         var action = OpenVisionLanguageService.T(isInject ? "Fault.ActionInject" : "Fault.ActionClear");
         if (!result.IsAccepted)
         {

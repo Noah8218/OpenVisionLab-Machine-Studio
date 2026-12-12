@@ -4,8 +4,7 @@ using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Engine;
-using OpenVisionLab.Machine.Simulation.Faults;
-using OpenVisionLab.Machine.Simulation.Scenarios;
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
@@ -15,7 +14,6 @@ internal sealed record SimulationRuntimeProjectionSelection(
     string? SelectedLayoutBindingId,
     string? SelectedTreeAxisId,
     string? PreferredCameraId,
-    SimulationFaultKind ScheduledFaultKind,
     string? ActiveSequenceId);
 
 /// <summary>
@@ -32,13 +30,12 @@ internal sealed record SimulationRuntimeSnapshotProjection(
     VirtualCameraSnapshot? CurrentCamera,
     SequenceExecutionSnapshot? CurrentSequence,
     AutomaticRunSnapshot AutomaticRun,
-    DeterministicConditionScenarioSnapshot ConditionScenario,
+    IConditionScenarioPresentation? ConditionScenario,
     bool? CycleStartInput,
     bool? CycleActiveOutput,
     bool? CycleDoneOutput,
     IReadOnlyList<string> ScenarioTargetIds,
     IReadOnlyList<string> FinalEquipmentTargetIds,
-    IReadOnlyList<string> ScheduledFaultTargetIds,
     IReadOnlyList<string> RecoverySequenceIds)
 {
     internal IReadOnlyList<SequenceExecutionSnapshot> RecipeSequences { get; init; } = Array.Empty<SequenceExecutionSnapshot>();
@@ -60,11 +57,10 @@ internal sealed record SimulationRuntimeSnapshotProjection(
         null,
         null,
         AutomaticRunSnapshot.NotConfigured,
-        DeterministicConditionScenarioSnapshot.NotConfigured,
         null,
         null,
         null,
-        Array.Empty<string>(),
+        null,
         Array.Empty<string>(),
         Array.Empty<string>(),
         Array.Empty<string>());
@@ -80,11 +76,6 @@ internal sealed record SimulationRuntimeSnapshotProjection(
             .Select(axis => axis.Id)
             .Concat(snapshot.LayoutComponents.Select(component => component.Id))
             .ToArray();
-        string[] scheduledFaultTargetIds = new SimulationFaultTargetCatalog()
-            .GetTargets(snapshot, selection.ScheduledFaultKind)
-            .Select(target => target.Id)
-            .ToArray();
-
         var currentSequence = FindActiveSequence(snapshot, selection.ActiveSequenceId);
         SequenceExecutionSnapshot[] recipeSequences = currentSequence is null ? []
             : currentSequence.UnitId is null ? [currentSequence]
@@ -104,13 +95,12 @@ internal sealed record SimulationRuntimeSnapshotProjection(
                 ?? snapshot.Cameras.FirstOrDefault(),
             currentSequence,
             snapshot.AutomaticRun,
-            snapshot.ConditionScenario,
+            MachineModules.Current.Get<IConditionsShellModule>()?.DescribeScenario(snapshot),
             ReadSignal(snapshot, "di.cycle-start"),
             ReadSignal(snapshot, "do.cycle-active"),
             ReadSignal(snapshot, "do.cycle-done"),
             equipmentTargetIds,
             equipmentTargetIds,
-            scheduledFaultTargetIds,
             snapshot.Sequences.Select(sequence => sequence.SequenceId).ToArray())
         {
             RecipeSequences = recipeSequences

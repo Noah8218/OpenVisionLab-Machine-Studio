@@ -3,7 +3,7 @@ using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.IO.Channels;
 using OpenVisionLab.Machine.Simulation.Engine;
-using OpenVisionLab.Machine.Simulation.Faults;
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 
@@ -92,32 +92,32 @@ internal sealed class ManualEquipmentPresentation
         get
         {
             if (!Projection.IsSelectionEligible)
-                return Hint("Selection", "장비 구성에서 장치 하나를 선택하고 현재 편집을 마친 뒤 수동 시운전을 시작하세요.", "Select one component in Equipment and finish the current edit before starting manual commissioning.");
+                return Hint("Selection", "장비 구성에서 장치 하나를 선택하고 현재 편집을 마친 뒤 수동 조작을 시작하세요.", "Select one component in Equipment and finish the current edit before starting manual commissioning.");
             if (Projection.IsApplyingProject)
                 return Hint("Applying", "장비 구성을 준비하고 있습니다. 완료 후 다시 시도하세요.", "The equipment definition is being prepared. Try again when it finishes.");
             if (Projection.IsValidationBusy)
-                return Hint("Validation", "검증이 끝난 뒤 수동 시운전을 시작하세요.", "Start manual commissioning after validation finishes.");
+                return Hint("Validation", "검증이 끝난 뒤 수동 조작을 시작하세요.", "Start manual commissioning after validation finishes.");
             if (Projection.IsModeTransitioning || Projection.IsRunControlBusy)
-                return Hint("Transition", "현재 운전 명령과 모드 전환이 끝난 뒤 다시 시도하세요.", "Try again after the current run command and mode transition finish.");
+                return Hint("Transition", "현재 실행 명령과 모드 전환이 끝난 뒤 다시 시도하세요.", "Try again after the current run command and mode transition finish.");
             if (Projection.IsAutomaticRunActive || Projection.ActiveSequenceStatus == SequenceExecutionStatus.Running)
-                return Hint("Automatic", "자동 운전 또는 시퀀스를 종료·초기화한 뒤 수동 시운전을 시작하세요.", "End and reset the automatic run or sequence before starting manual commissioning.");
+                return Hint("Automatic", "자동 실행 또는 시퀀스를 종료·초기화한 뒤 수동 조작을 시작하세요.", "End and reset the automatic run or sequence before starting manual commissioning.");
             if (IsSelectedTargetInterlocked)
                 return Hint("Interlock", "선택 장치의 오류 또는 인터록을 해제한 뒤 다시 시도하세요.", "Clear the selected component fault or interlock before trying again.");
             if (Projection.IsRunning)
                 return Projection.ControlOwner == SimulationControlOwner.Manual
-                    ? Hint("Running", "수동 운전 중입니다. 선택 장치의 명령을 실행할 수 있습니다. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is running. Use the selected component commands. Returning to editing ends and resets the run.")
-                    : Hint("Pause", "진행 중인 운전을 일시정지한 뒤 수동 시운전을 시작하세요.", "Pause the current run before starting manual commissioning.");
+                    ? Hint("Running", "수동 조작 중 · 편집으로 돌아가면 종료·초기화합니다.", "Manual control running · returning to editing ends and resets the run.")
+                    : Hint("Pause", "진행 중인 실행을 일시정지한 뒤 수동 조작을 시작하세요.", "Pause the current run before starting manual commissioning.");
             if (Projection.IsRuntimeDefinitionDirty)
                 return Projection.IsRunMode
                     ? Hint("DirtyRun", "편집으로 돌아가 장비 설정을 적용한 뒤 다시 시도하세요.", "Return to editing and apply the equipment settings before trying again.")
-                    : Hint("Prepare", "수동 시운전 시작 시 적용된 장비 구성을 준비합니다. 자동 운전·시퀀스는 시작하지 않습니다.", "Starting manual commissioning prepares the applied equipment definition. It does not start an automatic run or sequence.");
+                    : Hint("Prepare", "수동 조작 시작 시 적용된 장비 구성을 준비합니다. 자동 실행·시퀀스는 시작하지 않습니다.", "Starting manual commissioning prepares the applied equipment definition. It does not start an automatic run or sequence.");
             if (!IsSelectedTargetAvailable)
                 return Hint("MissingTarget", "장치의 구동 연결과 장비 설정을 확인하고 적용한 뒤 다시 시도하세요.", "Check and apply the component drive connection and equipment settings before trying again.");
             if (Projection.ControlOwner == SimulationControlOwner.Manual)
                 return Projection.SelectedComponentKind == LayoutComponentKind.Camera
-                    ? Hint("CameraReady", "수동 제어가 준비됐습니다. 선택 촬영부의 촬영 명령을 실행하세요. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run.")
-                    : Hint("Paused", "수동 운전이 일시정지됐습니다. 수동 시운전 시작으로 재개하세요. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is paused. Start manual commissioning to resume. Returning to editing ends and resets the run.");
-            return Hint("Ready", "수동 시운전을 시작한 뒤 선택 장치의 명령을 실행하세요. 자동 운전·시퀀스는 시작하지 않습니다.", "Start manual commissioning, then use the selected component commands. No automatic run or sequence will start.");
+                    ? Hint("CameraReady", "편집으로 돌아가면 실행을 종료·초기화합니다.", "Returning to editing ends and resets the run.")
+                    : Hint("Paused", "수동 조작이 일시정지됐습니다. 수동 조작 시작으로 재개하세요. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is paused. Start manual commissioning to resume. Returning to editing ends and resets the run.");
+            return Hint("Ready", "수동 조작을 시작한 뒤 선택 장치의 명령을 실행하세요. 자동 실행·시퀀스는 시작하지 않습니다.", "Start manual commissioning, then use the selected component commands. No automatic run or sequence will start.");
         }
     }
 
@@ -152,9 +152,7 @@ internal sealed class ManualEquipmentPresentation
     internal bool HasSelectedDigitalSensor => CurrentSensorSnapshot is not null;
 
     internal bool IsCurrentSensorFaulted => CurrentSensorOutputChannelId is { } channelId
-        && Projection.Snapshot.Faults.Any(fault =>
-            fault.Kind == SimulationFaultKind.StuckDigitalInput
-            && string.Equals(fault.TargetId, channelId, StringComparison.Ordinal));
+        && MachineModules.Current.Get<IConditionsShellModule>()?.GetFaultedDigitalInputs(Projection.Snapshot).Contains(channelId) == true;
 
     internal bool IsCurrentSensorManuallyForced =>
         !IsCurrentSensorFaulted && CurrentSensorSignal?.OverrideValue.HasValue == true;
@@ -194,9 +192,7 @@ internal sealed class ManualEquipmentPresentation
     internal bool HasSelectedPneumaticCylinder => CurrentCylinderSnapshot is not null;
 
     internal bool IsCurrentCylinderInterlocked => CurrentCylinderSnapshot is { } cylinder
-        && Projection.Snapshot.Faults.Any(fault =>
-            fault.Kind == SimulationFaultKind.CylinderTravelBlocked
-            && string.Equals(fault.TargetId, cylinder.Id, StringComparison.Ordinal));
+        && MachineModules.Current.Get<IConditionsShellModule>()?.IsCylinderTravelBlocked(Projection.Snapshot, cylinder.Id) == true;
 
     internal string CurrentCylinderInterlockText => OpenVisionLanguageService.T(
         IsCurrentCylinderInterlocked ? "Cylinder.InterlockBlocked" : "Cylinder.InterlockReady");

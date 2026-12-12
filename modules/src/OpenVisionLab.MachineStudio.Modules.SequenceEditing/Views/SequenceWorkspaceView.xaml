@@ -1,0 +1,276 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:scene="clr-namespace:OpenVisionLab.MachineStudio.View.Scene;assembly=OpenVisionLab.MachineStudio"
+             xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
+             xmlns:sequence="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
+             xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
+    <!-- 2. 시퀀스 편집 작업 공간(장면 문서의 자리 sequence.workspace). 예전에는 SceneDocumentView의 SequenceWorkspaceTab 안에 있었다(2-h에서 모듈로 옮김).
+         도킹 셸은 이 화면에서 3D 표면과 흐름도를 떼어 칸으로 만든다(StudioWorkspaceDockPanes.SequencePanes, ISequenceWorkspaceView). -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="EquipmentScene.Line" Color="{StaticResource Color.Border.Subtle}" />
+        <SolidColorBrush x:Key="EquipmentScene.Text" Color="{StaticResource Color.Text.Primary}" />
+        <RadialGradientBrush x:Key="EquipmentScene.Background" Center="0.5,0.45" GradientOrigin="0.5,0.45" RadiusX="0.7071" RadiusY="0.7778">
+            <GradientStop Color="{StaticResource Color.Scene.GradientCenter}" Offset="0" /><GradientStop Color="{StaticResource Color.Scene.GradientEdge}" Offset="0.72" />
+        </RadialGradientBrush>
+        <converter:SceneSelectionWidthConverter x:Key="EquipmentSelectionWidthConverter" />
+        <Style x:Key="SceneLegendItem" TargetType="StackPanel"><Setter Property="Orientation" Value="Horizontal" /><Setter Property="Margin" Value="0,1,8,1" /></Style>
+        <Style x:Key="SceneLegendSwatch" TargetType="Rectangle"><Setter Property="Width" Value="9" /><Setter Property="Height" Value="9" /><Setter Property="Margin" Value="0,0,4,0" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style x:Key="SceneLegendText" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}"><Setter Property="VerticalAlignment" Value="Center" /></Style>
+    </UserControl.Resources>
+    <Grid x:Name="SequenceWorkspaceGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition><RowDefinition.Style><Style TargetType="RowDefinition"><Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SequenceEditor.IsProcessSceneVisible}" Value="True"><Setter Property="Height" Value="*" /><Setter Property="MinHeight" Value="200" /></DataTrigger></Style.Triggers></Style></RowDefinition.Style></RowDefinition>
+            <RowDefinition><RowDefinition.Style><Style TargetType="RowDefinition"><Setter Property="Height" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SequenceEditor.IsProcessSceneVisible}" Value="True"><Setter Property="Height" Value="5" /></DataTrigger></Style.Triggers></Style></RowDefinition.Style></RowDefinition>
+            <RowDefinition MinHeight="150"><RowDefinition.Style><Style TargetType="RowDefinition"><Setter Property="Height" Value="*" /><Style.Triggers><DataTrigger Binding="{Binding SequenceEditor.IsProcessSceneVisible}" Value="True"><Setter Property="Height" Value="250" /></DataTrigger></Style.Triggers></Style></RowDefinition.Style></RowDefinition>
+        </Grid.RowDefinitions>
+        <Border x:Name="ProcessPlanReturnBar"
+                Padding="10,6"
+                Background="{DynamicResource Ovl.raised}"
+                BorderBrush="{DynamicResource Ovl.cta-bg}"
+                BorderThickness="0,0,0,1"
+                Visibility="{Binding HasProcessPlanReturnContext, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="ReturnToProcessPlanButton"
+                        DockPanel.Dock="Left"
+                        Command="{Binding ReturnToProcessPlanCommand}"
+                        AutomationProperties.Name="{loc:Loc Key=Connections.ReturnToProcessPlan}"
+                        Style="{StaticResource Ovl.Button}"
+                        ToolTip="{loc:Loc Key=Connections.ReturnToProcessPlanTooltip}">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="ArrowLeft24" />
+                        <TextBlock Margin="5,0,0,0"
+                                   Text="{loc:Loc Key=Connections.ReturnToProcessPlan}" />
+                    </StackPanel>
+                </Button>
+                <StackPanel DockPanel.Dock="Right"
+                            Margin="10,0,0,0"
+                            Orientation="Horizontal">
+                    <TextBlock Margin="0,0,8,0"
+                               VerticalAlignment="Center"
+                               FontFamily="{DynamicResource Ovl.Font.Mono}"
+                               FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                               Foreground="{DynamicResource Ovl.muted}"
+                               Text="{Binding ProcessPlanReviewPositionText}" />
+                    <Button x:Name="PreviousProcessPlanReviewStepButton"
+                            Margin="0,0,5,0"
+                            Command="{Binding PreviousProcessPlanReviewStepCommand}"
+                            AutomationProperties.Name="{loc:Loc Key=Connections.ProcessPlanReviewPrevious}"
+                            Style="{StaticResource Ovl.Button.Subtle}"
+                            ToolTip="{loc:Loc Key=Connections.ProcessPlanReviewPreviousTooltip}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="ArrowLeft24" />
+                            <TextBlock Margin="4,0,0,0"
+                                       Text="{loc:Loc Key=Connections.ProcessPlanReviewPrevious}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="NextProcessPlanReviewStepButton"
+                            Command="{Binding NextProcessPlanReviewStepCommand}"
+                            AutomationProperties.Name="{loc:Loc Key=Connections.ProcessPlanReviewNext}"
+                            Style="{StaticResource Ovl.Button.Subtle}"
+                            ToolTip="{loc:Loc Key=Connections.ProcessPlanReviewNextTooltip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Margin="0,0,4,0"
+                                       Text="{loc:Loc Key=Connections.ProcessPlanReviewNext}" />
+                            <ui:SymbolIcon Symbol="Next24" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock Margin="10,0,0,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Ovl.muted}"
+                           Text="{loc:Loc Key=Connections.ReturnToProcessPlanHint}"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{loc:Loc Key=Connections.ReturnToProcessPlanHint}" />
+            </DockPanel>
+        </Border>
+        <Border x:Name="SequenceSceneSurface" Grid.Row="1" Background="{StaticResource EquipmentScene.Background}" Visibility="{Binding SequenceEditor.IsProcessSceneVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid>
+                <Grid.Resources>
+            <!-- TC-6b: 시퀀스 편집 공정 장면 도구. 테마 단추 Small과 세그먼트 칸(고름 흰 칸 + line2, 묶음 Ovl.Segment.Group). 예전 고름(accent-tint 바탕 + 강조 테두리 · 글자)은 지웠다. -->
+            <Style x:Key="SequenceSceneButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                <Setter Property="ovl:OvlControl.Size" Value="Small" />
+                <Setter Property="MinWidth" Value="26" />
+                <Setter Property="Margin" Value="0,0,4,0" />
+            </Style>
+            <Style x:Key="SequenceSceneRadioStyle" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}">
+                <Setter Property="MinWidth" Value="48" />
+            </Style>
+                </Grid.Resources>
+                <StackPanel x:Name="SequenceSceneHeader" Panel.ZIndex="2" Margin="10,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
+                            MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}" IsHitTestVisible="False">
+                    <TextBlock x:Name="SequenceSceneTitle" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Layout.EquipmentSceneTitleText}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SequenceSceneHint" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+                                <Setter Property="Text" Value="{loc:Loc Key=Seq.Scene.BadgeHint}" />
+                                <Style.Triggers><DataTrigger Binding="{Binding IsSceneEditable}" Value="False"><Setter Property="Text" Value="{loc:Loc Key=Scene.EquipmentRunHint}" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+                <Border x:Name="SequenceSceneTools" Panel.ZIndex="2" Margin="0,8,8,0" VerticalAlignment="Top" HorizontalAlignment="Right"
+                        Background="{DynamicResource Ovl.overlay}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}" Padding="3">
+                    <StackPanel Orientation="Horizontal">
+                        <!-- 시안 v24(13차) [미니맵으로]: 흐린 글자 단추를 사용자가 찾지 못해(“3D 어디를 눌러야 미니맵이 되는거야”) 흰 바탕 · 테두리 · 아이콘 단추로 둔다. -->
+                        <Button x:Name="SequenceSceneMinimapButton" Command="{x:Static module:SequenceEditingModule.EnterMinimapCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" ContentTemplate="{x:Null}"
+                                Style="{StaticResource SequenceSceneButtonStyle}"
+                                ToolTip="{loc:Loc Key=Seq.Minimap.EnterTip}" AutomationProperties.Name="{loc:Loc Key=Seq.Minimap.Enter}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Ovl.text}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                      VerticalAlignment="Center" Data="M3 5h18v14H3Z M12 12h6v5h-6Z" />
+                                <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" Text="{loc:Loc Key=Seq.Minimap.Enter}" />
+                            </StackPanel>
+                        </Button>
+                        <Border Margin="0,0,4,0" VerticalAlignment="Center" Style="{StaticResource Ovl.Segment.Group}"><StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="SequenceSceneObliqueButton" Content="{loc:Loc Key=Scene.ViewOblique}" Command="{Binding Layout.ShowObliqueViewCommand}"
+                                     GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsObliqueView, Mode=OneWay}"
+                                     Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewOblique}" />
+                        <RadioButton x:Name="SequenceScenePlanButton" Content="{loc:Loc Key=Scene.ViewPlan}" Command="{Binding Layout.ShowTopViewCommand}"
+                                     GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsTopView, Mode=OneWay}"
+                                     Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewPlan}" />
+                        </StackPanel></Border>
+                        <Button x:Name="SequenceSceneZoomOutButton" Visibility="Collapsed" Content="−" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomOut}" Style="{StaticResource SequenceSceneButtonStyle}">
+                            <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="-120" /></b:Interaction.Behaviors>
+                        </Button>
+                        <Button x:Name="SequenceSceneFitButton" Content="{loc:Loc Key=Scene.FitShort}" AutomationProperties.Name="{loc:Loc Key=Scene.FitLayout}" Style="{StaticResource SequenceSceneButtonStyle}">
+                            <b:Interaction.Behaviors><behavior:FitSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" /></b:Interaction.Behaviors>
+                        </Button>
+                        <Button x:Name="SequenceSceneZoomInButton" Visibility="Collapsed" Content="+" Margin="0" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomIn}" Style="{StaticResource SequenceSceneButtonStyle}">
+                            <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="120" /></b:Interaction.Behaviors>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <scene:MachineSceneViewport x:Name="SequenceSceneViewport"
+                                            UseSequenceRejectPresentation="True" ChannelCodeResolver="{Binding Layout.SceneChannelCodeResolver}"
+                                            UseEquipmentPresentation="True" EquipmentAxes="{Binding ProjectAxes}" EquipmentDevices="{Binding ProjectDevices}"
+                                            LabelHeaderElement="{Binding ElementName=SequenceSceneHeader}" LabelFooterElement="{Binding ElementName=SequenceSceneFooter}"
+                                            IsObliqueView="{Binding Layout.IsObliqueView}" ItemsSource="{Binding Layout.SceneItems}" ReferenceUnitFrames="{Binding Layout.ReferenceUnitFrames}"
+                                            SelectedItem="{Binding Layout.SelectedItem, Mode=TwoWay}">
+                    <scene:MachineSceneViewport.Style>
+                        <Style TargetType="scene:MachineSceneViewport">
+                            <Setter Property="IsDesignMode" Value="{Binding IsSceneEditable}" />
+                            <Setter Property="IsReplayScene" Value="{Binding DryRunPlayback.IsActive}" />
+                            <Setter Property="SnapshotSource" Value="{Binding SceneSnapshotSource}" />
+                            <Style.Triggers>
+                                <!-- 시안 v24: 편집 중에는 재생 헤드 스텝까지 끝난 장비 상태(실행 전 예상)를 그린다. 스텝 시험 장면이 있으면 아래 트리거가 이긴다. -->
+                                <DataTrigger Binding="{Binding SequencePlayback.IsPreviewActive}" Value="True">
+                                    <Setter Property="IsDesignMode" Value="False" />
+                                    <Setter Property="SnapshotSource" Value="{Binding SequencePlayback.PreviewSnapshots}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SequenceEditor.HasStepTrialScene}" Value="True">
+                                    <Setter Property="IsDesignMode" Value="False" />
+                                    <Setter Property="IsReplayScene" Value="True" />
+                                    <Setter Property="SnapshotSource" Value="{Binding SequenceEditor.StepTrialSceneSnapshots}" />
+                                </DataTrigger>
+                                <!-- 세 장면 통합(2026-12-05): 기울인 보기는 아래 GL 3D 뷰포트가 그린다. 이 2D는 평면 보기 · 미니맵 · GL 실패 때만 보인다. -->
+                                <DataTrigger Binding="{Binding Layout.IsScene3DPreview}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </scene:MachineSceneViewport.Style>
+                    <b:Interaction.Behaviors><behavior:MachineSceneViewportCommandBehavior SelectionRequestedCommand="{Binding SceneSelectionRequestedCommand}" /></b:Interaction.Behaviors>
+                </scene:MachineSceneViewport>
+                <!-- 세 장면 통합(사용자 결정 2026-12-05 "합침"): 기울인 보기는 장비 배치와 같은 GL 3D 뷰포트다. 끌기 회전 · Shift/가운데 끌기 이동 · 휠 확대 ·
+                     클릭 고르기 · 두 번 누르기 맞춤이 장비 배치와 같다. 장치 옮기기 명령은 연결하지 않아 장치 위 끌기도 회전이다.
+                     재생 미리보기 · 스텝 시험 장면은 2D와 같은 트리거로 스냅샷 공급원을 바꾼다. GL을 못 열면 안내의 [되돌아가기]가 2D로 넘긴다. -->
+                <scene:MachineScene3DViewport x:Name="SequenceScene3DViewport"
+                                              UseApplicationTheme="True" UseEquipmentPresentation="True"
+                                              ItemsSource="{Binding Layout.SceneItems}" ReferenceUnitFrames="{Binding Layout.ReferenceUnitFrames}"
+                                              EquipmentAxes="{Binding ProjectAxes}" EquipmentDevices="{Binding ProjectDevices}" EquipmentUnits="{Binding ProjectUnits}"
+                                              SelectedItem="{Binding Layout.SelectedItem, Mode=TwoWay}" PickCommand="{Binding Layout.SelectScenePickCommand}"
+                                              LayoutGroups="{Binding Layout.LayoutGroups}" ActiveLayoutGroupId="{Binding Layout.ActiveLayoutGroupId}"
+                                              ChannelCodeResolver="{Binding Layout.SceneChannelCodeResolver}" ProductRunNumber="{Binding SceneProductRunNumber}"
+                                              LabelHeaderElement="{Binding ElementName=SequenceSceneHeader}" LabelFooterElement="{Binding ElementName=SequenceSceneFooter}"
+                                              LabelToolbarElement="{Binding ElementName=SequenceSceneTools}"
+                                              FallbackCommand="{Binding Layout.ShowScene3DFallbackCommand}"
+                                              AutomationProperties.Name="{loc:Loc Key=Seq.Pane.Scene}">
+                    <scene:MachineScene3DViewport.Style>
+                        <Style TargetType="scene:MachineScene3DViewport">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Setter Property="IsDesignMode" Value="{Binding IsSceneEditable}" />
+                            <Setter Property="SnapshotSource" Value="{Binding SceneSnapshotSource}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layout.IsScene3DPreview}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SequencePlayback.IsPreviewActive}" Value="True">
+                                    <Setter Property="IsDesignMode" Value="False" />
+                                    <Setter Property="SnapshotSource" Value="{Binding SequencePlayback.PreviewSnapshots}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SequenceEditor.HasStepTrialScene}" Value="True">
+                                    <Setter Property="IsDesignMode" Value="False" />
+                                    <Setter Property="SnapshotSource" Value="{Binding SequenceEditor.StepTrialSceneSnapshots}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </scene:MachineScene3DViewport.Style>
+                    <b:Interaction.Behaviors><behavior:MachineSceneViewportCommandBehavior SelectionRequestedCommand="{Binding SceneSelectionRequestedCommand}" /></b:Interaction.Behaviors>
+                </scene:MachineScene3DViewport>
+                <!-- 시안 v24(11차) 3D 위 스텝 번호 · 점 · 경로 점선. 번호 · 점 · 연필만 누름을 받고 나머지는 아래 장면이 받는다. 보이는 장면(GL 3D, 아니면 2D)의 그림에 맞춘다. -->
+                <sequence:SequenceSceneStepBadgeLayer x:Name="SequenceSceneStepBadges" Panel.ZIndex="1" Viewport="{Binding ElementName=SequenceSceneViewport}"
+                                                      Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}"
+                                                      EditRequested="OnSequenceSceneBadgeEditRequested" />
+                <Grid x:Name="SequenceSceneFooter" Panel.ZIndex="2" Margin="10,0,8,6" VerticalAlignment="Bottom">
+                    <!-- 좁은 3D 칸(시안 v24 기본 배치 왼쪽 위)에서 선택 카드가 범례를 덮지 않도록 선택 카드를 범례 위 줄에 둔다. -->
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <!-- 시퀀스 공정 장면(3D 칸) 범례: 시뮬레이션 범례와 같은 공용 모양(SceneLegendItem · Swatch · Text). 3D 카메라 견본은 Ovl.x-sensor-3d. -->
+                    <WrapPanel x:Name="SequenceSceneLegend" Grid.Row="1" Margin="0,4,0,0" VerticalAlignment="Bottom" HorizontalAlignment="Left" IsHitTestVisible="False">
+                        <WrapPanel.Resources>
+                            <Style TargetType="StackPanel" BasedOn="{StaticResource SceneLegendItem}" />
+                            <Style TargetType="Rectangle" BasedOn="{StaticResource SceneLegendSwatch}" />
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SceneLegendText}" />
+                        </WrapPanel.Resources>
+                        <StackPanel><Rectangle Fill="{DynamicResource Scene.IconAxis}" /><TextBlock Text="{loc:Loc Key=Properties.Value.LinearStage}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.cta-bg}" /><TextBlock Text="{loc:Loc Key=Scene.EquipmentLegendCylinder}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.warn}" /><TextBlock Text="{loc:Loc Key=Scene.EquipmentLegendSensor}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.info}" /><TextBlock Text="{loc:Loc Key=Equipment.LibraryCamera2D}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.x-sensor-3d}" /><TextBlock Text="{loc:Loc Key=Equipment.LibraryCamera3D}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.muted}" /><TextBlock Text="{loc:Loc Key=Scene.LegendConveyor}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.x-product-pending}" /><TextBlock Text="{loc:Loc Key=R24.LegendPending}" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.ok}" /><TextBlock Text="OK" /></StackPanel>
+                        <StackPanel><Rectangle Fill="{DynamicResource Ovl.bad}" /><TextBlock Text="NG" /></StackPanel>
+                        <TextBlock Text="{loc:Loc Key=R24.LegendUnit}" />
+                    </WrapPanel>
+                    <Border x:Name="SequenceSceneSelection" ToolTip="{loc:Loc Key=Scene.SelectionFooterTip}" Padding="8,4" CornerRadius="{DynamicResource Ovl.Radius.Field}" Background="{DynamicResource Ovl.overlay}" BorderBrush="{StaticResource EquipmentScene.Line}" BorderThickness="1"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}"
+                            Visibility="{Binding Layout.HasEquipmentPartSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <!-- 시각 QA P-01 · P-02(2026-12-05): 이름(첫 줄)과 태그 · 종류(둘째 줄)는 각각 한 줄이고, 칸이 좁으면 말줄임으로 줄며 도움말에 전체 글이 있다.
+                                 카드 높이는 두 줄로 고정된다. 예전에는 이름 열이 *, 설명 열이 Auto인 한 줄이라 설명이 길면 이름 열 폭이 0에 가까워져
+                                 "3D 높 / 이 센서"처럼 글자 단위로 꺾였고, 카드가 대여섯 줄 높이로 커져 3D 그림을 덮었다. -->
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock x:Name="SequenceSceneSelectionName" Text="{Binding Layout.EquipmentSelectionNameText}" ToolTip="{Binding Layout.EquipmentSelectionNameText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{StaticResource EquipmentScene.Text}" LineHeight="17.4" LineStackingStrategy="BlockLineHeight" />
+                                <TextBlock x:Name="SequenceSceneSelectionDetail" Text="{Binding Layout.EquipmentSelectionDetailText}" ToolTip="{Binding Layout.EquipmentSelectionDetailText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11.5}" FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" />
+                            </StackPanel>
+                            <Button x:Name="SequenceSceneReferencesButton" Grid.Column="1" Content="{Binding Layout.EquipmentSelectionStepsText}" AutomationProperties.Name="{Binding Layout.EquipmentSelectionStepsText}"
+                                    Command="{Binding OpenEquipmentSequenceReferencesCommand}" VerticalAlignment="Center" Height="28" MinHeight="28" Padding="10,4" Margin="0">
+                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SequenceSceneButtonStyle}"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.13}" /><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.13}" LineHeight="18.85" LineStackingStrategy="BlockLineHeight" /></DataTemplate></Setter.Value></Setter></Style></Button.Style>
+                            </Button>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+        <GridSplitter x:Name="SequenceSceneStepsSplitter" Grid.Row="2" Width="Auto" Height="5" Visibility="{Binding SequenceEditor.IsProcessSceneVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
+                      Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,1"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Cursor="SizeNS"
+                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Focusable="True" KeyboardIncrement="16"
+                      FocusVisualStyle="{StaticResource CommandFocusVisualStyle}"
+                      AutomationProperties.Name="{loc:Loc Key=Sequence.SceneStepsResize}">
+            <GridSplitter.Template><ControlTemplate TargetType="GridSplitter">
+                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+            </ControlTemplate></GridSplitter.Template>
+        </GridSplitter>
+        <shellmod:ModuleSlot x:Name="SequenceFlowEditor" Slot="sequence.flow" Grid.Row="3" MinHeight="0" DataContext="{Binding SequenceEditor}" />
+    </Grid>
+</UserControl>

@@ -66,14 +66,15 @@ internal sealed class RuntimeObservabilityPresenter
             new SimulationOperationalDiagnostic(
                 DateTimeOffset.UtcNow,
                 SimulationOperationalDiagnosticKind.RuntimeEvent,
-                RuntimeObservabilityJournal.SeverityForCategory(runtimeEvent.Category),
+                RuntimeObservabilityJournal.SeverityForEvent(runtimeEvent.Code, runtimeEvent.Category),
                 "SimulationEngine",
                 runtimeEvent.Code,
                 runtimeEvent.Message,
                 runtimeEvent.TickIndex,
                 runtimeEvent.SimulationTime,
                 runtimeEvent.Category,
-                runtimeEvent.CommandId));
+                runtimeEvent.CommandId),
+            _runtimeDebugger.DescribeImageGenerationMessage(runtimeEvent));
     }
 
     internal void RecordCanonicalEventJournalCompleted(

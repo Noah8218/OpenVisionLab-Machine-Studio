@@ -1,0 +1,906 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:actions="clr-namespace:OpenVisionLab.MachineStudio.ViewModel"
+             xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             MinHeight="320" UseLayoutRounding="False">
+    <!-- 최소 폭을 두지 않는다(2026-12-05). 흐름도 · 스텝 표는 도킹 문서 칸에 들어가고 폭은 칸이 정한다. 예전 최소 폭 520은 1280 창에서 속성 열을 열면
+         칸(약 254)보다 넓어 오른쪽 도구 단추와 표 열이 칸 밖으로 잘렸다. 좁으면 도구 줄은 줄을 바꾸고 표는 가로로 스크롤한다. -->
+    <UserControl.Resources>
+        <!-- TC-5(2026-12-05): 도구 줄 · 표의 단추 모양(색 · 높이 · 여백 · 글자 · 상태)은 테마(Ovl.Button · Ovl.ToggleButton, 작게 24)가 정한다.
+             이 화면 스타일은 배치(바깥 여백 · 세로 맞춤)와 크기 단계(OvlControl.Size)만 정한다. -->
+        <Style x:Key="SeqBarButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Margin" Value="0,0,4,0" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SeqBarToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Margin" Value="0,0,4,0" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SequenceCellTextStyle" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Padding" Value="3,2" />
+            <Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Padding" Value="0" /><Setter Property="VerticalAlignment" Value="Top" /><Setter Property="LineHeight" Value="17.4" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /></DataTrigger></Style.Triggers>
+        </Style>
+        <Style x:Key="SequenceNameCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+            <Style.Triggers><DataTrigger Binding="{Binding IsSearchMatch}" Value="True"><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" /></DataTrigger></Style.Triggers>
+        </Style>
+        <Style x:Key="R24MutedCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /></DataTrigger></Style.Triggers></Style>
+        <Style x:Key="R24OrderCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /></DataTrigger></Style.Triggers></Style>
+        <Style x:Key="R24NextCellTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="LineHeight" Value="16.675" /></DataTrigger></Style.Triggers></Style>
+        <Style x:Key="SequenceLegacyHeaderTextStyle" TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style>
+        <Style x:Key="SequenceDockedHeaderTextStyle" TargetType="TextBlock"><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="LineHeight" Value="17.4" /><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style>
+        <DataTemplate x:Key="SequenceNameHeaderTemplate"><Grid><TextBlock Text="{Binding}" Style="{StaticResource SequenceLegacyHeaderTextStyle}" /><TextBlock Text="{loc:Loc Key=Sequence.Name}" Style="{StaticResource SequenceDockedHeaderTextStyle}" /></Grid></DataTemplate>
+        <DataTemplate x:Key="SequenceValueHeaderTemplate"><Grid><TextBlock Text="{Binding}" Style="{StaticResource SequenceLegacyHeaderTextStyle}" /><TextBlock Text="{loc:Loc Key=R24.StepListValue}" Style="{StaticResource SequenceDockedHeaderTextStyle}" /></Grid></DataTemplate>
+        <DataTemplate x:Key="SequenceStatusHeaderTemplate"><Grid><TextBlock Text="{Binding}" Style="{StaticResource SequenceLegacyHeaderTextStyle}" /><TextBlock Text="{loc:Loc Key=R24.StepListStatus}" Style="{StaticResource SequenceDockedHeaderTextStyle}" /></Grid></DataTemplate>
+        <loc:LocalizedSequenceNameConverter x:Key="LocalizedSequenceNameConverter" />
+        <loc:LocalizedSequenceActionConverter x:Key="LocalizedSequenceActionConverter" />
+        <loc:LocalizedSequenceTemplateNameConverter x:Key="LocalizedSequenceTemplateNameConverter" />
+        <Style x:Key="SequenceFieldLabelStyle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,7,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        </Style>
+        <!-- 입력 칸 높이 · 여백 · 글자는 테마 채움 칸(높이 28, 여백 8)이 정한다. 줄 사이 간격만 둔다. -->
+        <Style x:Key="SequenceTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+        <Style x:Key="SequenceComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Margin" Value="0,1" />
+        </Style>
+        <!-- R40 .flow-search: 폭 190(좁은 창 150). 회색 도구 줄(chrome) 위라서 채움 바탕이 묻힌다(TC-1 메모) → 테두리 모양(Ovl.TextBox.Outline과 같은 panel · line2). -->
+        <Style x:Key="SeqSearchBoxStyle" TargetType="ovl:OvlSearchBox">
+            <Setter Property="Width" Value="190" /><Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Small}" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+            <Style.Triggers><DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Width" Value="150" /></DataTrigger></Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Border>
+        <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Ovl.Card}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="BorderThickness" Value="0" /><Setter Property="CornerRadius" Value="0" /><Setter Property="Background" Value="{DynamicResource Ovl.panel}" /><Setter Property="Padding" Value="0" /></DataTrigger></Style.Triggers></Style></Border.Style>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" MinHeight="70" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="InlineEditorColumn" Width="0.55*" MinWidth="280" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The inline equipment scene uses the footer row while shown.
+                 시각 QA P-07: 흐름도와 같은 흰 바탕이면 [하단 패널 열기] · [선택 장치 보기 →]가 흐름도 카드 위에 떠 있는 것처럼 보였다.
+                 위 도구 줄(ProcessFlowToolbar)과 같은 바탕 · 선으로 흐름도 밖의 띠임을 보인다. 단추는 이 띠 안에만 있고 카드를 덮지 않는다. -->
+            <Border x:Name="ProcessFlowFooter" Grid.Row="2" Grid.ColumnSpan="2" Padding="14,8" MinHeight="49" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,1,0,0">
+                <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding IsProcessSceneVisible}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                </Style.Triggers></Style></Border.Style>
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <!-- 시안 r64ClosedDockBar: 하단 패널이 닫혀 있을 때만 열기 단추를 보인다. 열린 뒤에는 하단 패널 머리 줄이 닫기를 맡는다. -->
+                    <Button x:Name="ProcessOpenBottomPanelButton" Margin="4,2,0,2"
+                            Command="{Binding DataContext.Navigation.ToggleEvidenceDrawerCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            Content="{loc:Tr 하단 패널 열기}" AutomationProperties.Name="{loc:Tr 하단 패널 열기}">
+                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers><DataTrigger Binding="{Binding DataContext.Navigation.IsEvidenceExpanded, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                        </Style></Button.Style>
+                    </Button>
+                    <Button x:Name="ProcessSelectedDeviceButton" Margin="4,2,0,2"
+                            Command="{x:Static actions:SequenceFlowActions.ShowSelectedDeviceCommand}" CommandParameter="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" Content="{loc:Loc Key=Seq.Table.ShowSelectedDevice}">
+                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+                            <Style.Triggers><DataTrigger Binding="{Binding DataContext.Layout.SelectedItem.Component, RelativeSource={RelativeSource AncestorType=Window}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                        </Style></Button.Style>
+                    </Button>
+                    </WrapPanel>
+                    <TextBlock x:Name="ProcessFooterStatus" VerticalAlignment="Center" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="18" Foreground="{DynamicResource Ovl.muted}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style><Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="{loc:Loc Key=R40.ProcessFooterHint}" />
+                            <Style.Triggers><DataTrigger Binding="{Binding DataContext.IsRunning, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Text" Value="{Binding DataContext.RuntimeDebugger.CurrentStepText, RelativeSource={RelativeSource AncestorType=Window}}" /></DataTrigger></Style.Triggers>
+                        </Style></TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
+
+            <!-- View 5A: unit pipeline bar (34 px) above the process view toolbar (47 px). Sizes are the prototype CSS px; ShellScale applies the window scale. -->
+            <Border x:Name="DockedStepListHeader" Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource Ovl.panel}">
+                <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
+                <StackPanel>
+                    <Border x:Name="ProcessHeadingBand" Height="34" Padding="10,0" Background="{DynamicResource Ovl.n1}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                        <Grid VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ProcessSelectorCaption" Text="{loc:Loc Key=Seq.PipelineLabel}" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ToggleButton x:Name="AllProcessUnitsToggle" IsChecked="{Binding IsProcessAllUnits, Mode=TwoWay}" Style="{StaticResource SeqBarToggleStyle}" Margin="0" ToolTip="{loc:Loc Key=Seq.AllLinesTip}" AutomationProperties.Name="{loc:Loc Key=Seq.AllLines}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{loc:Loc Key=Seq.AllLines}" VerticalAlignment="Center" />
+                                        <ovl:OvlBadge Margin="6,0,0,0">
+                                            <TextBlock x:Name="ProcessPipelineBadge" Text="{Binding DataContext.SequencePipelineBadgeText, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        </ovl:OvlBadge>
+                                    </StackPanel>
+                                </ToggleButton>
+                                <TextBlock Text="｜" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="4,0" />
+                            </StackPanel>
+                            <WrapPanel x:Name="DockedHeaderTextRegion" Grid.Column="2" VerticalAlignment="Center">
+                                <StackPanel x:Name="ProcessSelectorField">
+                                    <!-- Same items, key and admission as the former left unit list; Main.SelectSequenceNavigationItem stays the writer. -->
+                                    <!-- 시각 QA E-11: 34 px 띠 안에는 막대 행을 둘 자리가 없어 가로 막대를 숨기고(스크롤 기능은 유지) 휠로 옆으로 넘긴다.
+                                         칩이 더 있는 쪽 끝은 흐린다. 시뮬레이션 공정 라인 칩 줄(SceneDocumentView EquipmentUnitsScrollViewer)과 같은 방식이다.
+                                         CanContentScroll=False: 칩 단위가 아니라 px 단위로 넘겨야 휠 한 칸이 끝까지 뛰지 않고 흐림 계산(0.5 px)도 맞는다. -->
+                                    <ListBox x:Name="ProcessSelectorComboBox" Background="Transparent" BorderThickness="0" Padding="0" MaxWidth="{Binding ActualWidth, ElementName=DockedHeaderTextRegion}" HorizontalAlignment="Left"
+                                              ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                                              PreviewMouseWheel="OnProcessSelectorMouseWheel" ScrollViewer.ScrollChanged="OnProcessSelectorScrollChanged"
+                                              ItemsSource="{Binding DataContext.SequenceNavigationItems, RelativeSource={RelativeSource AncestorType=Window}}"
+                                              SelectedValuePath="Key" SelectedValue="{Binding DataContext.SelectedSequenceNavigationKey, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"
+                                              IsEnabled="{Binding DataContext.CanNavigateSequenceUnits, RelativeSource={RelativeSource AncestorType=Window}}"
+                                              AutomationProperties.Name="{loc:Loc Key=R40.ProcessSelector}">
+                                        <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                                        <!-- Row 41 / 시안 66 .r66-pipe-chip (÷1.15): name 11px/600, device count in a 14% slate badge.
+                                             사용자 지시 2026-12-03: 유닛 키(U-01)는 칩 글자에 쓰지 않는다(장비 배치의 같은 칩과 같이 이름만). 키는 도움말(ItemToolTip)에만 남는다. -->
+                                        <!-- TC-5 예외(템플릿 하나 남김): E-11 가로 스크롤 · 끝 흐림은 이 ListBox의 ScrollViewer를 코드가 다룬다. OvlTabStrip · OvlSegmented는 스크롤 칸이 없어
+                                             칩 모양만 단추 토큰(btn-bg · btn-line · 높이 Control.Small · 반경 Control)으로 맞춘다. -->
+                                        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                                            <Setter Property="Margin" Value="0,0,5,0" /><Setter Property="Padding" Value="0" /><Setter Property="Cursor" Value="Hand" /><Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+                                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Chip" Height="{DynamicResource Ovl.Size.Control.Small}" Padding="{DynamicResource Ovl.Pad.Control.Small}" Background="{DynamicResource Ovl.btn-bg}" BorderBrush="{DynamicResource Ovl.btn-line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
+                                                    <ContentPresenter VerticalAlignment="Center" />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chip" Property="Background" Value="{DynamicResource Ovl.btn-hover}" /></Trigger>
+                                                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="Chip" Property="Background" Value="{DynamicResource Ovl.pressed-bg}" /><Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Ovl.pressed-line}" /></Trigger>
+                                                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Chip" Property="Background" Value="{DynamicResource Ovl.dis-bg}" /><Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Ovl.dis-line}" /><Setter Property="TextElement.Foreground" Value="{DynamicResource Ovl.dis-fg}" /></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate></Setter.Value></Setter>
+                                        </Style></ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate><DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Background="Transparent" PreviewMouseLeftButtonUp="OnProcessItemMouseUp" ToolTip="{Binding ItemToolTip}">
+                                                <TextBlock x:Name="ProcessSelectorItemName" Text="{Binding Name}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <ovl:OvlBadge Margin="5,0,0,0" Visibility="{Binding HasDeviceCount, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock Text="{Binding DeviceCountText}" />
+                                                </ovl:OvlBadge>
+                                            </StackPanel>
+                                        </DataTemplate></ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                                <!-- The selector shows the current process; these stay bound because the count update refreshes the step table columns. -->
+                                <TextBlock x:Name="DockedStepUnitName" Text="{Binding SequenceUnitNameText}" ToolTip="{Binding SequenceUnitNameText}" Style="{StaticResource Ovl.Text.Section}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBlock Text="{Binding StepListCountText, NotifyOnTargetUpdated=True}" TargetUpdated="OnStepListTargetUpdated" Style="{StaticResource Ovl.Text.Caption}" Visibility="Collapsed" />
+                            </WrapPanel>
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- 5C-2: the popup holds the unit settings (same bindings as the inspector expander) plus the two commands the prototype toolbar has no slot for (G1). -->
+                                <Button x:Name="UnitSettingsButton" Content="{loc:Loc Key=Seq.UnitSettings}" Style="{StaticResource SeqBarButtonStyle}" Margin="6,0,0,0" Click="OnUnitSettingsClick" ToolTip="{loc:Loc Key=Seq.UnitSettingsTip}" />
+                                <!-- 팝업 QA P2-02: 오른쪽 끝을 단추에 맞추고 창 안에 둔다(WindowBoundPopupPlacement, 코드 숨김 생성자에서 연결). -->
+                                <Popup x:Name="UnitSettingsPopup" PlacementTarget="{Binding ElementName=UnitSettingsButton}" Placement="Custom" StaysOpen="False" AllowsTransparency="True">
+                                    <Border Style="{StaticResource Ovl.Card}" Width="300" Margin="0,2,8,8" TextElement.FontSize="{DynamicResource Ovl.FontSize.Label}">
+                                        <StackPanel>
+                                            <WrapPanel Margin="0,0,0,8">
+                                                <ToggleButton x:Name="ProcessSummaryToggle" Content="{loc:Loc Key=Process.Summary}" IsChecked="{Binding IsProcessSummary, Mode=TwoWay}" Style="{StaticResource SeqBarToggleStyle}" Visibility="{Binding IsProcessOverview, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                                <Button x:Name="DockedReadinessButton" shellmod:ModuleGate.Module="verification" Content="{loc:Loc Key=R24.Readiness}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding DataContext.RecipeConnections.DryRun.ValidateSimulationReadinessCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                            </WrapPanel>
+                                            <StackPanel x:Name="UnitSettingsFields" Visibility="{Binding HasSequences, Converter={StaticResource BooleanToVisibilityConverter}}" IsEnabled="{Binding IsEditable}">
+                                                <TextBlock Text="{loc:Loc Key=Sequence.OwnerUnit}" Margin="0,0,0,4" />
+                                                <ComboBox x:Name="UnitSettingsOwnerUnit" ItemsSource="{Binding AvailableUnits}" SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.OwnerUnit}">
+                                                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+                                                </ComboBox>
+                                                <TextBlock Margin="0,5,0,0" Style="{StaticResource Ovl.Text.Secondary.Wrap}" Text="{loc:Loc Key=Sequence.UnitSettingsScope}" />
+                                                <StackPanel Visibility="{Binding HasSequenceUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock Margin="0,8,0,4" Text="{loc:Loc Key=Sequence.UnitRepeatRange}" />
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBox x:Name="UnitSettingsRepeatCount" Width="60" MaxLength="3" Text="{Binding UnitRepeatCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitRepeatRange}" />
+                                                        <Button x:Name="UnitSettingsApplyRepeat" Margin="6,0,0,0" Style="{StaticResource SeqBarButtonStyle}" Content="{loc:Loc Key=Sequence.ApplyUnitRepeat}" Command="{Binding ApplyUnitRepeatCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.ApplyUnitRepeat}" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <StackPanel x:Name="UnitSettingsReceiveFrom" Visibility="{Binding HasReceiveFromChoice, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                    <TextBlock Margin="0,8,0,4" Text="{loc:Loc Key=Sequence.UnitReceiveFrom}" />
+                                                    <ComboBox x:Name="UnitSettingsReceiveFromBox" ItemsSource="{Binding ReceiveFromOptions}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SelectedReceiveFromUnitId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitReceiveFrom}" />
+                                                </StackPanel>
+                                                <Button x:Name="UnitSettingsAddUnitSequence" Margin="0,10,0,0" HorizontalAlignment="Left" Style="{StaticResource SeqBarButtonStyle}" Content="{loc:Loc Key=Sequence.AddUnitSequence}" Command="{Binding AddUnitSequenceCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.AddUnitSequence}" />
+                                                <TextBlock Margin="0,5,0,0" Style="{StaticResource Ovl.Text.Secondary.Wrap}" Text="{loc:Loc Key=Sequence.AddUnitSequenceHint}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
+                                <Button x:Name="AddUnitButton" Content="{loc:Loc Key=Seq.AddUnit}" Style="{StaticResource SeqBarButtonStyle}" Margin="4,0,0,0" Command="{Binding DataContext.QuickAddProcessUnitCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{loc:Tr 새 유닛 추가}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <!-- Keep the generation button in the same wrapping row as the tools. The canvas below owns diagram scrolling. -->
+                    <Border x:Name="ProcessFlowToolbar" MinHeight="47" Padding="14,0" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
+                            <WrapPanel x:Name="ProcessFlowTools" VerticalAlignment="Center" Margin="0,4">
+                                <Border x:Name="ProcessViewToggleGroup" Style="{StaticResource Ovl.Segment.Group}" Margin="0,2,3,2" VerticalAlignment="Center" ToolTip="{loc:Loc Key=Seq.ViewGroup}">
+                                    <WrapPanel x:Name="ProcessViewToolbar" VerticalAlignment="Center">
+                                        <RadioButton Content="{loc:Loc Key=Process.Overview}" GroupName="ProcessView" IsChecked="{Binding IsProcessOverview, Mode=TwoWay}" Style="{StaticResource Ovl.Segment}" />
+                                        <RadioButton Content="{loc:Loc Key=Sequence.TableView}" GroupName="ProcessView" IsChecked="{Binding IsProcessTable, Mode=TwoWay}" Style="{StaticResource Ovl.Segment}" />
+                                    </WrapPanel>
+                                </Border>
+                                <Grid x:Name="StepSearchToolbar" VerticalAlignment="Center" Margin="0,2,4,2">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <!-- OvlSearchBox: 돋보기 · 안내 글(R40: 칸 이름을 안내 글로 보임) · 지우기 단추를 컨트롤이 그린다. Esc는 기존 명령(ClearStepSearchCommand)이 먼저 받는다. -->
+                                    <ovl:OvlSearchBox x:Name="StepSearchTextBox" MaxLength="256" Style="{StaticResource SeqSearchBoxStyle}" Placeholder="{loc:Loc Key=Sequence.Search}"
+                                             Text="{Binding StepSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="{loc:Loc Key=Sequence.Search}">
+                                        <ovl:OvlSearchBox.ToolTip><ToolTip MaxWidth="900"><TextBlock Text="{loc:Loc Key=Sequence.SearchHint}" TextWrapping="NoWrap" /></ToolTip></ovl:OvlSearchBox.ToolTip>
+                                        <ovl:OvlSearchBox.InputBindings><KeyBinding Key="Enter" Command="{Binding FindNextStepCommand}" /><KeyBinding Key="Escape" Command="{Binding ClearStepSearchCommand}" /></ovl:OvlSearchBox.InputBindings>
+                                    </ovl:OvlSearchBox>
+                                    <!-- [다음 찾기]: 칸 안에 돋보기가 이미 있으므로 아래 화살표(다음 결과로 이동)를 쓴다(TC-5b, 사용자 지적). -->
+                                    <ovl:OvlIconButton x:Name="FindNextStepButton" Grid.Column="1" Icon="ico.chevronDown" Command="{Binding FindNextStepCommand}" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" Margin="4,0,0,0" ToolTip="{loc:Loc Key=Seq.FindTip}" AutomationProperties.Name="{loc:Loc Key=Sequence.FindNext}" />
+                                    <TextBlock x:Name="StepSearchStatus" Grid.Column="2" Text="{Binding StepSearchStatusText}" Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}" AutomationProperties.LiveSetting="Polite" />
+                                </Grid>
+                                <WrapPanel x:Name="ProcessFlowActions" VerticalAlignment="Center" Margin="0,2">
+                                <StackPanel x:Name="ProcessFlowOptions" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsProcessOverview, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <ovl:OvlIconButton x:Name="FlowZoomOutButton" Icon="ico.minus" Command="{Binding ChangeFlowZoomCommand}" CommandParameter="-" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" ToolTip="{loc:Loc Key=Process.ZoomOut}" AutomationProperties.Name="{loc:Loc Key=Process.ZoomOut}" />
+                                    <TextBlock x:Name="FlowZoomText" Text="{Binding FlowZoomText}" Margin="2,0" Width="42" TextAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}" />
+                                    <ovl:OvlIconButton x:Name="FlowZoomInButton" Icon="ico.plus" Command="{Binding ChangeFlowZoomCommand}" CommandParameter="+" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" Margin="0,0,4,0" ToolTip="{loc:Loc Key=Process.ZoomIn}" AutomationProperties.Name="{loc:Loc Key=Process.ZoomIn}" />
+                                    <Button x:Name="UnitOverviewButton" Command="{Binding ToggleProcessSummaryCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+                                                <Setter Property="Content" Value="{loc:Loc Key=Seq.UnitOverview}" />
+                                                <Style.Triggers><DataTrigger Binding="{Binding IsProcessSummary}" Value="True"><Setter Property="Content" Value="{loc:Loc Key=Seq.AllFlowSteps}" /></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <Button x:Name="FlowZoomResetButton" Content="100%" Click="OnFlowZoomResetClick" Style="{StaticResource SeqBarButtonStyle}" MinWidth="48" AutomationProperties.Name="{loc:Loc Key=Process.ZoomReset}" />
+                                </StackPanel>
+                                <Button x:Name="DockedAddStepButton" Content="{loc:Loc Key=Seq.AllStepKinds}" Style="{StaticResource SeqBarButtonStyle}" Margin="6,0,4,0" Command="{x:Static module:SequenceEditingModule.ShowStepTemplateCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{loc:Loc Key=Seq.AllStepKindsTip}" />
+                                <Button x:Name="DockedStepOnceButton" Content="{loc:Loc Key=Seq.StepOnce}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding DataContext.SequenceStepOnceCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{loc:Loc Key=Seq.StepOnceTip}" ToolTipService.ShowOnDisabled="True" />
+                                <Button x:Name="DockedTestStepButton" Content="{loc:Loc Key=R24.TestSelectedStep}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding TestSelectedStepFromDockCommand}" ToolTip="{loc:Loc Key=Seq.TestSelectedTip}" />
+                                <ToggleButton x:Name="ProcessSceneToggle" IsChecked="{Binding IsProcessSceneVisible, Mode=TwoWay}">
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource SeqBarToggleStyle}">
+                                            <Setter Property="Content" Value="{loc:Loc Key=Seq.Show3D}" />
+                                            <Style.Triggers><Trigger Property="IsChecked" Value="True"><Setter Property="Content" Value="{loc:Loc Key=Seq.Hide3D}" /></Trigger></Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                </ToggleButton>
+                                <ovl:OvlIconButton x:Name="FitAllButton" Icon="studio.fit" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" Margin="0,0,4,0" Click="OnFitAllClick" ToolTip="{loc:Loc Key=Seq.FitAllTip}" AutomationProperties.Name="{loc:Loc Key=Seq.FitAll}" />
+                                <!-- The main menu View > properties toggle runs the same command; kept for the name and command, hidden here. -->
+                                <Button Style="{StaticResource Ovl.Button}" x:Name="ProcessInspectorToggleButton" Visibility="Collapsed" Content="{loc:Loc Key=R40.ProcessTaskPanel}" Command="{Binding DataContext.Navigation.ToggleInspectorCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{loc:Loc Key=R40.ProcessTaskPanel}" />
+                                </WrapPanel>
+                            <!-- 시안 flowChip: 도구 줄 칩은 짧은 상태 이름만 보인다. 시안은 꺼진 두 상태(스텝을 고친 시퀀스 Off · 예제 · 손으로 만든 시퀀스 Different)를 "자동 생성 꺼짐"이라 쓰지만,
+                                 두 상태 모두 장치를 넣으면 다시 만들기 · 붙이기를 묻는다(LayoutAuthoringHistoryViewModel 손댄 시퀀스 창). 실제 동작에 맞춰 "자동 생성 · 물어봄"으로 쓴다(결정 후보, 시각 QA P-04).
+                                 도움말 첫 줄은 장치 라이브러리 칩과 같은 긴 상태 문구(PaletteGenerationStateText), 둘째 줄은 설명이다. 누르면 "자동 생성 상태" 창(ShowGenerationInfo)이 뜬다. -->
+                            <Button x:Name="GenerationStateChip" MaxWidth="286" VerticalAlignment="Center"
+                                    ToolTipService.ShowOnDisabled="True"
+                                    AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="{Binding GenerationHintText}"
+                                    Click="OnGenerationStateChipClick"
+                                    Foreground="{DynamicResource Ovl.muted}" Margin="0,2,4,2">
+                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+                                    <Setter Property="Content" Value="{Binding GenerationStateText}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GenerationState}" Value="Different"><Setter Property="Content" Value="{loc:Loc Key=SequenceGeneration.ChipAsks}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding GenerationState}" Value="Off"><Setter Property="Content" Value="{loc:Loc Key=SequenceGeneration.ChipAsks}" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding GenerationHintText}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style></Button.Style>
+                                <Button.ToolTip>
+                                    <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}" MaxWidth="420">
+                                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding PaletteGenerationStateText, Mode=OneWay}" /><LineBreak /><Run Text="{Binding GenerationHintText, Mode=OneWay}" /></TextBlock>
+                                    </ToolTip>
+                                </Button.ToolTip>
+                                <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></DataTemplate></Button.ContentTemplate>
+                            </Button>
+                            </WrapPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="10,6,10,5">
+                <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Ovl.muted}"
+                               Text="{loc:Loc Key=Shell.Sequence}" />
+                <ComboBox Grid.Column="1"
+                          MinWidth="160"
+                          HorizontalAlignment="Stretch"
+                          ItemsSource="{Binding Sequences}"
+                          SelectedItem="{Binding SelectedSequence, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Converter={StaticResource LocalizedSequenceNameConverter}}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ovl:OvlBadge Grid.Column="2" Margin="8,0,0,0" Content="{Binding ValidationSummary}" />
+
+                <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,5,0,0">
+                    <TextBlock Text="{loc:Loc Key=Sequence.OwnerUnit}" VerticalAlignment="Center" Margin="0,0,7,0" Visibility="{Binding ShowUnitSettings, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <ComboBox Width="145" HorizontalContentAlignment="Stretch" Margin="0,0,6,0" IsEnabled="{Binding IsEditable}" ItemsSource="{Binding AvailableUnits}"
+                              SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.OwnerUnit}" Visibility="{Binding ShowUnitSettings, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Style="{StaticResource Ovl.Button}" Content="{loc:Loc Key=Sequence.AddUnitSequence}" Command="{Binding AddUnitSequenceCommand}" Margin="0,0,6,0" Visibility="{Binding ShowUnitSettings, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,8,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding HasSequenceUnit}" Value="True" /><Condition Binding="{Binding ShowUnitSettings, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="{loc:Loc Key=Sequence.UnitRepeat}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBox x:Name="UnitRepeatCountTextBox" Width="54" MaxLength="3" IsEnabled="{Binding IsEditable}" Text="{Binding UnitRepeatCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource SequenceTextBoxStyle}" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitRepeatRange}" />
+                        <Button Style="{StaticResource Ovl.Button}" x:Name="ApplyUnitRepeatButton" Content="{loc:Loc Key=Sequence.ApplyUnitRepeat}" Command="{Binding ApplyUnitRepeatCommand}" Margin="6,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Margin="0,0,7,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Ovl.muted}"
+                               Text="{loc:Loc Key=Sequence.NewStep}" />
+                    <ComboBox Width="175"
+                              Margin="0,0,6,0"
+                              ItemsSource="{Binding Templates}"
+                              SelectedItem="{Binding SelectedTemplate, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <TextBlock.Text>
+                                        <MultiBinding Converter="{StaticResource LocalizedSequenceTemplateNameConverter}">
+                                            <Binding />
+                                            <Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" />
+                                        </MultiBinding>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Margin="0,0,6,0"
+                            Command="{Binding AddStepCommand}"
+                            Content="{loc:Loc Key=Sequence.Add}"
+                            Style="{StaticResource Ovl.Button.Primary}"
+                            ToolTip="{loc:Loc Key=Sequence.AddTooltip}" />
+                    <Button Margin="0,0,6,0"
+                            Command="{Binding DeleteStepCommand}"
+                            Content="{loc:Loc Key=Sequence.Delete}"
+                            Style="{StaticResource Ovl.Button}"
+                            ToolTip="{loc:Loc Key=Sequence.DeleteTooltip}" />
+                    <Button Margin="0,0,6,0"
+                            Command="{Binding MoveStepUpCommand}"
+                            Content="{loc:Loc Key=Sequence.MoveUp}"
+                            Style="{StaticResource Ovl.Button}" />
+                    <Button Command="{Binding MoveStepDownCommand}"
+                            Content="{loc:Loc Key=Sequence.MoveDown}"
+                            Style="{StaticResource Ovl.Button}" />
+                    <TextBlock Margin="12,0,0,0"
+                               MaxWidth="340"
+                               VerticalAlignment="Top"
+                               Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                               Text="{Binding StructuralEditStatus}"
+                               />
+                </WrapPanel>
+            </Grid>
+
+            <TabControl x:Name="StepViewTabs" Grid.Row="1"
+                        SelectedIndex="{Binding StepViewIndex, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}, Mode=TwoWay}">
+                <TabControl.Style><Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}"><Setter Property="Margin" Value="10,0,10,6" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Margin" Value="0" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><ContentPresenter ContentSource="SelectedContent" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" /></ControlTemplate></Setter.Value></Setter></DataTrigger></Style.Triggers></Style></TabControl.Style>
+                <TabItem Header="{loc:Loc Key=Process.Overview}">
+                    <local:SequenceTaskOverviewView x:Name="FlowOverview" />
+                </TabItem>
+                <TabItem Header="{loc:Loc Key=Sequence.TableView}">
+                    <Grid>
+            <DataGrid x:Name="StepListDataGrid"
+                      Loaded="OnStepListLoaded" Unloaded="OnStepListUnloaded" LayoutUpdated="OnStepListLayoutUpdated" TargetUpdated="OnStepListTargetUpdated"
+                      RowHeight="NaN"
+                      Margin="0"
+                      CanUserDeleteRows="False"
+                      CanUserReorderColumns="False"
+                      CanUserResizeRows="False"
+                      HeadersVisibility="Column"
+                      ItemsSource="{Binding Steps}"
+                      SelectedItem="{Binding SelectedStep, Mode=TwoWay, NotifyOnTargetUpdated=True}"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow">
+                <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource MachineReadOnlyDataGridStyle}"><Setter Property="MinRowHeight" Value="{StaticResource Density.DataGridRowHeight}" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="MinRowHeight" Value="27.9" /><Setter Property="Background" Value="{DynamicResource Ovl.panel}" /><Setter Property="BorderThickness" Value="0" /><Setter Property="CanUserSortColumns" Value="False" /><Setter Property="CanUserResizeColumns" Value="False" /><Setter Property="GridLinesVisibility" Value="Horizontal" /><Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Ovl.raised}" /><Setter Property="RowBackground" Value="{DynamicResource Ovl.panel}" /><Setter Property="AlternatingRowBackground" Value="{DynamicResource Ovl.panel}" /></DataTrigger><DataTrigger Binding="{Binding IsProcessAllUnits}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></DataGrid.Style>
+                <DataGrid.Resources>
+                    <Style TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+                        <Style.Triggers>
+                            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding Orientation, RelativeSource={RelativeSource Self}}" Value="Vertical" /></MultiDataTrigger.Conditions><Setter Property="Width" Value="15" /></MultiDataTrigger>
+                            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding Orientation, RelativeSource={RelativeSource Self}}" Value="Horizontal" /></MultiDataTrigger.Conditions><Setter Property="Height" Value="15" /></MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                    <Style x:Key="SequenceListRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="BorderThickness" Value="0" /><Setter Property="BorderBrush" Value="Transparent" /></DataTrigger><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Ovl.accent2}" /></MultiDataTrigger><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Ovl.accent2}" /></MultiDataTrigger></Style.Triggers></Style>
+                    <Style x:Key="SequenceListColumnHeaderStyle" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent2}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="Padding" Value="8,5" /><Setter Property="MinHeight" Value="27.9" /><Setter Property="BorderThickness" Value="0,0,0,0.5" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.raised}" /><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource SequenceDockedHeaderTextStyle}" /></DataTemplate></Setter.Value></Setter><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridColumnHeader"><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Top" /></Border></ControlTemplate></Setter.Value></Setter></DataTrigger></Style.Triggers></Style>
+                    <Style x:Key="SequenceListCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Padding" Value="8,5" /><Setter Property="BorderThickness" Value="0" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="Background" Value="Transparent" /><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border x:Name="CellBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Top" /></Border><ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /><Setter TargetName="CellBorder" Property="BorderThickness" Value="1" /></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></DataTrigger><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Ovl.accent2}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /></MultiDataTrigger></Style.Triggers></Style>
+                </DataGrid.Resources>
+                <DataGrid.ContextMenu><ContextMenu Opened="OnStepMenuOpened" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"><MenuItem Header="{loc:Loc Key=Seq.StepDuplicate}" Command="{Binding DuplicateTableStepsCommand}" /></ContextMenu></DataGrid.ContextMenu>
+                <DataGrid.RowStyle><StaticResource ResourceKey="SequenceListRowStyle" /></DataGrid.RowStyle>
+                <DataGrid.ColumnHeaderStyle><StaticResource ResourceKey="SequenceListColumnHeaderStyle" /></DataGrid.ColumnHeaderStyle>
+                <DataGrid.CellStyle><StaticResource ResourceKey="SequenceListCellStyle" /></DataGrid.CellStyle>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Width="42" Binding="{Binding Order}" Header="#" ElementStyle="{StaticResource R24OrderCellTextStyle}" />
+                    <DataGridTextColumn Width="2*" MinWidth="120" Binding="{Binding DisplayName, NotifyOnTargetUpdated=True}" Header="{loc:Loc Key=Sequence.Step}" HeaderTemplate="{StaticResource SequenceNameHeaderTemplate}" ElementStyle="{StaticResource SequenceNameCellTextStyle}" />
+                    <DataGridTemplateColumn Width="*" MinWidth="90" Header="{loc:Loc Key=Sequence.Action}">
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate><Grid>
+                            <TextBlock><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24MutedCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style><TextBlock.Text><MultiBinding Converter="{StaticResource LocalizedSequenceActionConverter}"><Binding Path="Action" /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock>
+                            <TextBlock Text="{Binding StepListActionText, NotifyOnTargetUpdated=True}" AutomationProperties.Name="{Binding StepListActionText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24MutedCellTextStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                        </Grid></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="90" Header="{loc:Loc Key=Sequence.Target}">
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate><DockPanel>
+                            <!-- R5ZB4: 장치가 있는 스텝만. 행 선택과 별개로 이 단추만 "스텝 삽입" 대화상자를 그 장치로 연다. -->
+                            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{loc:Loc Key=Seq.TargetAddStep}" Margin="4,0,0,0"
+                                    Command="{Binding DataContext.RequestStepInsertForTargetCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{loc:Loc Key=Seq.TargetAddStep}">
+                                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding UsesWorkpieceAsTarget}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding TargetId}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Action}" Value="None"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Action}" Value="Complete"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        <!-- 역할 2회차: 이송 대기(Delay) 행도 다른 행처럼 [+ 스텝]으로 그 뒤에 넣는다(대상이 없어 장치를 미리 고르지 않는다). 대상 빈 칸 규칙보다 뒤에 둬야 이긴다. -->
+                                        <DataTrigger Binding="{Binding Action}" Value="Delay"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding Action}" Value="BranchInspection"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style></Button.Style>
+                            </Button>
+                            <Grid>
+                            <TextBlock Text="{Binding TargetDisplayName}" ToolTip="{Binding TargetIdentityText}">
+                                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="{Binding StepListTargetText, NotifyOnTargetUpdated=True}" AutomationProperties.Name="{Binding StepListTargetText}" ToolTip="{Binding TargetIdentityText}">
+                                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                            </TextBlock>
+                            </Grid>
+                        </DockPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="64" Header="{loc:Loc Key=Sequence.Value}" HeaderTemplate="{StaticResource SequenceValueHeaderTemplate}">
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate><Grid>
+                            <TextBlock Text="{Binding Parameter}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24MutedCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                            <TextBlock Text="{Binding StepListParameterText, NotifyOnTargetUpdated=True}" AutomationProperties.Name="{Binding StepListParameterText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24MutedCellTextStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                        </Grid></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="1.4*" MinWidth="90" Header="{loc:Loc Key=Sequence.Next}">
+                        <DataGridTemplateColumn.CellTemplate><DataTemplate><Grid>
+                            <TextBlock Text="{Binding TransitionSummary}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24NextCellTextStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                            <TextBlock Text="{Binding StepListNextText, NotifyOnTargetUpdated=True}" AutomationProperties.Name="{Binding StepListNextText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource R24NextCellTextStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                        </Grid></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="1.5*" MinWidth="60" Header="{loc:Loc Key=Sequence.Validation}" HeaderTemplate="{StaticResource SequenceStatusHeaderTemplate}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock VerticalAlignment="Center"
+                                           TextWrapping="Wrap"
+                                           ToolTip="{Binding ValidationText}">
+                                    <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Text" Value="{Binding ValidationText}" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Text" Value="{Binding StepListStatusText}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+                        <Border x:Name="DockedEmptySteps" Margin="0,27.9,0,0" Height="28.4" Padding="8,5" VerticalAlignment="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Ovl.raised}" Background="{DynamicResource Ovl.panel}" IsHitTestVisible="False">
+                            <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" /><Condition Binding="{Binding HasItems, ElementName=StepListDataGrid}" Value="False" /><Condition Binding="{Binding HasSequenceUnit}" Value="True" /><Condition Binding="{Binding IsProcessAllUnits}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger></Style.Triggers></Style></Border.Style>
+                            <TextBlock Text="{loc:Loc Key=R24.EmptyUnitSteps}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Foreground="{DynamicResource Ovl.muted}" />
+                        </Border>
+                        <ScrollViewer x:Name="AllUnitsTableViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                            <ScrollViewer.Style><Style TargetType="ScrollViewer"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                                <DataTrigger Binding="{Binding IsProcessAllUnits}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                            </Style.Triggers></Style></ScrollViewer.Style>
+                            <!-- ScrollViewer는 내용을 폭 제한 없이 재므로, 표 폭을 뷰포트 폭에 묶어야 비율(*) 열이 긴 이름에 밀리지 않는다.
+                                 뷰포트가 MinWidth보다 좁을 때만 가로 스크롤이 생긴다. -->
+                            <ItemsControl x:Name="AllUnitsTableLanes" ItemsSource="{Binding ProcessLanes}" MinWidth="838" HorizontalAlignment="Left"
+                                          Width="{Binding ViewportWidth, ElementName=AllUnitsTableViewport}">
+                                <ItemsControl.ItemTemplate><DataTemplate>
+                                    <StackPanel x:Name="AllUnitsTableLane" Margin="0,0,0,12">
+                                        <Border Padding="10,8" Background="{DynamicResource Ovl.raised}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding StepCountText}" Margin="12,0,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                        </Border>
+                                        <TextBlock x:Name="AllUnitsEmptySteps" Text="{Binding EmptyText}" Margin="12,6" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
+                                                   Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <!-- 머리 줄과 행 Grid는 같은 폭(레인 폭)에서 같은 열 정의를 쓴다. 열 비율은 시안 표(44px · 21% · 12% · 18% · 23% · 나머지)를 따른다. -->
+                                        <Grid x:Name="ProcessTableHeader" Background="{DynamicResource Ovl.accent2}" Margin="0,2,0,0">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="21*" MinWidth="140"/><ColumnDefinition Width="12*" MinWidth="120"/><ColumnDefinition Width="18*" MinWidth="150"/><ColumnDefinition Width="23*" MinWidth="178"/><ColumnDefinition Width="22*" MinWidth="184"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="#" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                            <TextBlock Grid.Column="1" Text="{loc:Loc Key=Seq.Table.StepName}" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                            <TextBlock Grid.Column="2" Text="{loc:Loc Key=Seq.Table.StepAction}" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                            <TextBlock Grid.Column="3" Text="{loc:Loc Key=Seq.Table.StepTarget}" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                            <TextBlock Grid.Column="4" Text="{loc:Loc Key=Seq.Table.StepValue}" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                            <TextBlock Grid.Column="5" Text="{loc:Loc Key=Seq.Table.StepRoutes}" Margin="8,7" Style="{StaticResource SequenceCellTextStyle}"/>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding TableStages}">
+                                            <ItemsControl.ItemTemplate><DataTemplate>
+                                                <!-- 행은 Expander 내용이 아니라 그 아래 형제로 둔다. WPF-UI Expander 템플릿은 내용 둘레에 Padding 여백과 좌우 1px 테두리가 있어
+                                                     안에 둔 행 Grid가 머리 줄보다 좁아지고 비율(*) 열이 어긋난다. 접기 · 펼치기는 같은 IsExpanded를 따른다.
+                                                     템플릿은 Padding을 머리와 빈 내용 영역에 함께 쓰므로, 위아래 여백은 머리 내용의 Margin으로 옮겨 빈 내용 영역이 띠로 남지 않게 한다. -->
+                                                <StackPanel>
+                                                <Expander x:Name="ProcessTableStage" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Background="{DynamicResource Ovl.panel}" Padding="11,0">
+                                                    <Expander.Header>
+                                                        <WrapPanel VerticalAlignment="Center" Margin="0,11">
+                                                            <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Margin="0,2,12,2"/>
+                                                            <TextBlock Text="{Binding CountAndNumbers}" Foreground="{DynamicResource Ovl.muted}" Margin="0,2,12,2"/>
+                                                            <TextBlock x:Name="ProcessTablePendingBadge" Text="{loc:Loc Key=Seq.Table.StagePending}" Foreground="{DynamicResource Ovl.warn}" Margin="0,2,12,2"
+                                                                       Visibility="{Binding HasPendingEdit, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                            <TextBlock Text="{Binding Problems}" Foreground="{DynamicResource Ovl.warn}" Margin="0,2,0,2"
+                                                                       Visibility="{Binding HasProblems, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                                        </WrapPanel>
+                                                    </Expander.Header>
+                                                </Expander>
+                                                    <ItemsControl ItemsSource="{Binding Steps}" Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                        <ItemsControl.ItemTemplate><DataTemplate>
+                                                            <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                                                                <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="{DynamicResource Ovl.panel}"/><Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsEditingSelection}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent2}"/></DataTrigger>
+                                                                </Style.Triggers></Style></Border.Style>
+                                                                <Grid Margin="0,3">
+                                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="44"/><ColumnDefinition Width="21*" MinWidth="140"/><ColumnDefinition Width="12*" MinWidth="120"/><ColumnDefinition Width="18*" MinWidth="150"/><ColumnDefinition Width="23*" MinWidth="178"/><ColumnDefinition Width="22*" MinWidth="184"/></Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Order,StringFormat={}{0:00}}" Margin="8,5" Style="{StaticResource SequenceCellTextStyle}"/>
+                                                                    <!-- 시안 v24(12차) 스텝 표: 고른 행 왼쪽(순번 칸)의 연필. 누르면 행 아래(공간이 없으면 위)에 편집 칸. 스텝 표 칸에서만 보인다. -->
+                                                                    <!-- TC-5: 지역 템플릿(20 × 20, cta 테두리) → 테마 아이콘 단추(배지 높이 18 정사각, 강조색 연필). 순번 칸(44)에서 "03" 글자를 가리지 않는 크기다. -->
+                                                                    <ovl:OvlIconButton x:Name="TableEditPencil" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,2,0" Icon="ico.edit" Foreground="{DynamicResource Ovl.cta-bg}"
+                                                                            Width="{DynamicResource Ovl.Size.Badge}" Height="{DynamicResource Ovl.Size.Badge}"
+                                                                            Click="OnTableRowPencilClick" ToolTip="{loc:Loc Key=Seq.EditCard.PencilTip}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.Pencil}">
+                                                                        <ovl:OvlIconButton.Style><Style TargetType="ovl:OvlIconButton"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
+                                                                            <Condition Binding="{Binding IsEditingSelection}" Value="True" />
+                                                                            <Condition Binding="{Binding IsR24Docked, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="True" />
+                                                                        </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger></Style.Triggers></Style></ovl:OvlIconButton.Style>
+                                                                    </ovl:OvlIconButton>
+                                                                    <StackPanel Grid.Column="1" Margin="4,0">
+                                                                        <!-- SeqBarButtonStyle의 고정 높이(24)를 풀어, 열 폭에서 줄을 바꾼 긴 이름의 둘째 줄이 잘리지 않게 한다(MinHeight 24는 유지). -->
+                                                                        <Button x:Name="AllUnitsTableStep" Style="{StaticResource SeqBarButtonStyle}" Padding="4,2" HorizontalAlignment="Left" Height="Auto"
+                                                                                Command="{Binding DataContext.SelectOverviewStepCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" CommandParameter="{Binding}"
+                                                                                Tag="{Binding IsEditingSelection, NotifyOnTargetUpdated=True}" TargetUpdated="OnProcessTableSelectionUpdated" Loaded="OnProcessTableRowLoaded">
+                                                                            <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap"/>
+                                                                        </Button>
+                                                                        <TextBlock Text="{Binding StepListStatusText}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.warn}" Margin="4,0"/>
+                                                                    </StackPanel>
+                                                                    <TextBlock Grid.Column="2" Text="{Binding StepListActionText}" Margin="8,5" Style="{StaticResource SequenceCellTextStyle}"/>
+                                                                    <DockPanel Grid.Column="3" Margin="6,2" LastChildFill="True">
+                                                                        <!-- 좁은 표 칸이라 테마 작은 단추에 좁은 좌우 여백(Gap.1 = 4)만 쓴다. 대상 이름이 단어 중간에서 줄을 바꾸지 않게 한다(시각 QA TC-5). -->
+                                                                        <Button DockPanel.Dock="Right" Content="{loc:Loc Key=Seq.TargetAddStep}" Margin="4,0,0,0" Padding="{DynamicResource Ovl.Gap.1}" VerticalAlignment="Top"
+                                                                                Command="{Binding DataContext.RequestStepInsertForTargetCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}"
+                                                                                CommandParameter="{Binding}">
+                                                                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}"><Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding UsesWorkpieceAsTarget}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                                                <DataTrigger Binding="{Binding TargetId}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Action}" Value="Delay"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Action}" Value="BranchInspection"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                                            </Style.Triggers></Style></Button.Style>
+                                                                        </Button>
+                                                                        <TextBlock Text="{Binding StepListTargetText}" ToolTip="{Binding TargetIdentityText}" Margin="2,3" Style="{StaticResource SequenceCellTextStyle}"/>
+                                                                    </DockPanel>
+                                                                    <Grid Grid.Column="4" Margin="8,2">
+                                                                        <TextBlock x:Name="ProcessTableValueSummary" Text="{Binding StepListParameterText}">
+                                                                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource SequenceCellTextStyle}">
+                                                                                <Style.Triggers><DataTrigger Binding="{Binding HasTableNumber}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                                                            </Style></TextBlock.Style>
+                                                                        </TextBlock>
+                                                                        <StackPanel Visibility="{Binding HasTableNumber, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                                                            <WrapPanel VerticalAlignment="Center">
+                                                                                <TextBlock Text="{Binding TableNumberRole}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                                                <TextBox x:Name="ProcessTableNumberInput" Style="{StaticResource Ovl.TextBox}" MinWidth="58" MaxWidth="100" Width="65"
+                                                                                         Text="{Binding TableNumber, Mode=OneWay}" AutomationProperties.Name="{Binding TableNumberRole}"
+                                                                                         IsEnabled="{Binding DataContext.IsEditable, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}"
+                                                                                         GotKeyboardFocus="OnProcessTableNumberFocus" LostKeyboardFocus="OnProcessTableNumberBlur" PreviewKeyDown="OnProcessTableNumberKey"/>
+                                                                                <TextBlock Text="{Binding TableNumberUnit}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                                                                            </WrapPanel>
+                                                                            <TextBlock x:Name="ProcessTableNumberError" Text="{Binding ToolTip, ElementName=ProcessTableNumberInput}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" AutomationProperties.LiveSetting="Polite">
+                                                                                <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+                                                                            </TextBlock>
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                    <Button x:Name="ProcessTableRouteButton" Grid.Column="5" Margin="4,0" Padding="4,2" HorizontalAlignment="Left" MaxWidth="250" Height="Auto"
+                                                                            Style="{StaticResource SeqBarButtonStyle}" Click="OnProcessTableRouteClick" ToolTip="{Binding StepListNextText}">
+                                                                        <TextBlock Text="{Binding StepListNextText}" TextWrapping="Wrap"/>
+                                                                    </Button>
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate></ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{loc:Loc Key=Seq.Table.InputHelp}" Margin="10,8" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"/>
+                                    </StackPanel>
+                                </DataTemplate></ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+
+            <ScrollViewer x:Name="InlineStepEditor" Grid.Row="1" Grid.Column="1" Margin="0,0,10,8"
+                          Visibility="{Binding ShowInlineEditor, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                        <Style.Triggers><DataTrigger Binding="{Binding ShowInlineEditor, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceEditorView}}}" Value="False"><Setter Property="DataContext" Value="{x:Null}" /></DataTrigger></Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
+                <StackPanel>
+
+                <Border Margin="0,0,0,8" Style="{StaticResource Ovl.Card}">
+                    <Grid IsEnabled="{Binding IsEditable}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="58" />
+                            <ColumnDefinition Width="5*" />
+                            <ColumnDefinition Width="58" />
+                            <ColumnDefinition Width="7*" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Name}" />
+                        <TextBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+                                  ItemsSource="{Binding SelectedStep.AvailableActions}"
+                                  SelectedItem="{Binding SelectedStep.Action, Mode=TwoWay}"
+                                  Style="{StaticResource SequenceComboBoxStyle}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource LocalizedSequenceActionConverter}">
+                                                <Binding />
+                                                <Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Grid.Row="2"
+                                   Text="{loc:Loc Key=Sequence.Target}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SequenceFieldLabelStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedStep.UsesWorkpieceAsTarget}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ComboBox x:Name="SequenceTargetComboBox"
+                                  Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3"
+                                  DisplayMemberPath="Name"
+                                  IsEnabled="{Binding SelectedStep.HasTargetOptions}"
+                                  ItemsSource="{Binding SelectedStep.AvailableTargets}"
+                                  SelectedValue="{Binding SelectedStep.TargetId, Mode=TwoWay}"
+                                  SelectedValuePath="Id"
+                                  ToolTip="{Binding SelectedItem.Name, RelativeSource={RelativeSource Self}}">
+                            <ComboBox.Style>
+                                <Style TargetType="ComboBox" BasedOn="{StaticResource SequenceComboBoxStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedStep.UsesWorkpieceAsTarget}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ComboBox.Style>
+                        </ComboBox>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Margin="8,0,28,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Seq.Target.NoAutoSelect}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding SelectedStep.TargetId}" Value="" />
+                                                <Condition Binding="{Binding SelectedStep.HasTargetOptions}" Value="True" />
+                                                <Condition Binding="{Binding SelectedStep.UsesWorkpieceAsTarget}" Value="False" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Value}" />
+                        <Grid Grid.Row="3" Grid.Column="1">
+                            <TextBox IsEnabled="{Binding SelectedStep.IsParameterEditable}"
+                                     Text="{Binding SelectedStep.Parameter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource SequenceTextBoxStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedStep.UsesParameterChoices}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                            <ComboBox ItemsSource="{Binding SelectedStep.AvailableParameterOptions}"
+                                      SelectedItem="{Binding SelectedStep.ParameterChoice, Mode=TwoWay}">
+                                <ComboBox.Style>
+                                    <Style TargetType="ComboBox" BasedOn="{StaticResource SequenceComboBoxStyle}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedStep.UsesParameterChoices}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ComboBox.Style>
+                            </ComboBox>
+                        </Grid>
+                        <TextBlock Grid.Row="3" Grid.Column="2" Margin="8,0,7,0"
+                                   Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Timeout}" />
+                        <TextBox Grid.Row="3" Grid.Column="3"
+                                 IsEnabled="{Binding SelectedStep.IsTimeoutEditable}"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.TimeoutMs, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Grid.Row="4" Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Next}" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.NextStepId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="5"
+                                   Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Error}" />
+                        <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.ErrorStepId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Grid.Row="6" Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.Failure}" />
+                        <TextBox Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="3"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.FailureStepId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="7"
+                                   Style="{StaticResource SequenceFieldLabelStyle}" Text="{loc:Loc Key=Sequence.StepId}" />
+                        <TextBox Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3"
+                                 IsReadOnly="True"
+                                 Style="{StaticResource SequenceTextBoxStyle}"
+                                 Text="{Binding SelectedStep.Id, Mode=OneWay}" />
+
+                        <Grid Grid.Row="8" Grid.ColumnSpan="4" Margin="0,3,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Grid.ColumnSpan="2" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{loc:Loc Key=Sequence.ExpectedCheckpoint}"
+                                      Content="{loc:Loc Key=Sequence.ExpectedCheckpoint}"
+                                      IsChecked="{Binding SelectedStep.HasExpectedState, Mode=TwoWay}"
+                                      IsEnabled="{Binding SelectedStep.CanSetExpectedState}"
+                                      ToolTip="{loc:Loc Key=Sequence.ExpectedCheckpointTooltip}" />
+                            <ComboBox Grid.Row="1" Grid.ColumnSpan="2"
+                                      DisplayMemberPath="Name"
+                                      IsEnabled="{Binding SelectedStep.HasExpectedState}"
+                                      ItemsSource="{Binding SelectedStep.AvailableExpectedStateTargets}"
+                                      SelectedValue="{Binding SelectedStep.ExpectedTargetId, Mode=TwoWay}"
+                                      SelectedValuePath="Id"
+                                      Style="{StaticResource SequenceComboBoxStyle}" />
+                            <TextBlock Grid.Row="2"
+                                       Style="{StaticResource SequenceFieldLabelStyle}"
+                                       Text="{loc:Loc Key=Sequence.ExpectedState}" />
+                            <ComboBox Grid.Row="2" Grid.Column="1"
+                                      IsEnabled="{Binding SelectedStep.HasExpectedState}"
+                                      ItemsSource="{Binding SelectedStep.AvailableExpectedStates}"
+                                      SelectedItem="{Binding SelectedStep.ExpectedState, Mode=TwoWay}"
+                                      Style="{StaticResource SequenceComboBoxStyle}" />
+                        </Grid>
+
+                        <StackPanel Grid.Row="9" Grid.ColumnSpan="4" Margin="0,4,0,0">
+                            <TextBlock Text="{Binding SelectedStep.InputErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.warn}"
+                                       Visibility="{Binding SelectedStep.HasInputError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <CheckBox Content="{loc:Loc Key=Sequence.WaitForAxisCompletion}" IsChecked="{Binding SelectedStep.WaitForAxisCompletion, Mode=TwoWay}"
+                                      Visibility="{Binding SelectedStep.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <StackPanel Visibility="{Binding SelectedStep.HasEjectionDelay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{loc:Tr 배출 지연 (ms)}" Style="{StaticResource SequenceFieldLabelStyle}" />
+                                <TextBox Text="{Binding SelectedStep.EjectionDelayMilliseconds, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SequenceTextBoxStyle}" />
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding SelectedStep.HasDestinationUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{loc:Tr 이송 목적지 유닛}" Style="{StaticResource SequenceFieldLabelStyle}" />
+                                <ComboBox ItemsSource="{Binding SelectedStep.AvailableDestinationUnits}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                          SelectedValue="{Binding SelectedStep.DestinationUnitId, Mode=TwoWay}" Style="{StaticResource SequenceComboBoxStyle}" AutomationProperties.Name="{loc:Tr 이송 목적지 유닛}" />
+                            </StackPanel>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedStep.HasWorkpieceTargetOptions}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock
+                                       Style="{StaticResource SequenceFieldLabelStyle}"
+                                       Text="{loc:Loc Key=Sequence.WorkpieceTarget}" />
+                            <ComboBox Grid.Row="1"
+                                      AutomationProperties.Name="{loc:Loc Key=Sequence.WorkpieceTarget}"
+                                      DisplayMemberPath="Name"
+                                      ItemsSource="{Binding SelectedStep.AvailableWorkpieceTargets}"
+                                      SelectedValue="{Binding SelectedStep.WorkpieceComponentId, Mode=TwoWay}"
+                                      SelectedValuePath="Id"
+                                      Style="{StaticResource SequenceComboBoxStyle}" />
+                        </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Style="{StaticResource Ovl.Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Ovl.Text.Section}" Text="{loc:Loc Key=Sequence.Validation}" />
+                        <TextBlock Grid.Row="1"
+                                   Margin="0,4,0,0"
+                                   Style="{StaticResource Ovl.Text.Secondary.Wrap}"
+                                   Text="{Binding ValidationComparisonText}"
+                                   />
+                        <ListBox x:Name="SequenceValidationIssuesListBox"
+                                 Grid.Row="2"
+                                 Margin="0,5,0,0"
+                                 BorderThickness="0"
+                                 ItemsSource="{Binding ValidationIssues}"
+                                 SelectedItem="{Binding SelectedValidationIssue, Mode=TwoWay}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Ovl.ListBoxItem.Card}" />
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,0,4" Padding="{DynamicResource Ovl.Pad.Cell}" Style="{StaticResource Ovl.Card.Selectable}">
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource Ovl.Text.Error}"
+                                                       Text="{Binding DisplayText}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Margin="0,1,0,0"
+                                                       Style="{StaticResource Ovl.Text.Mono}"
+                                                       FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                                                       Foreground="{DynamicResource Ovl.muted}"
+                                                       Text="{Binding LocationText}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

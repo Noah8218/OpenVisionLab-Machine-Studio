@@ -148,6 +148,9 @@ public abstract record AxisBoundStageRuntimeConfiguration : LayoutComponentRunti
 
     public string AxisId { get; }
     public double HomePosition { get; }
+
+    /// <summary>Parent stage component id (layout MountedOnComponentId); this stage adds the parent's displacement.</summary>
+    public string? MountedOnStageId { get; init; }
 }
 
 public sealed record LinearStageRuntimeConfiguration : AxisBoundStageRuntimeConfiguration
@@ -740,12 +743,72 @@ public sealed record PrealignerRuntimeConfiguration
     public double AlignmentToleranceDegrees { get; }
 }
 
+/// <summary>Rotary index table compiled from an IndexTable device; AxisId is the rotary stage's bound axis. FeedUnitIds lists units whose feed position belongs to this table.</summary>
+public sealed record IndexTableRuntimeConfiguration(
+    string DeviceId,
+    string RotaryStageComponentId,
+    string AxisId,
+    int StationCount,
+    double Radius,
+    string IndexCommandChannelId,
+    string InPositionChannelId,
+    string HomeChannelId,
+    IReadOnlyList<string>? FeedUnitIds = null);
+
+/// <summary>Pick-and-place robot compiled from a Robot device; it is a separate list, not a layout component configuration. ComponentId is the layout component bound to the device, when known.</summary>
+public sealed record RobotRuntimeConfiguration(
+    string DeviceId,
+    double Speed,
+    IReadOnlyList<RobotPointRuntimeConfiguration> Points,
+    string GripCommandChannelId,
+    string InPositionChannelId,
+    string GrippedChannelId,
+    string? ComponentId = null)
+{
+    public string? UnitId { get; init; }
+}
+
+public sealed record RobotPointRuntimeConfiguration(string Id, string Name, double X, double Y, string MoveCommandChannelId)
+{
+    public string? MaterialPositionId { get; init; }
+}
+
+/// <summary>Start pose of the runtime-only body that carries one unit's material-flow product on a conveyor.</summary>
+public sealed record UnitCarrierAnchorRuntimeConfiguration(string UnitId, string ConveyorComponentId, double X, double Y)
+{
+    // Same footprint as the unit product drawn by UnitWorkpieceScenePoseResolver.
+    public const double PieceLength = MaterialSlotDefinition.MinimumBufferPitch;
+    public const double PieceWidth = 24;
+    public LayoutRuntimeSize Footprint { get; init; } = new(PieceLength, PieceWidth);
+    public bool IsMovingJig { get; init; }
+    public bool IsStationaryJig { get; init; }
+
+    // The authored feed is a stationary tray until this robot transfers its product to the rotary stage.
+    internal string? TrayPickupRobotId { get; init; }
+
+    /// <summary>Conveyors of the same unit a robot placement may re-bind the product to; null or empty disables re-binding.</summary>
+    public IReadOnlyList<string>? UnitConveyorIds { get; init; }
+}
+
+internal sealed record MaterialPushRuntimeConfiguration(string UnitId, string ComponentId, string DeviceId,
+    string ConveyorId, string ExitId, double Direction);
+
+// The default rendered plate spans local Y [-14/32, 13/32] of the cylinder height.
+internal static class MaterialPushPlate
+{
+    internal const double MinSideFraction = -14d / 32;
+    internal const double MaxSideFraction = 13d / 32;
+}
+
 /// <summary>
 /// Deep-copied, ordinally ordered layout configuration consumed by one
 /// deterministic simulation component.
 /// </summary>
 public sealed class MachineLayoutRuntimeConfiguration
 {
+    internal IReadOnlyList<MaterialPushRuntimeConfiguration> MaterialPushers { get; init; } = [];
+    internal IReadOnlyList<PressureReadiness> PressureInputs { get; init; } = [];
+    internal IReadOnlyDictionary<string, (double X, double Y)> FixedUnitProductPositions { get; init; } = new Dictionary<string, (double X, double Y)>();
     public MachineLayoutRuntimeConfiguration(
         string id,
         string name,
@@ -755,7 +818,10 @@ public sealed class MachineLayoutRuntimeConfiguration
         IEnumerable<InspectionSortRouterRuntimeConfiguration>? inspectionSortRouters = null,
         IEnumerable<InspectionHandoffRuntimeConfiguration>? inspectionHandoffs = null,
         IEnumerable<OhtHandoffRuntimeConfiguration>? ohtHandoffs = null,
-        IEnumerable<PrealignerRuntimeConfiguration>? prealigners = null)
+        IEnumerable<PrealignerRuntimeConfiguration>? prealigners = null,
+        IEnumerable<UnitCarrierAnchorRuntimeConfiguration>? unitCarrierAnchors = null,
+        IEnumerable<IndexTableRuntimeConfiguration>? indexTables = null,
+        IEnumerable<RobotRuntimeConfiguration>? robots = null)
     {
         Id = LayoutComponentRuntimeConfiguration.RequiredIdentifier(id, nameof(id));
         Name = LayoutComponentRuntimeConfiguration.RequiredIdentifier(name, nameof(name));
@@ -774,10 +840,15 @@ public sealed class MachineLayoutRuntimeConfiguration
         InspectionHandoffs = validation.InspectionHandoffs;
         OhtHandoffs = validation.OhtHandoffs;
         Prealigners = validation.Prealigners;
+        IndexTables = (indexTables ?? []).OrderBy(table => table.DeviceId, StringComparer.Ordinal).ToList().AsReadOnly();
+        Robots = (robots ?? []).OrderBy(robot => robot.DeviceId, StringComparer.Ordinal).ToList().AsReadOnly();
+        UnitCarrierAnchors = ValidateUnitCarrierAnchors(unitCarrierAnchors, Components, IndexTables.Select(table => table.RotaryStageComponentId),
+            Robots.Select(robot => robot.ComponentId));
     }
 
     public string Id { get; }
     public string Name { get; }
+    public ReadOnlyCollection<UnitCarrierAnchorRuntimeConfiguration> UnitCarrierAnchors { get; }
     public ReadOnlyCollection<LayoutComponentRuntimeConfiguration> Components { get; }
     public ReadOnlyCollection<LoadLockRuntimeConfiguration> LoadLocks { get; }
     public ReadOnlyCollection<WaferHandlerRuntimeConfiguration> WaferHandlers { get; }
@@ -785,4 +856,55 @@ public sealed class MachineLayoutRuntimeConfiguration
     public ReadOnlyCollection<InspectionHandoffRuntimeConfiguration> InspectionHandoffs { get; }
     public ReadOnlyCollection<OhtHandoffRuntimeConfiguration> OhtHandoffs { get; }
     public ReadOnlyCollection<PrealignerRuntimeConfiguration> Prealigners { get; }
+    public ReadOnlyCollection<IndexTableRuntimeConfiguration> IndexTables { get; }
+    public ReadOnlyCollection<RobotRuntimeConfiguration> Robots { get; }
+
+    private static ReadOnlyCollection<UnitCarrierAnchorRuntimeConfiguration> ValidateUnitCarrierAnchors(
+        IEnumerable<UnitCarrierAnchorRuntimeConfiguration>? anchors,
+        IReadOnlyCollection<LayoutComponentRuntimeConfiguration> components,
+        IEnumerable<string> tableStageIds, IEnumerable<string?> robotIds)
+    {
+        // A table unit's anchor names the index table's rotary stage in place of a conveyor.
+        var conveyorIds = components
+            .OfType<ConveyorRuntimeConfiguration>()
+            .Select(conveyor => conveyor.Id)
+            .Concat(tableStageIds)
+            .ToHashSet(StringComparer.Ordinal);
+        var unitIds = new HashSet<string>(StringComparer.Ordinal);
+        var linearStageIds = components.OfType<LinearStageRuntimeConfiguration>().Select(stage => stage.Id).ToHashSet(StringComparer.Ordinal);
+        var stationaryJigRobotIds = robotIds.OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var result = new List<UnitCarrierAnchorRuntimeConfiguration>();
+        foreach (UnitCarrierAnchorRuntimeConfiguration anchor in anchors ?? [])
+        {
+            ArgumentNullException.ThrowIfNull(anchor);
+            LayoutComponentRuntimeConfiguration.RequiredIdentifier(anchor.UnitId, nameof(anchor.UnitId));
+            LayoutComponentRuntimeConfiguration.RequiredIdentifier(
+                anchor.ConveyorComponentId,
+                nameof(anchor.ConveyorComponentId));
+            if (!double.IsFinite(anchor.X) || !double.IsFinite(anchor.Y))
+            {
+                throw new ArgumentException("Unit carrier anchor X and Y must be finite.", nameof(anchors));
+            }
+
+            if (!unitIds.Add(anchor.UnitId))
+            {
+                throw new ArgumentException(
+                    $"Unit carrier anchor for unit '{anchor.UnitId}' is duplicated.",
+                    nameof(anchors));
+            }
+
+            var allowed = anchor.IsStationaryJig ? stationaryJigRobotIds : anchor.IsMovingJig ? linearStageIds : conveyorIds;
+            if (!allowed.Contains(anchor.ConveyorComponentId) || anchor.IsStationaryJig && anchor.IsMovingJig)
+            {
+                throw new ArgumentException(
+                    $"Unit carrier anchor '{anchor.ConveyorComponentId}' does not match its layout carrier type.",
+                    nameof(anchors));
+            }
+
+            result.Add(anchor);
+        }
+
+        result.Sort((left, right) => string.CompareOrdinal(left.UnitId, right.UnitId));
+        return result.AsReadOnly();
+    }
 }

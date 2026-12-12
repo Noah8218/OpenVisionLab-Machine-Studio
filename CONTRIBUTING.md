@@ -19,13 +19,14 @@ that stay within the supported local desktop scope.
 1. Fork the repository and create a short-lived branch from `main`.
 2. Keep one pull request to one coherent behavior or contract boundary.
 3. Follow the existing module ownership and MVVM boundaries in
-   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+   the [Community solution](OpenVisionLab.MachineStudio.sln).
 4. Add the smallest relevant automated check for changed behavior.
-5. Run the Release build and tests:
+5. Build the solution and check the Community modules and fault scenario:
 
    ```powershell
    dotnet build OpenVisionLab.MachineStudio.sln -c Release
-   dotnet test OpenVisionLab.MachineStudio.sln -c Release --no-build
+   ./scripts/check-community.ps1
+   ./scripts/smoke-fault-scenario-headless.ps1 -ArtifactsDirectory ./artifacts/fault-check
    ```
 
 6. For UI changes, include before/after evidence from the actual application

@@ -18,8 +18,10 @@ param(
 )
 
 $errorActionPreference = "Stop"
+$env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = "false"
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = "false"
 
-$projectFile = Join-Path $PSScriptRoot "..\src\OpenVisionLab.MachineStudio\OpenVisionLab.MachineStudio.csproj"
+$projectFile = Join-Path $PSScriptRoot "FaultScenarioSmoke\FaultScenarioSmoke.csproj"
 
 if (-not (Test-Path -LiteralPath $ProjectPath))
 {

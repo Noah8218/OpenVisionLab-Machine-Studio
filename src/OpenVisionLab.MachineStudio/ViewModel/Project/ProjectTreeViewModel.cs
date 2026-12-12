@@ -124,7 +124,8 @@ public sealed class ProjectTreeViewModel : ViewModelBase
         var channels = new TreeNode("channels", "Channels", TreeNodeKind.Channels);
         foreach (var channel in document.Channels)
         {
-            channels.Children.Add(new TreeNode(channel.Id, channel.Name, TreeNodeKind.Channel, channel));
+            // 저장 이름("Conveyor Run") 대신 화면 이름(장치 이름 · 신호 말)을 보인다. 이름이 빈 채널은 예전처럼 저장 값 그대로다.
+            channels.Children.Add(new TreeNode(channel.Id, ScreenNames.ChannelName(document, channel.Id) is { Length: > 0 } shown ? shown : channel.Name, TreeNodeKind.Channel, channel));
         }
         root.Children.Add(channels);
 

@@ -1,19 +1,5 @@
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
-internal enum CameraImageSourceApplicationOutcome
-{
-    Applied,
-    Rejected
-}
-
-internal sealed record CameraImageSourceApplicationResult(
-    CameraImageSourceApplicationOutcome Outcome,
-    string? CameraId,
-    string Detail)
-{
-    internal bool IsApplied => Outcome == CameraImageSourceApplicationOutcome.Applied;
-}
-
 /// <summary>
 /// Owns the camera-workspace side effects of an image-source application result.
 /// Draft state, path validation, and camera mutation remain in the editor.
@@ -55,6 +41,8 @@ internal sealed class CameraImageSourceApplicationWorkflow
             return;
         }
 
+        // 정의 변경 경로(TryApplyDefinitionChange)는 실행 취소 기록만 남기고 저장 안 한 변경 표시는 갱신하지 않으므로
+        // DefinitionChangeRecorded여도 프로젝트 변경을 알려야 HasUnsavedChanges가 true가 된다.
         _markProjectChanged();
         _setStatus(_localize("Camera.SourceAppliedSave"));
         _log("Camera", $"Image source applied · {result.CameraId} · {result.Detail}");

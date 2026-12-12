@@ -1,0 +1,346 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Project.EquipmentLibraryPaletteView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Project"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             AutomationProperties.Name="{loc:Tr 장치 라이브러리}"
+             Foreground="{DynamicResource Ovl.text}"
+             FontFamily="{DynamicResource Ovl.Font.Base}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <!-- 시안 #r55BuilderPalette: 248폭, 왼쪽 선. 장비 배치에서 인스펙터가 닫혀 있을 때만 4번 열에 보인다(Navigation.IsEquipmentPaletteVisible). -->
+            <Style x:Key="PaletteKindButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Large}">
+                <Setter Property="Margin" Value="0,0,4,4" />
+                <Setter Property="Padding" Value="8,0" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            </Style>
+            <Style x:Key="PaletteKindIcon" TargetType="ovl:OvlIcon">
+                <Setter Property="Size" Value="14" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="PaletteCategoryTitle" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted}">
+                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+                <Setter Property="Margin" Value="0,0,0,1.7" />
+                <Setter Property="LineHeight" Value="16.5" />
+            </Style>
+            <Style x:Key="PaletteNote" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted}">
+                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <!-- spec5:734 장치 미리보기 카드 내용. 코드(ShowCard)가 ToolTip 하나에 Content=카드로 직접 열고 닫는다(spec5:740~741). 사용할 수 없는 카드는 "준비 중입니다" 글만 보인다. -->
+            <DataTemplate x:Key="PaletteCardPreviewTemplate">
+                <Grid>
+                    <TextBlock Text="{Binding Tooltip}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Width="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}, FallbackValue=280}">
+                        <StackPanel.Resources>
+                            <Style x:Key="PreviewLine" TargetType="TextBlock">
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                                <Setter Property="Margin" Value="0,6,0,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RelativeSource={RelativeSource Self}, Path=Text}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                            <Style x:Key="BeltHeading" TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" /><Setter Property="LineHeight" Value="19" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Margin" Value="0,7,0,0" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="254"><Setter Property="LineHeight" Value="16.5" /></DataTrigger></Style.Triggers>
+                            </Style>
+                            <Style x:Key="BeltBody" TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" /><Setter Property="LineHeight" Value="21" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /><Setter Property="TextWrapping" Value="Wrap" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="254"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="LineHeight" Value="18" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </StackPanel.Resources>
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Margin" Value="2,0,2,0" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="254"><Setter Property="Margin" Value="0,-3,0,-3" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <DockPanel>
+                            <DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="MinHeight" Value="23" /></DataTrigger><DataTrigger Binding="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="254"><Setter Property="MinHeight" Value="20.5" /></DataTrigger></Style.Triggers></Style></DockPanel.Style>
+                            <ovl:OvlBadge DockPanel.Dock="Right" VerticalAlignment="Center"><TextBlock Text="{Binding PreviewCategory}" /></ovl:OvlBadge>
+                            <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Title}" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Name}" />
+                        </DockPanel>
+                        <!-- spec5:742 · 743 작은 그림: 높이 110(장면보다 길면 코드가 ToolTip.Tag로 줄임, 최소 48). -->
+                        <local:DeviceCardPicture Shape="{Binding PreviewPicture}" BeltPreview="{Binding IsBeltConveyorPreview}"
+                                                 Height="{Binding Tag.PictureHeight, RelativeSource={RelativeSource AncestorType=ToolTip}, FallbackValue=110}">
+                            <local:DeviceCardPicture.Style><Style TargetType="local:DeviceCardPicture"><Setter Property="Margin" Value="0,6,0,0" /><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Margin" Value="0,4,0,0" /></DataTrigger></Style.Triggers></Style></local:DeviceCardPicture.Style>
+                        </local:DeviceCardPicture>
+                        <TextBlock Text="{Binding PreviewSizeLine}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource PreviewLine}"><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Margin" Value="0,2,0,0" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" /><Setter Property="LineHeight" Value="19" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /></DataTrigger><DataTrigger Binding="{Binding Tag.Width, RelativeSource={RelativeSource AncestorType=ToolTip}}" Value="254"><Setter Property="LineHeight" Value="16.5" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                        <StackPanel>
+                            <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewDescription}" />
+                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewLimitLine}" />
+                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewSignalLine}" />
+                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewPressLine}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                            <TextBlock Style="{StaticResource BeltHeading}" Text="{loc:Tr 하는 일}" /><TextBlock Style="{StaticResource BeltBody}" Text="{Binding PreviewRoleBody}" />
+                            <TextBlock Style="{StaticResource BeltHeading}" Text="{loc:Tr 신호}" /><TextBlock Style="{StaticResource BeltBody}" Text="{Binding PreviewSignalBody}" />
+                            <TextBlock Style="{StaticResource BeltHeading}" Text="{loc:Tr 누르면}" /><TextBlock Style="{StaticResource BeltBody}" Text="{Binding PreviewPressBody}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Style>
+        <Style TargetType="UserControl">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Navigation.IsEquipmentPaletteVisible}" Value="True">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="{DynamicResource Ovl.Edge.Left}">
+        <Grid>
+            <!-- 접힌 모양: 30폭 세로 띠 + [〈] 다시 열기(결정 ⑤-2 b). -->
+            <StackPanel x:Name="PaletteCollapsedStrip" HorizontalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsEquipmentPaletteOpen}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Button x:Name="PaletteExpandButton" Style="{StaticResource Ovl.Button.Icon.Small}" Margin="0,8,0,0"
+                        Command="{Binding Navigation.ExpandEquipmentPaletteCommand}"
+                        ToolTip="{loc:Tr 장치 라이브러리 열기}" AutomationProperties.Name="{loc:Tr 장치 라이브러리 열기}">
+                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Text="〈" />
+                </Button>
+                <TextBlock x:Name="PaletteCollapsedLabel" Margin="0,10,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}"
+                           HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform>
+                        <RotateTransform Angle="90" />
+                    </TextBlock.LayoutTransform>
+                </TextBlock>
+            </StackPanel>
+
+            <Grid x:Name="PaletteExpanded">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsEquipmentPaletteOpen}" Value="True">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="10,9,10,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}"
+                               Text="{loc:Tr 장치 라이브러리}" />
+                    <Button x:Name="PaletteCollapseButton" Grid.Column="1" Style="{StaticResource Ovl.Button.Icon}" Width="30" Height="32"
+                            Command="{Binding Navigation.ToggleEquipmentPaletteCommand}"
+                            ToolTip="{loc:Tr 장치 라이브러리 접기}" AutomationProperties.Name="{loc:Tr 장치 라이브러리 접기}">
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Text="〉" />
+                    </Button>
+                </Grid>
+                <ScrollViewer x:Name="PaletteScroll" Grid.Row="1" Focusable="False" ScrollChanged="OnPaletteScrollChanged" IsVisibleChanged="OnPaletteScrollVisibleChanged" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="10,8,10,48">
+                        <!-- 실행 뒤 편집(실제 창 재검토 C): 장치를 넣을 수 없는 동안 꺼진 단추 위에 이유와 푸는 단추를 보인다(MainViewModel.IsEquipmentEditLockVisible).
+                             열린 실행(실행 중 · 일시정지)은 시안 editRecipe(H:7298) 문구 그대로 + [정지], 실행은 없지만 시뮬레이션 상태가 남았으면(알람 · 정지 · 수동 조작 ·
+                             직접 초기화한 뒤) + [초기화하고 편집]. 정상 완료로 끝난 실행은 장비 배치에 오면 편집으로 자동 전환하므로(시안 editLocked H:6303) 이 안내가 뜨지 않는다. -->
+                        <!-- 테두리 없이 안쪽 여백 9,7: 예전 테두리 1은 바탕과 같은 색(warn-tint)이라 보이지 않고 자리만 차지했다(T7 정리 2026-12-06). -->
+                        <Border x:Name="PaletteEditLockNotice" Margin="0,0,0,8" Padding="9,7" CornerRadius="{DynamicResource Ovl.Radius.Control}"
+                                Background="{DynamicResource Ovl.warn-tint}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEquipmentEditLockVisible}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock x:Name="PaletteEditLockText" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{loc:Loc Key=EditAfterRun.LeftoverLocked}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEquipmentEditLockedByOpenRun}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=Shell.EditLockedToast}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button x:Name="PaletteEditLockStopButton" Margin="0,6,0,0" HorizontalAlignment="Left" Command="{Binding AbortSequenceCommand}"
+                                        Content="{loc:Loc Key=Simulation.Stop}" AutomationProperties.Name="{loc:Loc Key=Simulation.Stop}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEquipmentEditLockedByOpenRun}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button x:Name="PaletteEditLockResetButton" Margin="0,6,0,0" HorizontalAlignment="Left" Command="{Binding ResetAndReturnToEditingCommand}"
+                                        Content="{loc:Loc Key=EditAfterRun.ResetAndEdit}" AutomationProperties.Name="{loc:Loc Key=EditAfterRun.ResetAndEdit}"
+                                        ToolTip="{loc:Loc Key=EditAfterRun.ResetAndEditTip}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEquipmentEditLockedByOpenRun}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <TextBox x:Name="PaletteSearchBox" Style="{StaticResource Ovl.TextBox}" MinHeight="24" Tag="{loc:Tr 장치 검색}"
+                                 AutomationProperties.Name="{loc:Tr 장치 검색}" TextChanged="OnSearchTextChanged" />
+                        <StackPanel Margin="0,8,0,0">
+                            <CheckBox x:Name="PaletteAutoStepCheckBox" Style="{StaticResource Ovl.CheckBox}" IsChecked="{Binding Layout.AutoConnectDefaultSteps, Mode=TwoWay}"
+                                      FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}"
+                                      Content="{loc:Tr 기본 스텝 자동 연결}" />
+                            <TextBlock Style="{StaticResource PaletteNote}" Margin="22,2,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.8" ovl:OvlText.PhraseWrap="True"
+                                       Text="{loc:Tr 장치를 넣으면 그 장치를 쓰는 기본 스텝도 시퀀스에 넣습니다.}" />
+                        </StackPanel>
+                        <!-- 시안 03 · 13 button.r225-auto: 글자 폭만큼(03 "켜짐" 151×24), 긴 문구는 패널 폭 261까지 펴져 두 줄(13 높이 43), 글자 12px, 흰 바탕. -->
+                        <Button x:Name="PaletteAutoSequenceButton" MinHeight="21" Padding="6,2.5" HorizontalAlignment="Left" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.btn-line}"
+                                Command="{Binding GenerateUnitSequenceCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Tiny}">
+                                    <Setter Property="ToolTip" Value="{Binding SequenceEditor.PaletteGenerationHintText}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=PaletteAutoStepCheckBox}" Value="False">
+                                            <Setter Property="ToolTip" Value="{loc:Loc Key=Palette.AutoSequence.HintOffLibrary}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock TextWrapping="Wrap" TextAlignment="Left">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding SequenceEditor.PaletteGenerationStateText}" />
+                                        <!-- 시안 13: 켜짐 글자색 rgb(20,120,84). -->
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SequenceEditor.GenerationState}" Value="On"><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding SequenceEditor.GenerationState}" Value="None"><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=PaletteAutoStepCheckBox}" Value="False">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Palette.AutoSequence.StateOffLibrary}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Button>
+                        <TextBlock x:Name="PaletteSearchNote" Style="{StaticResource PaletteNote}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <ItemsControl x:Name="PaletteGroups" ItemsSource="{Binding EquipmentPaletteCardGroups}" Focusable="False" Margin="0,2.4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource PaletteCategoryTitle}" Text="{Binding Title}" />
+                                        <ItemsControl ItemsSource="{Binding Cards}" Focusable="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Tag="PaletteKind" Style="{StaticResource PaletteKindButton}"
+                                                            Command="{Binding DataContext.AddEquipmentPaletteCardCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding Name}"
+                                                            AutomationProperties.HelpText="{Binding Tooltip}">
+                                                        <!-- 장면(2D)으로 끌어 놓으면 그 자리에 추가. 드래그 최소 거리 전에는 시작하지 않아 클릭 추가는 그대로다. -->
+                                                        <b:Interaction.Behaviors>
+                                                            <behavior:LibraryDragBehavior DragData="{Binding}" />
+                                                        </b:Interaction.Behaviors>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <ovl:OvlIcon Kind="{Binding Icon}" Style="{StaticResource PaletteKindIcon}" />
+                                                            <TextBlock Margin="4,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalAlignment="Center" Text="{Binding Name}" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel Margin="0">
+                            <Button x:Name="PaletteCustomKindButton" Style="{StaticResource PaletteKindButton}" Command="{Binding OpenEquipmentCustomTypeFromPaletteCommand}"
+                                    Foreground="{DynamicResource Ovl.text}" Background="{DynamicResource Ovl.btn-bg}" BorderBrush="{DynamicResource Ovl.btn-line}"
+                                    ToolTip="{loc:Loc Key=Palette.CustomKind.Tip}"
+                                    Content="{loc:Tr + 내 장비 종류 추가…}" />
+                            <Button x:Name="PaletteTrayButton" Style="{StaticResource PaletteKindButton}"
+                                    Command="{Binding AddTrayJigCommand}" ToolTip="{loc:Loc Key=Equipment.TrayTip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ovl:OvlIcon Kind="studio.table" Style="{StaticResource PaletteKindIcon}" />
+                                    <TextBlock x:Name="PaletteTrayLabel" Margin="4,0,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalAlignment="Center" Text="{loc:Tr 트레이(고정 지그)}" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                        <!-- spec5:693 템플릿 버튼: 장치가 하나도 없을 때만 표시한다. -->
+                        <WrapPanel x:Name="PaletteTemplateButtons" Margin="0,6,0,0">
+                            <WrapPanel.Style>
+                                <Style TargetType="WrapPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasAuthoredLayout}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </WrapPanel.Style>
+                            <Button x:Name="PaletteTemplate2DButton" Style="{StaticResource PaletteKindButton}"
+                                    Command="{Binding OpenDeviceTemplate2DCommand}" Content="{loc:Loc Key=Library.Template2dLine}" />
+                            <Button x:Name="PaletteTemplate3DButton" Style="{StaticResource PaletteKindButton}"
+                                    Command="{Binding OpenFixedHeightInspectionTemplateCommand}" Content="{loc:Loc Key=Library.Template3dLine}" />
+                        </WrapPanel>
+                        <TextBlock x:Name="PaletteFooterNote" Style="{StaticResource PaletteNote}" Margin="0,4,0,0" />
+                        <Button x:Name="PaletteDialogButton" Style="{StaticResource Ovl.Button.Large}" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                Command="{Binding OpenEquipmentComponentLibraryDialogCommand}"
+                                Content="{loc:Tr 이름·위치 정해서 추가…}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

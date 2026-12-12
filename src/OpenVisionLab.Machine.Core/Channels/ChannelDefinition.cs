@@ -16,6 +16,10 @@ public sealed class ChannelDefinition
     [JsonPropertyName("initialValue")]
     public double InitialValue { get; set; }
 
+    [JsonPropertyName("engineeringUnit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EngineeringUnit { get; set; }
+
     [JsonPropertyName("interlockIds")]
     public List<string> InterlockIds { get; set; } = new();
 }

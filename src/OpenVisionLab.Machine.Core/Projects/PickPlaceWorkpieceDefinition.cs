@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Projects;
 
 public sealed class PickPlaceWorkpieceDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
 

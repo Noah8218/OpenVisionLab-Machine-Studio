@@ -1,0 +1,128 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Project.CustomEquipmentTypeDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Project"
+             Foreground="{DynamicResource Ovl.text}"
+             KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Title}"
+             Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}">
+    <UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </UserControl.InputBindings>
+    <Grid Background="{DynamicResource Ovl.Dialog.Backdrop}">
+        <Border Padding="18" Width="690" MaxHeight="620" Background="{DynamicResource Ovl.panel}"
+                BorderBrush="{DynamicResource Ovl.line2}" Style="{StaticResource Ovl.Card.Outline}" CornerRadius="{DynamicResource Ovl.Radius.Surface}"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Ovl.Text.Title}" Text="{loc:Loc Key=Equipment.CustomType.Title}" />
+                <ScrollViewer Grid.Row="1" Margin="0,12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Intro}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Ovl.muted}" Margin="0,0,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="{loc:Tr 이름}" Margin="0,0,0,4" />
+                                <TextBox x:Name="TypeNameBox" Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                         Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Tr 이름}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Category}" Margin="0,0,0,4" />
+                                <ComboBox Style="{StaticResource Ovl.ComboBox}" MinHeight="28" ItemsSource="{Binding CategoryChoices}"
+                                          DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding Category}"
+                                          AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Category}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Action}" Margin="0,0,0,4" />
+                            <ComboBox x:Name="ActionBox" Style="{StaticResource Ovl.ComboBox}" MinHeight="28" ItemsSource="{Binding ActionChoices}"
+                                      DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Action}"
+                                      AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Action}" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Signals}" Margin="0,10,0,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,8,6">
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label}"
+                                                 Style="{StaticResource Ovl.TextBox}" MinHeight="28" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{loc:Loc Key=Equipment.CustomType.NoSignals}" TextWrapping="Wrap"
+                                   Visibility="{Binding ShowsNoSignals, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <StackPanel Visibility="{Binding ShowsPoints, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Text="{loc:Loc Key=Equipment.CustomType.PointSpec}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <TextBox x:Name="PointsBox" Text="{Binding PointsText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource Ovl.TextBox}" MinLines="4" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
+                                     AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Points}" />
+                        </StackPanel>
+                        <UniformGrid Columns="2" Margin="0,8,0,0">
+                            <StackPanel Margin="0,0,8,0" Visibility="{Binding ShowsMotion, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{loc:Loc Key=Equipment.CustomType.MotionSeconds}" Margin="0,0,0,4" />
+                                <TextBox x:Name="MotionBox" Text="{Binding MotionText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                         AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.MotionSeconds}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Description}" Margin="0,0,0,4" />
+                                <TextBox x:Name="DescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                         AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Description}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{loc:Loc Key=Equipment.CustomType.List}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Margin="0,14,0,4" />
+                        <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Empty}" Foreground="{DynamicResource Ovl.muted}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasItems, ElementName=RegisteredTypeList}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ItemsControl x:Name="RegisteredTypeList" ItemsSource="{Binding RegisteredTypes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Padding="0,4" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="{DynamicResource Ovl.Edge.Bottom}">
+                                        <DockPanel LastChildFill="True">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Ovl.Button}" Content="{loc:Tr 삭제}"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=local:CustomEquipmentTypeDialogView}}"
+                                                    CommandParameter="{Binding Definition}" />
+                                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap">
+                                                <Run Text="{Binding Definition.Name, Mode=OneWay}" /><Run Text=" · " />
+                                                <Run Text="{Binding Category, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Action, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+                <DockPanel Grid.Row="2">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="CloseTypeButton" Command="{Binding CloseCommand}" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button}" />
+                        <Button x:Name="SaveTypeButton" Command="{Binding SaveCommand}" Content="{loc:Tr 저장}"
+                                Style="{StaticResource Ovl.Button}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                               Foreground="{DynamicResource Ovl.bad}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                </DockPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,31 @@
+<Project>
+  <!-- Only the extension assemblies that implement an internal host contract are friends. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenVisionLab.Machine.Extensibility'">
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Analysis" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.History" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenVisionLab.Machine.Sequence'">
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Acquisition" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.MaterialHandling" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenVisionLab.Machine.Core'">
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.MaterialHandling" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenVisionLab.Machine.Simulation'">
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Acquisition" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Semiconductor" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Analysis" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.MaterialHandling" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Conditions" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Conditions.Contracts" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'OpenVisionLab.MachineStudio'">
+    <AssemblyMetadata Include="OpenVisionLab.MachineStudio.Edition" Value="Community" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.Commissioning" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.Diagnostics" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.Authoring" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.History" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.Conditions" />
+    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Modules.SequenceEditing" />
+  </ItemGroup>
+</Project>

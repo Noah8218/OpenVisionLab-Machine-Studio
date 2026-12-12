@@ -1,0 +1,444 @@
+{
+  "schema": "1.22",
+  "id": "learning-pcb",
+  "name": "Board inspection",
+  "createdAt": "2026-12-13T00:00:00+09:00",
+  "modifiedAt": "2026-12-13T00:00:00+09:00",
+  "simulation": {
+    "fixedStepMilliseconds": 5,
+    "defaultTimeScale": 1,
+    "seed": 1001,
+    "testScenarioProfileId": "normal",
+    "testScenarioDurationCycles": 200,
+    "testScenarioBatchRepetitions": 3,
+    "testScenarioAssertions": [],
+    "activeLayoutId": "main-cell",
+    "automaticRun": {
+      "sequenceId": "sequence-pcb",
+      "startInputValue": true,
+      "repeat": false,
+      "repeatDelayMilliseconds": 0
+    }
+  },
+  "materialFlow": {
+    "enabled": true,
+    "workpieceName": "Circuit board",
+    "okRoute": "OK",
+    "ngRoute": "NG",
+    "totalFeedCount": 1
+  },
+  "stations": [
+    {
+      "id": "training-line",
+      "name": "Board inspection",
+      "units": [
+        {
+          "id": "pcb",
+          "name": "Board inspection",
+          "slotName": "",
+          "repeatCount": 1
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "main-cell",
+      "name": "Main Cell",
+      "gridSize": 10,
+      "snapToGrid": true,
+      "components": [
+        {
+          "id": "conveyor-1",
+          "name": "Circuit board conveyor",
+          "kind": "Conveyor",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 680,
+            "height": 110
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": -4,
+            "height": 18
+          },
+          "zIndex": 10,
+          "behaviorBindingId": "device.conveyor-1"
+        },
+        {
+          "id": "feed-position-1",
+          "name": "Circuit board infeed",
+          "kind": "FeedPosition",
+          "transform": {
+            "x": -280,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1"
+        },
+        {
+          "id": "sensor-1",
+          "name": "Circuit board sensor",
+          "kind": "DigitalSensor",
+          "transform": {
+            "x": -100,
+            "y": 60,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 20,
+            "height": 120
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 44
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.sensor-1"
+        },
+        {
+          "id": "camera-1",
+          "name": "Board camera",
+          "kind": "Camera",
+          "transform": {
+            "x": -140,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 52,
+            "height": 67
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 125
+          },
+          "zIndex": 35,
+          "behaviorBindingId": "device.camera-1"
+        },
+        {
+          "id": "exit-position-1",
+          "name": "NG bin",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 180,
+            "y": 140,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "NG"
+        },
+        {
+          "id": "exit-position-2",
+          "name": "OK exit",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 320,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "pcb",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "OK"
+        }
+      ]
+    }
+  ],
+  "axes": [],
+  "devices": [
+    {
+      "id": "device.conveyor-1",
+      "name": "Circuit board conveyor",
+      "kind": "Conveyor",
+      "mountPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "channelIds": [
+        "do.conveyor-1.run",
+        "do.conveyor-1.reverse"
+      ],
+      "conveyor": {
+        "runCommandChannelId": "do.conveyor-1.run",
+        "reverseCommandChannelId": "do.conveyor-1.reverse",
+        "speedUnitsPerSecond": 200
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.sensor-1",
+      "name": "Circuit board sensor",
+      "kind": "Sensor",
+      "mountPosition": {
+        "x": -100,
+        "y": 60,
+        "z": 0
+      },
+      "channelIds": [
+        "di.sensor-1.det"
+      ],
+      "sensor": {
+        "outputChannelId": "di.sensor-1.det",
+        "targetComponentId": "",
+        "detectAllProducts": true,
+        "useMillisecondDelays": true,
+        "detectionCenterY": 0,
+        "onDelayMilliseconds": 10,
+        "offDelayMilliseconds": 10
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.camera-1",
+      "name": "Board camera",
+      "kind": "Camera",
+      "mountPosition": {
+        "x": -140,
+        "y": 0,
+        "z": 0
+      },
+      "channelIds": [],
+      "camera": {
+        "exposureDelayMilliseconds": 20,
+        "transferDelayMilliseconds": 30,
+        "placeholderDecision": "Pass",
+        "numericalInput": {
+          "inputKind": "Image2D",
+          "fieldOfView": 120,
+          "cameraOffsetX": 0,
+          "cameraCenterY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "yaw": 0,
+          "tilt": 0,
+          "shake": 0,
+          "light": 1,
+          "noiseSigma": 4,
+          "blurRadius": 0,
+          "seed": 42,
+          "recipeName": "\uC678\uAD00\uAC80\uC0AC",
+          "version": 1,
+          "confirmedVersion": 1,
+          "defect": false,
+          "generationDelayMilliseconds": 700,
+          "responseDelayMilliseconds": 800
+        }
+      },
+      "properties": {}
+    }
+  ],
+  "channels": [
+    {
+      "id": "do.conveyor-1.run",
+      "name": "Conveyor 1 Run",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.conveyor-1.reverse",
+      "name": "Conveyor 1 Reverse",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.sensor-1.det",
+      "name": "Circuit board sensor",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    }
+  ],
+  "sequences": [
+    {
+      "id": "sequence-pcb",
+      "name": "Board inspection",
+      "unitId": "pcb",
+      "watchdogTimeoutMs": 0,
+      "steps": [
+        {
+          "id": "auto.feed",
+          "name": "Feed Circuit board",
+          "action": "FeedUnitWorkpiece",
+          "targetId": "pcb",
+          "parameter": "",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.camera-1.conveyor-run"
+        },
+        {
+          "id": "auto.camera-1.conveyor-run",
+          "name": "Start conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.sensor-1.detect"
+        },
+        {
+          "id": "auto.sensor-1.detect",
+          "name": "Wait for Circuit board sensor",
+          "action": "WaitSignal",
+          "targetId": "di.sensor-1.det",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.camera-1.conveyor-stop"
+        },
+        {
+          "id": "auto.camera-1.conveyor-stop",
+          "name": "Stop conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.camera-1.capture"
+        },
+        {
+          "id": "auto.camera-1.capture",
+          "name": "Trigger Board camera",
+          "action": "TriggerCamera",
+          "targetId": "device.camera-1",
+          "parameter": "\uC678\uAD00\uAC80\uC0AC",
+          "timeoutMs": 0,
+          "nextStepId": "auto.camera-1.result"
+        },
+        {
+          "id": "auto.camera-1.result",
+          "name": "Wait for Board camera",
+          "action": "WaitVisionResult",
+          "targetId": "device.camera-1",
+          "parameter": "",
+          "timeoutMs": 15000,
+          "nextStepId": "auto.branch",
+          "failureStepId": "auto.branch"
+        },
+        {
+          "id": "auto.branch",
+          "name": "Check verdict",
+          "action": "BranchInspection",
+          "targetId": "pcb",
+          "parameter": "",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ok.exit-position-2.conveyor-run",
+          "failureStepId": "auto.ng.exit-position-1.conveyor-run"
+        },
+        {
+          "id": "auto.ok.exit-position-2.conveyor-run",
+          "name": "Start conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ok.exit-position-2.transport"
+        },
+        {
+          "id": "auto.ok.exit-position-2.transport",
+          "name": "Move to OK exit",
+          "action": "Delay",
+          "targetId": "",
+          "parameter": "2.2",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ok.exit-position-2.conveyor-stop"
+        },
+        {
+          "id": "auto.ok.exit-position-2.conveyor-stop",
+          "name": "Stop conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ok.eject"
+        },
+        {
+          "id": "auto.ok.eject",
+          "name": "Release OK product",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "pcb",
+          "parameter": "OK",
+          "timeoutMs": 0,
+          "nextStepId": "auto.complete"
+        },
+        {
+          "id": "auto.ng.exit-position-1.conveyor-run",
+          "name": "Start conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ng.exit-position-1.transport"
+        },
+        {
+          "id": "auto.ng.exit-position-1.transport",
+          "name": "Move to NG bin",
+          "action": "Delay",
+          "targetId": "",
+          "parameter": "1.6",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ng.exit-position-1.conveyor-stop"
+        },
+        {
+          "id": "auto.ng.exit-position-1.conveyor-stop",
+          "name": "Stop conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.ng.eject"
+        },
+        {
+          "id": "auto.ng.eject",
+          "name": "Divert NG product",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "pcb",
+          "parameter": "NG",
+          "timeoutMs": 0,
+          "nextStepId": "auto.complete"
+        },
+        {
+          "id": "auto.complete",
+          "name": "Finish cycle",
+          "action": "Complete",
+          "targetId": "",
+          "parameter": "",
+          "timeoutMs": 0
+        }
+      ]
+    }
+  ]
+}

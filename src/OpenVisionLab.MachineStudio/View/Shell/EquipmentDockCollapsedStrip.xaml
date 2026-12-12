@@ -1,0 +1,202 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.EquipmentDockCollapsedStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
+    <!-- 장비 배치의 하단 시퀀스 도크가 접혀 있을 때 탭 줄만 보여 준다(기준 시안의 접힌 도크).
+         SceneDocumentView의 장면 칸 맨 아래 줄에 놓여 장면 열 폭만 차지한다(좌우 도킹 패널 높이는 줄지 않는다).
+         탭을 누르면 SelectEquipmentEvidenceTabCommand가 도크를 펼치고 해당 탭을 고른다.
+         탭 모양은 EventJournalView의 BottomSianTabStyle과 같은 값을 쓰며, 그 스타일은 해당 뷰 안에 있어 여기서 다시 정의한다.
+         오른쪽 단추는 시안 접힌 머리 줄의 [우측에 두기] · [크게 보이기] · [+]이다. [크게 보이기]는 도크를 펼치면서 크게 보인다(ToggleDockMaximizeCommand).
+         도크를 우측에 둔 채 접으면(Navigation.IsDockRight) 시안 r47-right-dock collapsed header처럼 장면 오른쪽의 세로 머리 줄이 된다.
+         SceneDocumentView가 그때 이 컨트롤을 장면 오른쪽 열로 옮기고, 여기서는 탭 · 단추를 세로로 쌓고 글자를 한 글자씩 세로로 놓는다(시안 writing-mode:vertical-rl). -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="CollapsedTimingVisibility" />
+        <!-- 오른쪽 아이콘 단추: EventJournalView 머리 줄의 BottomHeaderIconButtonStyle과 같은 36×24. 세로 머리 줄에서는 줄 폭(42 시안 px)에 맞춰 30×24. -->
+        <Style x:Key="CollapsedDockIconButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Icon.Small}">
+            <Setter Property="Width" Value="36" /><Setter Property="Height" Value="24" /><Setter Property="MinHeight" Value="24" /><Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Width" Value="30" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 탭 · 단추 글자. 세로 머리 줄에서는 좁은 폭에서 줄을 바꿔 한 글자씩 세로로 쌓는다. -->
+        <Style x:Key="CollapsedDockLabel" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                    <Setter Property="Width" Value="14" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextAlignment" Value="Center" />
+                    <Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="LineHeight" Value="15" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CollapsedDockStack" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Orientation" Value="Vertical" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CollapsedDockTab" TargetType="ToggleButton">
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.DockTab}" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.chrome}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="TabBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <Grid>
+                                <Rectangle x:Name="SelectedTopLine" Height="1.5" VerticalAlignment="Top" Fill="{DynamicResource Ovl.cta-bg}" Visibility="Collapsed" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <!-- 도크가 접혀 있으면 고른 탭이 없다. 마지막에 고른 탭은 [+]로 펼칠 때 열릴 탭을 기억할 뿐이라 여기서는 고른 모양(흰 바탕 · 위쪽 선)을 그리지 않는다. -->
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <!-- 세로 머리 줄: 탭은 줄 폭을 채우고 높이는 세로로 쌓인 글자에 맞춘다. 선택 표시는 시안처럼 탭 위쪽 선이다. -->
+                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                    <Setter Property="Height" Value="Auto" />
+                    <Setter Property="Padding" Value="0,7" />
+                    <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.DockTab.Vertical}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource Ovl.chrome}">
+        <!-- 하단: 위 1px 선. 우측: 왼쪽 1px #b6cdd7(시안 r47-right-dock border-left, EventJournalView 우측 배치와 같은 값). -->
+        <Rectangle x:Name="CollapsedStripEdge">
+            <Rectangle.Style>
+                <Style TargetType="Rectangle">
+                    <Setter Property="Height" Value="1" /><Setter Property="VerticalAlignment" Value="Top" /><Setter Property="Fill" Value="{DynamicResource Ovl.line}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                            <Setter Property="Height" Value="Auto" /><Setter Property="Width" Value="1" /><Setter Property="VerticalAlignment" Value="Stretch" />
+                            <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Fill" Value="{DynamicResource Ovl.sel-line}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Rectangle.Style>
+        </Rectangle>
+        <DockPanel LastChildFill="True">
+            <StackPanel x:Name="CollapsedDockButtons">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel" BasedOn="{StaticResource CollapsedDockStack}">
+                        <Setter Property="DockPanel.Dock" Value="Right" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,2,8,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                                <Setter Property="DockPanel.Dock" Value="Bottom" /><Setter Property="VerticalAlignment" Value="Bottom" />
+                                <Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="Margin" Value="1,0,0,6" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <!-- 시안 r47DockPosition: 도크를 우측/하단으로 옮긴다. 접힌 채 옮기면 다음에 펼칠 때 그 자리에 열린다. -->
+                <Button x:Name="CollapsedDockRightButton" Foreground="{DynamicResource Ovl.text}" Command="{Binding Navigation.ToggleDockRightCommand}"
+                        ToolTip="{loc:Loc Key=Seq.DockRightTip}" AutomationProperties.Name="{loc:Loc Key=Seq.DockRightName}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource CollapsedDockIconButton}"><Setter Property="Margin" Value="0,0,6,0" /><Style.Triggers>
+                        <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                            <Setter Property="ToolTip" Value="{loc:Loc Key=Seq.DockBottomTip}" />
+                            <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Seq.DockBottomName}" />
+                            <Setter Property="Margin" Value="0,0,0,6" />
+                        </DataTrigger>
+                    </Style.Triggers></Style></Button.Style>
+                    <ovl:OvlIcon Size="14"><ovl:OvlIcon.Style><Style TargetType="ovl:OvlIcon"><Setter Property="Kind" Value="ico.dockRight" /><Style.Triggers>
+                        <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Kind" Value="ico.dockBottom" /></DataTrigger>
+                    </Style.Triggers></Style></ovl:OvlIcon.Style></ovl:OvlIcon>
+                </Button>
+                <!-- 시안 r45DockMax: 접힌 도크에서는 펼치면서 크게 보인다. 펼친 뒤에는 도크 머리 줄의 같은 단추가 [되돌리기]가 된다. -->
+                <Button x:Name="CollapsedDockMaximizeButton" Command="{Binding Navigation.ToggleDockMaximizeCommand}"
+                        ToolTip="{loc:Loc Key=Seq.DockMaximize}" AutomationProperties.Name="{loc:Loc Key=Seq.DockMaximize}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                        <Setter Property="Height" Value="24" /><Setter Property="MinHeight" Value="24" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,6,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                                <Setter Property="Height" Value="Auto" /><Setter Property="Width" Value="30" /><Setter Property="Padding" Value="0,6" /><Setter Property="Margin" Value="0,0,0,6" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style></Button.Style>
+                    <StackPanel Style="{StaticResource CollapsedDockStack}">
+                        <ovl:OvlIcon Kind="ico.maximize" Size="14" HorizontalAlignment="Center" />
+                        <TextBlock Text="{loc:Loc Key=Seq.DockMaximize}">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource CollapsedDockLabel}"><Setter Property="Margin" Value="8,0,0,0" /><Style.Triggers>
+                                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Margin" Value="0,5,0,0" /></DataTrigger>
+                            </Style.Triggers></Style></TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Button>
+                <!-- 시안 r43Dock: 접힌 상태의 [+]는 마지막에 고른 탭으로 도크를 펼친다. -->
+                <Button x:Name="CollapsedDockExpandButton" Style="{StaticResource CollapsedDockIconButton}" Foreground="{DynamicResource Ovl.text}" Command="{Binding Navigation.ToggleEvidenceDrawerCommand}"
+                        ToolTip="{loc:Loc Key=Seq.DockCollapseTipOther}" AutomationProperties.Name="{loc:Loc Key=Seq.DockCollapseTipOther}">
+                    <ovl:OvlIcon Kind="ico.plus" Size="14" />
+                </Button>
+            </StackPanel>
+            <StackPanel x:Name="CollapsedDockTabs" ClipToBounds="True">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel" BasedOn="{StaticResource CollapsedDockStack}">
+                        <Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="10,2,10,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True">
+                                <Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="VerticalAlignment" Value="Top" /><Setter Property="Margin" Value="1,6,0,6" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <shell:DockCommandToggleButton x:Name="CollapsedSequenceTab" Style="{StaticResource CollapsedDockTab}" IsChecked="{Binding Navigation.IsEquipmentSequenceTabActive, Mode=OneWay}"
+                              Command="{Binding Navigation.SelectEquipmentEvidenceTabCommand}" CommandParameter="5" AutomationProperties.Name="{loc:Loc Key=Diagnostics.TabSequence}">
+                    <StackPanel Style="{StaticResource CollapsedDockStack}">
+                        <TextBlock Text="{loc:Loc Key=Diagnostics.TabSequence}" Style="{StaticResource CollapsedDockLabel}" />
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding DockSequence.StepCount, Mode=OneWay}">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource CollapsedDockLabel}"><Setter Property="Margin" Value="6,0,0,0" /><Style.Triggers>
+                                <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Margin" Value="0,4,0,0" /></DataTrigger>
+                            </Style.Triggers></Style></TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </shell:DockCommandToggleButton>
+                <shell:DockCommandToggleButton x:Name="CollapsedTimingChartTab" Visibility="{Binding HasTimingChart, Converter={StaticResource CollapsedTimingVisibility}}" Style="{StaticResource CollapsedDockTab}" IsChecked="{Binding Navigation.IsEquipmentTimingChartTabActive, Mode=OneWay}"
+                              Command="{Binding Navigation.SelectEquipmentEvidenceTabCommand}" CommandParameter="6" AutomationProperties.Name="{loc:Loc Key=Diagnostics.TimingChart}">
+                    <TextBlock Text="{loc:Loc Key=Diagnostics.TimingChart}" Style="{StaticResource CollapsedDockLabel}" />
+                </shell:DockCommandToggleButton>
+                <shell:DockCommandToggleButton x:Name="CollapsedDeviceStepsTab" Style="{StaticResource CollapsedDockTab}" IsChecked="{Binding Navigation.IsEquipmentDeviceStepsTabActive, Mode=OneWay}"
+                              Command="{Binding Navigation.SelectEquipmentEvidenceTabCommand}" CommandParameter="7" AutomationProperties.Name="{loc:Loc Key=Diagnostics.TabDeviceSteps}">
+                    <TextBlock Text="{loc:Loc Key=Diagnostics.TabDeviceSteps}" Style="{StaticResource CollapsedDockLabel}" />
+                </shell:DockCommandToggleButton>
+                <shell:DockCommandToggleButton x:Name="CollapsedLiveIoTab" Style="{StaticResource CollapsedDockTab}" IsChecked="{Binding Navigation.IsEquipmentLiveIoTabActive, Mode=OneWay}"
+                              Command="{Binding Navigation.SelectEquipmentEvidenceTabCommand}" CommandParameter="4" AutomationProperties.Name="{loc:Loc Key=Diagnostics.TabLiveIo}">
+                    <TextBlock Text="{loc:Loc Key=Diagnostics.TabLiveIo}" Style="{StaticResource CollapsedDockLabel}" />
+                </shell:DockCommandToggleButton>
+                <Button x:Name="CollapsedRecordTimingButton" Visibility="{Binding HasTimingChart, Converter={StaticResource CollapsedTimingVisibility}}" Command="{Binding RecordCycleTimingCommand}" AutomationProperties.Name="{loc:Tr 1사이클 타이밍 기록}"
+                        ToolTip="{loc:Loc Key=Seq.DockRecordTimingTip}" ToolTipService.ShowOnDisabled="True" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                        Foreground="{DynamicResource Ovl.muted}" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line}" Cursor="Hand">
+                    <Button.Style><Style TargetType="Button">
+                        <!-- 옆 탭 4개와 같은 틀(좌우 0.75 · 위 1.5 선)을 둬 글만 떠 있지 않게 한다. 세로 머리 줄은 CollapsedDockTab과 같이 위 1.5 · 아래 0.75. -->
+                        <Setter Property="Height" Value="26" /><Setter Property="Padding" Value="11,0" /><Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.DockTab}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsDockRight}" Value="True"><Setter Property="Height" Value="Auto" /><Setter Property="Padding" Value="0,7" /><Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.DockTab.Vertical}" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style></Button.Style>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" /></Trigger>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <TextBlock Text="{loc:Tr 1사이클 타이밍 기록}" Style="{StaticResource CollapsedDockLabel}" />
+                </Button>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</UserControl>

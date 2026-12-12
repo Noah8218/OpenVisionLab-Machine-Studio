@@ -1,0 +1,6 @@
+File	Caption	Card	CaptionKey
+parcel.ovmachine	Parcel dispatch	Parcel dispatch	Gallery.Industry.Parcel.Title
+pcb.ovmachine	Board inspection	Board inspection	Gallery.Industry.Board.Title
+chip.ovmachine	IC package inspection	IC package inspection	Gallery.Industry.Chip.Title
+battery.ovmachine	Terminal height	Terminal height	Gallery.Industry.Battery.Title
+bearing.ovmachine	Bearing inspection	Bearing inspection	Gallery.Industry.Bearing.Title

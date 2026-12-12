@@ -21,7 +21,7 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
     private readonly ProjectTreeViewModel _projectTree;
     private readonly MachineLayoutViewModel _layout;
     private readonly PropertiesViewModel _properties;
-    private readonly RecipeConnectionWorkbenchViewModel _recipeConnections;
+    private readonly IRecipeConnections? _recipeConnections;
     private readonly SequenceEditorViewModel _sequenceEditor;
     private readonly CameraSelectionWorkflow _cameraSelection;
     private readonly Func<MachineProjectDocument> _getProject;
@@ -31,6 +31,7 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
     private readonly Action _notifyLayoutSelectionChanged;
     private readonly Action _onAxisDefinitionChanged;
     private readonly Func<bool>? _canEditAxisDefinition;
+    private readonly Func<bool>? _isSimulationOverview;
     private readonly Action _onAnalogChannelDefinitionChanged;
     private readonly Action<string> _setStatus;
     private AxisDriveTuningEditorViewModel? _axisDriveTuningEditor;
@@ -45,7 +46,7 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
         ProjectTreeViewModel projectTree,
         MachineLayoutViewModel layout,
         PropertiesViewModel properties,
-        RecipeConnectionWorkbenchViewModel recipeConnections,
+        IRecipeConnections? recipeConnections,
         SequenceEditorViewModel sequenceEditor,
         CameraSelectionWorkflow cameraSelection,
         Func<MachineProjectDocument> getProject,
@@ -56,13 +57,13 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
         Action onAxisDefinitionChanged,
         Action onAnalogChannelDefinitionChanged,
         Action<string> setStatus,
-        Func<bool>? canEditAxisDefinition = null)
+        Func<bool>? canEditAxisDefinition = null,
+        Func<bool>? isSimulationOverview = null)
     {
         _projectTree = projectTree ?? throw new ArgumentNullException(nameof(projectTree));
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
         _properties = properties ?? throw new ArgumentNullException(nameof(properties));
-        _recipeConnections = recipeConnections
-            ?? throw new ArgumentNullException(nameof(recipeConnections));
+        _recipeConnections = recipeConnections;
         _sequenceEditor = sequenceEditor ?? throw new ArgumentNullException(nameof(sequenceEditor));
         _cameraSelection = cameraSelection ?? throw new ArgumentNullException(nameof(cameraSelection));
         _getProject = getProject ?? throw new ArgumentNullException(nameof(getProject));
@@ -79,6 +80,7 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
             ?? throw new ArgumentNullException(nameof(onAnalogChannelDefinitionChanged));
         _setStatus = setStatus ?? throw new ArgumentNullException(nameof(setStatus));
         _canEditAxisDefinition = canEditAxisDefinition;
+        _isSimulationOverview = isSimulationOverview;
 
         _projectTree.PropertyChanged += OnProjectTreePropertyChanged;
         _layout.PropertyChanged += OnLayoutPropertyChanged;
@@ -126,12 +128,28 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
 
     internal void SelectSequenceStepTarget()
     {
-        if (_disposed != 0 || _sequenceEditor.SelectedStep is not { } step || string.IsNullOrEmpty(step.TargetId)) return;
+        if (_disposed != 0 || _sequenceEditor.SelectedStep is not { } step || FindSequenceStepSceneItemId(step) is not { } itemId) return;
+        _isApplyingSequenceStepSelection = true;
+        try
+        {
+            _layout.Select(itemId);
+        }
+        finally
+        {
+            _isApplyingSequenceStepSelection = false;
+        }
+    }
+
+    /// <summary>스텝 대상이 3D에 그려진 부품 하나로 정해지면 그 장면 항목 ID. 신호 스텝은 그 채널을 가진 장치의 부품이다.
+    /// 시안 v24 3D 스텝 번호와 고른 스텝의 대상 강조가 같이 쓴다.</summary>
+    internal string? FindSequenceStepSceneItemId(SequenceStepEditorItem step)
+    {
+        if (string.IsNullOrEmpty(step.TargetId)) return null;
         string? signalDeviceId = null;
-        if (step.Action is SequenceStepAction.SetSignal or SequenceStepAction.WaitSignal)
+        if (step.Action is SequenceStepAction.SetSignal or SequenceStepAction.WaitSignal or SequenceStepAction.IfSignal)
         {
             var owners = _getProject().Devices.Where(device => device.ChannelIds.Contains(step.TargetId, StringComparer.Ordinal)).Take(2).ToArray();
-            if (owners.Length != 1 || string.IsNullOrEmpty(owners[0].Id)) return;
+            if (owners.Length != 1 || string.IsNullOrEmpty(owners[0].Id)) return null;
             signalDeviceId = owners[0].Id;
         }
         var matches = _layout.Items.Where(item => step.Action switch
@@ -144,20 +162,11 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
                 item.Component?.Kind == LayoutComponentKind.Camera
                     ? string.Equals(item.BehaviorBindingId, step.TargetId, StringComparison.Ordinal)
                     : item.Component is null && item.Kind == LayoutItemKind.Camera && string.Equals(item.Id, step.TargetId, StringComparison.Ordinal),
-            SequenceStepAction.SetSignal or SequenceStepAction.WaitSignal =>
+            SequenceStepAction.SetSignal or SequenceStepAction.WaitSignal or SequenceStepAction.IfSignal =>
                 item.Component is not null && string.Equals(item.BehaviorBindingId, signalDeviceId, StringComparison.Ordinal),
             _ => false
         }).Take(2).ToArray();
-        if (matches.Length != 1) return;
-        _isApplyingSequenceStepSelection = true;
-        try
-        {
-            _layout.Select(matches[0].Id);
-        }
-        finally
-        {
-            _isApplyingSequenceStepSelection = false;
-        }
+        return matches.Length == 1 ? matches[0].Id : null;
     }
 
     internal void ClearAnalogEditor() => SetAnalogIoAuthoring(null);
@@ -208,13 +217,14 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
         }
         else if (node?.Kind == TreeNodeKind.LayoutComponent)
         {
-            if (node.Model is LayoutComponentDefinition { UnitId: { } unitId })
+            var keepOverview = _isApplyingLayoutSelection && _layout.ActiveUnitId is null
+                && (_layout.HasMultipleSelection || (_layout.IsSelectingSceneItem && _isSimulationOverview?.Invoke() == true));
+            if (!keepOverview)
             {
-                _layout.ShowUnit(unitId);
-            }
-            else
-            {
-                _layout.ShowOverview();
+                if (node.Model is LayoutComponentDefinition { UnitId: { } unitId })
+                    _layout.ShowUnitForSelection(unitId);
+                else
+                    _layout.ShowOverview();
             }
             if (!_isApplyingLayoutSelection)
             {
@@ -241,9 +251,9 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
             : null);
         SetAnalogIoAuthoring(node?.Model is ChannelDefinition channel
             && channel.Kind is (ChannelKind.AnalogInput or ChannelKind.AnalogOutput)
-            ? new AnalogIoAuthoringViewModel(channel, _onAnalogChannelDefinitionChanged)
+            ? new AnalogIoAuthoringViewModel(channel, _onAnalogChannelDefinitionChanged, ScreenNames.ChannelName(_getProject(), channel.Id))
             : null);
-        _setStatus(node is null ? "Ready" : $"Selected {node.DisplayName}");
+        _setStatus(node is null ? OpenVisionLanguageService.T("Shell.Status.Ready") : string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Status.Selected"), node.DisplayName));
 
         _notifyTreeSelectionChanged(node?.Kind == TreeNodeKind.Axis);
     }
@@ -299,11 +309,11 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
         }
 
         _setStatus(_layout.SelectedItem is null
-            ? "Ready"
+            ? OpenVisionLanguageService.T("Shell.Status.Ready")
             : _layout.SelectionCount > 1
-                ? $"Selected {_layout.SelectionCount} components; reference {_layout.SelectedItem.Name}"
-                : $"Selected {_layout.SelectedItem.Name}");
-        _recipeConnections.SynchronizeSelection(_layout.SelectedItem?.Id);
+                ? string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Status.SelectedMany"), _layout.SelectionCount, _layout.SelectedItem.Name)
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Status.Selected"), _layout.SelectedItem.Name));
+        _recipeConnections?.SynchronizeSelection(_layout.SelectedItem?.Id);
         var snapshot = _getSnapshot();
         if (_layout.SelectedItem?.Component?.Kind is
             LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage)

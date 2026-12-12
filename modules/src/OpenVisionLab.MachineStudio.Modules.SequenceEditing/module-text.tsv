@@ -1,0 +1,158 @@
+Module.SequenceEditing.Name	시퀀스 보기 · 편집	Sequence views and editing
+Shell.CycleStart	사이클 시작	Cycle Start
+R24.NoChanges	변경 없음	No changes
+R24.StepUp	↑ 위로	↑ Move up
+R24.StepDown	↓ 아래로	↓ Move down
+R24.InvalidNumber	숫자를 입력하세요.	Enter a number.
+R24.StepTeachingUse	티칭 위치 사용	Use teaching position
+R24.StepListValue	설정값	Setting
+R24.StepListStatus	상태	Status
+R24.AddStepHint	선택한 스텝 뒤에 추가합니다. 스텝을 고르지 않았거나 종료 스텝을 골랐으면 종료 스텝 앞에 추가합니다. 추가한 뒤 대상과 설정값을 확인하세요.	Adds after the selected step, or before the end step when no step or the end step is selected. Check the target and settings after adding.
+R24.Inspector.Basic	기본 설정	Basic settings
+R24.Inspector.Additional	추가 설정	Additional settings
+R24.Inspector.AlarmHint	오류가 발생하면 지정한 스텝으로 이동합니다. 미지정이면 현재 스텝을 오류로 처리합니다.	On error, go to the selected step. If unset, this step reports an error.
+R24.Inspector.EndStateCheck	종료 상태 검증	End-state check
+R24.Inspector.DryRunHint	DryRun에서 이 스텝이 끝난 시점의 대상 상태를 확인합니다.	Check the target state when this step finishes in DryRun.
+R24.Inspector.CheckTarget	확인 대상	Check target
+R24.Inspector.LegacyFailure	기존 NG 경로 확인	Check saved NG route
+R24.Inspector.LegacyFailureHint	이 종류에는 NG 경로를 사용할 수 없습니다. 값을 확인하고 지운 뒤 적용하세요.	This action does not support an NG route. Check and clear the saved value, then apply.
+Process.TaskSteps	내부 스텝	Steps
+Process.Summary	작업 구간 묶기	Group related steps
+Process.ZoomOut	흐름도 축소	Zoom out flow
+Process.ZoomIn	흐름도 확대	Zoom in flow
+Process.ZoomReset	흐름도 100%	Reset flow to 100%
+Process.LaneHint	유닛별 병행 흐름입니다. 레인의 높이는 실행 시각이 아닙니다.	Parallel unit flows. Lane height does not represent execution time.
+R40.AxisStepTitle	축 스텝 작성	Create axis step
+R40.AxisStepTarget	대상 축	Target axis
+R40.AxisStepTargetPlaceholder	축 선택	Select an axis
+R40.AxisStepPreview	추가 미리보기	Add preview
+R40.AxisStepHint	축을 고르면 추가할 기본값을 미리 봅니다. 스텝 추가를 눌러 반영하세요. 추가해도 축은 움직이지 않습니다.	Choose an axis to preview the defaults. Select Add step to insert. Adding a step does not move the axis.
+R40.StepDirectAddHint	아래 종류를 누르면 기본 대상으로 바로 추가합니다.	Choose a kind below to add immediately with its default target.
+R40.AxisStepTimeoutLabel	타임아웃 (ms)	Timeout (ms)
+R40.UnitStepTitle	유닛 스텝 작성	Create unit step
+R40.UnitStepTarget	현재 시퀀스의 유닛	Current sequence unit
+R40.SubsequenceStepTarget	호출할 시퀀스	Sequence to call
+R40.SignalStepTitle	I/O 스텝 작성	Create I/O step
+R40.SignalStepTarget	대상 채널	Target channel
+R40.CameraStepTitle	카메라 스텝 작성	Create camera step
+R40.CameraStepTarget	대상 카메라	Target camera
+R40.TeachingLookup	티칭 위치 찾기	Find teaching positions
+R40.TeachingSearch	이름·위치 찾기	Find by name or position
+R40.TeachingSelected	선택 위치	Selected position
+R40.TeachingCopyDraft	스텝 초안에 넣기	Copy to step draft
+R40.TeachingLookupHint	선택은 미리보기입니다. 초안에 넣은 뒤 스텝 적용을 누르세요. 축은 이동하지 않습니다.	Selection previews the position. Copy to the draft, then apply the step. The axis does not move.
+R40.TransferStepTitle	제품 이송 스텝 작성	Create product transfer step
+R40.TransferStepTarget	컨베이어	Conveyor
+R40.WorkpieceStepTitle	제품 투입·배출 스텝 작성	Create product feed or eject step
+R40.WorkpieceStepTarget	대상 제품	Target product
+R40.TeachingOpenAxisSettings	축 위치 설정 열기	Open axis position settings
+R40.TeachingAxisSettingsHint	설정 적용과 스텝 적용은 별도입니다.	Settings and step targets are applied separately.
+R40.ProcessSelector	편집할 공정	Process to edit
+R40.ProcessFooterHint	스텝을 선택해 설정하거나 테스트하세요.	Select a step to configure or test it.
+R40.ProcessTaskPanel	선택 설정	Selection settings
+SequenceGeneration.ChipAsks	자동 생성 · 물어봄	Auto generation · asks
+Seq.ViewGroup	공정 표현	Process view
+Seq.FindTip	다음 찾기 (Enter)	Find next (Enter)
+Seq.UnitOverview	유닛 개요	Unit overview
+Seq.AllFlowSteps	전체 스텝	All steps
+Seq.Show3D	3D 보기 펼치기	Show 3D view
+Seq.Hide3D	3D 보기 접기	Hide 3D view
+Seq.FitAll	전체 맞춤	Fit all
+Seq.Flow.RuntimeBudgetName	타임아웃 사용량 · 완료율 아님	Timeout budget used · not completion
+Seq.Table.StepName	스텝 이름	Step name
+Seq.Table.StepAction	동작 종류	Action
+Seq.Table.StepTarget	대상 장치	Target device
+Seq.Table.StepValue	설정값 · 역할	Value · role
+Seq.Table.StepRoutes	다음 경로 · 빠른 작업	Next route · quick actions
+Seq.Table.StagePending	적용 전 1	Pending 1
+Seq.Table.InputHelp	목표·타임아웃·지연을 구분합니다. Enter 또는 입력을 마치면 반영합니다. 잘못된 입력은 기존 값으로 돌아갑니다.	Targets, timeouts and delays use different values. Enter or leaving the field applies the edit. Invalid input restores the previous value.
+Seq.Table.ShowSelectedDevice	선택 장치 보기 →	Show selected device →
+Seq.KindChips	스텝 종류	Step kind
+Seq.StepEstimateTip	이동거리/설정속도 추정 · 명령은 즉시 다음 스텝 · 가감속/이상/광학 미포함	Estimate: travel distance / set speed · the command moves on to the next step immediately · excludes acceleration, faults and optics
+Seq.AutoGenerateSequence	시퀀스 자동 생성	Auto-generate sequence
+Seq.InsertStepEllipsis	스텝 삽입…	Insert step…
+Seq.AddDeviceEllipsis	+ 장치 추가…	+ Add device…
+Seq.AddDevice	+ 장치 추가	+ Add device
+Seq.ListShowAll	전체 표시	Show all
+Seq.ListEmpty	조건에 맞는 스텝이 없습니다.	No steps match.
+Seq.StepCopy	복사	Copy
+Seq.ContextMenu.InsertAbove	위에 스텝 넣기	Add step above
+Seq.ContextMenu.InsertBelow	아래에 스텝 넣기	Add step below
+Seq.RouteBand.Hint	뒤쪽 스텝 또는 사이클 종료를 선택하세요.	Select a later step or cycle end.
+Seq.RouteBand.Cancel	연결 취소	Cancel link
+Seq.MultiClear	선택 해제	Clear selection
+Seq.Detail.Settings	현재 반영 설정	Current settings
+Seq.Detail.Limit	제한/기준 시간	Limit / reference time
+Seq.Detail.Links	실제 연결 목록	Actual connections
+Seq.Detail.Issues	오류/경고 · 문구	Errors / warnings · text
+Seq.Detail.ShowProperties	이 스텝 속성 보기	View this step's properties
+Seq.FlowEmptyTitle	첫 스텝을 추가하세요	Add the first step
+Seq.FlowEmptyDescription	대상 장치를 고르면 가능한 스텝을 선택할 수 있습니다.	Choose a target device to pick from the steps it supports.
+Seq.FlowEmptyAddStep	+ 첫 스텝	+ First step
+Seq.Insert.AxisTarget	이동 목표 (mm)	Move target (mm)
+Seq.CardQuick.Bar	스텝 빠른 작업	Step quick actions
+Seq.CardQuick.Test	기록에 남지 않는 스텝 테스트 실행	Run a step test (not recorded)
+Seq.CardQuick.Expand	묶음 펼치기	Expand group
+Seq.CardQuick.Connect	다음 연결 편집	Edit next connection
+Seq.CardQuick.Delete	스텝 삭제	Delete step
+Seq.CardQuick.More	묶음과 스텝 상세	Group and step details
+Seq.CardQuick.DeleteWithRefs	스텝 삭제 (참조가 있으면 삭제 창) · Undo 1회	Delete step (a dialog appears if referenced) · 1 Undo
+Seq.TargetAddStep	+ 스텝	+ Step
+Seq.NameMode.UseAuto	자동 이름으로	Use automatic name
+Seq.NotInScope.Title	이번 테스트 버전에 없는 것	Not in this test version
+Seq.NotInScope.Timeout	타임아웃 뒤 다른 스텝으로 가기(알람 대체 경로) · 재시도	Going to another step after a timeout (alarm fallback path) · retry
+Seq.NotInScope.AndOr	여러 신호를 묶은 대기(AND / OR)	Waiting on several signals combined (AND / OR)
+Seq.NotInScope.UnitBranch	유닛 사이 제품 분기 · 되돌리기(유닛 끝 → 다음 유닛 투입 한 갈래만 있음)	Product branching or looping back between units (only one path exists: unit end → next unit feed)
+Seq.NotInScope.Interlock	상시 인터록(실행 내내 지켜보는 조건)	Always-on interlock (a condition watched throughout the run)
+Seq.Target.NoAutoSelect	대상 선택 (자동 선택 안 함)	Select target (not auto-selected)
+Tip.R5ZD7.WaitSignal	입력 신호(센서 · I/O 입력)가 정해 둔 값(ON 또는 OFF)이 될 때까지 다음 스텝으로 가지 않고 기다립니다. 타임아웃이 지나면 알람으로 멈춥니다.	Waits, without moving on, until an input signal (sensor or I/O input) reaches the set value (ON or OFF). Stops with an alarm when the timeout passes.
+Seq.AllLinesTip	전체 공정 라인 보기	Show the whole process line
+Seq.UnitSettingsTip	유닛 이름 · 지그에 고정된 제품 자리	Unit name · product slot fixed on the jig
+Seq.FitAllTip	전체 맞춤 · 흐름도 전체를 한 화면에 · 100%로 편집 크기 복원	Fit all · whole flow on one screen · 100% restores edit size
+Seq.StepDelete	삭제	Delete
+StepInspector.MaxWaitHint	기다리는 최대 시간 · 넘으면 오류로 멈춥니다	Maximum wait time · stops with an error if exceeded
+StepInspector.SignalHint	이 스텝이 켜고 끄거나 기다리는 장치 신호입니다.	The device signal this step turns on/off or waits for.
+TaskOverview.EndTargetTooltip	연결 편집 중에만 종료 대상을 명시 선택	Choose the end target explicitly only while editing connections
+TaskOverview.NotRunBeforeApply	적용 · 되돌리기 전에는 실행되지 않음	Does not run until you Apply · Undo
+Seq.Block.Open	스텝 묶음(블록 템플릿)…	Step block…
+Seq.Draft.OpenCycle	현재 장치로 기본 스텝 초안	Draft steps from current devices
+Seq.StepTest.Retry	↻ 재실행	↻ Retry
+Seq.StepTest.Image	스텝 시험 입력 이미지	Step trial input image
+Seq.Playback.BarName	재생 막대	Playback bar
+Seq.Playback.First	처음으로	To start
+Seq.Playback.Previous	이전 스텝	Previous step
+Seq.Playback.Next	다음 스텝	Next step
+Seq.Playback.Estimated	실행 전 예상 시간	Estimated before a run
+Seq.Playback.EstimatedTip	스텝 값과 장비 설정으로 계산한 시간입니다. 실제 실행 기록이 아닙니다.	Calculated from step values and equipment settings. Not a recorded run.
+Seq.Playback.DefaultLayout	기본 배치	Default layout
+Seq.Playback.DefaultLayoutTip	탭을 끌어 바꾼 칸 배치를 처음대로 되돌립니다	Restore the default pane layout
+Seq.Track.Empty	스텝이 없습니다. 흐름도에서 스텝을 넣으면 장치별 시간이 여기에 보입니다.	No steps yet. Add steps in the flow to see per-device timing here.
+Seq.Track.TimeoutTip	타임아웃 {0} s · 끝을 끌어 바꾸기(초안)	Timeout {0} s · drag the end (draft)
+Seq.Track.DelayTip	끝을 끌어 지연 시간 바꾸기(초안)	Drag the end to change the delay (draft)
+Seq.EditCard.Pencil	스텝 고치기	Edit step
+Seq.EditCard.Close	닫기	Close
+Seq.EditCard.CloseTip	닫기 (Esc)	Close (Esc)
+Seq.EditCard.Discard	변경 취소	Discard changes
+Seq.EditCard.DragTip	끌어서 옮기기	Drag to move
+Seq.EditCard.ShowInEquipmentTip	장비 배치 단계로 가서 이 스텝의 대상 장치를 고릅니다	Go to the equipment layout step and select this step's target device
+Seq.Playback.Unit	유닛	Unit
+Seq.StepEditActiveRun	스텝을 편집하려면 현재 실행을 정지하세요.	Stop the current run to edit this step.
+Seq.StepEditStoppedRun	이 실행을 끝내면 여기서 스텝을 편집할 수 있습니다.	End this run to edit the step here.
+Connections.ReturnToProcessPlanTooltip	열어 둔 공정 계획의 같은 단계 카드로 돌아갑니다.	Return to the same step card in the open process plan.
+Connections.ReturnToProcessPlanHint	이 단계를 조정한 뒤 같은 공정 카드 위치로 돌아갑니다.	Return to the same process card after tuning this step.
+Connections.ProcessPlanReviewPrevious	이전 단계	Previous step
+Connections.ProcessPlanReviewPreviousTooltip	현재 필터의 이전 관리 단계를 Sequence에서 엽니다.	Open the previous managed step from the current filter in Sequence.
+Connections.ProcessPlanReviewNext	다음 단계	Next step
+Connections.ProcessPlanReviewNextTooltip	현재 필터의 다음 관리 단계를 Sequence에서 엽니다.	Open the next managed step from the current filter in Sequence.
+Scene.EquipmentRunHint	조회·선택 가능 / 편집하려면 실행을 정지하세요.	Viewing and selection available / stop the run to edit.
+Scene.SelectionFooterTip	3D 장면이나 목록에서 지금 골라 둔 장치 이름 · 오른쪽 속성 패널이 이 장치 것	The device currently selected in the 3D scene or list · the right properties panel shows this device
+Seq.EditCard.PencilTip	이 스텝 고치기 · 스텝을 더블클릭해도 됩니다	Edit this step · or double-click the step
+Seq.Minimap.Enter	미니맵으로	Minimap
+Seq.Minimap.EnterTip	3D를 흐름도 칸 오른쪽 아래에 작은 평면도로 띄웁니다. 비운 자리는 옆 칸이 씁니다.	Float the 3D view as a small plan view at the bottom right of the flow pane. The neighboring pane takes the space.
+Seq.Minimap.Title	3D 평면도	3D plan view
+Seq.Minimap.Enlarge	크게 보기	Enlarge
+Seq.Minimap.Shrink	작게 보기	Shrink
+Seq.Minimap.Restore	원래 자리로	Back to its pane
+Seq.Minimap.BodyTip	누르면 3D를 원래 칸으로 되돌립니다	Click to put the 3D view back in its pane
+Seq.Minimap.DragTip	끌어서 옮기기	Drag to move
+Seq.Scene.BadgeHint	번호나 점을 누르면 그 스텝, 장치를 누르면 그 장치를 고릅니다 · 끌어서 돌리기	Click a number or dot to select its step, or a device to select it · drag to rotate

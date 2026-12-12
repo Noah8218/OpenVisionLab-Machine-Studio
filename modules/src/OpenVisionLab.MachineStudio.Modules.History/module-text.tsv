@@ -1,0 +1,117 @@
+Module.History.Name	실행 기록 분석	Run history analysis
+Shell.Tick	틱	Tick
+Axis.RecipeName	레시피 이름	Recipe name
+Sim.Conditions.EventLine	{0:0.###} s · {1} · {2} · {3}번째 · {4} · {5} → {6} · 시드 {7}	{0:0.###} s · {1} · {2} · event {3} · {4} · {5} → {6} · seed {7}
+Sim.Conditions.Equipment.EventLine	{0:0.###} s · {1} · {2} · {3}번째 · {4} · {5} · 시드 {6}	{0:0.###} s · {1} · {2} · event {3} · {4} · {5} · seed {6}
+Sim.Conditions.Equipment.GripResult	잡기 명령 {0} · {1} · 잡힘 확인 예상 {2}, 실제 {3}, 수신 {4} · 그리퍼 X {5}, Y {6} mm	Grip command {0} · {1} · grip feedback expected {2}, actual {3}, received {4} · gripper X {5}, Y {6} mm
+Sim.Conditions.Equipment.HandoffResult	{0} · 완료 통지 예상 {1}, 송신 측 수신 {2}	{0} · acknowledgement expected {1}, sender received {2}
+Sim.Conditions.Equipment.SlipEntry	슬립 구간에 진입 · 설정 {0}%	Entered slip interval · {0}% set
+Sim.Conditions.Equipment.SlipResult	엔코더 {0} mm · 소재 {1} mm · 차이 {2} mm · 슬립 {3}%	Encoder {0} mm · material {1} mm · difference {2} mm · slip {3}%
+Sim.Conditions.Equipment.ProductCaptures	이 제품의 촬영 {0}건	{0} captures for this product
+Sim.Conditions.Equipment.OutputResult	명령 {0} · 장치 전달 {1} · {2}	Command {0} · device received {1} · {2}
+Sim.Conditions.Equipment.RealizedDelay	지연 {0} ms	Delay {0} ms
+Sim.Conditions.Equipment.FaultTransition	{0} · 고장 상태 {1}	{0} · fault state {1}
+Sim.Conditions.Equipment.AxisCommand	기계 위치 {0} · 이동 지령 {1}	Machine position {0} · move command {1}
+Sim.Conditions.Equipment.CylinderCommand	전진 명령 {0}	Extend command {0}
+Sim.Conditions.Equipment.AxisOffset	프로그램 지령 {0} mm · 기계 지령 {1} mm · 오프셋 {2} mm · 지령 당시 기계 위치 {3} mm	Program target {0} mm · machine target {1} mm · offset {2} mm · machine position at command {3} mm
+Sim.Conditions.Equipment.AnalogInput	{0} · 원래 입력 {1} → 유효 입력 {2} {3}	{0} · source input {1} → effective input {2} {3}
+Sim.Conditions.Equipment.PressureReady	압력 준비 입력 {0}	Pressure ready input {0}
+Sim.Conditions.Equipment.CameraTrigger	{0} · {1}	{0} · {1}
+Sim.Conditions.Equipment.TriggerBasis	트리거 기준 {0}	Trigger basis {0}
+Sim.Conditions.Equipment.MaterialX	소재 X {0} mm	Material X {0} mm
+Sim.Conditions.Equipment.EncoderPosition	엔코더 위치 {0} mm	Encoder position {0} mm
+Sim.Conditions.Equipment.AxisPosition	축 위치 {0}	Axis position {0}
+Sim.Conditions.Equipment.InspectionResponse	{0} · {1} · {2}	{0} · {1} · {2}
+Sim.Conditions.Equipment.InspectionResponseReason	사유 {0}	Reason {0}
+Sim.Conditions.Equipment.DuplicateScheduled	중복 응답 예정	Duplicate response scheduled
+Sim.Conditions.Equipment.State.omitted	누락	Omitted
+Sim.Conditions.Equipment.State.queued	전달 대기	Queued for delivery
+Sim.Conditions.Equipment.State.delivered	전달 완료	Delivered
+Sim.Conditions.Equipment.State.ready	취득 대기	Awaiting capture
+Sim.Conditions.Equipment.State.captured	취득 완료	Capture completed
+Sim.Conditions.Equipment.State.started	노출 시작	Exposure started
+Sim.Conditions.Equipment.State.cancelled	취소됨	Canceled
+Sim.Conditions.Equipment.State.used	판정에 사용	Used in decision
+Sim.Conditions.Equipment.State.ignored	사용 안 함	Ignored
+Sim.Conditions.Equipment.State.scheduled	응답 대기	Awaiting response
+Sim.Conditions.Equipment.State.duplicate	중복 응답	Duplicate response
+Sim.Conditions.Equipment.State.rejected	검사 요청 거부	Inspection request rejected
+Sim.Conditions.Equipment.State.unchanged	기존 상태 유지	Existing state retained
+Sim.Conditions.Equipment.State.sensor	센서	Sensor
+Sim.Conditions.Equipment.State.encoder	엔코더	Encoder
+Sim.Conditions.Equipment.State.sequence	시퀀스	Sequence
+Sim.Conditions.Equipment.State.input	입력 신호	Input signal
+Sim.Conditions.Equipment.State.FaultApplied	고장 적용	Fault applied
+Sim.Conditions.Equipment.State.FaultReleased	고장 해제	Fault released
+Sim.Conditions.Equipment.State.FaultConflict	고장 적용 보류	Fault withheld
+Sim.Conditions.Equipment.State.AnalogApplied	아날로그 조건 적용	Analog condition applied
+Sim.Conditions.Equipment.State.AnalogRead	입력 판독	Input read
+Sim.Conditions.Equipment.State.AnalogRestored	원래 입력 복구	Source input restored
+Sim.Conditions.Equipment.State.AnalogConflict	아날로그 조건 적용 보류	Analog condition withheld
+Sim.Conditions.Equipment.State.CameraTriggerAccepted	트리거 명령	Trigger command
+Sim.Conditions.Equipment.State.CameraTriggerDelivered	트리거 전달	Trigger delivery
+Sim.Conditions.Equipment.State.CameraTriggerIgnored	트리거 전달 취소	Trigger delivery canceled
+Sim.Conditions.Equipment.State.ExternalRequest	가상 검사 요청	Local inspection request
+Sim.Conditions.Equipment.State.ExternalResponseUsed	응답 수신	Response received
+Sim.Conditions.Equipment.State.ExternalResponseIgnored	응답 수신 후 제외	Response received and excluded
+Sim.Conditions.Equipment.State.SequenceWaitExpired	결과 대기 시간 초과	Result wait expired
+Sim.Conditions.Equipment.State.AcquisitionReplaced	새 취득으로 교체됨	Replaced by a new capture
+Sim.Conditions.Equipment.State.runClosed	실행 종료	Run ended
+Sim.Conditions.Equipment.State.UnknownLocalRequest	현재 대기 중인 요청 없음	No matching pending request
+Sim.Conditions.Equipment.State.FrameMismatch	촬영 프레임 불일치	Capture frame did not match
+Sim.Conditions.Equipment.State.ConflictingDuplicate	이미 받은 응답과 값이 다름	Conflicts with a response already received
+Sim.Conditions.Equipment.State.AcquisitionMismatch	촬영 귀속 불일치	Capture did not match the request
+Sim.Conditions.Equipment.Held	제품 보유	Product held
+Sim.Conditions.Equipment.NotHeld	보유 제품 없음	No product held
+Sim.Conditions.Equipment.Accepted	제품 인수 완료	Product received
+Sim.Conditions.Equipment.NotAccepted	제품 미인수	Product not received
+Sim.Conditions.EventApplied	적용	Applied
+Sim.Conditions.EventSkipped	미적용	Skipped
+Sim.Conditions.NoRecordEvents	이 실행에는 조건 이벤트 기록이 없습니다.	This run has no recorded condition events.
+Sim.Conditions.RecordCurrentScene	장치 강조는 현재 장면에서 표시합니다. 시각과 스텝은 기록의 값입니다.	The device highlight is on the current scene. The time and step are from the run record.
+Sim.Conditions.RecordTimeOnly	선택한 행에 당시 시각과 스텝이 표시됩니다.	The selected row shows the recorded time and step.
+Sim.Conditions.Rerun	기록의 조건으로 재실행	Rerun with recorded conditions
+RunResult.Products	제품별 판정	Per-product verdict
+RunResult.RequestsHelp	요청 번호 Q-〈순번〉 = 검사 프로그램에 보낸 요청 하나 · 제품 번호 = 그 요청을 만든 제품	Request no. Q-<seq> = one request sent to the inspection program · product no. = the product that made it
+RunPairReport.Save	비교 보고서 저장	Save comparison report
+RunPairReport.Open	비교 보고서 열기	Open comparison report
+RunPairReport.Title	실행 비교 보고서	Run comparison report
+RunPairReport.Saved	비교 보고서를 저장했습니다.	Comparison report saved.
+RunPairReport.ChoosePair	두 실행에서 저장할 촬영을 하나씩 선택하세요.	Select one capture from each run to save.
+RunPairReport.SelectionChanged	촬영 선택이 바뀌었습니다. 저장할 두 촬영을 확인하세요.	The selection changed. Check both captures before saving.
+RunPairReport.Invalid	비교 보고서가 손상되었거나 형식이 올바르지 않습니다.	The comparison report is damaged or malformed.
+RunPairReport.Version	이 버전의 비교 보고서는 열 수 없습니다.	This comparison report version cannot be opened.
+RunPairReport.HashMismatch	원본 지문이 기록과 일치하지 않습니다.	The original does not match its recorded hash.
+RunPairReport.AcquisitionConditions	촬영 조건	Acquisition conditions
+RunPairReport.InspectionConditions	검사 조건	Inspection conditions
+RunPairReport.HeightPreview	높이 원본의 명암 표시	Grayscale view of original height samples
+RunPairReport.Ambiguous	기록을 하나로 특정할 수 없음	Ambiguous record
+RunPairReport.Unreadable	기록을 해석할 수 없음	Unreadable record
+RunPairReport.FileError	비교 보고서 파일에 접근할 수 없습니다.	The comparison report file cannot be accessed.
+Sim.Conditions.Review.Criteria	확인 기준	Confirmation criteria
+Sim.Conditions.Review.RecordOnly	기록 보기	View record
+Sim.Conditions.Review.ByTime	제한 시간 내 완료	Completed within time limit
+Sim.Conditions.Review.ByAlarm	시간 초과 알람 후 정지	Stopped after timeout alarm
+Sim.Conditions.Review.Target	장치와 스텝	Device and step
+Sim.Conditions.Review.Limit	제한 시간 (ms)	Time limit (ms)
+Sim.Conditions.Review.InvalidLimit	제한 시간을 1 이상의 정수(ms)로 입력하세요.	Enter a whole number of at least 1 ms.
+Sim.Conditions.Review.SelectTarget	확인할 장치와 스텝을 선택하세요.	Select the device and step to check.
+Sim.Conditions.Review.MissingEvidence	이 스텝과 제품의 결과를 확인할 근거가 기록에 없습니다.	The record lacks enough evidence for this step and product.
+Sim.Conditions.Review.MissingTarget	이름이 기록되지 않은 장치	Device name unavailable
+Sim.Conditions.Review.MissingStep	이름이 기록되지 않은 스텝	Step name unavailable
+Sim.Conditions.Review.TargetLine	{0} · {1} · {2}회차 · {3} · {4:0.#######} s	{0} · {1} · occurrence {2} · {3} · {4:0.#######} s
+Sim.Conditions.Review.Completed	시작 {0:0.#######} s → 완료 {1:0.#######} s · {2:0.####} ms	Started at {0:0.#######} s → completed at {1:0.#######} s · {2:0.####} ms
+Sim.Conditions.Review.LimitValue	기준 {0} ms	Limit {0} ms
+Sim.Conditions.Review.Stopped	시작 {0:0.#######} s → 시간 초과 알람 {1:0.#######} s → 정지 {2:0.#######} s · {3:0.####} ms	Started at {0:0.#######} s → timeout alarm at {1:0.#######} s → stopped at {2:0.#######} s · {3:0.####} ms
+Sim.Conditions.Review.FaultStopped	장치 고장 알람 {0:0.#######} s → 정지 {1:0.#######} s	Device fault alarm at {0:0.#######} s → stopped at {1:0.#######} s
+Sim.Conditions.Review.Passed	통과	Passed
+Sim.Conditions.Review.Failed	실패	Failed
+Sim.Conditions.Review.Unknown	판정 불가	Cannot determine
+Sim.Conditions.Equipment.AnalogComparison	범위 {0}~{1} · {2}	Range {0}–{1} · {2}
+Sim.Conditions.Equipment.State.inRange	범위 안	In range
+Sim.Conditions.Equipment.State.outsideRange	범위 밖	Outside range
+Sim.Conditions.Equipment.State.unobserved	측정값 없음	No reading
+Sim.Conditions.Equipment.CameraTriggerStopped	트리거 실패 {0:0.###} s · 실행 정지 {1:0.###} s	Trigger failed at {0:0.###} s · Run stopped at {1:0.###} s
+Sim.Conditions.Equipment.CameraTriggerFailed	트리거 실패 {0:0.###} s	Trigger failed at {0:0.###} s
+Sim.Conditions.Review.RunFaulted	이 실행은 알람으로 종료됐습니다.	This run ended with an alarm.
+Sim.Conditions.Review.CameraTriggerFailed	카메라 트리거가 {0:0.###} s에 실패했습니다.	The camera trigger failed at {0:0.###} s.

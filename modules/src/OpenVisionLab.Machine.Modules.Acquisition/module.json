@@ -1,0 +1,8 @@
+{
+  "id": "openvisionlab.acquisition",
+  "displayNameKey": "Module.Acquisition.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.Machine.Modules.Acquisition.dll",
+  "localization": "module-text.tsv"
+}

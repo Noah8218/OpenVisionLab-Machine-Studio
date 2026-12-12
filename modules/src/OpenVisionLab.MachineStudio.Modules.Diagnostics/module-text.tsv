@@ -1,0 +1,103 @@
+Key	Korean	English
+Module.Diagnostics.Name	진단	Diagnostics
+Diagnostics.TimingChartEmpty	파형 기록 없음 · 실행을 시작하면 여기에 기록됩니다.	No waveform recorded · start a run to record it here.
+Diagnostics.TimingChartSamplesFormat	관측 샘플 {0} · 가감속/settling 모델 없음	Observed samples {0} · no accel/decel or settling model
+Diagnostics.TimingChartLimitReached	△ 기록 상한 이후 미기록	△ Not recorded after the record limit
+Diagnostics.TimingChartUnrecordedTagsFormat	{0} 태그 미기록	{0} tags not recorded
+Seq.Trace.Record	기록	Record
+Seq.Trace.Latest	현재/최근 실행	Current/latest run
+Seq.Trace.Clock	시간축	Time axis
+Seq.Trace.ClockSim	시뮬레이션 s	Simulation s
+Seq.Trace.ClockReal	실시간 ms	Real time ms
+Seq.Trace.Follow	실시간 따라가기 (최근 10 s)	Follow live (last 10 s)
+Seq.Trace.FollowReal	실시간 따라가기 (최근 10,000 ms)	Follow live (last 10,000 ms)
+Seq.Trace.Scrubber	기록 시점 탐색	Seek recorded time
+Seq.Trace.ScrubReadout	t = {0} / {1} · 스텝 {2}	t = {0} / {1} · Step {2}
+Seq.Trace.PinT1	T1 고정 ({0})	Pin T1 ({0})
+Seq.Trace.PinT2	T2 고정 ({0})	Pin T2 ({0})
+Seq.Trace.JumpSensor	센서 감지 · {0}	Sensor detection · {0}
+Seq.Trace.JumpCapture	카메라 촬영 · {0}	Camera capture · {0}
+Seq.Trace.JumpCaptureSignal	촬영 신호 · {0}	Capture signal · {0}
+Seq.Trace.JumpCylinder	실린더 전진 · {0}	Cylinder extension · {0}
+Seq.Trace.JumpAlarm	알람 신호 · {0}	Alarm signal · {0}
+Seq.Trace.JumpEnd	마지막 기록 · {0}	Last sample · {0}
+Seq.Trace.SaveJson	기록 JSON 저장	Save record JSON
+Seq.Trace.NoRecordToast	기록이 없습니다.	No trace recorded.
+Seq.Trace.SaveFailedToast	기록 JSON을 저장하지 못했습니다.	Could not save the record JSON.
+Seq.Trace.Gloss.Head	줄 이름 = 장치 ID.신호	Row name = device ID.signal
+Seq.Trace.Name.run	이송 명령	Run cmd
+Seq.Trace.Gloss.run	run = 컨베이어 이송 명령 — ON인 동안 이송	run = conveyor run command, ON while moving
+Seq.Trace.Name.det	센서 감지	Detect
+Seq.Trace.Gloss.det	det = 센서가 제품을 감지하는 동안 ON	det = ON while the sensor detects a product
+Seq.Trace.Name.ext	전진 명령	Extend cmd
+Seq.Trace.Gloss.ext	ext = 실린더 전진 명령 출력	ext = cylinder extend command output
+Seq.Trace.Name.extended	전진 완료	Extended
+Seq.Trace.Gloss.extended	extended = 실린더 전진 완료 입력이 ON	extended = cylinder extended input is ON
+Seq.Trace.Name.retracted	후진 완료	Retracted
+Seq.Trace.Gloss.retracted	retracted = 실린더 후진 완료 입력이 ON	retracted = cylinder retracted input is ON
+Seq.Trace.Name.pos	위치	Position
+Seq.Trace.Gloss.pos	pos = 축의 현재 위치(mm) 곡선	pos = axis position curve (mm)
+Seq.Trace.Name.moving	이동 중	Moving
+Seq.Trace.Gloss.moving	moving = 축이 이동하는 동안 ON	moving = ON while the axis moves
+Seq.Trace.Name.capture	촬영 순간	Capture
+Seq.Trace.Gloss.capture	capture = 촬영이 일어난 순간마다 세로선	capture = a vertical line each time a capture happens
+Seq.Trace.Name.visionBusy	검사 처리 중	Inspecting
+Seq.Trace.Gloss.visionBusy	visionBusy = 이 카메라가 보낸 검사 요청이 끝나기 전(완료 · 실패 · 거절 · 취소 · 시간 초과 전)까지 ON	visionBusy = ON until the inspection request sent by this camera ends (completed, failed, rejected, cancelled or timed out)
+Seq.Trace.Name.eject	배출 순간	Eject
+Seq.Trace.Gloss.eject	eject = 제품이 배출된 순간마다 세로선	eject = a vertical line each time a product is ejected
+Seq.Trace.Name.servo	서보 ON	Servo ON
+Seq.Trace.Gloss.servo	servo = 서보 ON 출력 — 꺼지면 축이 움직이지 않음	servo = servo ON output; the axis does not move while OFF
+Seq.Trace.Name.inpos	위치 도달	In position
+Seq.Trace.Gloss.inpos	inpos = 축이 멈춰 목표 위치에 닿았을 때 ON	inpos = ON when the axis has stopped at its target
+Seq.Trace.Name.alarm	서보 알람	Servo alarm
+Seq.Trace.Gloss.alarm	alarm = 이상 조건 "서보 알람"이 켜진 동안 ON	alarm = ON while the "servo alarm" fault is switched on
+Seq.Trace.Name.homed	원점 복귀	Homed
+Seq.Trace.Gloss.homed	homed = 축이 멈춰 원점 위치에 있을 때 ON	homed = ON when the axis has stopped at its home position
+Shell.SimulationJournal	시뮬레이션 기록	Simulation journal
+Diagnostics.Alarms	현재 알람	Current alarms
+Diagnostics.Logs	상세 로그	Detailed logs
+Diagnostics.CurrentState	현재 시뮬레이션 상태입니다. 과거 이벤트 시점의 상태가 아닙니다.	Current simulation state, not a snapshot at a past event.
+Io.ClearAllForces	모두 해제	Clear all
+Io.ColDirHdr	방향	Direction
+Io.ColForceHdr	강제 (값 고정)	Force (hold value)
+Io.ColTagHint	장치 ID.신호 이름. 시퀀스 스텝과 신호 강제는 이 이름으로 가리킵니다	Device ID.signal name. Sequence steps and signal forces refer to this name
+Io.ColForceHint	실행 중에도 이 신호를 ON · OFF로 고정해 외부 장비 반응을 흉내 냅니다. 해제하면 원래 값으로 돌아갑니다	Hold this signal ON or OFF, even while running, to imitate an external device's response. Releasing it returns the original value
+Debugger.ClearTimeline	기록 지우기	Clear
+Debugger.TimelineFilterLabel	이벤트 필터	Event filter
+Debugger.TimelineSeverityFilterLabel	심각도 필터	Severity filter
+Debugger.AlarmsRecovery	알람 및 복구	Alarms and recovery
+Debugger.AlarmRecoveryHint	주입 고장은 해제하고, 원인이 제거된 뒤 Reset으로 런타임을 복구합니다.	Clear injected faults and use Reset after the underlying cause is removed.
+Debugger.AcknowledgeAllAlarms	모두 확인	Acknowledge all
+Debugger.AlarmHistory	알람 기록	Alarm history
+History.LastSequenceError	마지막 시퀀스 오류	Last sequence error
+Diagnostics.DeviceStepMatrixGuide	범위 {0}유닛 · 열은 각 유닛 안의 스텝 번호입니다. 유닛 사이의 동시 시각·우선순위가 아니며 분기/반복은 실제 목적지를 확인하세요.	Scope: {0} unit(s) · Columns are step numbers within each unit. They are not simultaneous times or priorities between units; check the actual destination for branches and repeats.
+Diagnostics.DeviceStepMatrixEmpty	표시할 유닛이 없습니다	No units to show
+Diagnostics.DeviceStepMatrixScopeUnit	유닛	Unit
+Diagnostics.DeviceStepMatrixScopeAllLines	전체 라인	All lines
+Diagnostics.DeviceStepMatrixScopeStation	스테이션	Station
+Io.ColTagHdr	태그 (신호 이름)	Tag (signal name)
+Io.ColChannelHdr	채널 (보드 번호)	Channel (board no.)
+Io.ColChannelHint	PC 보드 채널 번호입니다. 입력은 DI-nn, 출력은 DO-nn (보드 번호×16+채널)	PC board channel number. DI-nn for inputs, DO-nn for outputs (board no. x 16 + channel)
+Io.SegRelease	해제	Release
+Io.ForceKeepHint	실행이 끝나도 풀 때까지 남습니다	Forces stay until released
+Seq.DockTabSequenceTip	시퀀스 · 숫자 = 이 유닛의 스텝 수	Sequence · number = steps in this unit
+Seq.DockTabCountTip	이 유닛의 스텝 수	Steps in this unit
+SequenceGeneration.DockOff	시퀀스 자동 꺼짐	Sequence auto off
+Seq.DockRestore	되돌리기	Restore
+Seq.DockCollapseTip	시퀀스 패널 접기	Collapse sequence panel
+Seq.DockAddStep	+ 스텝	+ Step
+Seq.Trace.PendingTip	아직 연결되지 않았습니다(결정 대기)	Not connected yet (pending decision)
+Seq.DockView.Matrix	장치 × 스텝	Device × step
+Seq.DockView.CurrentStep	현재 스텝	Current step
+Seq.StoredTime.Title	보관 시각	Stored time
+Seq.StoredTime.NoRecord	기록 없음	No record
+Seq.StoredTime.Range	{0:0.###}–{1:0.###} s · 보관 이벤트 구간	{0:0.###}–{1:0.###} s · Stored event interval
+Seq.StoredTime.Guide	유닛의 첫·마지막 스텝 상태 변화 시각입니다. 당시 장면만 열며 실행을 되감거나 중간 위치를 추정하지 않습니다.	First and last observed step-state changes per unit. Open the saved scene; no run rewind or intermediate position estimate.
+Seq.StoredTime.Open	시점 열기	Open event
+Seq.DockView.Signals	신호	Signals
+Diagnostics.DeviceStepMatrixCorner	유닛 / 장치 × 스텝	Unit / device × step
+Diagnostics.DeviceStepMatrixUnitSub	유닛별 스텝	Steps by unit
+R5ZD0.BandHint	트리거 입력 {0}을(를) 켜 주는 장치가 없어 기다리다 멈췄습니다 · 시뮬레이션에서는 [트리거 입력 보내기]로 그 입력을 ON으로 둡니다(하단 라이브 I/O에서 해제)	Nothing turns trigger input {0} ON, so the run waited and stopped · in the simulation, [Send trigger input] holds that input ON (release it in the bottom Live I/O)
+R5ZD1.BandTitle	외부 트리거를 기다립니다: {0}	Waiting for external trigger: {0}
+R5ZD1.SendTriggerTip	이 입력을 ON으로 강제합니다 — 다시 실행하면 트리거가 들어온 것으로 촬영합니다(라이브 I/O에서 해제)	Forces this input ON — run again and the trigger counts as received (release it in Live I/O)
+R5ZD1.SendAutoTip	이 레시피는 외부 트리거를 시뮬레이션이 자동으로 보냅니다(다음 실행부터)	This recipe lets the simulation send external triggers automatically (from the next run)

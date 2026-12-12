@@ -1,0 +1,8 @@
+{
+  "id": "openvisionlab.analysis",
+  "displayNameKey": "Module.Analysis.Name",
+  "version": "0.3.0",
+  "contract": "2.12",
+  "assembly": "OpenVisionLab.Machine.Modules.Analysis.dll",
+  "localization": "module-text.tsv"
+}

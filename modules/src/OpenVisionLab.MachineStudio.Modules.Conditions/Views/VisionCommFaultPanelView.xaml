@@ -1,0 +1,39 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.VisionCommFaultPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio">
+    <!-- DataContext: FaultManagerViewModel. 값은 VisionConditions가 보관한다(FaultQuickStripView의 비전 응답 줄과 같은 객체). -->
+    <Grid x:Name="VisionCommFaultPanel" Margin="12">
+        <StackPanel VerticalAlignment="Top">
+            <TextBlock x:Name="VisionCommHint" Text="{loc:Loc Key=Experiment.VisionCommHint}" Style="{StaticResource Ovl.Text.Secondary.Wrap}" Margin="0,0,0,10" />
+            <StackPanel DataContext="{Binding VisionConditions}">
+                <StackPanel Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Key=Verify.VisionResponse}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="VisionCommResponseCombo" MinHeight="28" Style="{StaticResource Ovl.ComboBox}" AutomationProperties.Name="{loc:Loc Key=Verify.VisionResponse}"
+                              ItemsSource="{Binding ResponseModes}" SelectedValuePath="Mode" SelectedValue="{Binding ResponseMode}">
+                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Key=Experiment.VisionCommConsumer}" Margin="0,0,0,4" />
+                    <ComboBox x:Name="VisionCommConsumerCombo" MinHeight="28" Style="{StaticResource Ovl.ComboBox}" AutomationProperties.Name="{loc:Loc Key=Experiment.VisionCommConsumer}"
+                              SelectedIndex="{Binding ConsumerIndex}">
+                        <ComboBoxItem Content="{loc:Loc Key=Experiment.VisionCommConsumerManual}" />
+                        <ComboBoxItem Content="{loc:Loc Key=Experiment.VisionCommConsumerAuto}" />
+                    </ComboBox>
+                </StackPanel>
+                <CheckBox x:Name="VisionCommNeverConnected" Content="{loc:Loc Key=Verify.VisionNeverConnected}" IsChecked="{Binding NeverConnected}" Style="{StaticResource Ovl.CheckBox}"
+                          AutomationProperties.Name="{loc:Loc Key=Verify.VisionNeverConnected}" Margin="0,0,0,8" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="{loc:Loc Key=Experiment.VisionCommDelay}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBox x:Name="VisionCommDelayText" Width="60" MinHeight="28" Style="{StaticResource Ovl.TextBox}" AutomationProperties.Name="{loc:Loc Key=Experiment.VisionCommDelay}"
+                             Text="{Binding DelayText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                </StackPanel>
+                <CheckBox x:Name="VisionCommRejectRequest" Content="{loc:Loc Key=Experiment.VisionCommReject}" IsChecked="{Binding RejectRequest}" Style="{StaticResource Ovl.CheckBox}"
+                          AutomationProperties.Name="{loc:Loc Key=Experiment.VisionCommReject}" Margin="0,0,0,8" />
+            </StackPanel>
+            <Button x:Name="VisionCommResetButton" Content="{loc:Loc Key=Experiment.VisionCommReset}" AutomationProperties.Name="{loc:Loc Key=Experiment.VisionCommReset}"
+                    Command="{Binding ResetVisionConditionsCommand}" HorizontalAlignment="Left" MinHeight="32" Padding="11,5" Style="{StaticResource Ovl.Button}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

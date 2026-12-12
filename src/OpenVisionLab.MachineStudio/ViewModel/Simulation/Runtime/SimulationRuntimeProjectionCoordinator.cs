@@ -1,3 +1,4 @@
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.MachineStudio.ViewModel.Simulation;
 
@@ -11,10 +12,10 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// </summary>
 internal sealed class SimulationRuntimeProjectionCoordinator
 {
-    private readonly MultiAxisCommissioningRecipeEditorViewModel _commissioningRecipe;
+    private readonly Action<SimulationSnapshot> _applyParticipantSnapshot;
     private readonly SimulationWorkspaceViewModel _simulationWorkspace;
     private readonly DigitalIoCommissioningViewModel _digitalIo;
-    private readonly FaultManagerViewModel _faultManager;
+    private readonly IFaultManager _faultManager;
     private readonly RuntimeDebuggerViewModel _runtimeDebugger;
     private readonly VisionExecutionEvidenceViewModel _visionExecutionEvidence;
     private readonly Action<bool> _setRunning;
@@ -23,18 +24,18 @@ internal sealed class SimulationRuntimeProjectionCoordinator
     private bool _isApplyingProjection;
 
     internal SimulationRuntimeProjectionCoordinator(
-        MultiAxisCommissioningRecipeEditorViewModel commissioningRecipe,
+        Action<SimulationSnapshot> applyParticipantSnapshot,
         SimulationWorkspaceViewModel simulationWorkspace,
         DigitalIoCommissioningViewModel digitalIo,
-        FaultManagerViewModel faultManager,
+        IFaultManager faultManager,
         RuntimeDebuggerViewModel runtimeDebugger,
         VisionExecutionEvidenceViewModel visionExecutionEvidence,
         Action<bool> setRunning,
         Action<SimulationSnapshot> refreshManualProjection,
         Action refreshCameraProjection)
     {
-        _commissioningRecipe = commissioningRecipe
-            ?? throw new ArgumentNullException(nameof(commissioningRecipe));
+        _applyParticipantSnapshot = applyParticipantSnapshot
+            ?? throw new ArgumentNullException(nameof(applyParticipantSnapshot));
         _simulationWorkspace = simulationWorkspace
             ?? throw new ArgumentNullException(nameof(simulationWorkspace));
         _digitalIo = digitalIo ?? throw new ArgumentNullException(nameof(digitalIo));
@@ -64,15 +65,15 @@ internal sealed class SimulationRuntimeProjectionCoordinator
 
         CurrentProjection = SimulationRuntimeSnapshotProjection.Create(snapshot, selection);
         _setRunning(CurrentProjection.IsRunning);
-        _commissioningRecipe.ApplyAxisSnapshots(snapshot.Axes);
+        _applyParticipantSnapshot(snapshot);
         _isApplyingProjection = true;
         try
         {
             _simulationWorkspace.EnsureScenarioTarget(CurrentProjection.ScenarioTargetIds);
             _simulationWorkspace.UpdateFinalEquipmentTargets(
                 CurrentProjection.FinalEquipmentTargetIds);
-            _simulationWorkspace.EnsureScheduledFaultTarget(
-                CurrentProjection.ScheduledFaultTargetIds);
+            if (MachineModules.Current.Get<IConditionsShellModule>() is { } conditions)
+                _simulationWorkspace.EnsureScheduledFaultTarget(conditions.GetScheduledFaultTargets(snapshot, _simulationWorkspace).Select(target => target.Id).ToArray());
             _simulationWorkspace.EnsureRecoverySequence(CurrentProjection.RecoverySequenceIds);
         }
         finally

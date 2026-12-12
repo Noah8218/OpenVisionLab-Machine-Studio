@@ -24,6 +24,7 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
     private string _validationErrorKey = "Camera.SourceFileRequired";
     private string _normalizedPath = string.Empty;
     private bool _needsProjectSave;
+    private CameraImageSourceKind? _draftKind;
     private int _disposed;
 
     public CameraImageSourceEditorViewModel(Action<string, string> sourceApplied)
@@ -57,6 +58,71 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
     public ICommand BrowseCommand { get; }
     public ICommand ApplyCommand { get; }
     public ICommand RevertCommand { get; }
+
+    /// <summary>라디오에서 종류를 고르면 알린다. 합성 · 파일은 편집 초안을, 이미지 세트는 가장 새 세트 적용을 연결한 쪽이 처리한다.</summary>
+    internal event EventHandler<CameraImageSourceKind>? KindRequested;
+
+    /// <summary>카메라에 적용된 소스 종류(저장 필드에서 도출).</summary>
+    public CameraImageSourceKind SourceKind => CameraImageSourceKindResolver.From(Definition?.Camera);
+
+    public bool IsAppliedFileMissing
+    {
+        get
+        {
+            if (SourceKind != CameraImageSourceKind.FileExample || _projectPath is null ||
+                Definition?.Camera?.SingleImageSource?.SourceRelativePath is not { Length: > 0 } relativePath) return false;
+            try
+            {
+                new ProjectAssetPathResolver(Path.GetDirectoryName(_projectPath)!).ResolveExistingFile(relativePath);
+                return false;
+            }
+            catch (FileNotFoundException) { return true; }
+            catch (DirectoryNotFoundException) { return true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        }
+    }
+
+    /// <summary>라디오 선택. 적용 전에는 고른 초안 종류를, 아니면 적용된 종류를 보인다. 적용 · 카메라 바꿈 · 되돌리기에서 초안이 사라진다.</summary>
+    public CameraImageSourceKind SelectedKind
+    {
+        get => _draftKind ?? SourceKind;
+        set
+        {
+            if (value is CameraImageSourceKind.ImageSet or CameraImageSourceKind.PerCaptureGeneration
+                && !OpenVisionLab.Machine.Simulation.Engine.AcquisitionRuntime.IsAvailable) return;
+            if (!IsDisposed && value != SelectedKind)
+            {
+                _draftKind = value == SourceKind ? null : value;
+                KindRequested?.Invoke(this, value);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    internal Func<bool> HasApprovedHeightSet { get; set; } = () => false;
+
+    /// <summary>높이맵 카메라는 자체 승인 Float32 세트가 있을 때 이미지 세트 입력을 고를 수 있다.</summary>
+    public bool IsImageSetAvailable => OpenVisionLab.Machine.Simulation.Engine.AcquisitionRuntime.IsAvailable
+        && (Definition?.Camera?.NumericalInput?.InputKind != NumericalCameraInputKind.HeightMap3D || HasApprovedHeightSet());
+    public string ImageSetTagText => OpenVisionLanguageService.T(IsImageSetAvailable ? "Camera.SourceKind.ImageSet.Tag" : "Camera.SourceKind.ImageSet.NotTarget");
+
+    // 접근성 이름에 비활성 사유(꼬리표)를 함께 넣는다.
+    public string ReplayAutomationName => Named("Camera.SourceKind.Replay", "Camera.SourceKind.Replay.Tag");
+    public string ImageSetAutomationName => Named("Camera.SourceKind.ImageSet", IsImageSetAvailable ? "Camera.SourceKind.ImageSet.Tag" : "Camera.SourceKind.ImageSet.NotTarget");
+    public string PerCaptureAutomationName => Named("Camera.SourceKind.PerCapture", "Camera.SourceKind.PerCapture.Tag");
+    private static string Named(string nameKey, string tagKey) => OpenVisionLanguageService.T(nameKey) + " · " + OpenVisionLanguageService.T(tagKey);
+
+    /// <summary>적용된 소스가 바뀌었을 수 있는 곳(다른 편집기의 적용)에서 부른다.</summary>
+    internal void RefreshSourceKind()
+    {
+        OnPropertyChanged(nameof(IsAppliedFileMissing));
+        _draftKind = null;
+        OnPropertyChanged(nameof(SelectedKind));
+        OnPropertyChanged(nameof(IsImageSetAvailable));
+        OnPropertyChanged(nameof(ImageSetTagText));
+        OnPropertyChanged(nameof(ImageSetAutomationName));
+    }
 
     public string PathText
     {
@@ -125,6 +191,13 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
             }
         }
     }
+
+    // 안내 줄: 이 편집기는 2D 단일 이미지 소스 전용이므로 Mono8일 때만 표시한다.
+    public bool IsPixelFormatNoteVisible => _pixelFormatText == "Mono8";
+
+    // 화면 → 저장 경로의 유일한 정규화 지점: 목록 밖 값(옛 레시피)은 Mono8로 저장한다.
+    internal static string NormalizePixelFormat(string? value) =>
+        value is "Mono8" or "RGB8" or "BayerRG8" ? value : "Mono8";
 
     public bool IsDirty
     {
@@ -208,6 +281,7 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         {
             _needsProjectSave = false;
         }
+        OnPropertyChanged(nameof(IsAppliedFileMissing));
         RefreshValidation();
     }
 
@@ -263,9 +337,11 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
             SourceRelativePath = _normalizedPath,
             Width = _width,
             Height = _height,
-            PixelFormat = _pixelFormatText
+            PixelFormat = NormalizePixelFormat(_pixelFormatText)
         };
         _drafts.Remove(definition.Id);
+        _pixelFormatText = camera.SingleImageSource.PixelFormat;
+        OnPropertyChanged(nameof(PixelFormatText));
         _pathText = _normalizedPath;
         _needsProjectSave = true;
         RefreshValidation();
@@ -296,6 +372,7 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         OnPropertyChanged(nameof(Width));
         OnPropertyChanged(nameof(Height));
         OnPropertyChanged(nameof(PixelFormatText));
+        RefreshSourceKind();
         RefreshValidation();
     }
 
@@ -353,6 +430,7 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         }
 
         OnPropertyChanged(nameof(IsDirty));
+        OnPropertyChanged(nameof(IsPixelFormatNoteVisible));
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(CanBrowse));
         OnPropertyChanged(nameof(CanApply));
@@ -393,8 +471,8 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         try
         {
             var asset = new ProjectAssetPathResolver(Path.GetDirectoryName(_projectPath)!)
-                .ResolveExistingFile(_pathText);
-            if (new FileInfo(asset.FullPath).Length == 0)
+                .ResolveExistingFile(_pathText, out var length);
+            if (length == 0)
             {
                 errorKey = "Camera.SourceFileEmpty";
                 return false;

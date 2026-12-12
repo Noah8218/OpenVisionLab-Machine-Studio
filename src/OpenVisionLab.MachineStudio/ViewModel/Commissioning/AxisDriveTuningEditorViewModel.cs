@@ -242,7 +242,7 @@ public sealed class AxisDriveTuningEditorViewModel : ViewModelBase, IDisposable
             return false;
         }
 
-        message = OpenVisionLanguageService.T("Axis.TuningValid");
+        message = string.Empty;
         return true;
     }
 

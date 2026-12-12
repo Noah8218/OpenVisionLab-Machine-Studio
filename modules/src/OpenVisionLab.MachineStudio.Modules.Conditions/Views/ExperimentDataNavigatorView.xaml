@@ -1,0 +1,105 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.ExperimentDataNavigatorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cond="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation"
+             xmlns:simulation="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             AutomationProperties.Name="{loc:Loc Key=Experiment.Workspace}">
+    <!-- 시안 실험·데이터 왼쪽(renderLeft ws==='exp'): 촬영 조건 머리 · [+ 촬영 조건 추가] · 조건 카드 목록 · "이상 조건과 데이터" 아래 설비 이상 · 비전 통신 이상 · 이미지 세트(개수).
+         DataContext는 MainViewModel이다. 조건 목록은 4단계 촬영 조건 편집기(CaptureConditionEditorViewModel)의 초안을 그대로 보인다. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="NavImageSetVisibility" />
+        <!-- 조건 카드: 시안 .studio-nav-list>button(패딩 10, 이름 13 · 보조 11). 고른 카드는 촬영 조건 탭(0)에서만 선택 모양을 보인다(시안 aria-pressed). -->
+        <Style x:Key="ConditionCard" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,0,8" /><Setter Property="Padding" Value="10" /><Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="OnConditionCardClick" />
+            <EventSetter Event="KeyDown" Handler="OnConditionCardKeyDown" />
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                <Border x:Name="CardBorder" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource Ovl.hover}" /></Trigger>
+                    <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                            <Condition Binding="{Binding DataContext.Navigation.SelectedExperimentTabIndex, RelativeSource={RelativeSource AncestorType=cond:ExperimentDataNavigatorView}}" Value="0" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource Ovl.sel}" /><Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource Ovl.sel-line}" />
+                    </MultiDataTrigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <!-- "이상 조건과 데이터" 항목: 시안 25 px 줄. 탭 0(촬영 조건) · 4(임시 조건)는 목록에 없어서 접어 둔다. -->
+        <Style x:Key="SectionItem" TargetType="TabItem">
+            <Setter Property="Margin" Value="0,0,0,10" /><Setter Property="MinHeight" Value="25" /><Setter Property="Padding" Value="8,3" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+                <Border x:Name="SectionBorder" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SectionBorder" Property="Background" Value="{DynamicResource Ovl.hover}" /></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="SectionBorder" Property="Background" Value="{DynamicResource Ovl.sel}" /><Setter TargetName="SectionBorder" Property="BorderBrush" Value="{DynamicResource Ovl.sel-line}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="SectionBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Background="{DynamicResource Ovl.panel}">
+        <!-- 시안 .workspace-left-head: 15/12/12 여백, 제목 14 굵게, 추가 단추는 폭을 채운다. -->
+        <Border DockPanel.Dock="Top" Padding="12,15,12,12" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <TextBlock x:Name="ExperimentNavConditionTitle" Text="{loc:Loc Key=CaptureCond.Tab}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" />
+                <Button x:Name="ExperimentNavAddConditionButton" Margin="0,10,0,0" HorizontalAlignment="Stretch" Style="{StaticResource Ovl.Button}"
+                        Content="{loc:Loc Key=CaptureCond.Add}" AutomationProperties.Name="{loc:Loc Key=CaptureCond.Add}"
+                        IsEnabled="{Binding MaterialFlowSettings.CaptureConditions.IsEditable}"
+                        Command="{Binding AddConditionCommand, RelativeSource={RelativeSource AncestorType=cond:ExperimentDataNavigatorView}}" />
+            </StackPanel>
+        </Border>
+        <ScrollViewer x:Name="ExperimentNavScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10,12,10,12">
+                <ListBox x:Name="ExperimentNavConditionList" BorderThickness="0" Background="Transparent" Padding="0"
+                         ItemsSource="{Binding MaterialFlowSettings.CaptureConditions.Conditions}"
+                         SelectedItem="{Binding MaterialFlowSettings.CaptureConditions.SelectedCondition, Mode=TwoWay}"
+                         ItemContainerStyle="{StaticResource ConditionCard}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:Loc Key=CaptureCond.List}">
+                    <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></ListBox.Template>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding DisplayName}" FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}" />
+                                <TextBlock Text="{Binding ListSummaryText}" FontSize="{DynamicResource Ovl.FontSize.Caption}" LineHeight="17.6" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="ExperimentNavDataTitle" Text="{loc:Loc Key=ImgBatch.AnomalyTitle}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Margin="6,16,6,10" />
+                <!-- 같은 SelectedExperimentTabIndex를 가운데 탭 줄과 함께 쓴다(0 촬영 조건 · 4 임시 조건은 접힌 항목). -->
+                <TabControl x:Name="ExperimentNavSections" BorderThickness="0" Background="Transparent" Padding="0"
+                            SelectedIndex="{Binding Navigation.SelectedExperimentTabIndex, Mode=TwoWay}" ItemContainerStyle="{StaticResource SectionItem}">
+                    <TabControl.Template><ControlTemplate TargetType="TabControl"><StackPanel IsItemsHost="True" /></ControlTemplate></TabControl.Template>
+                    <TabItem Header="{loc:Loc Key=CaptureCond.Tab}" Visibility="Collapsed" />
+                    <TabItem x:Name="ExperimentNavFaults" Header="{loc:Loc Key=Verify.FaultTabEquipment}" AutomationProperties.Name="{loc:Loc Key=Verify.FaultTabEquipment}" />
+                    <TabItem x:Name="ExperimentNavVisionComm" Header="{loc:Loc Key=Experiment.VisionCommTab}" AutomationProperties.Name="{loc:Loc Key=Experiment.VisionCommTab}" />
+                    <TabItem x:Name="ExperimentNavImageSets" Visibility="{Binding Camera.HasImageSets, Converter={StaticResource NavImageSetVisibility}}" AutomationProperties.Name="{loc:Loc Key=Experiment.ImageSetTab}">
+                        <TabItem.Header>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{loc:Loc Key=Experiment.ImageSetTab}" VerticalAlignment="Center" />
+                                <ovl:OvlBadge Margin="8,0,0,0" MinWidth="20">
+                                    <TextBlock x:Name="ExperimentNavImageSetCount" Text="{Binding Camera.ImageSetEditor.Sets.Count, Mode=OneWay}" FontSize="{DynamicResource Ovl.FontSize.Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </ovl:OvlBadge>
+                            </StackPanel>
+                        </TabItem.Header>
+                    </TabItem>
+                    <TabItem Header="{loc:Loc Key=Experiment.GhostTab}" Visibility="Collapsed" />
+                </TabControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

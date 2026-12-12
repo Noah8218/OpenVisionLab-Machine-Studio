@@ -1,0 +1,68 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.SimulationStepStripView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
+    <!-- DataContext: MainViewModel(장면 문서에서 물려받음).
+         사용자 결정 2026-12-05: 스텝마다 그리던 상자를 없애고 "● 6 / 26 · 현재 동작" 글 줄 하나와 진행 막대 하나를 위에 둔다.
+         아래 스텝 이름은 상자 없이 글로만 늘어놓고(시안 C 완성), 누르면 그 스텝을 연다(OpenSimulationAuthoredStep). 지금 스텝은 강조색 글 + 굵게, 지나간 스텝은 번호 대신 ✓. -->
+    <DockPanel>
+        <Grid x:Name="SimulationStepProgressHead" DockPanel.Dock="Top" Margin="2,0,2,8" SizeChanged="OnProgressHeadSizeChanged">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <!-- 상태 점 + 글은 테마 상태 표시(OvlBadge Kind=Status). 점 · 글 색은 SimulationStepProgress.Tone(Bad 알람 · Warn 정지 · Ok 끝남 · Accent 진행 중 · Neutral 실행 전).
+                 상태 표시 틀은 글 폭을 묶지 않으므로 글 최대 폭은 머리 폭에 맞춘다(OnProgressHeadSizeChanged). -->
+            <ovl:OvlBadge x:Name="SimulationStepProgressState" Kind="Status" Tone="{Binding SimulationStepProgress.Tone, Mode=OneWay}">
+                <TextBlock x:Name="SimulationStepProgressText" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                           TextTrimming="CharacterEllipsis" Text="{Binding SimulationStepProgress.Text, Mode=OneWay}" ToolTip="{Binding SimulationStepProgress.Text, Mode=OneWay}"
+                           AutomationProperties.LiveSetting="Polite" />
+            </ovl:OvlBadge>
+            <ProgressBar x:Name="SimulationStepProgressBar" Grid.Row="1" Margin="0,6,0,0" Minimum="0" Maximum="1"
+                         Value="{Binding SimulationStepProgress.Value, Mode=OneWay}" AutomationProperties.Name="{Binding SimulationStepProgress.Text, Mode=OneWay}" />
+        </Grid>
+        <ScrollViewer x:Name="SimulationStepNamesScroll" Style="{StaticResource Ovl.ScrollViewer.Thin}"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.Name="{loc:Loc Key=SimView.StepList}">
+            <ItemsControl x:Name="SimulationStepNames" ItemsSource="{Binding SimulationProgressChips}" KeyboardNavigation.TabNavigation="Continue">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource Ovl.Button.Subtle}" ovl:OvlControl.Size="Small" MaxWidth="240" Margin="0,0,2,2"
+                                Command="{Binding DataContext.OpenSimulationProgressStepCommand, RelativeSource={RelativeSource AncestorType=local:SimulationStepStripView}}"
+                                CommandParameter="{Binding}" ToolTip="{Binding ToolTipText}" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Margin="0,0,6,0" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding NumberText}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPassed}" Value="True"><Setter Property="Text" Value="✓" /><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Text" Value="{Binding NumberText}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+                                                    <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

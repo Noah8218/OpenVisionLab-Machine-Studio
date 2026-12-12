@@ -1,0 +1,57 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Common.IdPreviewPopupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 시안 #r56Peek: 폭 300 · 최대 높이 360 · 반경 7 · 그림자. DataContext는 IdPreviewModel이다. -->
+    <Border Margin="10" Width="300" MaxHeight="360" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}"
+            BorderThickness="1" CornerRadius="7" Padding="11,9">
+        <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.2" Color="Black" /></Border.Effect>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel>
+                <TextBlock FontSize="12.5" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}" Text="{Binding Title}" />
+                <ItemsControl x:Name="IdPreviewRows" Margin="0,6,0,0" Grid.IsSharedSizeScope="True" Focusable="False" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="IdPreviewLabel" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource Ovl.faint}" Text="{Binding Label}" />
+                                <TextBlock Grid.Column="1" Margin="10,0,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}" Text="{Binding Value}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="IdPreviewUsesHeader" Margin="0,8,0,3" FontSize="11.5" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding UsesHeader}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasUses}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ItemsControl x:Name="IdPreviewEntries" Focusable="False" ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource Ovl.Button.Link}" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Padding="0,1"
+                                    FontSize="12" Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Caption}" TextWrapping="Wrap" TextAlignment="Left" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource Ovl.muted}" Text="{Binding MoreText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasMore}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

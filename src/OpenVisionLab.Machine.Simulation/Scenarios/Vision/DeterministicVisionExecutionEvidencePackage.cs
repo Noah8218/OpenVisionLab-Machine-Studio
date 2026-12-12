@@ -118,14 +118,11 @@ public sealed record DeterministicVisionExecutionEvidencePackage(
             .Select(metric => new DeterministicVisionMetricEvidence(metric.Key, metric.Value))
             .ToImmutableArray();
         var projectHash = Hash(projectJson ?? string.Empty);
-        var conditionHash = Hash(JsonSerializer.Serialize(snapshot.ConditionScenario, JsonOptions));
-        var faultHash = Hash(string.Join(
-            "\n",
-            snapshot.Faults
-                .OrderBy(fault => fault.Kind)
-                .ThenBy(fault => fault.TargetId, StringComparer.Ordinal)
-                .Select(fault => JsonSerializer.Serialize(fault, JsonOptions))));
-        var snapshotHash = HashSnapshot(camera, snapshot.ConditionScenario, faultHash);
+        var extension = OpenVisionLab.Machine.Simulation.Engine.ExecutionConditionProviders.Factory?.GetSnapshotEvidence(snapshot);
+        string conditionJson = JsonSerializer.Serialize(extension?.Scenario, JsonOptions);
+        var conditionHash = Hash(conditionJson);
+        var faultHash = Hash(string.Join("\n", (extension?.Faults ?? []).Select(fault => JsonSerializer.Serialize(fault, JsonOptions))));
+        var snapshotHash = HashSnapshot(camera, conditionJson, faultHash);
         var eventHash = HashEvents(eventList);
         var durationTicks = snapshot.TickIndex - triggerTick;
         if (durationTicks < 0)
@@ -272,12 +269,16 @@ public sealed record DeterministicVisionExecutionEvidencePackage(
 
         var fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        AtomicEvidenceFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, SaveToJson(package)));
+        OpenVisionLab.IO.AtomicFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, SaveToJson(package)));
     }
 
-    public static DeterministicVisionExecutionEvidencePackage? LoadFromJson(string path)
+    public static DeterministicVisionExecutionEvidencePackage? LoadFromJson(string path) =>
+        LoadFromJson(path, out _);
+
+    public static DeterministicVisionExecutionEvidencePackage? LoadFromJson(string path, out bool fileExists)
     {
-        if (!File.Exists(path))
+        fileExists = File.Exists(path);
+        if (!fileExists)
         {
             return null;
         }
@@ -387,7 +388,7 @@ public sealed record DeterministicVisionExecutionEvidencePackage(
 
     private static string HashSnapshot(
         VirtualCameraSnapshot camera,
-        DeterministicConditionScenarioSnapshot condition,
+        string conditionJson,
         string faultHash)
     {
         var result = camera.Result!;
@@ -413,7 +414,7 @@ public sealed record DeterministicVisionExecutionEvidencePackage(
             inspection.Decision,
             inspection.Message,
             metrics,
-            JsonSerializer.Serialize(condition, JsonOptions),
+            conditionJson,
             faultHash));
     }
 

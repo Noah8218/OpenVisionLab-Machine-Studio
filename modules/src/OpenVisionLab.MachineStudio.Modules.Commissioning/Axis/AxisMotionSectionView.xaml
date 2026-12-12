@@ -1,0 +1,47 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.Axis.AxisMotionSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ext="clr-namespace:OpenVisionLab.MachineStudio.Extensibility;assembly=OpenVisionLab.MachineStudio.Extensibility"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning">
+    <!-- 축 스테이지 설정의 위치 티칭 머리: 현재 위치 · 원점 · 목표 위치 이동 · 조그(1-c1, 셸 RightToolRegionView의 AxisTeachingManual에서 옮김).
+         DataContext는 같은 셸의 AxisCommissioningViewModel이다. 단추는 셸 수동 단추와 같은 순서(IStudioCommands.RunManualActionAsync)를 거친다. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <!-- 셸 속성 칸 스타일과 같은 값(그 스타일은 셸 뷰 안에 있어 여기 다시 둔다). -->
+        <Style x:Key="EquipmentInspectorTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}" />
+        <Style x:Key="EquipmentInspectorActionStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <Border x:Name="AxisTeachingManual" Padding="0,0,0,10" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="{DynamicResource Ovl.Edge.Bottom}">
+    <StackPanel>
+        <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{loc:Tr 현재 위치}" />
+            <TextBlock Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.text}" Text="{Binding InspectorPositionText}" />
+            <Button Grid.Column="2" Style="{StaticResource EquipmentInspectorActionStyle}" Command="{Binding InspectorMotionCommand}" CommandParameter="home" Content="{loc:Tr 원점 위치 이동}" AutomationProperties.Name="{loc:Tr 원점 위치 이동}" />
+        </Grid>
+        <!-- 좁은 속성 패널에서도 단추 글자가 줄바꿈되지 않도록 목표 · 조그를 한 줄씩 둔다(시안은 넓은 패널에서 두 열). -->
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,0,3" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True"><Run Text="{loc:Tr 목표 위치}" /><Run Text=" (" FontSize="{DynamicResource Ovl.FontSize.Caption}" /><Run Text="{Binding CurrentAxisUnitText, Mode=OneWay}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /><Run Text=")" FontSize="{DynamicResource Ovl.FontSize.Caption}" /></TextBlock>
+        <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="70" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBox x:Name="AxisTeachingTarget" Style="{StaticResource EquipmentInspectorTextBoxStyle}" AutomationProperties.Name="{loc:Tr 목표 위치}" Text="{Binding AxisTargetPositionText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button x:Name="AxisTeachingNudgeMinus" Grid.Column="1" Margin="4,0,0,0" Padding="8,0" Style="{StaticResource EquipmentInspectorActionStyle}" Content="−0.1" Command="{Binding NudgeAxisTargetCommand}" CommandParameter="-0.1" AutomationProperties.Name="{loc:Tr 목표 0.1 mm 감소}" ToolTip="{loc:Tr 목표 0.1 mm 감소}" />
+            <Button x:Name="AxisTeachingNudgePlus" Grid.Column="2" Margin="3,0,0,0" Padding="8,0" Style="{StaticResource EquipmentInspectorActionStyle}" Content="+0.1" Command="{Binding NudgeAxisTargetCommand}" CommandParameter="0.1" AutomationProperties.Name="{loc:Tr 목표 0.1 mm 증가}" ToolTip="{loc:Tr 목표 0.1 mm 증가}" />
+            <Button x:Name="AxisTeachingUseCurrent" Grid.Column="3" Margin="3,0,0,0" Padding="8,0" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{loc:Tr 현재값}" Command="{Binding UseCurrentPositionAsTargetCommand}" AutomationProperties.Name="{loc:Tr 현재 위치를 목표로}" ToolTip="{loc:Tr 현재 위치를 목표로}" />
+        </Grid>
+        <Button Margin="0,0,0,8" HorizontalAlignment="Stretch" Style="{StaticResource EquipmentInspectorActionStyle}" Command="{Binding InspectorMotionCommand}" CommandParameter="target" Content="{loc:Tr 목표 위치로 이동}" AutomationProperties.Name="{loc:Tr 목표 위치로 이동}" />
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,0,3" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True"><Run Text="{loc:Tr 조그 이동량}" /><Run Text=" (" FontSize="{DynamicResource Ovl.FontSize.Caption}" /><Run Text="{Binding CurrentAxisUnitText, Mode=OneWay}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /><Run Text=")" FontSize="{DynamicResource Ovl.FontSize.Caption}" /></TextBlock>
+        <Grid Margin="0,0,0,6">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="70" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBox x:Name="AxisTeachingJogDistance" Style="{StaticResource EquipmentInspectorTextBoxStyle}" AutomationProperties.Name="{loc:Tr 조그 이동량}" Text="{Binding AxisRelativeDistanceText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Grid.Column="1" Margin="4,0,0,0" Padding="10,0" Style="{StaticResource EquipmentInspectorActionStyle}" Command="{Binding InspectorMotionCommand}" CommandParameter="jog-" Content="JOG −" />
+            <Button Grid.Column="2" Margin="3,0,0,0" Padding="10,0" Style="{StaticResource EquipmentInspectorActionStyle}" Command="{Binding InspectorMotionCommand}" CommandParameter="jog+" Content="JOG +" />
+        </Grid>
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Selected}" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{Binding InspectorTargetRangeText}" />
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr ±0.1 · 현재값은 목표 칸만 바꿉니다. 장치 이동은 ‘목표 위치로 이동’ · JOG는 지정량만큼 실제로 이동합니다.}" />
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" Text="{Binding AxisTargetPositionValidationText}" Visibility="{Binding HasAxisTargetPositionError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+    </StackPanel>
+    </Border>
+</UserControl>

@@ -1,0 +1,1008 @@
+{
+  "schema": "1.22",
+  "id": "84ac42c5ed15441bb0e693ad95182cce",
+  "name": "컨베이어 검사 셀",
+  "createdAt": "2026-11-27T11:44:09.2880605+00:00",
+  "modifiedAt": "2026-11-27T11:44:09.288064+00:00",
+  "simulation": {
+    "fixedStepMilliseconds": 5,
+    "defaultTimeScale": 1,
+    "seed": 1001,
+    "testScenarioProfileId": "normal",
+    "testScenarioDurationCycles": 200,
+    "testScenarioBatchRepetitions": 3,
+    "testScenarioAssertions": [],
+    "activeLayoutId": "main-cell",
+    "automaticRun": {
+      "sequenceId": "sequence.U-01",
+      "startInputValue": true,
+      "repeat": false,
+      "repeatDelayMilliseconds": 0
+    }
+  },
+  "materialFlow": {
+    "enabled": true,
+    "workpieceName": "시험 작업물",
+    "okRoute": "직진 배출",
+    "ngRoute": "측면 배출",
+    "totalFeedCount": 5
+  },
+  "stations": [
+    {
+      "id": "s",
+      "name": "검사 장비",
+      "units": [
+        {
+          "id": "U-01",
+          "name": "검사 컨베이어 유닛",
+          "slotName": "",
+          "repeatCount": 1
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "main-cell",
+      "name": "Main Cell",
+      "gridSize": 10,
+      "snapToGrid": true,
+      "components": [
+        {
+          "id": "conveyor-1",
+          "name": "검사 컨베이어",
+          "kind": "Conveyor",
+          "transform": {
+            "x": 500,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 1000,
+            "height": 120
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": -4,
+            "height": 18
+          },
+          "zIndex": 10,
+          "behaviorBindingId": "device.conveyor-1"
+        },
+        {
+          "id": "feed-position-1",
+          "name": "투입 위치",
+          "kind": "FeedPosition",
+          "transform": {
+            "x": 60,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1"
+        },
+        {
+          "id": "sensor-1",
+          "name": "도착 센서",
+          "kind": "DigitalSensor",
+          "transform": {
+            "x": 490,
+            "y": 70,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 20,
+            "height": 120
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 44
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.sensor-1"
+        },
+        {
+          "id": "stage-1",
+          "name": "카메라 이송 축",
+          "kind": "LinearStage",
+          "transform": {
+            "x": 300,
+            "y": -200,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 90,
+            "height": 38
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 33
+          },
+          "zIndex": 20,
+          "behaviorBindingId": "axis-1"
+        },
+        {
+          "id": "camera-1",
+          "name": "상면 카메라",
+          "kind": "Camera",
+          "transform": {
+            "x": 300,
+            "y": -20,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 52,
+            "height": 67
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 380
+          },
+          "zIndex": 35,
+          "behaviorBindingId": "device.camera-1",
+          "mountedOnComponentId": "stage-1"
+        },
+        {
+          "id": "camera-2",
+          "name": "3D 높이 센서",
+          "kind": "Camera",
+          "transform": {
+            "x": 450,
+            "y": 34,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 52,
+            "height": 67
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 300
+          },
+          "zIndex": 35,
+          "behaviorBindingId": "device.camera-2"
+        },
+        {
+          "id": "sensor-2",
+          "name": "NG 위치 센서",
+          "kind": "DigitalSensor",
+          "transform": {
+            "x": 710,
+            "y": 70,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 20,
+            "height": 120
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 44
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.sensor-2"
+        },
+        {
+          "id": "cylinder-1",
+          "name": "NG 푸셔 실린더",
+          "kind": "PneumaticCylinder",
+          "transform": {
+            "x": 680,
+            "y": -150,
+            "rotationDegrees": 90
+          },
+          "size": {
+            "width": 58,
+            "height": 32
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 28
+          },
+          "zIndex": 25,
+          "behaviorBindingId": "device.cylinder-1",
+          "preset": "pusher"
+        },
+        {
+          "id": "exit-position-1",
+          "name": "NG 박스",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 680,
+            "y": 190,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 64
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "NG"
+        },
+        {
+          "id": "sensor-3",
+          "name": "배출 감지 센서",
+          "kind": "DigitalSensor",
+          "transform": {
+            "x": 990,
+            "y": 70,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 20,
+            "height": 120
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 44
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.sensor-3"
+        },
+        {
+          "id": "exit-position-2",
+          "name": "OK 배출구",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 990,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "OK"
+        },
+        {
+          "id": "io-1",
+          "name": "경광등",
+          "kind": "DigitalIo",
+          "transform": {
+            "x": 1060,
+            "y": -200,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 25,
+            "height": 24
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 26
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.io-1",
+          "preset": "tower"
+        }
+      ]
+    }
+  ],
+  "axes": [
+    {
+      "id": "axis-1",
+      "name": "카메라 이송 축",
+      "kind": "Linear",
+      "unit": "mm",
+      "softLimitMin": 0,
+      "softLimitMax": 200,
+      "homePosition": 0,
+      "maxVelocity": 150,
+      "teachingPositions": {
+        "대기 위치": 0,
+        "검사 위치": 150
+      },
+      "position": {
+        "x": 300,
+        "y": -200,
+        "z": 0
+      },
+      "maxAcceleration": 600,
+      "maxDeceleration": 600,
+      "followingErrorLimit": 0.05,
+      "driveSignals": {
+        "servoOnChannelId": "do.axis-1.servo-on",
+        "inPositionChannelId": "di.axis-1.in-position",
+        "alarmChannelId": "di.axis-1.alarm",
+        "homedChannelId": "di.axis-1.homed"
+      }
+    }
+  ],
+  "devices": [
+    {
+      "id": "device.conveyor-1",
+      "name": "Conveyor 1",
+      "kind": "Conveyor",
+      "mountPosition": {
+        "x": 500,
+        "y": 0,
+        "z": 0
+      },
+      "channelIds": [
+        "do.conveyor-1.run",
+        "do.conveyor-1.reverse"
+      ],
+      "conveyor": {
+        "runCommandChannelId": "do.conveyor-1.run",
+        "reverseCommandChannelId": "do.conveyor-1.reverse",
+        "speedUnitsPerSecond": 200
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.sensor-1",
+      "name": "Stage Sensor 1",
+      "kind": "Sensor",
+      "mountPosition": {
+        "x": 490,
+        "y": 70,
+        "z": 0
+      },
+      "channelIds": [
+        "di.sensor-1.det"
+      ],
+      "sensor": {
+        "outputChannelId": "di.sensor-1.det",
+        "targetComponentId": "",
+        "detectAllProducts": true,
+        "useMillisecondDelays": true,
+        "detectionCenterY": 0,
+        "onDelayMilliseconds": 10,
+        "offDelayMilliseconds": 10
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.camera-1",
+      "name": "상면 카메라",
+      "kind": "Camera",
+      "mountPosition": {
+        "x": 300,
+        "y": -20,
+        "z": 0
+      },
+      "channelIds": [],
+      "camera": {
+        "exposureDelayMilliseconds": 20,
+        "transferDelayMilliseconds": 30,
+        "placeholderDecision": "Pass",
+        "geometry": {
+          "fieldOfViewWidth": 120,
+          "fieldOfViewHeight": 90,
+          "resolutionWidth": 128,
+          "resolutionHeight": 128,
+          "offsetX": 0,
+          "centerY": 0,
+          "axisId": "axis-1"
+        },
+        "numericalInput": {
+          "sampleAppearance": "carrier",
+          "inputKind": "Image2D",
+          "fieldOfView": 120,
+          "cameraOffsetX": 0,
+          "cameraCenterY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "yaw": 0,
+          "tilt": 0,
+          "shake": 0,
+          "light": 1,
+          "blurRadius": 0,
+          "seed": 42,
+          "recipeName": "default",
+          "version": 1,
+          "confirmedVersion": 1,
+          "defect": false,
+          "generationDelayMilliseconds": 700,
+          "responseDelayMilliseconds": 800
+        }
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.camera-2",
+      "name": "3D 높이 센서",
+      "kind": "Camera",
+      "mountPosition": {
+        "x": 450,
+        "y": 34,
+        "z": 0
+      },
+      "channelIds": [],
+      "camera": {
+        "exposureDelayMilliseconds": 20,
+        "transferDelayMilliseconds": 30,
+        "placeholderDecision": "Pass",
+        "geometry": {
+          "fieldOfViewWidth": 100,
+          "fieldOfViewHeight": 75,
+          "resolutionWidth": 128,
+          "resolutionHeight": 128,
+          "offsetX": 0,
+          "centerY": 0
+        },
+        "numericalInput": {
+          "sampleAppearance": "carrier",
+          "inputKind": "HeightMap3D",
+          "fieldOfView": 120,
+          "cameraOffsetX": 0,
+          "cameraCenterY": 0,
+          "offsetX": 0,
+          "offsetY": 0,
+          "yaw": 0,
+          "tilt": 0,
+          "shake": 0,
+          "light": 1,
+          "noiseSigma": 4,
+          "blurRadius": 0,
+          "seed": 42,
+          "recipeName": "외관검사",
+          "version": 1,
+          "confirmedVersion": 1,
+          "defect": false,
+          "generationDelayMilliseconds": 700,
+          "responseDelayMilliseconds": 800
+        }
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.sensor-2",
+      "name": "Stage Sensor 2",
+      "kind": "Sensor",
+      "mountPosition": {
+        "x": 710,
+        "y": 70,
+        "z": 0
+      },
+      "channelIds": [
+        "di.sensor-2.det"
+      ],
+      "sensor": {
+        "outputChannelId": "di.sensor-2.det",
+        "targetComponentId": "",
+        "detectAllProducts": true,
+        "useMillisecondDelays": true,
+        "detectionCenterY": 0,
+        "onDelayMilliseconds": 10,
+        "offDelayMilliseconds": 10
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.cylinder-1",
+      "name": "Pusher 1",
+      "kind": "Cylinder",
+      "mountPosition": {
+        "x": 680,
+        "y": -150,
+        "z": 0
+      },
+      "channelIds": [
+        "do.cylinder-1.ext",
+        "di.cylinder-1.extended",
+        "di.cylinder-1.retracted"
+      ],
+      "cylinder": {
+        "extendCommandChannelId": "do.cylinder-1.ext",
+        "extendedSensorChannelId": "di.cylinder-1.extended",
+        "retractedSensorChannelId": "di.cylinder-1.retracted",
+        "extendDurationMilliseconds": 830,
+        "retractDurationMilliseconds": 830,
+        "extendedSensorDelayMilliseconds": 10,
+        "retractedSensorDelayMilliseconds": 10,
+        "stroke": 299
+      }
+    },
+    {
+      "id": "device.sensor-3",
+      "name": "Stage Sensor 3",
+      "kind": "Sensor",
+      "mountPosition": {
+        "x": 990,
+        "y": 70,
+        "z": 0
+      },
+      "channelIds": [
+        "di.sensor-3.det"
+      ],
+      "sensor": {
+        "outputChannelId": "di.sensor-3.det",
+        "targetComponentId": "",
+        "detectAllProducts": true,
+        "useMillisecondDelays": true,
+        "detectionCenterY": 0,
+        "onDelayMilliseconds": 10,
+        "offDelayMilliseconds": 10
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.io-1",
+      "name": "Tower lamp 1",
+      "kind": "IoBlock",
+      "mountPosition": {
+        "x": 1060,
+        "y": -200,
+        "z": 0
+      },
+      "channelIds": [
+        "do.io-1.out",
+        "do.io-1.out2",
+        "do.io-1.out3"
+      ],
+      "properties": {}
+    }
+  ],
+  "channels": [
+    {
+      "id": "do.conveyor-1.run",
+      "name": "Conveyor 1 Run",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.conveyor-1.reverse",
+      "name": "Conveyor 1 Reverse",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.sensor-1.det",
+      "name": "도착 센서",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.axis-1.servo-on",
+      "name": "Transfer Axis 1 Servo On",
+      "kind": "DigitalOutput",
+      "initialValue": 1,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.in-position",
+      "name": "Transfer Axis 1 In Position",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.alarm",
+      "name": "Transfer Axis 1 Servo Alarm",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.axis-1.homed",
+      "name": "Transfer Axis 1 Homed",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.sensor-2.det",
+      "name": "NG 위치 센서",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.cylinder-1.ext",
+      "name": "Cylinder 1 Extend Command",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.cylinder-1.extended",
+      "name": "Cylinder 1 Extended",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.cylinder-1.retracted",
+      "name": "Cylinder 1 Retracted",
+      "kind": "DigitalInput",
+      "initialValue": 1,
+      "interlockIds": []
+    },
+    {
+      "id": "di.sensor-3.det",
+      "name": "배출 감지 센서",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.io-1.out",
+      "name": "Tower lamp 1 Red",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.io-1.out2",
+      "name": "Tower lamp 1 Yellow",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.io-1.out3",
+      "name": "Tower lamp 1 Green",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    }
+  ],
+  "sequences": [
+    {
+      "id": "sequence.U-01",
+      "name": "검사 컨베이어 유닛 시퀀스",
+      "unitId": "U-01",
+      "watchdogTimeoutMs": 0,
+      "steps": [
+        {
+          "id": "s01",
+          "name": "제품 투입",
+          "action": "FeedUnitWorkpiece",
+          "targetId": "U-01",
+          "parameter": "",
+          "timeoutMs": 10000,
+          "nextStepId": "s02"
+        },
+        {
+          "id": "s02",
+          "name": "컨베이어 실행",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "s03"
+        },
+        {
+          "id": "s03",
+          "name": "제품 도착 대기",
+          "action": "WaitSignal",
+          "targetId": "di.sensor-1.det",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "s04"
+        },
+        {
+          "id": "s04",
+          "name": "컨베이어 정지(검사 위치)",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "s05"
+        },
+        {
+          "id": "s05",
+          "name": "카메라 검사 위치로",
+          "action": "MoveAxis",
+          "targetId": "axis-1",
+          "parameter": "150",
+          "timeoutMs": 0,
+          "nextStepId": "s06",
+          "teachingPositionName": "검사 위치"
+        },
+        {
+          "id": "s06",
+          "name": "카메라 이동 완료 대기",
+          "action": "WaitAxisDone",
+          "targetId": "axis-1",
+          "parameter": "",
+          "timeoutMs": 5000,
+          "nextStepId": "s07"
+        },
+        {
+          "id": "s07",
+          "name": "상면 촬영",
+          "action": "TriggerCamera",
+          "targetId": "device.camera-1",
+          "parameter": "default",
+          "timeoutMs": 0,
+          "nextStepId": "s08"
+        },
+        {
+          "id": "s08",
+          "name": "카메라 대기 위치로",
+          "action": "MoveAxis",
+          "targetId": "axis-1",
+          "parameter": "0",
+          "timeoutMs": 0,
+          "nextStepId": "s09",
+          "teachingPositionName": "대기 위치"
+        },
+        {
+          "id": "s09",
+          "name": "높이 측정",
+          "action": "TriggerCamera",
+          "targetId": "device.camera-2",
+          "parameter": "외관검사",
+          "timeoutMs": 0,
+          "nextStepId": "s10"
+        },
+        {
+          "id": "s10",
+          "name": "외관 검사",
+          "action": "WaitVisionResult",
+          "targetId": "device.camera-1",
+          "parameter": "",
+          "timeoutMs": 15000,
+          "nextStepId": "s11",
+          "failureStepId": "s11"
+        },
+        {
+          "id": "s11",
+          "name": "높이 검사",
+          "action": "WaitVisionResult",
+          "targetId": "device.camera-2",
+          "parameter": "",
+          "timeoutMs": 15000,
+          "nextStepId": "s12",
+          "failureStepId": "s12"
+        },
+        {
+          "id": "s12",
+          "name": "판정 분기",
+          "action": "BranchInspection",
+          "targetId": "U-01",
+          "parameter": "",
+          "timeoutMs": 0,
+          "nextStepId": "s13",
+          "failureStepId": "s18"
+        },
+        {
+          "id": "s13",
+          "name": "경광등 끄기",
+          "action": "SetSignal",
+          "targetId": "do.io-1.out",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "s14"
+        },
+        {
+          "id": "s14",
+          "name": "OK 이송 실행",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "s15"
+        },
+        {
+          "id": "s15",
+          "name": "배출 위치 도착 대기",
+          "action": "WaitSignal",
+          "targetId": "di.sensor-3.det",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "s16"
+        },
+        {
+          "id": "s16",
+          "name": "컨베이어 정지(배출 위치)",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "s17"
+        },
+        {
+          "id": "s17",
+          "name": "OK 배출",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "exit-position-2",
+          "parameter": "OK",
+          "timeoutMs": 0,
+          "nextStepId": "s27"
+        },
+        {
+          "id": "s18",
+          "name": "경광등 켜기",
+          "action": "SetSignal",
+          "targetId": "do.io-1.out",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "s19"
+        },
+        {
+          "id": "s19",
+          "name": "NG 위치로 이송",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "s20"
+        },
+        {
+          "id": "s20",
+          "name": "NG 위치 도착 대기",
+          "action": "WaitSignal",
+          "targetId": "di.sensor-2.det",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "s21"
+        },
+        {
+          "id": "s21",
+          "name": "컨베이어 정지(NG 위치)",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "s22"
+        },
+        {
+          "id": "s22",
+          "name": "NG 푸셔 전진",
+          "action": "SetSignal",
+          "targetId": "do.cylinder-1.ext",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "s23"
+        },
+        {
+          "id": "s23",
+          "name": "푸셔 전진 완료 대기",
+          "action": "WaitSignal",
+          "targetId": "di.cylinder-1.extended",
+          "parameter": "true",
+          "timeoutMs": 5000,
+          "nextStepId": "s24"
+        },
+        {
+          "id": "s24",
+          "name": "NG 배출",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "exit-position-1",
+          "parameter": "NG",
+          "timeoutMs": 0,
+          "nextStepId": "s25"
+        },
+        {
+          "id": "s25",
+          "name": "푸셔 후진",
+          "action": "SetSignal",
+          "targetId": "do.cylinder-1.ext",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "s26"
+        },
+        {
+          "id": "s26",
+          "name": "후진 완료 대기",
+          "action": "WaitSignal",
+          "targetId": "di.cylinder-1.retracted",
+          "parameter": "true",
+          "timeoutMs": 5000,
+          "nextStepId": "s27"
+        },
+        {
+          "id": "s27",
+          "name": "사이클 종료",
+          "action": "Complete",
+          "targetId": "",
+          "parameter": "",
+          "timeoutMs": 0
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "C-01",
+      "name": "기준",
+      "v": {
+        "wpDx": 0,
+        "wpDz": 0,
+        "yaw": 0,
+        "tilt": 0,
+        "axisErr": 0,
+        "shake": 0,
+        "gain": 1,
+        "noise": 2,
+        "blur": 0
+      }
+    },
+    {
+      "id": "C-02",
+      "name": "축 위치 오차 1.5 mm",
+      "v": {
+        "wpDx": 0,
+        "wpDz": 0,
+        "yaw": 0,
+        "tilt": 0,
+        "axisErr": 1.5,
+        "shake": 0,
+        "gain": 1,
+        "noise": 2,
+        "blur": 0
+      }
+    },
+    {
+      "id": "C-03",
+      "name": "제품 기울어짐 2°",
+      "v": {
+        "wpDx": 0,
+        "wpDz": 0,
+        "yaw": 0,
+        "tilt": 2,
+        "axisErr": 0,
+        "shake": 0,
+        "gain": 1,
+        "noise": 2,
+        "blur": 0
+      }
+    },
+    {
+      "id": "C-04",
+      "name": "축 진동 0.6 mm",
+      "v": {
+        "wpDx": 0,
+        "wpDz": 0,
+        "yaw": 0,
+        "tilt": 0,
+        "axisErr": 0,
+        "shake": 0.6,
+        "gain": 1,
+        "noise": 2,
+        "blur": 0
+      }
+    },
+    {
+      "id": "C-05",
+      "name": "폭 방향(Y) 편차 +35 mm",
+      "v": {
+        "wpDx": 0,
+        "wpDz": 35,
+        "yaw": 0,
+        "tilt": 0,
+        "axisErr": 0,
+        "shake": 0,
+        "gain": 1,
+        "noise": 2,
+        "blur": 0
+      }
+    }
+  ]
+}

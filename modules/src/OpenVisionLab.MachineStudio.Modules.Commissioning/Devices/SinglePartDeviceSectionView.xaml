@@ -1,0 +1,106 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.Devices.SinglePartDeviceSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning">
+    <!-- 장비 배치 단일 부품 확인(R24 수동 조작 패널)의 실린더 · 컨베이어 · 센서 · 출력 · 투입 위치 부분(1-c2, 셸 R24EquipmentManualPanel에서 옮김).
+         DataContext는 같은 셸의 DeviceManualViewModel이다. 카메라 부분([촬영])은 셸에 남는다. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="EquipmentInspectorActionStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+<StackPanel Visibility="{Binding ShowCylinderPart, Converter={StaticResource BooleanToVisibilityConverter}}">
+<Grid Margin="0,24,0,24">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="110" />
+<ColumnDefinition Width="10" />
+<ColumnDefinition Width="*" />
+</Grid.ColumnDefinitions>
+<Grid.RowDefinitions>
+<RowDefinition Height="Auto" />
+</Grid.RowDefinitions>
+<TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.State}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartStatusText}" TextWrapping="Wrap" />
+</Grid>
+<WrapPanel>
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="ext" Content="{loc:Loc Key=R24.Extend}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="ret" Content="{loc:Loc Key=R24.Retract}" />
+</WrapPanel>
+</StackPanel>
+<StackPanel Visibility="{Binding ShowConveyorPart, Converter={StaticResource BooleanToVisibilityConverter}}">
+<Grid Margin="0,24,0,24">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="110" />
+<ColumnDefinition Width="10" />
+<ColumnDefinition Width="*" />
+</Grid.ColumnDefinitions>
+<Grid.RowDefinitions>
+<RowDefinition Height="Auto" />
+<RowDefinition Height="4" />
+<RowDefinition Height="Auto" />
+</Grid.RowDefinitions>
+<TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.RunOutput}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartStatusText}" TextWrapping="Wrap" />
+<TextBlock Grid.Row="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.Products}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Row="2" Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartProductsText}" TextWrapping="Wrap" />
+</Grid>
+<WrapPanel>
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="run" Content="{loc:Loc Key=R24.RunOn}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="halt" Content="{loc:Loc Key=R24.RunOff}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="placeWp" Content="{loc:Loc Key=R24.PlaceFeedSample}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="clearWp" Content="{loc:Loc Key=R24.ClearSamples}" />
+</WrapPanel>
+<TextBlock Margin="0,6,0,0" Text="{loc:Loc Key=R24.ConveyorManualHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" />
+</StackPanel>
+<StackPanel Visibility="{Binding ShowSensorPart, Converter={StaticResource BooleanToVisibilityConverter}}">
+<Grid Margin="0,24,0,24">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="110" />
+<ColumnDefinition Width="10" />
+<ColumnDefinition Width="*" />
+</Grid.ColumnDefinitions>
+<Grid.RowDefinitions>
+<RowDefinition Height="Auto" />
+<RowDefinition Height="4" />
+<RowDefinition Height="Auto" />
+</Grid.RowDefinitions>
+<TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.DetectionSignal}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartStatusText}" TextWrapping="Wrap" />
+<TextBlock Grid.Row="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.Products}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Row="2" Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartProductsText}" TextWrapping="Wrap" />
+</Grid>
+<WrapPanel>
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="placeAtSensor" Content="{loc:Loc Key=R24.PlaceSensorSample}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="clearWp" Content="{loc:Loc Key=R24.Clear}" />
+</WrapPanel>
+<TextBlock Margin="0,6,0,0" Text="{loc:Loc Key=R24.SensorManualHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" />
+</StackPanel>
+<StackPanel Visibility="{Binding ShowDigitalIoPart, Converter={StaticResource BooleanToVisibilityConverter}}">
+<Grid Margin="0,24,0,24">
+<Grid.ColumnDefinitions>
+<ColumnDefinition Width="110" />
+<ColumnDefinition Width="10" />
+<ColumnDefinition Width="*" />
+</Grid.ColumnDefinitions>
+<Grid.RowDefinitions>
+<RowDefinition Height="Auto" />
+</Grid.RowDefinitions>
+<TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{loc:Loc Key=R24.Output}" Foreground="{DynamicResource Ovl.muted}" />
+<TextBlock Grid.Column="2" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.4" Text="{Binding PartStatusText}" TextWrapping="Wrap" />
+</Grid>
+<WrapPanel>
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="ioOn" Content="{loc:Loc Key=R24.OutputOn}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="ioOff" Content="{loc:Loc Key=R24.OutputOff}" />
+</WrapPanel>
+</StackPanel>
+<StackPanel Visibility="{Binding ShowFeedPositionPart, Converter={StaticResource BooleanToVisibilityConverter}}">
+<WrapPanel Margin="0,12,0,0">
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="placeWp" Content="{loc:Loc Key=R24.PlaceSample}" />
+<Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding PartCommand}" CommandParameter="clearWp" Content="{loc:Loc Key=R24.Clear}" />
+</WrapPanel>
+</StackPanel>
+    </StackPanel>
+</UserControl>

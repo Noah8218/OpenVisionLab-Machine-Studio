@@ -1,0 +1,24 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Scene.LatencyPassThroughView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:scene="clr-namespace:OpenVisionLab.MachineStudio.View.Scene;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             Focusable="True" PreviewKeyDown="OnDemoKey" IsVisibleChanged="OnVisibilityChanged"
+             AutomationProperties.Name="{loc:Loc Key=Vision.Latency.Title}">
+    <Grid Background="{DynamicResource Ovl.panel}">
+        <scene:MachineScene3DViewport x:Name="DemoViewport" IsHitTestVisible="False" Focusable="False" />
+        <Canvas IsHitTestVisible="False">
+            <Ellipse x:Name="CameraFlash" Width="22" Height="22" Stroke="{DynamicResource Ovl.warn}" StrokeThickness="3"
+                     Fill="{DynamicResource Ovl.panel}" Opacity="0.8" Visibility="Collapsed" />
+        </Canvas>
+        <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="8" Padding="8,4"
+                Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
+            <DockPanel>
+                <Button x:Name="CloseDemoButton" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="6,0"
+                        Style="{StaticResource Ovl.Button.Small}" Content="×" AutomationProperties.Name="{loc:Loc Key=Vision.Latency.Close}"
+                        ToolTip="{loc:Loc Key=Vision.Latency.Close}" Click="CloseDemo" />
+                <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,437 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.RecipeStartView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             FontFamily="{DynamicResource Ovl.Font.Base}"
+             AutomationProperties.Name="{loc:Tr 레시피 시작}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="StartCardVisibility" />
+        <!-- 화면 값은 크기 · 정렬만 둔다. 올림 · 누름 · 포커스 · 꺼짐 모양은 테마 단추가 정한다(TC-6d, 2026-12-05: 화면이 덮던 꺼짐 투명도 · 평소 색 유지 트리거를 지움). -->
+        <Style x:Key="RecipeStartCardStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="ovl:OvlCardInteraction.IsEnabled" Value="True" />
+            <Setter Property="Padding" Value="{DynamicResource Ovl.Gap.4}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+        </Style>
+        <!-- 저장한 레시피 줄: 테마 약한 단추(바탕 없음, 올림 ink 8%, 꺼짐 = 바탕 없음 + dis-fg 글자). 파일이 없는 줄은 꺼져 이름이 dis-fg로 흐려진다. -->
+        <Style x:Key="RecipeStartSavedItemStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}">
+            <Setter Property="MinHeight" Value="60" />
+            <Setter Property="Padding" Value="8,12" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style x:Key="RecipeStartButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="ovl:OvlControl.Size" Value="Large" />
+        </Style>
+        <!-- 처음 쓰는 사람의 진입점(시안 v21) 주 단추는 높이 40을 유지한다(단추에 직접 적은 배치 값. 크기 트리거보다 우선). 글자 · 여백 · 상태는 테마 큰 단추. -->
+        <Style x:Key="RecipeStartPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+            <Setter Property="ovl:OvlControl.Size" Value="Large" />
+        </Style>
+
+        <Style x:Key="RecipeStartCardTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.15}" />
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="RecipeStartCardBodyStyle" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+            <Setter Property="LineHeight" Value="19.2" />
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,7,0,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="{DynamicResource Ovl.panel}">
+        <Grid x:Name="StartScaledRoot">
+            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <ScrollViewer x:Name="StartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+                <Border x:Name="StartupContent" MaxWidth="1320" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="32,32,32,24">
+                    <StackPanel x:Name="StartupStack" KeyboardNavigation.TabNavigation="Local">
+
+                        <!-- 맨 위 줄 -->
+                        <Border x:Name="StartTopLine" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,0,0,1" Padding="0,0,0,22">
+                            <StackPanel Orientation="Horizontal">
+                                <Border CornerRadius="{DynamicResource Ovl.Radius.Item}" Background="{DynamicResource Ovl.accent}" VerticalAlignment="Center">
+                                    <!-- 시안 PD 배지(b)는 화면 px로 33x35다(ShellScale 1.15 적용 뒤 값): XAML 높이는 35/1.15=30.43, 안쪽 여백은 글 상자에 두고 줄 높이로 가운데를 맞춘다. -->
+                                    <TextBlock Padding="7,0" Height="30.43" LineHeight="30.43" LineStackingStrategy="BlockLineHeight" Text="{loc:Loc Key=RecipeStart.LogoMark}" FontSize="{DynamicResource Ovl.FontSize.11}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.cta-fg}" />
+                                </Border>
+                                <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.20}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                           Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=RecipeStart.ProductName}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 제목 줄 -->
+                        <Grid x:Name="StartTitleRow">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- 시안 v26 R16: 제목 옆 제품 설명 문장은 늘 보이지 않고 제목의 도움말 · 상태 줄 도움말로 보인다. -->
+                            <TextBlock x:Name="StartupTitleText" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.29}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                       LineHeight="37.7" LineStackingStrategy="BlockLineHeight"
+                                       Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 장비 작업 시작}"
+                                       ToolTip="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.'}"
+                                       shell:StatusHint.Text="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.'}" />
+                            <TextBlock x:Name="StartProductSentenceText" Grid.Column="1" Visibility="Collapsed" TextWrapping="Wrap" Margin="16,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.13}" LineHeight="18.85"
+                                       LineStackingStrategy="BlockLineHeight" Style="{StaticResource Ovl.Text.Muted.Wrap}"
+                                       Text="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.', KoreanWordWrap=True}"
+                                       AutomationProperties.Name="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.'}" />
+                        </Grid>
+
+                        <!-- 첫 사용 띠 -->
+                        <Border x:Name="StartFirstUseBand" Padding="20" CornerRadius="{DynamicResource Ovl.Radius.Surface}" BorderThickness="1"
+                                BorderBrush="{DynamicResource Ovl.n4}" Background="{DynamicResource Ovl.panel}" Margin="0,28,0,16">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel HorizontalAlignment="Left">
+                                    <TextBlock x:Name="FirstUseTitleText" FontSize="{DynamicResource Ovl.FontSize.20}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" Margin="0,0,0,8" LineHeight="30" LineStackingStrategy="BlockLineHeight"
+                                               Foreground="{DynamicResource Ovl.text}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{loc:Tr 내 2D 검사 프로그램이 할 일을 먼저 체험하세요}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInRecipeName}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock x:Name="StartFirstUseBodyText" FontSize="{DynamicResource Ovl.FontSize.14}" LineHeight="22.4" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Ovl.text}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
+                                                <Setter Property="ToolTip" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
+                                                <Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="ToolTip" Value="{x:Null}" />
+                                                        <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="AutomationProperties.HelpText" Value="" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <Button x:Name="StartFirstUseButton" Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding OpenFirstUseRecipeCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource RecipeStartButtonStyle}">
+                                            <Setter Property="Content" Value="{loc:Tr 첫 2D 연동 체험}" />
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                    <Setter Property="Content" Value="{loc:Loc Key=FirstUse.OpenBuiltInExample}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- 4칸 카드 -->
+                        <ovl:OvlResponsiveCardPanel x:Name="StartupCardsPanel" MaximumColumns="4" MinimumCardWidth="215" Margin="-7,21,-7,-7">
+                            <Button x:Name="StartBlankLayoutButton" Margin="7" Style="{StaticResource RecipeStartCardStyle}" MinHeight="163.5"
+                                    Command="{Binding NewProjectCommand}" AutomationProperties.Name="{loc:Tr 새 레시피}" AutomationProperties.HelpText="{loc:Tr 장치를 알고 있다면 빈 작업 공간에서 직접 배치하고 스텝을 작성합니다.}" ToolTip="{loc:Tr 장치를 알고 있다면 빈 작업 공간에서 직접 배치하고 스텝을 작성합니다.}" shell:StatusHint.Text="{loc:Tr 장치를 알고 있다면 빈 작업 공간에서 직접 배치하고 스텝을 작성합니다.}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <ovl:OvlIcon Kind="studio.plus" Size="23" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Style="{StaticResource RecipeStartCardTitleStyle}" Text="{loc:Tr 새 레시피}" />
+                                        <TextBlock x:Name="StartNewBodyText" Style="{StaticResource RecipeStartCardBodyStyle}" Text="{loc:Loc Key=V26Ver.StartNewLine}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="StartBasicUnitButton" Margin="7" Style="{StaticResource RecipeStartCardStyle}" MinHeight="163.5"
+                                    Command="{Binding StartWithBasicUnitCommand}" AutomationProperties.Name="{loc:Tr 기본 유닛으로 시작}" AutomationProperties.HelpText="{loc:Tr 기본 공정의 장치와 스텝을 불러와 필요한 값과 배치를 수정합니다.}" ToolTip="{loc:Tr 기본 공정의 장치와 스텝을 불러와 필요한 값과 배치를 수정합니다.}" shell:StatusHint.Text="{loc:Tr 기본 공정의 장치와 스텝을 불러와 필요한 값과 배치를 수정합니다.}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <ovl:OvlIcon Kind="studio.structure" Size="23" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Style="{StaticResource RecipeStartCardTitleStyle}" Text="{loc:Tr 기본 유닛으로 시작}" />
+                                        <TextBlock x:Name="StartBasicUnitBodyText" Style="{StaticResource RecipeStartCardBodyStyle}" Text="{loc:Loc Key=V26Ver.StartBasicLine}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="StartGalleryButton" Margin="7" Style="{StaticResource RecipeStartCardStyle}" MinHeight="163.5"
+                                    Command="{Binding RecipeGallery.OpenCommand}" Visibility="{Binding HasRecipeGallery, Converter={StaticResource StartCardVisibility}}" AutomationProperties.Name="{Binding RecipeGalleryTitleText}" AutomationProperties.HelpText="{loc:Tr 그림을 보고 내 라인과 비슷한 예제를 골라 바로 실행해 봅니다.}" ToolTip="{loc:Tr 그림을 보고 내 라인과 비슷한 예제를 골라 바로 실행해 봅니다.}" shell:StatusHint.Text="{loc:Tr 그림을 보고 내 라인과 비슷한 예제를 골라 바로 실행해 봅니다.}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <ovl:OvlIcon Kind="studio.folder" Size="23" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock x:Name="StartGalleryTitleText" Style="{StaticResource RecipeStartCardTitleStyle}" Text="{Binding RecipeGalleryTitleText}" />
+                                        <TextBlock x:Name="StartGalleryBodyText" Style="{StaticResource RecipeStartCardBodyStyle}" Text="{loc:Loc Key=V26Ver.StartGalleryLine}" />
+                                        <!-- 예제 미리보기 3장 자리(시안 72×30.4). 안 그림은 Theme\OpenVisionLab에 리소스가 없어 틀만 둔다. -->
+                                        <StackPanel x:Name="StartGalleryPreviewStrip" Orientation="Horizontal" Margin="0,9,0,0" IsHitTestVisible="False"
+                                                    DataContext="{Binding RecipeGallery}" Loaded="OnPreviewGalleryLoaded" DataContextChanged="OnPreviewGalleryChanged">
+                                            <Border Width="72" Height="30" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line2}" Background="{DynamicResource Ovl.panel}" Margin="0,0,4,0" />
+                                            <Border Width="72" Height="30" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line2}" Background="{DynamicResource Ovl.panel}" Margin="0,0,4,0" />
+                                            <Border Width="72" Height="30" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line2}" Background="{DynamicResource Ovl.panel}" Margin="0,0,4,0" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="StartTutorialButton" Visibility="{Binding HasLessons, Converter={StaticResource StartCardVisibility}}" Margin="7" Style="{StaticResource RecipeStartCardStyle}" MinHeight="163.5"
+                                    Command="{Binding Lessons.OpenCommand}" AutomationProperties.Name="{loc:Tr 따라 하기 1~4}" AutomationProperties.HelpText="{loc:Loc Key=V26Ver.StartTutorialTip}" ToolTip="{loc:Loc Key=V26Ver.StartTutorialTip}" shell:StatusHint.Text="{loc:Loc Key=V26Ver.StartTutorialTip}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <ovl:OvlIcon Kind="studio.play" Size="23" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{DynamicResource Ovl.muted}" />
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                        <TextBlock Style="{StaticResource RecipeStartCardTitleStyle}" Text="{loc:Tr 따라 하기 1~4}" />
+                                        <TextBlock x:Name="StartTutorialBodyText" Style="{StaticResource RecipeStartCardBodyStyle}" Text="{loc:Loc Key=V26Ver.StartTutorialLine}" />
+                                        <TextBlock Style="{StaticResource Ovl.Text.Label}" Margin="0,7,0,0" LineHeight="19.13" LineStackingStrategy="BlockLineHeight" Text="{loc:Tr 레벨 4개}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Button>
+                        </ovl:OvlResponsiveCardPanel>
+
+                        <!-- 아래 2열 -->
+                        <Grid x:Name="StartBottomGrid" Margin="0,28,0,0" VerticalAlignment="Top">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="StartSavedColumn" Width="1.55*" />
+                                <ColumnDefinition x:Name="StartBottomGapColumn" Width="24" />
+                                <ColumnDefinition x:Name="StartExampleColumn" Width="*" MinWidth="330" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Border x:Name="StartSavedPanel" Style="{StaticResource Ovl.Card}" VerticalAlignment="Top" MinHeight="320" CornerRadius="{DynamicResource Ovl.Radius.Surface}" Padding="0"
+                                    BorderBrush="{DynamicResource Ovl.n3}">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Border Padding="18,16" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,0,0,1">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ovl:OvlIcon Kind="studio.history" Size="17" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" />
+                                            <TextBlock Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.15}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                                       Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 저장한 레시피}" />
+                                            <!-- 저장 개수: 테마 배지(네모 18, 반경 4, n2 바탕 · muted 11/500). -->
+                                            <ovl:OvlBadge x:Name="StartSavedCountChip" Grid.Column="2" Margin="9,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="StartSavedCountText" Text="{Binding RecentRecipeCountText}" />
+                                            </ovl:OvlBadge>
+                                            <Button x:Name="OpenRecipeButton" Grid.Column="4" Margin="9,0,0,0" Style="{StaticResource RecipeStartButtonStyle}"
+                                                    Command="{Binding OpenProjectCommand}" Content="{loc:Tr 레시피 파일 열기 (.ovmachine)…}" />
+                                            <Button x:Name="OpenRecoveryButton" Grid.Column="5" Margin="9,0,0,0" Style="{StaticResource RecipeStartButtonStyle}"
+                                                    Command="{Binding OpenRecoveryProjectCommand}" Content="{loc:Tr 복구 파일 열기}"
+                                                    ToolTip="{loc:Loc Key=RecipeStart.RecoveryHint}" AutomationProperties.HelpText="{loc:Loc Key=RecipeStart.RecoveryHint}" ToolTipService.ShowOnDisabled="True" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel x:Name="StartSavedEmpty" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="26,40">
+                                        <ovl:OvlIcon Kind="studio.folder" Size="30" HorizontalAlignment="Center" Foreground="{DynamicResource Ovl.n5}" />
+                                        <TextBlock x:Name="StartSavedEmptyTitle" Margin="0,9,0,0" HorizontalAlignment="Center" TextAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.14}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap"
+                                                   LineHeight="23.8" LineStackingStrategy="BlockLineHeight"
+                                                   Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 저장한 레시피가 없습니다}" />
+                                        <TextBlock x:Name="StartSavedEmptyBody" Style="{StaticResource Ovl.Text.Label}" Margin="0,9,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                                   LineHeight="20.4" LineStackingStrategy="BlockLineHeight"
+                                                   Text="{loc:Tr Text='저장한 레시피는 여기에서 다시 열 수 있습니다.', KoreanWordWrap=True}" AutomationProperties.Name="{loc:Tr 저장한 레시피는 여기에서 다시 열 수 있습니다.}" />
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasRecentRecipes}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                    </StackPanel>
+                                    <ItemsControl x:Name="StartSavedList" Grid.Row="1" Margin="12,8" ItemsSource="{Binding RecentRecipes}" Focusable="False">
+                                        <ItemsControl.Style>
+                                            <Style TargetType="ItemsControl">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasRecentRecipes}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.Style>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource RecipeStartSavedItemStyle}" Margin="0,0,0,3"
+                                                        Command="{Binding DataContext.OpenRecentRecipeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Path}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <ovl:OvlIcon Kind="studio.folder" Size="17" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" />
+                                                        <!-- 시안 저장 목록: 굵은 이름 + 둘째 줄 "실행 기록 N개"(파일이 없으면 경로). 경로 전체는 단추 도움말에 있다. -->
+                                                        <StackPanel Grid.Column="1" Margin="11,0,11,0" VerticalAlignment="Center">
+                                                            <!-- 글자색은 단추를 따른다(평소 text, 파일이 없어 꺼지면 테마 dis-fg). -->
+                                                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" Text="{Binding Name}" />
+                                                            <TextBlock x:Name="SavedItemDetail" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Detail}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Detail}" Value="">
+                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="2" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                                                    <Setter Property="Text" Value="{loc:Loc Key=RecipeStart.SavedOpen}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Exists}" Value="False">
+                                                                            <Setter Property="Text" Value="{loc:Loc Key=RecipeStart.SavedMissing}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="StartExamplePanel" Style="{StaticResource Ovl.Card}" Grid.Column="2" VerticalAlignment="Top" CornerRadius="{DynamicResource Ovl.Radius.Surface}" Padding="0" ClipToBounds="True"
+                                    BorderBrush="{DynamicResource Ovl.n3}" Background="{DynamicResource Ovl.panel2}">
+                                <StackPanel>
+                                    <Border Padding="18,0">
+                                        <Border.Background>
+                                            <RadialGradientBrush GradientOrigin="0.5,0.6" Center="0.5,0.6" RadiusX="0.707" RadiusY="0.849">
+                                                <GradientStop Color="{DynamicResource Ovl.Color.n0}" Offset="0" />
+                                                <GradientStop Color="{DynamicResource Ovl.Color.n2}" Offset="1" />
+                                            </RadialGradientBrush>
+                                        </Border.Background>
+                                        <Viewbox x:Name="ExampleArtViewbox" Stretch="Uniform" Height="230" AutomationProperties.Name="{loc:Tr 컨베이어 위 제품을 촬영하는 가상 검사 셀}">
+                                            <Canvas Width="600" Height="370">
+                                                <Ellipse Canvas.Left="82" Canvas.Top="250" Width="444" Height="56" Fill="#8FA9BB" Opacity="0.2">
+                                                    <Ellipse.Effect><BlurEffect Radius="20" /></Ellipse.Effect>
+                                                </Ellipse>
+                                                <Path Fill="#DCE6ED" Data="M43 250 393 300 568 214 217 167Z" />
+                                                <Path Stroke="#CBD9E4" StrokeThickness="1" Data="M75 254 250 170M145 264 320 180M215 274 390 190M285 284 460 200M355 294 530 210M86 229 437 279M131 207 482 257M176 185 527 235" />
+                                                <Path Fill="#99AEC0" Data="M96 219 390 261 504 205 210 164Z" />
+                                                <Path Fill="#6E879C" Data="M96 219v20l294 42v-20Z" />
+                                                <Path Fill="#B2C4D2" Data="M390 261 504 205 504 225 390 281Z" />
+                                                <Path Fill="#7D96A9" Data="M116 239v37l13 2v-36M357 276v36l13 2v-36M477 227v37l12-5v-37" />
+                                                <Path Fill="#DDE7ED" Data="M120 217 392 256 480 213 209 174Z" />
+                                                <Path Stroke="#A0B8C9" StrokeThickness="2" Data="M166 183 78 226M201 188 113 231M237 193 149 236M272 198 184 241M307 203 219 246M342 208 254 251M377 213 289 256" />
+                                                <Path Fill="#859BAD" Data="M254 222V83l10-5v142Z" />
+                                                <Path Fill="#A7BAC9" Data="M254 83 264 78 350 92 341 98Z" />
+                                                <Path Fill="#6D879D" Data="M264 86 341 98 341 107 264 95Z" />
+                                                <Path Fill="#86B4F5" Data="M324 101 346 105 359 98 337 94Z" />
+                                                <Path Fill="#4E84D5" Data="M324 101 346 105 346 134 324 130Z" />
+                                                <Path Fill="#689AE8" Data="M346 105 359 98 359 127 346 134Z" />
+                                                <Path Fill="#14639CE6" Stroke="#699BE3" StrokeThickness="1" StrokeDashArray="4 4" Data="M335 130 303 193 371 203 348 133" />
+                                                <Path Fill="#42B4A0" Data="M288 205 334 212 361 199 315 192Z" />
+                                                <Path Fill="#278B7D" Data="M288 205 334 212 334 220 288 213Z" />
+                                                <Path Fill="#60C6B2" Data="M334 212 361 199 361 207 334 220Z" />
+                                                <Path Fill="#E9BC66" Data="M198 216 237 222 259 211 220 206Z" />
+                                                <Path Fill="#CBA052" Data="M198 216 237 222 237 230 198 224Z" />
+                                                <Path Fill="#BBB1E8" Data="M418 184 441 187 455 180 432 177Z" />
+                                                <Path Fill="#9381CC" Data="M418 184 441 187 441 209 418 206Z" />
+                                                <Path Fill="#AAA0DD" Data="M441 187 455 180 455 202 441 209Z" />
+                                                <Path Fill="#A0B4C3" Data="M430 179V134h-9v-9h21v52" />
+                                                <Path Fill="#D3A24B" Data="M173 232 181 233 181 250 173 249ZM377 260 385 261 385 278 377 277Z" />
+                                                <Path Fill="#EBADBA" Data="M381 302 429 309 455 296 407 289Z" />
+                                                <Path Fill="#C38398" Data="M381 302 429 309 429 337 381 330Z" />
+                                                <Path Fill="#D896AA" Data="M429 309 455 296 455 324 429 337Z" />
+                                                <Ellipse Canvas.Left="493" Canvas.Top="170" Width="8" Height="8" Fill="#1FAE84" />
+                                                <Path Stroke="#8AA3B5" StrokeThickness="4" Data="M497 178v30" />
+                                            </Canvas>
+                                        </Viewbox>
+                                    </Border>
+                                    <Border x:Name="StartExampleTextBorder" Padding="20,17" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,1,0,0"
+                                            Background="{DynamicResource Ovl.panel2}">
+                                        <StackPanel>
+                                            <!-- 시안 v21: 처음 쓰는 사람의 진입점은 이 예제 하나로 모은다(제목 + 주 단추). 체험 배너 단추와 예제 고르기 카드는 보조로 둔다. -->
+                                            <TextBlock x:Name="StartExampleHeading" Margin="0,0,0,9" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" TextWrapping="Wrap" Text="{loc:Tr 처음이라면 여기서}" />
+                                            <!-- 시안 v26 R16: 한 줄. 연 뒤 할 일([1사이클 실행])은 도움말 · 상태 줄 도움말로. -->
+                                            <TextBlock x:Name="StartExampleBodyText" Style="{StaticResource Ovl.Text.Label}" LineHeight="20.4" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                                                       Text="{loc:Loc Key=V26Ver.StartExampleTest}" AutomationProperties.Name="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}"
+                                                       ToolTip="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}"
+                                                       shell:StatusHint.Text="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}" />
+                                            <Button x:Name="StartSampleButton" Margin="0,9,0,0" MinHeight="40" HorizontalAlignment="Left" Style="{StaticResource RecipeStartPrimaryButtonStyle}"
+                                                    Command="{Binding Navigation.OpenBundledSampleCommand}" AutomationProperties.Name="{loc:Tr 검사 장비 예제 열기}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock VerticalAlignment="Center" Text="{loc:Tr 검사 장비 예제 열기}" />
+                                                    <ovl:OvlIcon Kind="studio.play" Size="17" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- 푸터 -->
+                        <Border x:Name="StartFooter" Margin="0,28,0,0" Padding="0,18,0,0" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,1,0,0">
+                            <WrapPanel>
+                                <TextBlock Style="{StaticResource Ovl.Text.Muted}" Margin="0,0,24,10" Text="{loc:Tr Text='제공 장치 모델 기반 가상 시뮬레이션', KoreanWordWrap=True}" AutomationProperties.Name="{loc:Tr 제공 장치 모델 기반 가상 시뮬레이션}" />
+                                <TextBlock Style="{StaticResource Ovl.Text.Muted}" Margin="0,0,24,10" Text="{loc:Tr Text='실제 AI·검사 프로그램·장비 연결은 시뮬레이션', KoreanWordWrap=True}" AutomationProperties.Name="{loc:Tr 실제 AI·검사 프로그램·장비 연결은 시뮬레이션}" />
+                                <TextBlock Style="{StaticResource Ovl.Text.Muted}" Margin="0,0,24,10" Text="{loc:Tr Text='레시피는 레시피 파일(.ovmachine)로 저장됩니다 · 레시피를 연 뒤 메뉴 파일 › 다른 이름으로 저장', KoreanWordWrap=True}" AutomationProperties.Name="{loc:Tr 레시피는 레시피 파일(.ovmachine)로 저장됩니다 · 레시피를 연 뒤 메뉴 파일 › 다른 이름으로 저장}" />
+                            </WrapPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+            <!-- 시안 아래 띠: 시작 화면에는 "레시피 없음"만 창 맨 아래에 고정된다(안내 글 3개는 스크롤 내용 끝에 이어진다). -->
+            <Border x:Name="StartStatusBar" Grid.Row="1" Height="28" Padding="14,0,14,0" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,1,0,0">
+                <Grid>
+                    <TextBlock Style="{StaticResource Ovl.Text.Muted}" HorizontalAlignment="Left" VerticalAlignment="Center" Text="{loc:Tr 레시피 없음}" />
+                    <!-- 시안 v26 R16 · R05: 셸 상태 줄이 없는 시작 화면에서는 이 띠가 상태 줄 도움말(shell:StatusHint)을 보인다. -->
+                    <TextBlock x:Name="StartStatusHintText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Background="{DynamicResource Ovl.panel}"
+                               Foreground="{DynamicResource Ovl.text}" DataContext="{x:Static shell:StatusHint.Current}" Text="{Binding Text}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers><DataTrigger Binding="{Binding HasText}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border x:Name="StartCaptionLayer" VerticalAlignment="Top">
+            <!-- WPF-UI TitleBar는 숨겨져도 창 메시지 훅이 남아 위쪽 53 px을 제목 줄 끌기(HTCAPTION)로 판정한다.
+                 레시피를 연 뒤 이 판정이 남으면 셸 제목 줄의 메뉴 · [1사이클 실행]이 마우스로 눌리지 않는다.
+                 WPF-UI는 IsHitTestVisible이 꺼진 TitleBar를 판정에서 빼므로 시작 화면이 보일 때만 켠다(셸의 StartupChoiceOverlay와 같은 값). -->
+            <ui:TitleBar Title="" Height="53" Background="Transparent"
+                         ButtonsBackground="Transparent" ButtonsForeground="{DynamicResource Ovl.muted}"
+                         ShowMinimize="True" ShowMaximize="True" ShowClose="True"
+                         AutomationProperties.AutomationId="StartCaptionTitleBar"
+                         IsHitTestVisible="{Binding Navigation.IsStartupChoiceVisible}" />
+        </Border>
+    </Grid>
+</UserControl>

@@ -36,8 +36,8 @@ public sealed class PropertiesViewModel : ViewModelBase
                 LocalizeLabel("Message"),
                 OpenVisionLanguageService.T(
                     "Properties.EmptyMessage",
-                    "항목을 선택하면 속성을 확인할 수 있습니다.",
-                    "Select an item to view properties.")));
+                    "선택한 항목 없음",
+                    "No item selected")));
             return;
         }
 

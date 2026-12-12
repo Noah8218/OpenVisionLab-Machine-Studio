@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Compilation;
 
 namespace OpenVisionLab.Machine.Sequence.Runtime;
@@ -14,6 +15,20 @@ public sealed class DeterministicSequenceExecutor
     private long _tickCount;
     private SequenceExecutionError? _lastError;
     private int _completedCycles;
+    private int? _runRepeatCount;
+    // spec5 R5ZK3: 이 사이클에 이미 들어온 트리거 입력(래치). 사이클 시작(Start · 반복 재시작 · Reset)에서 지운다.
+    private readonly HashSet<string> _triggerLatch = new(StringComparer.Ordinal);
+    // spec5 R5ZD1: 이 실행기가 자동으로 켠 입력. 다음 사이클 첫 틱에 꺼서 다음 사이클이 다시 기다리게 한다.
+    private readonly HashSet<string> _autoSentInputs = new(StringComparer.Ordinal);
+    private bool _cycleJustStarted;
+
+    /// <summary>지금 트리거 입력 ON을 기다리는 입력 신호 id. 기다리지 않으면 null(화면 띠용).</summary>
+    public string? WaitingTriggerInputId { get; private set; }
+    public bool IsRunning => _status == SequenceExecutionStatus.Running;
+    public Action<WaitVisionResultStep?>? GeneratedVisionReadScope { private get; set; }
+
+    /// <summary>판정 대기가 NG 결과로 OK 경로와 다른 NG 경로(FailureStepId)로 갈라질 때 한 번 부른다.</summary>
+    public Action<WaitVisionResultStep>? VisionFailureBranched { private get; set; }
 
     public DeterministicSequenceExecutor(CompiledSequence sequence)
         : this(sequence, SingleSequenceCatalog(sequence))
@@ -52,8 +67,16 @@ public sealed class DeterministicSequenceExecutor
             return InvalidState("Sequence can start only from Ready state.");
         }
 
+        if (Extensions.SequenceStepHandlers.RequiresWaitExtension(_sequenceCatalog.Values))
+        {
+            var error = Error(SequenceExecutionErrorCode.InvalidProgram, "The required input module is unavailable.")
+                with { UserMessageKey = "Sequence.StepIssue.WaitExtensionRequired" };
+            return Result(false, null, _rootSequence.Id, null, error);
+        }
+
         _frames.Clear();
         _frames.Add(new ExecutionFrame(_rootSequence, _rootSequence.EntryStepId, null));
+        StartTriggerCycle();
         _status = SequenceExecutionStatus.Running;
         return Result(false, null, _rootSequence.Id, _rootSequence.EntryStepId, null);
     }
@@ -106,6 +129,14 @@ public sealed class DeterministicSequenceExecutor
                 error);
         }
 
+        if (_cycleJustStarted)
+        {
+            _cycleJustStarted = false;
+            foreach (var inputId in _autoSentInputs) context.SendTriggerInput(inputId, inputId, false);
+            _autoSentInputs.Clear();
+        }
+
+        if (_tickCount == 0) _runRepeatCount = context.RootRepeatCountOverride;
         _tickCount++;
         _totalElapsed += elapsed;
         foreach (var frame in _frames)
@@ -123,11 +154,14 @@ public sealed class DeterministicSequenceExecutor
         activeFrame.ElapsedInStep += elapsed;
         var execution = step switch
         {
-            WaitSignalStep waitSignal => TickWaitSignal(waitSignal, context),
+            WaitSignalStep waitSignal => waitSignal.Condition?.Tick(waitSignal, new StepExecution(this, activeFrame, elapsed), context)
+                ?? TickWaitSignal(waitSignal, context),
             SetSignalStep setSignal => TickSetSignal(setSignal, context),
             MoveAxisStep moveAxis => TickMoveAxis(moveAxis, context),
             WaitAxisDoneStep waitAxis => TickWaitAxisDone(waitAxis, context),
             TriggerCameraStep triggerCamera => TickTriggerCamera(triggerCamera, context),
+            // 등록된 단계 처리기가 만든 단계(내장 등록 · 확장 모듈)는 단계가 스스로 진행한다.
+            Extensions.ExtensionSequenceStep extension => extension.Tick(new StepExecution(this, activeFrame, elapsed), context),
             FeedWorkpieceStep feedWorkpiece => TickFeedWorkpiece(feedWorkpiece, context),
             EjectWorkpieceStep ejectWorkpiece => TickEjectWorkpiece(ejectWorkpiece, context),
             WaitVisionResultStep waitVision => TickWaitVisionResult(waitVision, context),
@@ -135,6 +169,8 @@ public sealed class DeterministicSequenceExecutor
             DelayStep delay => CurrentFrame!.ElapsedInStep >= delay.Duration ? Advance(delay) : CheckTimeout(delay),
             UnitOperationStep operation => TickUnitOperation(operation, context),
             BranchInspectionStep branch => TickInspectionBranch(branch, context),
+            IfSignalStep ifSignal => TickIfSignal(ifSignal, context),
+            LoopStep loop => TickLoop(loop),
             CompleteStep => Complete(),
             _ => Fault(Error(SequenceExecutionErrorCode.InvalidProgram, $"Step type '{step.GetType().Name}' is not supported."))
         };
@@ -171,6 +207,16 @@ public sealed class DeterministicSequenceExecutor
         _tickCount = 0;
         _lastError = null;
         _completedCycles = 0;
+        _runRepeatCount = null;
+        _triggerLatch.Clear();
+        WaitingTriggerInputId = null;
+    }
+
+    private void StartTriggerCycle()
+    {
+        _triggerLatch.Clear();
+        _cycleJustStarted = true;
+        WaitingTriggerInputId = null;
     }
 
     public SequenceExecutionSnapshot CaptureSnapshot()
@@ -192,7 +238,7 @@ public sealed class DeterministicSequenceExecutor
             _rootSequence.WatchdogTimeout,
             nested ? frame!.Sequence.Id : null,
             nested ? _frames.Select(item => item.Sequence.Id).ToArray() : null,
-            _rootSequence.UnitId, _completedCycles, _rootSequence.RepeatCount);
+            _rootSequence.UnitId, _completedCycles, _runRepeatCount ?? _rootSequence.RepeatCount, WaitingTriggerInputId);
     }
 
     private SequenceExecutionResult TickUnitOperation(UnitOperationStep step, ISequenceRuntimeContext context)
@@ -200,16 +246,21 @@ public sealed class DeterministicSequenceExecutor
         var result = context.ExecuteUnitOperation(step, CurrentFrame!.ElapsedInStep);
         if (result.IsSuccess && result.EndSequence)
         {
-            var previous = CurrentFrame.CurrentStepId;
-            _frames.RemoveRange(1, _frames.Count - 1);
-            CurrentFrame.ElapsedInStep = TimeSpan.Zero;
-            CurrentFrame.CameraAcquisitionIds.Clear();
-            _status = SequenceExecutionStatus.Completed;
-            return Result(true, previous, _rootSequence.Id, CurrentFrame.CurrentStepId, null);
+            return CompleteSupply();
         }
         return !result.IsSuccess
             ? RouteOrFault(step, Error(SequenceExecutionErrorCode.WorkpieceOperationFailed, "Unit material operation failed.", result.Error))
             : result.IsComplete ? Advance(step) : CheckTimeout(step);
+    }
+
+    private SequenceExecutionResult CompleteSupply()
+    {
+        var previous = CurrentFrame!.CurrentStepId;
+        _frames.RemoveRange(1, _frames.Count - 1);
+        CurrentFrame.ElapsedInStep = TimeSpan.Zero;
+        CurrentFrame.CameraAcquisitionIds.Clear();
+        _status = SequenceExecutionStatus.Completed;
+        return Result(true, previous, _rootSequence.Id, CurrentFrame.CurrentStepId, null);
     }
 
     public SequenceExecutionResult RejectMaterialCompletion(string message)
@@ -218,20 +269,61 @@ public sealed class DeterministicSequenceExecutor
         return Fault(Error(SequenceExecutionErrorCode.WorkpieceOperationFailed, message));
     }
 
+    public SequenceExecutionResult Interrupt(string message, string userMessageKey, SequenceContextError detail) =>
+        Fault(Error(SequenceExecutionErrorCode.FeatureInterrupted, message, detail) with { UserMessageKey = userMessageKey });
+
     private SequenceExecutionResult TickInspectionBranch(BranchInspectionStep step, ISequenceRuntimeContext context)
     {
         var result = context.ReadUnitInspection(step.UnitId);
+        // 판정 분기 전에 끝난 필수 검사가 없는 경우(spec5 1893)만 별도 코드로 구분한다.
+        if (result.IsSuccess && result.State == SequenceVisionResultState.NotTriggered)
+            return RouteOrFault(step, Error(SequenceExecutionErrorCode.BranchInspectionMissing, "Inspection must finish before branching.", result.Error));
         if (!result.IsSuccess || result.State is not (SequenceVisionResultState.Passed or SequenceVisionResultState.Failed))
             return RouteOrFault(step, Error(SequenceExecutionErrorCode.VisionResultNotTriggered, "Inspection must finish before branching.", result.Error));
         return Advance(result.State == SequenceVisionResultState.Failed ? step with { NextStepId = step.FailureStepId } : step);
     }
 
+    // 조건 분기: 신호를 한 번만 읽는다(기다리지 않음). 기대값과 같으면 OK(NextStepId), 다르면 NG(FailureStepId).
+    private SequenceExecutionResult TickIfSignal(IfSignalStep step, ISequenceRuntimeContext context)
+    {
+        var read = context.ReadSignal(step.SignalId);
+        if (!read.IsSuccess) return RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalReadFailed, "Signal read failed.", read.Error));
+        return Advance(read.Value == step.ExpectedValue ? step : step with { NextStepId = step.FailureStepId });
+    }
+
+    // 반복: 도착 횟수 n이 Count보다 작으면 앞쪽 스텝으로 되돌아가고, 같아지면 횟수를 지우고 다음으로 간다(몸통 총 Count회, 되돌아가는 횟수 Count-1).
+    private SequenceExecutionResult TickLoop(LoopStep step)
+    {
+        var frame = CurrentFrame!;
+        frame.LoopArrivals.TryGetValue(step.Id, out int arrivals);
+        arrivals++;
+        if (arrivals < step.Count)
+        {
+            frame.LoopArrivals[step.Id] = arrivals;
+            return Advance(step with { NextStepId = step.LoopToStepId });
+        }
+        frame.LoopArrivals.Remove(step.Id);
+        return Advance(step);
+    }
+
     private SequenceExecutionResult TickWaitSignal(WaitSignalStep step, ISequenceRuntimeContext context)
     {
+        // R5ZK3 · R5ZD1: 카메라 HW 트리거 입력을 기다리는 스텝도 같은 래치 · 자동 입력을 쓴다.
+        if (step.ExpectedValue && context.ReadSignalTriggerInput(step.SignalId) is { } trigger)
+        {
+            return PendingTriggerInput(trigger, context) is null ? Advance(step) : CheckTimeout(step);
+        }
+
         var read = context.ReadSignal(step.SignalId);
         if (!read.IsSuccess)
         {
             return RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalReadFailed, "Signal read failed.", read.Error));
+        }
+
+        // 값 비교보다 먼저 본다: 축이 서지 못한 테이블의 위치 도달 OFF를 "회전 시작"으로 읽어 지나가지 않게 한다.
+        if (context.ReadSignalSourceFault(step.SignalId) is { } sourceFault)
+        {
+            return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisFaulted, "Signal source axis is faulted.", sourceFault));
         }
 
         if (read.Value == step.ExpectedValue)
@@ -244,10 +336,30 @@ public sealed class DeterministicSequenceExecutor
 
     private SequenceExecutionResult TickSetSignal(SetSignalStep step, ISequenceRuntimeContext context)
     {
-        var write = context.SetSignal(step.SignalId, step.Value);
-        return write.IsSuccess
-            ? Advance(step)
-            : RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalWriteFailed, "Signal write failed.", write.Error));
+        var frame = CurrentFrame!;
+        if (!frame.AxisMoveRequested)
+        {
+            var write = context.SetSignal(step.SignalId, step.Value);
+            if (!write.IsSuccess)
+            {
+                return RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalWriteFailed, "Signal write failed.", write.Error));
+            }
+            frame.AxisMoveRequested = true; // 출력은 스텝 첫 틱에 한 번만 쓴다(응답 대기 중 재쓰기 방지).
+        }
+
+        // 타임아웃이 0이거나 응답 신호가 없는 장치는 기다리지 않는다.
+        if (step.Timeout <= TimeSpan.Zero || context.ResponseSignalFor(step.SignalId, step.Value) is not { } response)
+        {
+            return Advance(step);
+        }
+
+        var read = context.ReadSignal(response);
+        if (!read.IsSuccess)
+        {
+            return RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalReadFailed, "Signal read failed.", read.Error));
+        }
+
+        return read.Value ? Advance(step) : CheckTimeout(step);
     }
 
     private SequenceExecutionResult TickMoveAxis(MoveAxisStep step, ISequenceRuntimeContext context)
@@ -255,7 +367,18 @@ public sealed class DeterministicSequenceExecutor
         var frame = CurrentFrame!;
         if (!frame.AxisMoveRequested)
         {
-            var move = context.RequestAxisMove(step.AxisId, step.TargetPosition);
+            var target = step.TargetPosition;
+            if (step.MaterialPositionId is { } materialPositionId)
+            {
+                var resolved = context.ResolveMaterialPosition(materialPositionId, out _, out _, out target);
+                if (!resolved.IsSuccess)
+                    return RouteOrFault(step, Error(SequenceExecutionErrorCode.WorkpieceOperationFailed, "Material position could not be resolved.", resolved.Error));
+                if (resolved.EndSequence) return CompleteSupply();
+                if (!resolved.IsComplete) return CheckTimeout(step);
+                if (!double.IsFinite(target))
+                    return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisMoveFailed, "Material position is not finite."));
+            }
+            var move = context.RequestAxisMove(step.AxisId, target);
             if (!move.IsSuccess) return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisMoveFailed, "Axis move request failed.", move.Error));
             frame.AxisMoveRequested = true;
         }
@@ -269,6 +392,7 @@ public sealed class DeterministicSequenceExecutor
             _ => CheckTimeout(step)
         };
     }
+
 
     private SequenceExecutionResult TickWaitAxisDone(WaitAxisDoneStep step, ISequenceRuntimeContext context)
     {
@@ -286,16 +410,69 @@ public sealed class DeterministicSequenceExecutor
         };
     }
 
+    private static readonly TimeSpan TriggerInputTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan TriggerAutoSendDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>입력이 아직 안 들어왔고 이 사이클에 래치도 없으면 입력을, 아니면 null. 자동이면 0.5 s 뒤 입력을 ON으로 둔다.</summary>
+    private SequenceCameraTriggerInput? PendingTriggerInput(SequenceCameraTriggerInput? input, ISequenceRuntimeContext context)
+    {
+        WaitingTriggerInputId = null;
+        if (input is null) return null;
+        if (input.RequiresPhysicalSensor) return input.IsOn ? null : input;
+        var key = input.SignalId ?? input.SignalName;
+        if (input.IsOn) { _triggerLatch.Add(key); return null; }
+        if (_triggerLatch.Contains(key)) return null;
+        WaitingTriggerInputId = key;
+        if (input.AutoSend && input.SignalId is { } signalId && CurrentFrame!.ElapsedInStep >= TriggerAutoSendDelay)
+        {
+            context.SendTriggerInput(signalId, input.SignalName, true);
+            _autoSentInputs.Add(signalId);
+        }
+        return input;
+    }
+
     private SequenceExecutionResult TickTriggerCamera(TriggerCameraStep step, ISequenceRuntimeContext context)
     {
         var frame = CurrentFrame!;
+        // R117b: HW 트리거 입력이 OFF인 동안 이 스텝에 머문다. 10 s(step 시간 제한과 무관)가 지나면 고장.
+        // shortcut: 유닛 대기 문구 체계 없음, 대기 표시가 생기면 "〈카메라〉 트리거 입력 대기 (〈신호〉)" 추가. 입력 펄스가 짧게 지나가면 놓친다(사이클 래치는 R5ZK3에서 같은 입력의 두 번째 기다림만 없앤다).
+        if (PendingTriggerInput(context.ReadCameraTriggerInput(step.CameraId), context) is { } waiting)
+        {
+            return frame.ElapsedInStep < TriggerInputTimeout
+                ? Result(false, step.Id, frame.Sequence.Id, step.Id, null)
+                : RouteOrFault(step, Error(SequenceExecutionErrorCode.TriggerInputTimedOut, $"{step.Name}: {waiting.CameraName} 트리거 입력 {waiting.SignalName} ON 대기 — 타임아웃 (10 s)"));
+        }
+
+        // 축 이송 라인스캔: 첫 틱에 스캔 이동을 시작하고(AxisMoveRequested를 스캔 시작 표시로 재사용), 축이 멈출 때까지 같은 스텝에 머문 뒤 한 장 촬영한다.
+        if (!frame.AxisMoveRequested)
+        {
+            var scan = context.BeginCameraScan(step.CameraId, step.ScanSign);
+            if (!scan.IsSuccess)
+                return RouteOrFault(step, Error(SequenceExecutionErrorCode.CameraTriggerFailed, "Camera scan start failed.", scan.Error));
+            if (scan.AxisId is { } startedAxisId)
+            {
+                frame.AxisMoveRequested = true;
+                frame.ScanAxisId = startedAxisId;
+            }
+        }
+        if (frame.AxisMoveRequested)
+        {
+            var read = context.ReadAxisMotionState(frame.ScanAxisId!);
+            if (!read.IsSuccess) return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisStateReadFailed, "Axis state read failed.", read.Error));
+            if (read.State == SequenceAxisMotionState.Faulted) return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisFaulted, "Axis entered a faulted state."));
+            if (read.State == SequenceAxisMotionState.Moving) return CheckTimeout(step);
+        }
+
         frame.CameraAcquisitionIds.Remove(step.CameraId);
         var trigger = context.TriggerCamera(
             step.CameraId,
             step.RecipeId,
             step.WorkpieceComponentId,
             frame.Sequence.Id,
-            step.Id);
+            step.Id,
+            (long)_completedCycles + 1,
+            _totalElapsed - frame.ElapsedInStep);
+        if (trigger.IsWaiting) return CheckTimeout(step);
         if (!trigger.IsSuccess || string.IsNullOrWhiteSpace(trigger.AcquisitionId))
         {
             return RouteOrFault(
@@ -335,7 +512,11 @@ public sealed class DeterministicSequenceExecutor
                 Error(SequenceExecutionErrorCode.VisionResultNotTriggered, "Camera has not been triggered by this sequence execution."));
         }
 
-        var read = context.ReadVisionResult(step.CameraId, acquisitionId);
+        var scope = step.GeneratedVisionAggregation == GeneratedVisionAggregation.None ? null : GeneratedVisionReadScope;
+        SequenceVisionResultReadResult read;
+        scope?.Invoke(step);
+        try { read = context.ReadVisionResult(step.CameraId, acquisitionId); }
+        finally { scope?.Invoke(null); }
         if (!read.IsSuccess)
         {
             return RouteVisionError(
@@ -419,7 +600,7 @@ public sealed class DeterministicSequenceExecutor
                 step,
                 Error(
                     SequenceExecutionErrorCode.VisionResultTimedOut,
-                    $"Vision result timed out after {milliseconds} ms."));
+                    $"Vision result timed out after {milliseconds} ms.") with { LimitMilliseconds = step.Timeout.TotalMilliseconds });
         }
 
         return Result(false, step.Id, frame.Sequence.Id, step.Id, null);
@@ -455,6 +636,9 @@ public sealed class DeterministicSequenceExecutor
             return Fault(Error(SequenceExecutionErrorCode.InvalidProgram, "Vision failure successor is missing from the compiled sequence."));
         }
 
+        // NG 경로가 OK 경로와 같은 스텝이면 갈라진 것이 아니다(여러 위치 촬영을 이어 가는 경우). 그때는 알리지 않아
+        // 같은 카메라 여러 위치 촬영의 "하나라도 NG면 NG"가 유지된다.
+        if (!string.Equals(step.FailureStepId, step.NextStepId, StringComparison.Ordinal)) VisionFailureBranched?.Invoke(step);
         var previous = step.Id;
         frame.CurrentStepId = step.FailureStepId;
         frame.ElapsedInStep = TimeSpan.Zero;
@@ -479,9 +663,10 @@ public sealed class DeterministicSequenceExecutor
         if (_frames.Count == 1)
         {
             _completedCycles++;
-            if (_completedCycles < _rootSequence.RepeatCount)
+            if (_completedCycles < (_runRepeatCount ?? _rootSequence.RepeatCount))
             {
                 completedFrame.CurrentStepId = completedFrame.Sequence.EntryStepId;
+                StartTriggerCycle();
                 return Result(true, previous, completedFrame.Sequence.Id, completedFrame.CurrentStepId, null);
             }
             _status = SequenceExecutionStatus.Completed;
@@ -534,7 +719,7 @@ public sealed class DeterministicSequenceExecutor
         _lastError = error;
         // A watchdog exhausts the execution budget, including nested calls.
         // Only ordinary step failures may recover through a caller's error route.
-        if (error.Code != SequenceExecutionErrorCode.SequenceWatchdogTimedOut && _frames.Count > 1)
+        if (error.Code is not (SequenceExecutionErrorCode.SequenceWatchdogTimedOut or SequenceExecutionErrorCode.FeatureInterrupted) && _frames.Count > 1)
         {
             var child = CurrentFrame!;
             var parent = _frames[^2];
@@ -648,6 +833,33 @@ public sealed class DeterministicSequenceExecutor
         return -1;
     }
 
+    // 확장 단계가 한 틱 동안 쓰는 실행기 기능. 실행기의 기존 진행 · 대기 · 오류 경로를 그대로 부른다(동작이 내장 단계와 같아야 한다).
+    private sealed class StepExecution(DeterministicSequenceExecutor executor, ExecutionFrame frame, TimeSpan elapsed) : Extensions.ISequenceStepExecution
+    {
+        public TimeSpan ElapsedInStep => frame.ElapsedInStep;
+        public bool IsFirstTick => frame.ElapsedInStep == elapsed;
+
+        public bool ActionIssued
+        {
+            get => frame.AxisMoveRequested;
+            set => frame.AxisMoveRequested = value;
+        }
+
+        public bool TryGetCameraAcquisition(string cameraId, out string acquisitionId) =>
+            frame.CameraAcquisitionIds.TryGetValue(cameraId, out acquisitionId!);
+
+        public T? GetState<T>(string key) => frame.ExtensionState.TryGetValue(key, out var value) && value is T typed ? typed : default;
+        public void SetState<T>(string key, T value) => frame.ExtensionState[key] = value;
+        public void RemoveState(string key) => frame.ExtensionState.Remove(key);
+
+        public SequenceExecutionResult Advance(CompiledSequenceStep step) => executor.Advance(step);
+        public SequenceExecutionResult AdvanceTo(CompiledSequenceStep step, string? nextStepId) => executor.Advance(step with { NextStepId = nextStepId });
+        public SequenceExecutionResult Wait(CompiledSequenceStep step) => executor.CheckTimeout(step);
+
+        public SequenceExecutionResult RouteOrFault(CompiledSequenceStep step, SequenceExecutionErrorCode code, string message, SequenceContextError? detail = null) =>
+            executor.RouteOrFault(step, executor.Error(code, message, detail));
+    }
+
     private sealed class ExecutionFrame
     {
         public ExecutionFrame(CompiledSequence sequence, string currentStepId, string? returnStepId)
@@ -665,9 +877,15 @@ public sealed class DeterministicSequenceExecutor
 
         public TimeSpan ElapsedInStep { get; set; }
         public bool AxisMoveRequested { get; set; }
+        public string? ScanAxisId { get; set; }
+
+        /// <summary>확장 단계(<see cref="Extensions.ExtensionSequenceStep"/>)의 상태 칸. 프레임이 끝나면 함께 사라진다.</summary>
+        public Dictionary<string, object?> ExtensionState { get; } = new(StringComparer.Ordinal);
 
         public TimeSpan TotalElapsed { get; set; }
 
         public Dictionary<string, string> CameraAcquisitionIds { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<string, int> LoopArrivals { get; } = new(StringComparer.Ordinal);
     }
 }

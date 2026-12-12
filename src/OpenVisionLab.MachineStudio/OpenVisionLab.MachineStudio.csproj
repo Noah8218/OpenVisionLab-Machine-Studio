@@ -9,8 +9,19 @@
     <RootNamespace>OpenVisionLab.MachineStudio</RootNamespace>
     <AssemblyName>OpenVisionLab.MachineStudio</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\MachineStudio.ico</ApplicationIcon>
     <WpfUiVersion>4.3.0</WpfUiVersion>
     <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+  </PropertyGroup>
+
+  <!-- dotnet publish에서만 ReadyToRun(미리 컴파일한 기계어)으로 게시해 시작 때 JIT 시간을 줄인다. ReadyToRun은 대상 RID가 있어야 하므로
+       게시 때만 win-x64를 정하고 framework-dependent를 유지한다(RID · self-contained 옵션을 준 게시는 그 값을 따른다).
+       _IsPublishing은 dotnet publish가 복원 · 빌드에 함께 넘기는 값이라 dotnet build · 시험 빌드에는 영향이 없다.
+       복원도 이 값으로 해야 win-x64 대상과 crossgen 꾸러미가 준비되므로 게시는 no-restore 옵션 없이 한다. -->
+  <PropertyGroup Condition="'$(_IsPublishing)' == 'true'">
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,27 +30,36 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVisionLab.MachineStudio.Tests" />
+    <Using Include="OpenVisionLab.MachineStudio.Extensibility" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.122" />
     <PackageReference Include="WPF-UI" Version="$(WpfUiVersion)" />
-    <PackageReference Include="OpenVisionLab.Integration.Transport.Tcp" Version="[0.1.0-alpha.4]" />
+    <PackageReference Include="SharpGL.WPF" Version="3.1.1" />
+    <!-- SharpGL.WPF 3.1.1 asks for 4.7.0, which is absent from the offline cache; 8.0.27 is the cached version 3D Studio resolves. -->
+    <PackageReference Include="System.Drawing.Common" Version="8.0.27" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OpenVisionLab.Machine.Core\OpenVisionLab.Machine.Core.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.IO\OpenVisionLab.Machine.IO.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Persistence\OpenVisionLab.Machine.Persistence.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Recipes\OpenVisionLab.Machine.Recipes.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Infrastructure\OpenVisionLab.Machine.Infrastructure.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Sequence\OpenVisionLab.Machine.Sequence.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Simulation\OpenVisionLab.Machine.Simulation.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Specimens\OpenVisionLab.Specimens.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Vision\OpenVisionLab.Machine.Vision.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Localization\OpenVisionLab.Localization.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Logging\OpenVisionLab.Logging.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Logging.Controls\OpenVisionLab.Logging.Controls.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Wpf.MessageDialogs\OpenVisionLab.Wpf.MessageDialogs.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Wpf.Theme\OpenVisionLab.Wpf.Theme.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Wpf.DataGrid\OpenVisionLab.Wpf.DataGrid.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Wpf.Docking\OpenVisionLab.Wpf.Docking.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.MachineStudio.Extensibility\OpenVisionLab.MachineStudio.Extensibility.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -62,8 +82,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="..\..\samples\SemiconductorRecipes\*.ovmachine"
-             Link="Samples\SemiconductorRecipes\%(Filename)%(Extension)">
+    <Content Include="..\..\samples\LargeInspection120\LargeInspection120.ovmachine" Link="Samples\LargeInspection120.ovmachine">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+    <Content Include="..\..\samples\FixedHeightInspection54\FixedHeightInspection54.ovmachine" Link="Samples\FixedHeightInspection54.ovmachine">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
@@ -83,12 +106,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="$(NuGetPackageRoot)wpf-ui\$(WpfUiVersion)\LICENSE.md"
+    <Content Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))wpf-ui\$(WpfUiVersion)\LICENSE.md"
              Link="THIRD-PARTY-NOTICES\WPF-UI-LICENSE.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="$(NuGetPackageRoot)wpf-ui\$(WpfUiVersion)\ThirdPartyNotices.txt"
+    <Content Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))wpf-ui\$(WpfUiVersion)\ThirdPartyNotices.txt"
              Link="THIRD-PARTY-NOTICES\WPF-UI-THIRD-PARTY-NOTICES.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
@@ -98,6 +121,8 @@
   <ItemGroup>
     <None Remove="Assets\Equipment\*.png" />
     <Resource Include="Assets\Equipment\*.png" />
+    <!-- 모양이 고정된 부품의 Blender 모델(tools\blender\*.py가 만든다). 장면이 "Parts.<키>.glb"로 읽고, 없거나 읽지 못하면 코드 모델을 그린다. -->
+    <EmbeddedResource Include="Assets\Parts\*.glb" LogicalName="Parts.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Target Name="GenerateOpenVisionBuildIdentity" BeforeTargets="CoreCompile">
@@ -106,14 +131,17 @@
       <_OpenVisionBuildIdentityFile>$(IntermediateOutputPath)OpenVisionBuildIdentity.g.cs</_OpenVisionBuildIdentityFile>
       <_OpenVisionApplicationId>OpenVisionLab.MachineStudio</_OpenVisionApplicationId>
     </PropertyGroup>
-    <Exec Command="git -C &quot;$(_OpenVisionRepositoryRoot)&quot; rev-parse HEAD"
+    <!-- A source archive has no commit identity. Do not pick up an unrelated parent repository. -->
+    <Exec Condition="Exists('$(_OpenVisionRepositoryRoot)\.git')"
+          Command="git -C &quot;$(_OpenVisionRepositoryRoot)&quot; rev-parse HEAD"
           ConsoleToMSBuild="true"
           StandardOutputImportance="Low"
           IgnoreExitCode="true">
       <Output TaskParameter="ConsoleOutput" ItemName="_OpenVisionCommitOutput" />
       <Output TaskParameter="ExitCode" PropertyName="_OpenVisionCommitExitCode" />
     </Exec>
-    <Exec Command="git -C &quot;$(_OpenVisionRepositoryRoot)&quot; status --porcelain=v1 --untracked-files=normal -- . &quot;:(exclude)src/OpenVisionLab.MachineStudio/*_wpftmp.csproj&quot;"
+    <Exec Condition="Exists('$(_OpenVisionRepositoryRoot)\.git')"
+          Command="git -C &quot;$(_OpenVisionRepositoryRoot)&quot; status --porcelain=v1 --untracked-files=normal -- . &quot;:(exclude)src/OpenVisionLab.MachineStudio/*_wpftmp.csproj&quot;"
           ConsoleToMSBuild="true"
           StandardOutputImportance="Low"
           IgnoreExitCode="true">
@@ -180,14 +208,40 @@
                       Encoding="ASCII" />
   </Target>
 
+  <!-- 게시본의 OpenVisionLab.MachineStudio.dll은 ReadyToRun 컴파일로 bin의 IL 파일과 길이 · SHA-256이 다르다.
+       실행 중 연동 식별 검증(IntegrationRuntimeBuildVerifier)은 같은 폴더의 dll을 매니페스트와 대조하므로, 게시 매니페스트는
+       실제로 게시하는 dll(ComputeFilesToPublish가 고른 ResolvedFileToPublish, ReadyToRun 뒤)로 다시 만든다. bin의 매니페스트는 그대로 둔다. -->
   <Target Name="IncludeOpenVisionRuntimeBuildManifestInPublish"
           AfterTargets="ComputeFilesToPublish"
           DependsOnTargets="GenerateOpenVisionRuntimeBuildManifest"
           Condition="Exists('$(_OpenVisionRuntimeManifestPath)')">
     <ItemGroup>
-      <ResolvedFileToPublish Include="$(_OpenVisionRuntimeManifestPath)">
+      <_OpenVisionPublishedEntryAssembly Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.RelativePath)' == '$(TargetFileName)'" />
+    </ItemGroup>
+    <GetFileHash Files="@(_OpenVisionPublishedEntryAssembly)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="_OpenVisionPublishedEntryAssemblyHash" />
+    </GetFileHash>
+    <Exec Command="powershell -NoProfile -NonInteractive -Command &quot;(Get-Item -LiteralPath '@(_OpenVisionPublishedEntryAssembly->'%(FullPath)')').Length&quot;"
+          ConsoleToMSBuild="true"
+          StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_OpenVisionPublishedEntryAssemblyLengthOutput" />
+    </Exec>
+    <PropertyGroup>
+      <_OpenVisionPublishManifestPath>$(IntermediateOutputPath)publish-manifest\openvisionlab.runtime.json</_OpenVisionPublishManifestPath>
+      <_OpenVisionPublishedEntryAssemblyByteLength>@(_OpenVisionPublishedEntryAssemblyLengthOutput)</_OpenVisionPublishedEntryAssemblyByteLength>
+      <_OpenVisionPublishedEntryAssemblySha256>@(_OpenVisionPublishedEntryAssemblyHash->'%(FileHash)')</_OpenVisionPublishedEntryAssemblySha256>
+      <_OpenVisionPublishManifestJson>{&quot;schemaVersion&quot;:&quot;1.0&quot;,&quot;identity&quot;:{&quot;applicationId&quot;:&quot;$(_OpenVisionApplicationId)&quot;,&quot;applicationVersion&quot;:&quot;$(Version)&quot;,&quot;sourceCommit&quot;:&quot;$(_OpenVisionSourceCommit)&quot;,&quot;sourceState&quot;:&quot;$(_OpenVisionSourceState)&quot;},&quot;entryAssembly&quot;:{&quot;relativePath&quot;:&quot;$(TargetFileName)&quot;,&quot;byteLength&quot;:$(_OpenVisionPublishedEntryAssemblyByteLength),&quot;sha256&quot;:&quot;$(_OpenVisionPublishedEntryAssemblySha256)&quot;}}</_OpenVisionPublishManifestJson>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)publish-manifest" />
+    <WriteLinesToFile File="$(_OpenVisionPublishManifestPath)"
+                      Lines="$(_OpenVisionPublishManifestJson)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true"
+                      Encoding="ASCII" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(_OpenVisionPublishManifestPath)">
         <RelativePath>openvisionlab.runtime.json</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
       </ResolvedFileToPublish>
     </ItemGroup>
   </Target>

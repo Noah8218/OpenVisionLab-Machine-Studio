@@ -18,4 +18,9 @@ public sealed class MachineLayoutDefinition
 
     [JsonPropertyName("components")]
     public List<LayoutComponentDefinition> Components { get; set; } = new();
+
+    // null이면 칸을 쓰지 않아 그룹이 없는 기존 파일이 바이트 그대로 유지된다. 빈 목록은 LayoutGroupNormalizer가 null로 돌려놓는다.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("groups")]
+    public List<LayoutGroupDefinition>? Groups { get; set; }
 }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using OpenVisionLab.Machine.Core.Channels;
 
 namespace OpenVisionLab.Machine.Sequence.Compilation;
@@ -41,7 +42,11 @@ public enum SequenceCompilationErrorCode
 public sealed record SequenceCompilationError(
     SequenceCompilationErrorCode Code,
     string? StepId,
-    string Message);
+    string Message)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? UserMessageKey { get; init; }
+}
 
 public sealed record SequenceCompositionError(
     SequenceCompilationErrorCode Code,
@@ -75,6 +80,9 @@ public sealed class SequenceCompilationTargets
     private readonly HashSet<string> _workpieceComponentIds;
     private readonly HashSet<string> _unitIds;
     private readonly HashSet<string> _conveyorIds;
+    private readonly IReadOnlyDictionary<string, string> _exitPositionUnits;
+    private readonly IReadOnlyDictionary<string, string> _feedPositionUnits;
+    private readonly HashSet<string> _responselessSignalIds;
 
     public SequenceCompilationTargets(
         IReadOnlyDictionary<string, ChannelKind> channels,
@@ -98,7 +106,10 @@ public sealed class SequenceCompilationTargets
         IEnumerable<string> sequenceIds,
         IEnumerable<string>? workpieceComponentIds = null,
         IEnumerable<string>? unitIds = null,
-        IEnumerable<string>? conveyorIds = null)
+        IEnumerable<string>? conveyorIds = null,
+        IReadOnlyDictionary<string, string>? exitPositionUnits = null,
+        IEnumerable<string>? responselessSignalIds = null,
+        IReadOnlyDictionary<string, string>? feedPositionUnits = null)
     {
         ArgumentNullException.ThrowIfNull(channels);
         ArgumentNullException.ThrowIfNull(axisIds);
@@ -111,6 +122,9 @@ public sealed class SequenceCompilationTargets
         _sequenceIds = new HashSet<string>(sequenceIds, StringComparer.Ordinal);
         _unitIds = new HashSet<string>(unitIds ?? [], StringComparer.Ordinal);
         _conveyorIds = new HashSet<string>(conveyorIds ?? [], StringComparer.Ordinal);
+        _responselessSignalIds = new HashSet<string>(responselessSignalIds ?? [], StringComparer.Ordinal);
+        _exitPositionUnits = new Dictionary<string, string>(exitPositionUnits ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+        _feedPositionUnits = new Dictionary<string, string>(feedPositionUnits ?? new Dictionary<string, string>(), StringComparer.Ordinal);
         _workpieceComponentIds = workpieceComponentIds is null
             ? new HashSet<string>(StringComparer.Ordinal)
             : new HashSet<string>(workpieceComponentIds, StringComparer.Ordinal);
@@ -138,6 +152,10 @@ public sealed class SequenceCompilationTargets
 
     internal bool ContainsUnit(string id) => _unitIds.Contains(id);
     internal bool ContainsConveyor(string id) => _conveyorIds.Contains(id);
+    // 컨베이어 구동 명령처럼 응답 신호가 없는 출력: SetSignal 응답 대기(타임아웃)를 쓸 수 없다.
+    internal bool IsResponselessSignal(string id) => _responselessSignalIds.Contains(id);
+    internal bool ContainsExitPosition(string id, string unitId) => _exitPositionUnits.TryGetValue(id, out var owner) && owner == unitId;
+    internal bool ContainsFeedPosition(string id, string unitId) => _feedPositionUnits.TryGetValue(id, out var owner) && owner == unitId;
 
     internal bool ContainsWorkpieceComponent(string id)
     {

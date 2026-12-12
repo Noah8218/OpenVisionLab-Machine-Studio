@@ -46,11 +46,15 @@ public sealed class SimulationLogEntry : INotifyPropertyChanged
 
     public static string LocalizeMessage(string message) => message switch
     {
+        "No judgment (capture only) — excluded from branching"
+            => OpenVisionLanguageService.T("Runtime.InspectionNoJudgment"),
         "Simulation workspace initialized. Press Start Simulation to run virtual equipment."
             => OpenVisionLanguageService.T("Runtime.WorkspaceInitialized"),
         "Simulation started." => OpenVisionLanguageService.T("Runtime.SimulationStarted"),
         "Simulation resumed." => OpenVisionLanguageService.T("Runtime.SimulationResumed"),
         "Simulation paused." => OpenVisionLanguageService.T("Runtime.SimulationPaused"),
+        "Simulation paused by user." => OpenVisionLanguageService.T("Runtime.SimulationPausedByUser"),
+        "Simulation resumed from pause." => OpenVisionLanguageService.T("Runtime.SimulationResumedFromPause"),
         "Simulation stopped." => OpenVisionLanguageService.T("Runtime.SimulationStopped"),
         "Emergency stop activated. All equipment forced offline."
             => OpenVisionLanguageService.T("Runtime.EmergencyStop"),
@@ -69,6 +73,22 @@ public sealed class SimulationLogEntry : INotifyPropertyChanged
 
     private static string LocalizeParameterizedMessage(string message)
     {
+        const string referenceSuffix = " — branching uses the built-in judgment";
+        foreach (string studio in new[] { "2D Studio", "3D Studio" })
+        {
+            string prefix = studio + " reference inspection request ";
+            if (message.StartsWith(prefix, StringComparison.Ordinal)
+                && message.EndsWith(referenceSuffix, StringComparison.Ordinal)
+                && message.Length >= prefix.Length + referenceSuffix.Length)
+            {
+                return string.Format(
+                    CultureInfo.CurrentCulture,
+                    OpenVisionLanguageService.T("Runtime.InspectionReferenceRequest"),
+                    studio,
+                    message.Substring(prefix.Length, message.Length - prefix.Length - referenceSuffix.Length));
+            }
+        }
+
         if (message.StartsWith("Scenario profile not found: ", StringComparison.Ordinal))
         {
             return string.Format(
@@ -99,6 +119,17 @@ public sealed class SimulationLogEntry : INotifyPropertyChanged
             return OpenVisionLanguageService.T("Runtime.ConfigurationApplied");
         }
 
+        if (message.StartsWith("Sequence '", StringComparison.Ordinal)
+            && message.EndsWith("' will pause at its next semantic boundary.", StringComparison.Ordinal))
+        {
+            return OpenVisionLanguageService.T("Runtime.SemanticStepPaused");
+        }
+
+        if (message.Equals("Started by one-step advance — paused.", StringComparison.Ordinal))
+        {
+            return OpenVisionLanguageService.T("Runtime.StepStartPaused");
+        }
+
         if (message.StartsWith("Simulation ON requested · ", StringComparison.Ordinal))
         {
             return string.Format(
@@ -125,11 +156,11 @@ public sealed class SimulationLogEntry : INotifyPropertyChanged
         {
             string sequenceId = message[..sequenceMarkerIndex];
             string stepId = message[(sequenceMarkerIndex + sequenceMarker.Length)..^1];
-            return string.Format(
+            return OpenVisionLab.Localization.KoreanJosa.Resolve(string.Format(
                 CultureInfo.CurrentCulture,
                 OpenVisionLanguageService.T("Runtime.SequenceEntered"),
                 LocalizeSequenceName(sequenceId),
-                LocalizeStepName(sequenceId, stepId));
+                LocalizeStepName(sequenceId, stepId)));
         }
 
         var transitionMarker = ": ";

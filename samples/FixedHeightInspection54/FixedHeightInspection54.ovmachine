@@ -1,0 +1,254 @@
+{
+  "schema": "1.21",
+  "id": "fixed-height-inspection-54",
+  "name": "고정 3D 높이 검사 · 수치 모의",
+  "simulation": {
+    "fixedStepMilliseconds": 5,
+    "defaultTimeScale": 1,
+    "seed": 54,
+    "activeLayoutId": "height-cell",
+    "automaticRun": {
+      "sequenceId": "height-cycle",
+      "startInputValue": true,
+      "repeat": false
+    }
+  },
+  "materialFlow": {
+    "enabled": true,
+    "workpieceName": "높이 검사 시편",
+    "okRoute": "공통 배출",
+    "ngRoute": "공통 배출",
+    "totalFeedCount": 3
+  },
+  "stations": [
+    {
+      "id": "ST-01",
+      "name": "높이 검사 스테이션",
+      "units": [
+        {
+          "id": "U-01",
+          "name": "고정 높이 검사",
+          "repeatCount": 3
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "height-cell",
+      "name": "고정 높이 검사 배치",
+      "gridSize": 10,
+      "snapToGrid": true,
+      "components": [
+        {
+          "id": "conveyor-1",
+          "name": "검사 컨베이어",
+          "kind": "Conveyor",
+          "transform": {
+            "x": 500,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 1000,
+            "height": 120
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": -4,
+            "height": 18
+          },
+          "zIndex": 10,
+          "behaviorBindingId": "device.conveyor-1"
+        },
+        {
+          "id": "feed-position-1",
+          "name": "투입 위치",
+          "kind": "FeedPosition",
+          "transform": {
+            "x": 60,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1"
+        },
+        {
+          "id": "camera-2",
+          "name": "3D 높이 센서",
+          "kind": "Camera",
+          "transform": {
+            "x": 60,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 52,
+            "height": 67
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 125
+          },
+          "zIndex": 35,
+          "behaviorBindingId": "device.camera-2"
+        },
+        {
+          "id": "exit-position-1",
+          "name": "배출 위치",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 60,
+            "y": 190,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "U-01",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "COMMON"
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "id": "device.conveyor-1",
+      "name": "Conveyor 1",
+      "kind": "Conveyor",
+      "mountPosition": {
+        "x": 500,
+        "y": 0,
+        "z": 0
+      },
+      "channelIds": [
+        "do.conveyor-1.run",
+        "do.conveyor-1.reverse"
+      ],
+      "conveyor": {
+        "runCommandChannelId": "do.conveyor-1.run",
+        "reverseCommandChannelId": "do.conveyor-1.reverse",
+        "speedUnitsPerSecond": 200
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.camera-2",
+      "name": "3D 높이 센서",
+      "kind": "Camera",
+      "camera": {
+        "exposureDelayMilliseconds": 20,
+        "transferDelayMilliseconds": 30,
+        "geometry": {
+          "fieldOfViewWidth": 120,
+          "fieldOfViewHeight": 90,
+          "resolutionWidth": 128,
+          "resolutionHeight": 128,
+          "offsetX": 0,
+          "centerY": 0
+        },
+        "numericalInput": {
+          "sampleAppearance": "carrier",
+          "inputKind": "HeightMap3D",
+          "fieldOfView": 120,
+          "fieldOfViewHeight": 90,
+          "resolutionWidth": 128,
+          "resolutionHeight": 128,
+          "light": 1,
+          "seed": 54,
+          "recipeName": "height-54",
+          "version": 1,
+          "confirmedVersion": 1
+        },
+        "imageJudgment": {
+          "heightNominalMillimeters": 5,
+          "heightToleranceMillimeters": 1
+        }
+      },
+      "channelIds": []
+    }
+  ],
+  "channels": [
+    {
+      "id": "do.conveyor-1.run",
+      "name": "Conveyor 1 Run",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.conveyor-1.reverse",
+      "name": "Conveyor 1 Reverse",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    }
+  ],
+  "sequences": [
+    {
+      "id": "height-cycle",
+      "name": "높이 검사 자동 사이클",
+      "unitId": "U-01",
+      "steps": [
+        {
+          "id": "feed",
+          "name": "제품 투입",
+          "action": "FeedUnitWorkpiece",
+          "targetId": "U-01",
+          "parameter": "",
+          "timeoutMs": 10000,
+          "nextStepId": "capture"
+        },
+        {
+          "id": "capture",
+          "name": "높이 촬영",
+          "action": "TriggerCamera",
+          "targetId": "device.camera-2",
+          "parameter": "height-54",
+          "nextStepId": "inspect"
+        },
+        {
+          "id": "inspect",
+          "name": "높이 판정",
+          "action": "WaitVisionResult",
+          "targetId": "device.camera-2",
+          "parameter": "",
+          "timeoutMs": 5000,
+          "nextStepId": "eject",
+          "failureStepId": "eject"
+        },
+        {
+          "id": "eject",
+          "name": "판정 결과 기록 및 배출",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "exit-position-1",
+          "parameter": "auto",
+          "nextStepId": "complete"
+        },
+        {
+          "id": "complete",
+          "name": "완료",
+          "action": "Complete",
+          "parameter": ""
+        }
+      ]
+    }
+  ]
+}

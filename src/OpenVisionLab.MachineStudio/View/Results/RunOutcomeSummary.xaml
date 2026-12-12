@@ -1,0 +1,66 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Results.RunOutcomeSummary"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="OutcomeLink" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Command" Value="{Binding OpenOutcomeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+            <Setter Property="CommandParameter" Value="{Binding}" />
+            <Setter Property="Margin" Value="0,0,4,2" />
+            <Setter Property="Padding" Value="6,1" />
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxWidth="210" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock x:Name="RunOutcomeInspection" Text="{Binding InspectionText}" TextWrapping="Wrap" Margin="0,0,0,2" />
+        <Button x:Name="RunOutcomeMissingVerdicts" DataContext="{Binding MissingVerdicts}" Content="{Binding}"
+                AutomationProperties.AutomationId="RunOutcomeMissingVerdicts">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource OutcomeLink}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+        </Button>
+        <TextBlock Text="{loc:Loc RunOutcome.VerdictRecordsUnknown}" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted.Wrap}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasUnknownVerdicts}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+        <TextBlock x:Name="RunOutcomeDisposition" Text="{Binding DispositionText}" TextWrapping="Wrap" Margin="0,2,0,2" />
+        <ScrollViewer MaxHeight="80" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ItemsControl ItemsSource="{Binding DispositionLinks}" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate><Button Content="{Binding}" Style="{StaticResource OutcomeLink}" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <ScrollViewer MaxHeight="104" Margin="0,4,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding HasAxisPositions, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl x:Name="RunOutcomeAxisPositions" ItemsSource="{Binding AxisPositions}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,0,0,2" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </StackPanel>
+</UserControl>

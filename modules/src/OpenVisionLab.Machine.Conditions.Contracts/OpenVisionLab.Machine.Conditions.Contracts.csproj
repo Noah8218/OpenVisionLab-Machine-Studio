@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Simulation\OpenVisionLab.Machine.Simulation.csproj" Private="false" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Conditions" />
+    <InternalsVisibleTo Include="OpenVisionLab.Machine.Modules.Analysis" />
+  </ItemGroup>
+  <Target Name="DeploySharedContracts" AfterTargets="Build" Condition="'$(ModulesDeployRoot)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModulesDeployRoot)\Shared" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

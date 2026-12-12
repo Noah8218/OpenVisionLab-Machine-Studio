@@ -175,10 +175,10 @@ internal sealed class VisionExecutionEvidenceViewModel : ViewModelBase, IDisposa
         }
 
         var path = ArtifactPath(context.ProjectPath);
-        var package = DeterministicVisionExecutionEvidencePackage.LoadFromJson(path);
+        var package = DeterministicVisionExecutionEvidencePackage.LoadFromJson(path, out var fileExists);
         if (package is null)
         {
-            _artifactState = File.Exists(path)
+            _artifactState = fileExists
                 ? ArtifactState.StaleRejected
                 : ArtifactState.None;
         }

@@ -1,6 +1,12 @@
+using OpenVisionLab.Machine.Core.Devices;
+using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.MachineStudio.Model;
+using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
+
+internal sealed record ConveyorSnapCandidate(LayoutItem Item, double StartX, double StartY, double X, double Y,
+    LayoutComponentDefinition? Anchor = null, double Distance = 0, double RailOffset = 0, string? AxisId = null, double AxisOffsetX = 0);
 
 /// <summary>
 /// Owns WPF-neutral selection editing state and geometry. The parent ViewModel
@@ -11,8 +17,113 @@ internal sealed class LayoutSelectionEditingWorkflow
 {
     private IReadOnlyDictionary<LayoutItem, (double X, double Y)>? _dragStartPositions;
     private LayoutTransformStart? _transformStart;
+    private IReadOnlyCollection<LayoutItem> _dragXLockedItems = Array.Empty<LayoutItem>();
+    private IReadOnlyDictionary<LayoutItem, (DigitalSensorDefinition Sensor, double CenterY)> _dragSensorStarts =
+        new Dictionary<LayoutItem, (DigitalSensorDefinition, double)>();
+    private IReadOnlyDictionary<LayoutItem, (VirtualCameraDefinition Camera, double CenterY)> _dragCameraStarts =
+        new Dictionary<LayoutItem, (VirtualCameraDefinition, double)>();
 
-    internal bool BeginSelectionDrag(IEnumerable<LayoutItem> selectedItems, bool isEditable)
+    private const double PositionLimit = 5000d;
+    private const double SensorCenterLimit = 1000d;
+
+    /// <summary>센서 장치가 가리키는 정의(프로젝트 Devices). 없으면 감지 중심은 따라 움직이지 않는다.</summary>
+    internal Func<LayoutItem, DigitalSensorDefinition?>? SensorResolver { get; set; }
+
+    /// <summary>카메라 장치가 가리키는 정의(프로젝트 Devices). 없으면 보는 점(lookZ)은 따라 움직이지 않는다.</summary>
+    internal Func<LayoutItem, VirtualCameraDefinition?>? CameraResolver { get; set; }
+
+    // 묶음은 모양을 유지하려고 가장 먼저 한계(±5000 mm)에 닿는 항목 기준으로 이동량을 줄인다(spec5:636).
+    // 이미 한계 밖인 항목은 제한하지 않는다(기존 데이터를 끌어 당기지 않는다).
+    private static double ClampDelta(double delta, IEnumerable<double> starts)
+    {
+        foreach (var start in starts)
+        {
+            if (Math.Abs(start) > PositionLimit) continue;
+            delta = Math.Min(PositionLimit - start, Math.Max(-PositionLimit - start, delta));
+        }
+        return delta;
+    }
+
+    // 센서를 Y로 옮기면 감지 중심(zoneZ)도 같은 만큼 옮긴다. 중심은 ±1000 mm에서 멈춘다(spec5:636).
+    private static void ShiftSensorCenter(DigitalSensorDefinition sensor, double centerY, double deltaY) =>
+        sensor.DetectionCenterY = deltaY == 0 ? centerY : Math.Clamp(centerY + deltaY, -SensorCenterLimit, SensorCenterLimit);
+
+    // 끝난 끌기의 센서 시작값. 끌기 뒤 Y 되돌리기가 ±1000에서 멈춘 중심이 아니라 시작 중심 + 누적 이동량으로 계산하게 한다.
+    private sealed class SensorShiftTrack(DigitalSensorDefinition sensor, double startCenterY, double startY, double lastY, double lastCenterY)
+    {
+        public DigitalSensorDefinition Sensor { get; } = sensor;
+        public double StartCenterY { get; } = startCenterY;
+        public double StartY { get; } = startY;
+        public double LastY { get; set; } = lastY;
+        public double LastCenterY { get; set; } = lastCenterY;
+    }
+
+    private readonly Dictionary<LayoutItem, SensorShiftTrack> _completedSensorTracks = new();
+
+    /// <summary>이미 옮긴 센서의 감지 중심을 deltaY만큼 옮긴다(화살표 이동 · 끌기 뒤 Y 되돌리기). 호출 전에 item.CurrentY는 이미 바뀌어 있어야 한다.</summary>
+    internal void ShiftSensorCenterBy(LayoutItem item, double deltaY)
+    {
+        if (deltaY == 0 || SensorResolver?.Invoke(item) is not { DetectionCenterY: { } centerY } sensor)
+        {
+            return;
+        }
+
+        // 직전 끌기 뒤 위치·중심이 그대로일 때만 시작값 기준으로 잇는다. 그 사이 실행 취소·속성 편집이 있었으면 현재 값 + 이동량으로 돌아간다.
+        if (_completedSensorTracks.TryGetValue(item, out var track))
+        {
+            if (ReferenceEquals(track.Sensor, sensor) && centerY == track.LastCenterY && Math.Abs(item.CurrentY - deltaY - track.LastY) < 0.000001d)
+            {
+                ShiftSensorCenter(sensor, track.StartCenterY, item.CurrentY - track.StartY);
+                track.LastY = item.CurrentY;
+                track.LastCenterY = sensor.DetectionCenterY!.Value;
+                return;
+            }
+
+            _completedSensorTracks.Remove(item);
+        }
+
+        ShiftSensorCenter(sensor, centerY, deltaY);
+    }
+
+    // 카메라를 Y로 옮기면 보는 점(lookZ = Geometry.CenterY)도 같은 만큼 옮긴다. ±1000 mm에서 멈춘다(spec5:636).
+    // Geometry가 없는 카메라는 만들지 않고 그대로 둔다.
+    private static void ShiftCameraLook(VirtualCameraDefinition camera, double centerY, double deltaY)
+    {
+        if (camera.Geometry is { } geometry)
+        {
+            camera.Geometry = geometry with { CenterY = deltaY == 0 ? centerY : Math.Clamp(centerY + deltaY, -SensorCenterLimit, SensorCenterLimit) };
+        }
+    }
+
+    /// <summary>이미 옮긴 카메라의 현재 보는 점에 deltaY를 더한다(화살표 이동 · 끌기 뒤 Y 되돌리기).</summary>
+    internal void ShiftCameraLookBy(LayoutItem item, double deltaY)
+    {
+        if (deltaY != 0 && CameraResolver?.Invoke(item) is { Geometry: { } geometry } camera)
+        {
+            ShiftCameraLook(camera, geometry.CenterY, deltaY);
+        }
+    }
+
+    // 축에 장착된 카메라의 X는 축 위치가 정한다. 축이 선택에 함께 없으면 X는 옮기지 않는다(spec5:658, 674).
+    internal static bool IsXLockedMountedCamera(
+        LayoutItem item,
+        IReadOnlyCollection<LayoutItem> selectedItems,
+        IEnumerable<LayoutComponentDefinition>? components)
+    {
+        if (item.Component is not { Kind: LayoutComponentKind.Camera, MountedOnComponentId: { } axisId } ||
+            components is null)
+        {
+            return false;
+        }
+
+        return components.Any(component => component.Id == axisId && component.Kind == LayoutComponentKind.LinearStage) &&
+            !selectedItems.Any(selected => selected.Component?.Id == axisId);
+    }
+
+    internal bool BeginSelectionDrag(
+        IEnumerable<LayoutItem> selectedItems,
+        bool isEditable,
+        IEnumerable<LayoutComponentDefinition>? components = null)
     {
         ArgumentNullException.ThrowIfNull(selectedItems);
         if (!isEditable || _dragStartPositions is not null || _transformStart is not null)
@@ -26,7 +137,18 @@ internal sealed class LayoutSelectionEditingWorkflow
             return false;
         }
 
+        _completedSensorTracks.Clear();
+        _dragXLockedItems = selected.Where(item => IsXLockedMountedCamera(item, selected, components)).ToArray();
         _dragStartPositions = selected.ToDictionary(item => item, item => (item.CurrentX, item.CurrentY));
+        // 취소 때 되돌리도록 센서 감지 중심의 시작값을 같이 기억한다(DetectionCenterY가 없으면 따라 움직일 중심도 없다).
+        _dragSensorStarts = selected
+            .Select(item => (Item: item, Sensor: SensorResolver?.Invoke(item)))
+            .Where(entry => entry.Sensor?.DetectionCenterY is not null)
+            .ToDictionary(entry => entry.Item, entry => (entry.Sensor!, entry.Sensor!.DetectionCenterY!.Value));
+        _dragCameraStarts = selected
+            .Select(item => (Item: item, Camera: CameraResolver?.Invoke(item)))
+            .Where(entry => entry.Camera?.Geometry is not null)
+            .ToDictionary(entry => entry.Item, entry => (entry.Camera!, entry.Camera!.Geometry!.CenterY));
         return true;
     }
 
@@ -48,10 +170,11 @@ internal sealed class LayoutSelectionEditingWorkflow
             ? primaryItem
             : _dragStartPositions.Keys.First();
         var primaryStart = _dragStartPositions[primary];
-        var appliedX = snapToGrid
+        // Shift로 고정한 축(이동량 0)은 스냅으로도 건드리지 않는다(spec5:634).
+        var appliedX = snapToGrid && deltaX != 0
             ? SnapCoordinate(primaryStart.X + deltaX, gridSize) - primaryStart.X
             : deltaX;
-        var appliedY = snapToGrid
+        var appliedY = snapToGrid && deltaY != 0
             ? SnapCoordinate(primaryStart.Y + deltaY, gridSize) - primaryStart.Y
             : deltaY;
 
@@ -61,14 +184,109 @@ internal sealed class LayoutSelectionEditingWorkflow
             return false;
         }
 
+        appliedX = ClampDelta(appliedX, _dragStartPositions.Where(entry => !_dragXLockedItems.Contains(entry.Key)).Select(entry => entry.Value.X));
+        appliedY = ClampDelta(appliedY, _dragStartPositions.Values.Select(start => start.Y));
+
         foreach (var (item, start) in _dragStartPositions)
         {
-            item.SetCurrentX(start.X + appliedX, snapToGrid: false);
+            if (!_dragXLockedItems.Contains(item))
+            {
+                item.SetCurrentX(start.X + appliedX, snapToGrid: false);
+            }
             item.SetCurrentY(start.Y + appliedY, snapToGrid: false);
+        }
+
+        foreach (var (sensor, centerY) in _dragSensorStarts.Values)
+        {
+            ShiftSensorCenter(sensor, centerY, appliedY);
+        }
+
+        foreach (var (camera, centerY) in _dragCameraStarts.Values)
+        {
+            ShiftCameraLook(camera, centerY, appliedY);
         }
 
         return true;
     }
+
+    // 확정 직전 호출: 기준 항목(없으면 첫 항목)의 시작 위치 대비 이동량(spec5:611).
+    internal (LayoutItem Item, int Count, double DeltaX, double DeltaY)? GetSelectionDragMove(LayoutItem? primaryItem)
+    {
+        if (_dragStartPositions is null || _dragStartPositions.Count == 0)
+        {
+            return null;
+        }
+
+        var primary = primaryItem is not null && _dragStartPositions.ContainsKey(primaryItem)
+            ? primaryItem
+            : _dragStartPositions.Keys.First();
+        var start = _dragStartPositions[primary];
+        return (primary, _dragStartPositions.Count, primary.CurrentX - start.X, primary.CurrentY - start.Y);
+    }
+
+    internal static ConveyorSnapCandidate? PlanConveyorSnap(
+        MachineProjectDocument project, MachineLayoutDefinition layout, LayoutItem item,
+        double startX, double startY, double dropX, double dropY, double freeX, double freeY)
+    {
+        if (item.Component is not { MountedOnComponentId: null } part || item.UnitId is not { Length: > 0 } unitId ||
+            LayoutGroupNormalizer.GroupOf(layout, item.Id) is not null ||
+            !double.IsFinite(dropX) || !double.IsFinite(dropY)) return null;
+
+        var free = new ConveyorSnapCandidate(item, startX, startY, freeX, freeY);
+        var device = project.Devices.FirstOrDefault(candidate => candidate.Id == part.BehaviorBindingId);
+        var candidates = new List<ConveyorSnapCandidate>();
+        foreach (var anchor in layout.Components.Where(anchor => anchor.UnitId == unitId && anchor.Id != part.Id))
+        {
+            if (part.Kind == LayoutComponentKind.Camera && anchor is { Kind: LayoutComponentKind.LinearStage, MountedOnComponentId: null } &&
+                anchor.Transform.RotationDegrees % 360 == 0 && device?.Camera is { } camera &&
+                camera.Geometry?.AxisId is null && camera.NumericalInput?.AxisId is null)
+            {
+                var axis = project.Axes.FirstOrDefault(axis => axis.Id == anchor.BehaviorBindingId && axis.Unit == "mm");
+                if (axis is null) continue;
+                double offset = dropX - anchor.Transform.X - axis.HomePosition;
+                double distance = Math.Sqrt(offset * offset + Math.Pow(dropY - anchor.Transform.Y, 2));
+                candidates.Add(free with { X = dropX, Y = dropY, Anchor = anchor, Distance = distance, AxisId = axis.Id, AxisOffsetX = offset });
+                continue;
+            }
+
+            if (anchor.Kind != LayoutComponentKind.Conveyor || !(anchor.Size.Width > 0) || !(anchor.Size.Height > 0)) continue;
+            var edges = part.Kind switch
+            {
+                LayoutComponentKind.FeedPosition when part.MaterialConveyorId is null ||
+                    layout.Components.Any(linked => linked.Id == part.MaterialConveyorId && linked.Kind == LayoutComponentKind.Conveyor) => new[] { 0d },
+                LayoutComponentKind.ExitPosition when part.MaterialConveyorId is null || part.MaterialConveyorId == anchor.Id => new[] { 0d },
+                LayoutComponentKind.DigitalSensor when device?.Sensor is not null &&
+                    anchor.Transform.RotationDegrees % 180 == 0 && part.Transform.RotationDegrees % 180 == 0 &&
+                    Math.Abs(anchor.Transform.Y) <= SensorCenterLimit => new[] { -anchor.Size.Height / 2 - 12, anchor.Size.Height / 2 + 12 },
+                LayoutComponentKind.PneumaticCylinder when device?.Cylinder is { Stroke: var stroke } && double.IsFinite(stroke) =>
+                    new[] { -anchor.Size.Height / 2 - Math.Max(30, stroke / 2), anchor.Size.Height / 2 + 12 },
+                _ => Array.Empty<double>()
+            };
+            if (edges.Length == 0) continue;
+
+            // Dev stores the conveyor center; R54 starts its distance at the leading end.
+            double radians = anchor.Transform.RotationDegrees * Math.PI / 180d;
+            double cos = Math.Cos(radians), sin = Math.Sin(radians);
+            double dx = dropX - anchor.Transform.X, dy = dropY - anchor.Transform.Y;
+            double along = Math.Clamp(dx * cos + dy * sin, -anchor.Size.Width / 2, anchor.Size.Width / 2);
+            foreach (double edge in edges)
+            {
+                double x = anchor.Transform.X + along * cos - edge * sin;
+                double y = anchor.Transform.Y + along * sin + edge * cos;
+                double distance = Math.Sqrt(Math.Pow(x - dropX, 2) + Math.Pow(y - dropY, 2));
+                candidates.Add(free with { X = x, Y = y, Anchor = anchor, Distance = distance, RailOffset = along + anchor.Size.Width / 2 });
+            }
+        }
+
+        return candidates.Where(plan => plan.Distance <= 45 && IsLegalDrop(plan))
+            .OrderBy(plan => plan.Distance).ThenBy(plan => plan.Anchor!.Id, StringComparer.Ordinal).FirstOrDefault()
+            ?? (freeX != startX || freeY != startY ? free : null);
+    }
+
+    private static bool IsLegalDrop(ConveyorSnapCandidate plan) =>
+        double.IsFinite(plan.X) && double.IsFinite(plan.Y) &&
+        (Math.Abs(plan.StartX) > PositionLimit || Math.Abs(plan.X) <= PositionLimit) &&
+        (Math.Abs(plan.StartY) > PositionLimit || Math.Abs(plan.Y) <= PositionLimit);
 
     internal bool CompleteSelectionDrag()
     {
@@ -79,7 +297,18 @@ internal sealed class LayoutSelectionEditingWorkflow
 
         var changed = _dragStartPositions.Any(entry =>
             entry.Key.CurrentX != entry.Value.X || entry.Key.CurrentY != entry.Value.Y);
+        _completedSensorTracks.Clear();
+        foreach (var (item, (sensor, startCenterY)) in _dragSensorStarts)
+        {
+            if (sensor.DetectionCenterY is { } lastCenterY)
+            {
+                _completedSensorTracks[item] = new SensorShiftTrack(sensor, startCenterY, _dragStartPositions[item].Y, item.CurrentY, lastCenterY);
+            }
+        }
+
         _dragStartPositions = null;
+        _dragSensorStarts = new Dictionary<LayoutItem, (DigitalSensorDefinition, double)>();
+        _dragCameraStarts = new Dictionary<LayoutItem, (VirtualCameraDefinition, double)>();
         return changed;
     }
 
@@ -96,6 +325,19 @@ internal sealed class LayoutSelectionEditingWorkflow
             item.SetCurrentY(start.Y, snapToGrid: false);
         }
 
+        foreach (var (sensor, centerY) in _dragSensorStarts.Values)
+        {
+            sensor.DetectionCenterY = centerY;
+        }
+
+        foreach (var (camera, centerY) in _dragCameraStarts.Values)
+        {
+            ShiftCameraLook(camera, centerY, 0);
+        }
+
+        _dragSensorStarts = new Dictionary<LayoutItem, (DigitalSensorDefinition, double)>();
+        _completedSensorTracks.Clear();
+        _dragCameraStarts = new Dictionary<LayoutItem, (VirtualCameraDefinition, double)>();
         _dragStartPositions = null;
     }
 
@@ -551,14 +793,38 @@ internal sealed class LayoutSelectionEditingWorkflow
             return false;
         }
 
+        deltaX = ClampDelta(deltaX, selected.Select(item => item.CurrentX));
+        deltaY = ClampDelta(deltaY, selected.Select(item => item.CurrentY));
+        if (deltaX == 0 && deltaY == 0)
+        {
+            return false;
+        }
+
+        if (selected.Length == 1 && deltaY != 0)
+        {
+            var item = selected[0];
+            var sensorCenter = SensorResolver?.Invoke(item)?.DetectionCenterY;
+            var cameraCenter = CameraResolver?.Invoke(item)?.Geometry?.CenterY;
+            if (sensorCenter is { } center && !IsValidMovedCenter(center, deltaY) ||
+                cameraCenter is { } look && !IsValidMovedCenter(look, deltaY))
+            {
+                return false;
+            }
+        }
+
         foreach (var item in selected)
         {
             item.SetCurrentX(item.CurrentX + deltaX, snapToGrid: false);
             item.SetCurrentY(item.CurrentY + deltaY, snapToGrid: false);
+            ShiftSensorCenterBy(item, deltaY);
+            ShiftCameraLookBy(item, deltaY);
         }
 
         return true;
     }
+
+    private static bool IsValidMovedCenter(double center, double deltaY) =>
+        Math.Abs(center + deltaY) <= SensorCenterLimit;
 
     private static (List<LayoutItem> Items, HashSet<LayoutItem> Selected) GetLayerOrderState(
         IEnumerable<LayoutItem> allItems,

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVisionLab.MachineStudio.Modules.Diagnostics</RootNamespace>
+    <AssemblyName>OpenVisionLab.MachineStudio.Modules.Diagnostics</AssemblyName>
+    <ModuleFolderName>Diagnostics</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.122" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.MachineStudio\OpenVisionLab.MachineStudio.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Simulation\OpenVisionLab.Machine.Simulation.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.MachineStudio.Extensibility\OpenVisionLab.MachineStudio.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Localization\OpenVisionLab.Localization.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Wpf.Theme\OpenVisionLab.Wpf.Theme.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Wpf.Charts\OpenVisionLab.Wpf.Charts.csproj" />
+  </ItemGroup>
+  <Import Project="..\..\build\Module.Deploy.targets" />
+</Project>

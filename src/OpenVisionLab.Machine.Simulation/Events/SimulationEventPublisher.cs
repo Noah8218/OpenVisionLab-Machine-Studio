@@ -41,7 +41,8 @@ internal sealed class SimulationEventPublisher : IDisposable
         string category,
         string code,
         string message,
-        string? commandId = null)
+        string? commandId = null,
+        object? extension = null)
     {
         lock (_gate)
         {
@@ -51,7 +52,8 @@ internal sealed class SimulationEventPublisher : IDisposable
                 category,
                 code,
                 message,
-                commandId);
+                commandId,
+                extension);
             return runtimeEvent is not null && _channel.Writer.TryWrite(runtimeEvent);
         }
     }

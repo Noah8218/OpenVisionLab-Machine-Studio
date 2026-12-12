@@ -12,16 +12,21 @@ public sealed class AnalogIoAuthoringViewModel : ViewModelBase, IDisposable
 {
     private readonly ChannelDefinition _channel;
     private readonly Action _definitionChanged;
+    // 화면에 보일 채널 이름(ScreenNames.ChannelName). 없으면 저장 이름이다. 저장 이름은 Name에 그대로 둔다.
+    private readonly string? _shownName;
     private string _initialValueText;
+    private string _engineeringUnitText;
     private bool _hasValidationErrors;
     private string _validationMessage = string.Empty;
     private int _disposed;
 
     public AnalogIoAuthoringViewModel(
         ChannelDefinition channel,
-        Action definitionChanged)
+        Action definitionChanged,
+        string? shownName = null)
     {
         _channel = channel ?? throw new ArgumentNullException(nameof(channel));
+        _shownName = shownName;
         if (channel.Kind is not (ChannelKind.AnalogInput or ChannelKind.AnalogOutput))
         {
             throw new ArgumentException(
@@ -31,12 +36,13 @@ public sealed class AnalogIoAuthoringViewModel : ViewModelBase, IDisposable
 
         _definitionChanged = definitionChanged ?? throw new ArgumentNullException(nameof(definitionChanged));
         _initialValueText = FormatValue(channel.InitialValue);
+        _engineeringUnitText = channel.EngineeringUnit ?? string.Empty;
         Validate();
     }
 
     public string Id => _channel.Id;
     public string Name => _channel.Name;
-    public string DisplayName => string.IsNullOrWhiteSpace(Name) ? Id : Name;
+    public string DisplayName => !string.IsNullOrWhiteSpace(_shownName) ? _shownName : string.IsNullOrWhiteSpace(Name) ? Id : Name;
     public bool IsInput => _channel.Kind == ChannelKind.AnalogInput;
     public string KindText => OpenVisionLanguageService.T(
         IsInput ? "Io.AnalogInput" : "Io.AnalogOutput",
@@ -61,15 +67,8 @@ public sealed class AnalogIoAuthoringViewModel : ViewModelBase, IDisposable
 
             _initialValueText = value;
             OnPropertyChanged();
-            if (!TryParse(value, out var parsedValue))
-            {
-                HasValidationErrors = true;
-                ValidationMessage = OpenVisionLanguageService.T("Io.AnalogValueInvalid");
-                return;
-            }
-
-            HasValidationErrors = false;
-            ValidationMessage = OpenVisionLanguageService.T("Io.AnalogValueValid");
+            Validate();
+            if (!TryParse(value, out var parsedValue)) return;
             if (_channel.InitialValue == parsedValue)
             {
                 return;
@@ -77,6 +76,21 @@ public sealed class AnalogIoAuthoringViewModel : ViewModelBase, IDisposable
 
             _channel.InitialValue = parsedValue;
             OnPropertyChanged(nameof(InitialValue));
+            _definitionChanged();
+        }
+    }
+
+    public string EngineeringUnitText
+    {
+        get => _engineeringUnitText;
+        set
+        {
+            if (IsDisposed || !SetProperty(ref _engineeringUnitText, value ?? string.Empty)) return;
+            Validate();
+            if (!ValidUnit(_engineeringUnitText)) return;
+            string? unit = string.IsNullOrWhiteSpace(_engineeringUnitText) ? null : _engineeringUnitText.Trim();
+            if (_channel.EngineeringUnit == unit) return;
+            _channel.EngineeringUnit = unit;
             _definitionChanged();
         }
     }
@@ -121,9 +135,18 @@ public sealed class AnalogIoAuthoringViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        if (!ValidUnit(_engineeringUnitText))
+        {
+            HasValidationErrors = true;
+            ValidationMessage = OpenVisionLanguageService.T("Io.EngineeringUnitInvalid");
+            return;
+        }
+
         HasValidationErrors = false;
         ValidationMessage = OpenVisionLanguageService.T("Io.AnalogValueValid");
     }
+
+    private static bool ValidUnit(string unit) => unit.Length <= 24 && !unit.Any(character => char.IsControl(character) || character == ';');
 
     private static bool TryParse(string text, out double value)
     {

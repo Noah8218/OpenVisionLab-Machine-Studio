@@ -7,13 +7,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="OpenVisionLab.Machine.Simulation.Tests" />
+    <EmbeddedResource Include="Camera/Samples/*.surface" LogicalName="Samples.%(Filename).surface" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OpenVisionLab.Machine.Core\OpenVisionLab.Machine.Core.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.IO\OpenVisionLab.Machine.IO.csproj" />
     <ProjectReference Include="..\OpenVisionLab.Machine.Sequence\OpenVisionLab.Machine.Sequence.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Machine.Vision\OpenVisionLab.Machine.Vision.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.Specimens\OpenVisionLab.Specimens.csproj" />
+    <ProjectReference Include="..\OpenVisionLab.IO\OpenVisionLab.IO.csproj" />
   </ItemGroup>
 
 </Project>

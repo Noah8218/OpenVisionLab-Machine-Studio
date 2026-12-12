@@ -6,14 +6,19 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 public sealed record SequenceTaskRoute(SequenceStepEditorItem Source, SequenceTaskGroupViewModel? Target, string Label, string TargetId, bool IsValid, bool IsTerminal)
 {
     public string PropertyName { get; init; } = string.Empty;
-    public string Caption => IsTerminal ? Label : $"{Label} → {(Target is null ? TargetId : Target.RangeText + ". " + Target.Title)}"
+    public bool IsBackwardDisplay { get; init; }
+    public bool IsInvalidDisplay => !IsValid || IsBackwardDisplay;
+    public string DisplayLabel => IsBackwardDisplay ? $"{OpenVisionLanguageService.T("Seq.Flow.Backward")} · {Label}" : Label;
+    // 시안 20 dom i323 등: 기본 다음 경로의 이음 점은 "●"만, 분기 경로(OK · NG)만 "OK ●" · "NG ●"(i428 · i429).
+    public string DotText => Label == OpenVisionLanguageService.T("Sequence.Next") ? "●" : Label + " ●";
+    public string Caption => IsTerminal ? Label : $"{DisplayLabel} → {(Target is null ? TargetId : Target.RangeText + ". " + Target.Title)}"
         + (IsValid ? string.Empty : " · " + OpenVisionLanguageService.T("Process.InvalidRoute"));
 }
 
 public sealed class SequenceTaskLaneViewModel
 {
     internal SequenceTaskLaneViewModel(SequenceDefinition? sequence, string name, IReadOnlyList<SequenceStepEditorItem> steps,
-        IReadOnlyList<SequenceTaskGroupViewModel> groups, IReadOnlyList<SequenceValidationIssue> issues)
+        IReadOnlyList<SequenceTaskGroupViewModel> groups, IReadOnlyList<SequenceValidationIssue> issues, ISet<string>? foldedTableStages = null)
     {
         Definition = sequence;
         Name = name;
@@ -35,10 +40,17 @@ public sealed class SequenceTaskLaneViewModel
                     if (!string.IsNullOrWhiteSpace(step.FailureStepId)) Add(step, step.FailureStepId, "NG", nameof(SequenceStepEditorItem.FailureStepId));
                     continue;
                 }
-                bool inspection = step.Action is SequenceStepAction.WaitVisionResult or SequenceStepAction.BranchInspection;
+                bool inspection = step.Action is SequenceStepAction.WaitVisionResult or SequenceStepAction.BranchInspection or SequenceStepAction.IfSignal;
+                bool analog = step.Action == SequenceStepAction.BranchAnalogRange;
                 Add(step, !string.IsNullOrWhiteSpace(step.NextStepId) ? step.NextStepId : steps.ElementAtOrDefault(step.Order)?.Id ?? string.Empty,
-                    inspection ? "OK" : OpenVisionLanguageService.T("Sequence.Next"), nameof(SequenceStepEditorItem.NextStepId));
-                if (inspection || step.FailureStepId.Length > 0) Add(step, step.FailureStepId, "NG", nameof(SequenceStepEditorItem.FailureStepId));
+                    analog ? OpenVisionLanguageService.T("Sequence.AnalogInRange") : inspection ? "OK" : OpenVisionLanguageService.T("Sequence.Next"), nameof(SequenceStepEditorItem.NextStepId));
+                if (step.HasLoopRoute)
+                {
+                    if (step.FailureStepId.Length > 0)
+                        Add(step, step.FailureStepId, string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.Loop.Route"), step.Parameter?.Trim()), nameof(SequenceStepEditorItem.FailureStepId));
+                }
+                else if (analog || inspection || step.FailureStepId.Length > 0)
+                    Add(step, step.FailureStepId, analog ? OpenVisionLanguageService.T("Sequence.AnalogOutsideRange") : "NG", nameof(SequenceStepEditorItem.FailureStepId));
                 if (step.ErrorStepId.Length > 0) Add(step, step.ErrorStepId, OpenVisionLanguageService.T("R24.Inspector.AlarmRoute"), nameof(SequenceStepEditorItem.ErrorStepId));
             }
             group.Routes = routes;
@@ -48,20 +60,62 @@ public sealed class SequenceTaskLaneViewModel
                 targetId = targetId.Trim();
                 var target = uniqueIds ? groups.FirstOrDefault(candidate => candidate.Steps.Any(step => step.Id == targetId)) : null;
                 if (ReferenceEquals(target, group) && group.Steps.Count > 1) return;
-                bool valid = target is not null && source.Action is not (SequenceStepAction.Complete or SequenceStepAction.None) && (label != "NG" || source.HasFailureRoute);
-                routes.Add(new(source, target, label, targetId, valid, false) { PropertyName = propertyName });
+                bool valid = target is not null && source.Action is not (SequenceStepAction.Complete or SequenceStepAction.None)
+                    && (propertyName != nameof(SequenceStepEditorItem.FailureStepId) || source.HasFailureRoute || source.HasLoopRoute);
+                var destination = target?.Steps.FirstOrDefault(step => step.Id == targetId);
+                bool isLoopReturn = source.HasLoopRoute && propertyName == nameof(SequenceStepEditorItem.FailureStepId);
+                bool backward = destination is not null && destination.Order <= source.Order && !isLoopReturn &&
+                    propertyName is nameof(SequenceStepEditorItem.NextStepId) or nameof(SequenceStepEditorItem.FailureStepId);
+                routes.Add(new(source, target, label, targetId, valid, false)
+                    { PropertyName = propertyName, IsBackwardDisplay = backward });
             }
         }
+        HasTopologyWarning = Routes.Any(route => route.IsBackwardDisplay ||
+            !route.IsValid && route.TargetId.Length > 0 && route.PropertyName is
+                nameof(SequenceStepEditorItem.NextStepId) or nameof(SequenceStepEditorItem.FailureStepId));
+        Columns = SequenceFlowColumnBuilder.Build(groups, HasTopologyWarning);
+        TableStages = Columns.Select(column => new SequenceProcessTableStage(sequence?.Id, column, issues, foldedTableStages)).ToArray();
     }
 
     internal SequenceDefinition? Definition { get; }
     internal IReadOnlyList<SequenceValidationIssue> Issues { get; }
     public string Name { get; }
-    public string SequenceText => Definition is null ? string.Empty : $"{Definition.Name} ({Definition.Id})";
+    public string SequenceText => Definition is null ? string.Empty : Definition.Name;
     public IReadOnlyList<SequenceStepEditorItem> Steps { get; }
     public IReadOnlyList<SequenceTaskGroupViewModel> Groups { get; }
+    public IReadOnlyList<SequenceFlowColumn> Columns { get; }
+    public IReadOnlyList<SequenceProcessTableStage> TableStages { get; }
     public IEnumerable<SequenceTaskRoute> Routes => Groups.SelectMany(group => group.Routes);
+    public bool HasTopologyWarning { get; }
     public bool IsEmpty => Groups.Count == 0;
     public string EmptyText => OpenVisionLanguageService.T(Definition is null ? "Sequence.NoSequenceSelected" : "R24.EmptyUnitSteps");
     public string StepCountText => string.Format(OpenVisionLanguageService.T("R24.StepCount"), Steps.Count);
+}
+
+public sealed class SequenceProcessTableStage : ViewModelBase
+{
+    private bool _isExpanded;
+    private bool _hasPendingEdit;
+
+    internal SequenceProcessTableStage(string? sequenceId, SequenceFlowColumn column, IReadOnlyList<SequenceValidationIssue> issues,
+        ISet<string>? foldedStages)
+    {
+        Title = column.Name;
+        Steps = column.Groups.SelectMany(group => group.Steps).OrderBy(step => step.Order).ToArray();
+        Key = sequenceId + "\n" + string.Join("\n", Steps.Select(step => step.Id));
+        _isExpanded = foldedStages?.Contains(Key) != true;
+        var stepIds = Steps.Select(step => step.Id).ToHashSet(StringComparer.Ordinal);
+        ProblemCount = issues.Count(issue => issue.StepId is { } id && stepIds.Contains(id)) + Steps.Count(step => step.IsUnreachable);
+    }
+
+    internal string Key { get; }
+    public string Title { get; }
+    public IReadOnlyList<SequenceStepEditorItem> Steps { get; }
+    public bool IsExpanded { get => _isExpanded; set => SetProperty(ref _isExpanded, value); }
+    public bool HasPendingEdit { get => _hasPendingEdit; internal set => SetProperty(ref _hasPendingEdit, value); }
+    public int ProblemCount { get; }
+    public bool HasProblems => ProblemCount > 0;
+    public string CountAndNumbers => string.Format(OpenVisionLanguageService.T("Seq.Table.StageSteps"), Steps.Count,
+        string.Join(", ", Steps.Select(step => $"#{step.Order:00}")));
+    public string Problems => string.Format(OpenVisionLanguageService.T("Seq.Table.StageProblems"), ProblemCount);
 }

@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $manifestPath = Join-Path $repositoryRoot 'ASSET-PROVENANCE.json'
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $errors = [System.Collections.Generic.List[string]]::new()
 
 if ($manifest.schema -ne '1.0') {
@@ -22,7 +22,7 @@ foreach ($entry in @($manifest.assets)) {
 
     $entriesByPath[$path] = $entry
     $fullPath = [IO.Path]::GetFullPath((Join-Path $repositoryRoot $path))
-    if (-not $fullPath.StartsWith($repositoryRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not $fullPath.StartsWith($repositoryRoot.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) {
         $errors.Add("Asset path escapes the repository: '$path'.")
         continue
     }
@@ -57,7 +57,7 @@ foreach ($root in @($manifest.inventoryRoots)) {
         if ($extensions -notcontains $file.Extension.ToLowerInvariant()) {
             continue
         }
-        $relativePath = [IO.Path]::GetRelativePath($repositoryRoot, $file.FullName).Replace('\', '/')
+        $relativePath = $file.FullName.Substring($repositoryRoot.TrimEnd('\').Length + 1).Replace('\', '/')
         if (-not $entriesByPath.ContainsKey($relativePath)) {
             $errors.Add("Asset is not declared: '$relativePath'.")
         }

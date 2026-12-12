@@ -1,7 +1,5 @@
 using System.Linq;
 using OpenVisionLab.Machine.Core.Projects;
-using OpenVisionLab.Machine.Simulation.Faults;
-using OpenVisionLab.Machine.Simulation.Scenarios;
 
 namespace OpenVisionLab.MachineStudio.Models.Simulation;
 
@@ -12,7 +10,7 @@ internal sealed record SimulationScenarioProjectSnapshot(
     int BatchRepetitionCount,
     string? ScenarioTargetId,
     bool IsScheduledFaultEnabled,
-    SimulationFaultKind ScheduledFaultKind,
+    TestScenarioFaultKind ScheduledFaultKind,
     string? ScheduledFaultTargetId,
     bool ScheduledFaultForcedValue,
     int ScheduledFaultInjectTick,
@@ -64,7 +62,7 @@ internal sealed class SimulationScenarioProjectMapper
             Math.Clamp(simulation.TestScenarioBatchRepetitions, 1, 100),
             NormalizeNullable(simulation.TestScenarioTargetId),
             fault?.Enabled ?? legacyAxisFault?.Enabled == true,
-            fault is null ? SimulationFaultKind.AxisMotionBlocked : ToSimulationFaultKind(fault.Kind),
+            fault is not null && Enum.IsDefined(fault.Kind) ? fault.Kind : TestScenarioFaultKind.AxisMotionBlocked,
             NormalizeNullable(targetId),
             fault?.ForcedValue ?? false,
             Math.Clamp(fault?.InjectTick ?? legacyAxisFault?.InjectTick ?? 50, 0, 99_999),
@@ -100,9 +98,9 @@ internal sealed class SimulationScenarioProjectMapper
         simulation.TestScenarioFault = new TestScenarioFaultDefinition
         {
             Enabled = snapshot.IsScheduledFaultEnabled,
-            Kind = ToProjectFaultKind(snapshot.ScheduledFaultKind),
+            Kind = Enum.IsDefined(snapshot.ScheduledFaultKind) ? snapshot.ScheduledFaultKind : TestScenarioFaultKind.AxisMotionBlocked,
             TargetId = snapshot.ScheduledFaultTargetId,
-            ForcedValue = snapshot.ScheduledFaultKind == SimulationFaultKind.StuckDigitalInput
+            ForcedValue = snapshot.ScheduledFaultKind == TestScenarioFaultKind.StuckDigitalInput
                 ? snapshot.ScheduledFaultForcedValue
                 : null,
             InjectTick = snapshot.ScheduledFaultInjectTick,
@@ -114,61 +112,20 @@ internal sealed class SimulationScenarioProjectMapper
         simulation.TestScenarioAssertions = BuildProjectAssertions(snapshot);
     }
 
-    internal DeterministicConditionScenarioProfile BuildEngineProfile(
-        SimulationScenarioProjectSnapshot snapshot,
-        string targetId)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ArgumentException.ThrowIfNullOrWhiteSpace(targetId);
-
-        var faultRecovery = snapshot.IsScheduledFaultEnabled
-            && IsScheduledFaultConfigurationValid(snapshot)
-            ? new DeterministicFaultRecoverySchedule(
-                snapshot.ScheduledFaultKind,
-                snapshot.ScheduledFaultTargetId!,
-                snapshot.ScheduledFaultInjectTick,
-                snapshot.ScheduledFaultHoldTicks,
-                snapshot.ScheduledFaultKind == SimulationFaultKind.StuckDigitalInput
-                    ? snapshot.ScheduledFaultForcedValue
-                    : null,
-                snapshot.RestartSequenceAfterFault ? snapshot.RecoverySequenceId : null)
-            : null;
-        var scenarioId = faultRecovery is null
-            ? snapshot.SelectedScenarioProfile.ProfileId
-            : $"{snapshot.SelectedScenarioProfile.ProfileId}:{faultRecovery.FaultKind}:{faultRecovery.TargetId}:" +
-              $"{faultRecovery.ForcedValue}:{faultRecovery.InjectTick}:{faultRecovery.HoldTicks}:" +
-              $"{faultRecovery.RestartSequenceId ?? "clear"}";
-
-        return new DeterministicConditionScenarioProfile(
-            DeterministicConditionScenarioProfile.CurrentSchemaVersion,
-            scenarioId,
-            snapshot.SelectedScenarioProfile.Name,
-            snapshot.SelectedScenarioProfile.Description,
-            targetId,
-            snapshot.ScenarioSeed,
-            snapshot.ScenarioDurationCycles,
-            snapshot.SelectedScenarioProfile.MinimumStateTicks,
-            snapshot.SelectedScenarioProfile.JitterTicks,
-            snapshot.SelectedScenarioProfile.InitialState,
-            FaultRecovery: faultRecovery,
-            Assertions: DeterministicScenarioAssertion.FromProjectDefinitions(
-                BuildProjectAssertions(snapshot)));
-    }
-
     internal static bool IsScheduledFaultConfigurationValid(
         SimulationScenarioProjectSnapshot snapshot) =>
         !snapshot.IsScheduledFaultEnabled
         || (snapshot.ScheduledFaultTargetId is not null
-            && snapshot.ScheduledFaultKind is SimulationFaultKind.StuckDigitalInput
-                or SimulationFaultKind.CylinderTravelBlocked
-                or SimulationFaultKind.AxisMotionBlocked
+            && snapshot.ScheduledFaultKind is TestScenarioFaultKind.StuckDigitalInput
+                or TestScenarioFaultKind.CylinderTravelBlocked
+                or TestScenarioFaultKind.AxisMotionBlocked
             && snapshot.ScheduledFaultInjectTick >= 0
             && snapshot.ScheduledFaultHoldTicks >= 1
             && (long)snapshot.ScheduledFaultInjectTick + snapshot.ScheduledFaultHoldTicks
                 < snapshot.ScenarioDurationCycles
             && (!snapshot.RestartSequenceAfterFault || snapshot.RecoverySequenceId is not null));
 
-    private static List<TestScenarioAssertionDefinition> BuildProjectAssertions(
+    internal static List<TestScenarioAssertionDefinition> BuildProjectAssertions(
         SimulationScenarioProjectSnapshot snapshot)
     {
         var assertions = new List<TestScenarioAssertionDefinition>(3);
@@ -208,18 +165,4 @@ internal sealed class SimulationScenarioProjectMapper
 
     private static string NormalizeAssertionId(string? assertionId, string defaultId) =>
         string.IsNullOrWhiteSpace(assertionId) ? defaultId : assertionId.Trim();
-
-    private static SimulationFaultKind ToSimulationFaultKind(TestScenarioFaultKind kind) => kind switch
-    {
-        TestScenarioFaultKind.StuckDigitalInput => SimulationFaultKind.StuckDigitalInput,
-        TestScenarioFaultKind.CylinderTravelBlocked => SimulationFaultKind.CylinderTravelBlocked,
-        _ => SimulationFaultKind.AxisMotionBlocked
-    };
-
-    private static TestScenarioFaultKind ToProjectFaultKind(SimulationFaultKind kind) => kind switch
-    {
-        SimulationFaultKind.StuckDigitalInput => TestScenarioFaultKind.StuckDigitalInput,
-        SimulationFaultKind.CylinderTravelBlocked => TestScenarioFaultKind.CylinderTravelBlocked,
-        _ => TestScenarioFaultKind.AxisMotionBlocked
-    };
 }

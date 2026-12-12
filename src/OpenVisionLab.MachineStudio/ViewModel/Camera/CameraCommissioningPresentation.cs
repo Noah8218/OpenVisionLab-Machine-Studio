@@ -54,8 +54,13 @@ internal sealed class CameraCommissioningPresentation
         {
             snapshots.TryGetValue(device.Id, out var snapshot);
             var result = snapshot?.Result;
+            bool notMeasurable = snapshot is { State: VirtualCameraState.Faulted, NumericalInput.HeightMapMeasurement.NotMeasurableReason: not null };
+            // 2D 판정 불가(제품 측정 영역 픽셀 부족 · 제품이 시야를 끝까지 채움)는 이유와 픽셀 수를 그대로 보인다.
+            string? imageNotMeasurable = snapshot is { State: VirtualCameraState.Faulted, NumericalInput: { ImageNotMeasurableReason: { } imageReason } input }
+                ? RunResultSummaryViewModel.NotMeasurableText(imageReason, input.MeasurablePixels, input.RequiredPixels, brief: true) : null;
+            notMeasurable |= imageNotMeasurable is not null;
             bool hasInput = snapshot?.CurrentAcquisitionId is not null
-                && (snapshot.State == VirtualCameraState.AwaitingExternalResult && snapshot.FrameEvidence is not null
+                && (notMeasurable || snapshot.State == VirtualCameraState.AwaitingExternalResult && snapshot.FrameEvidence is not null
                     || snapshot.State == VirtualCameraState.FrameReady && result?.AcquisitionId == snapshot.CurrentAcquisitionId
                         && (snapshot.FrameEvidence is not null || result?.FrameEvidence is not null || result?.NumericalInput is not null));
             string decision = result?.Decision switch
@@ -66,6 +71,8 @@ internal sealed class CameraCommissioningPresentation
             };
             string state = snapshot?.State switch
             {
+                VirtualCameraState.Faulted when imageNotMeasurable is not null => imageNotMeasurable,
+                VirtualCameraState.Faulted when notMeasurable => OpenVisionLanguageService.T("Camera.HeightMap.NotMeasurable"),
                 VirtualCameraState.Faulted => OpenVisionLanguageService.T("Camera.InputFaulted"),
                 VirtualCameraState.Exposing or VirtualCameraState.Transferring => OpenVisionLanguageService.T("Camera.InputAcquiring"),
                 VirtualCameraState.AwaitingExternalResult when hasInput => OpenVisionLanguageService.T("Camera.InputAwaitingResult"),
@@ -77,31 +84,40 @@ internal sealed class CameraCommissioningPresentation
             string? workpieceId = result?.WorkpieceComponentId;
             string? workpieceName = project.Layouts.SelectMany(layout => layout.Components).FirstOrDefault(component => component.Id == workpieceId)?.Name
                 ?? project.Stations.SelectMany(station => station.Units).FirstOrDefault(unit => unit.Id == workpieceId)?.Name;
-            string workpiece = DisplayName(workpieceName, workpieceId);
-            if (result?.WorkpieceInstanceId is { } instanceId) workpiece += $" · {instanceId}";
+            // 사용자 지시 2026-12-03: 제품은 부품 이름과 화면 번호(WP001)로, 시퀀스 · 스텝은 유닛 이름과 "#03 스텝 이름"으로, 촬영은 "촬영 N"으로 보인다.
+            // 부품 · 시퀀스 · 스텝 ID, 제품 경로 키("…/unit-run0001/WP001"), 촬영 ID("camera/frame/00000003")는 화면 글에 넣지 않는다.
+            // 레시피 칸은 사용자가 촬영 설정에서 정한 검사 레시피 이름이라 그대로 둔다.
+            string workpiece = workpieceId is null ? "—"
+                : string.IsNullOrWhiteSpace(workpieceName) ? OpenVisionLanguageService.T("ScreenName.UnnamedDevice") : workpieceName;
+            if (WorkpieceNumber(result?.WorkpieceInstanceId) is { } workpieceNumber) workpiece += $" · {workpieceNumber}";
             var correlation = (snapshot?.ExternalResultEvidence ?? result?.ExternalResultEvidence)?.Correlation;
             string stepContext;
             if (correlation is not null && correlation.ProjectId == project.Id && correlation.CameraId == device.Id
                 && correlation.AcquisitionId == snapshot?.CurrentAcquisitionId)
             {
-                var sequence = project.Sequences.FirstOrDefault(candidate => candidate.Id == correlation.SequenceId);
-                var step = sequence?.Steps.FirstOrDefault(candidate => candidate.Id == correlation.StepId);
-                stepContext = Format("Camera.InputRecordedStep", $"{DisplayName(sequence?.Name, correlation.SequenceId)} / {DisplayName(step?.Name, correlation.StepId)}");
+                stepContext = Format("Camera.InputRecordedStep",
+                    $"{ScreenNames.Sequence(project, correlation.SequenceId)} / {ScreenNames.Step(project, correlation.SequenceId, correlation.StepId)}");
             }
             else
             {
                 var linkedSteps = project.Sequences.SelectMany(sequence => sequence.Steps
                     .Where(step => step.Action == SequenceStepAction.TriggerCamera && step.TargetId == device.Id && step.Parameter == snapshot?.CurrentRecipeId)
-                    .Select(step => $"{DisplayName(sequence.Name, sequence.Id)} / {DisplayName(step.Name, step.Id)}")).ToArray();
+                    .Select(step => $"{ScreenNames.Sequence(project, sequence.Id)} / {ScreenNames.Step(sequence, step.Id)}")).ToArray();
                 stepContext = linkedSteps.Length == 0 ? OpenVisionLanguageService.T("Camera.InputUnrecordedStep") : Format("Camera.InputLinkedSteps", string.Join(" · ", linkedSteps));
             }
-            return new CameraExecutionInputItem(device.Id, device.Name, hasInput ? 1 : 0, state,
+            return new CameraExecutionInputItem(device.Id, ScreenNames.DeviceName(project, device.Id), hasInput ? 1 : 0, state,
                 Format("Camera.InputContext", workpiece, snapshot?.CurrentRecipeId ?? "—"), stepContext,
-                Format("Camera.InputAcquisition", snapshot?.CurrentAcquisitionId ?? "—", snapshot?.AcquisitionOrdinal ?? 0), project.Id, runtimeGeneration);
+                Format("Camera.InputAcquisition", snapshot?.CurrentAcquisitionId is { Length: > 0 } acquisitionId ? ScreenNames.Capture(acquisitionId) : "—",
+                    snapshot?.AcquisitionOrdinal ?? 0), project.Id, runtimeGeneration);
         }).ToArray();
     }
 
-    private static string DisplayName(string? name, string? id) => string.IsNullOrWhiteSpace(name) ? id ?? "—" : $"{name} ({id})";
+    private static readonly System.Text.RegularExpressions.Regex WorkpieceNumberPattern =
+        new(@"/(WP\d+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // 실행 제품 경로 키("〈레시피〉/unit-run0001/WP001")의 끝 화면 번호 "WP001". 이 모양이 아니면 null이라 화면 글에 붙이지 않는다.
+    private static string? WorkpieceNumber(string? instanceId) =>
+        instanceId is null ? null : WorkpieceNumberPattern.Match(instanceId) is { Success: true } match ? match.Groups[1].Value : null;
 
     private static string Format(string key, params object[] arguments) => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), arguments);
 
@@ -116,6 +132,9 @@ internal sealed class CameraCommissioningPresentation
     internal string CurrentCameraName => Projection.Snapshot?.Name
         ?? Projection.FallbackCameraName
         ?? OpenVisionLanguageService.T("Shell.NoCamera");
+
+    /// <summary>지금 보이는 카메라 스냅샷의 장치 ID. 스냅샷이 없으면 null.</summary>
+    internal string? CurrentCameraId => Projection.Snapshot?.Id;
 
     internal string CurrentCameraStateText => Projection.Snapshot is null
         ? OpenVisionLanguageService.T("Shell.Unavailable")
@@ -162,6 +181,15 @@ internal sealed class CameraCommissioningPresentation
                 : OpenVisionLanguageService.T("Camera.ResultSourceNone");
         }
     }
+
+    internal string CurrentCameraCaptureOriginText => Projection.Snapshot is { CurrentAcquisitionId: { } acquisitionId, FrameEvidence: { } frame } snapshot
+        && frame.FrameId == acquisitionId
+        ? OpenVisionLanguageService.T(snapshot.CaptureInput?.Mode switch
+        {
+            VirtualCameraCaptureMode.Scene => "Camera.CaptureOriginScene",
+            VirtualCameraCaptureMode.Sample => "Camera.CaptureOriginSample",
+            _ => "Camera.CaptureOriginConfigured"
+        }) : string.Empty;
 
     internal string CurrentCameraVerificationLevelText => HasVerifiedExternalResult
         ? OpenVisionLanguageService.T("Camera.VerificationExternal")
@@ -222,7 +250,10 @@ internal sealed class CameraCommissioningPresentation
         }
     }
 
-    internal string CurrentCameraFrameText => Projection.Snapshot?.CurrentAcquisitionId ?? "—";
+    // 오른쪽 패널 '프레임' 줄: 촬영 ID("device.camera-1/frame/00000003") 대신 "촬영 3". 원래 ID는 CurrentCameraFrameIdTip(도움말)에만 둔다(사용자 지시 2026-12-03).
+    internal string CurrentCameraFrameText => Projection.Snapshot?.CurrentAcquisitionId is { Length: > 0 } id ? ScreenNames.Capture(id) : "—";
+
+    internal string? CurrentCameraFrameIdTip => ScreenNames.IdTip(Projection.Snapshot?.CurrentAcquisitionId);
 
     internal string CurrentCameraExposureTicksText => (Projection.Snapshot?.ExposureTicksRemaining ?? 0)
         .ToString(CultureInfo.InvariantCulture);
@@ -282,8 +313,8 @@ internal sealed class CameraCommissioningPresentation
     internal string CurrentCameraInspectionIdText => Projection.Snapshot?.Result?.InspectionEvidence?
         .InspectionId ?? "—";
 
-    internal string CurrentCameraInspectionMessageText => Projection.Snapshot?.Result?
-        .InspectionEvidence?.Message ?? "—";
+    internal string CurrentCameraInspectionMessageText => PixelInspectionPresentation.Describe(Projection.Snapshot?.Result?.PoseMeasurement, Projection.Snapshot?.Result?.TextReading)
+        ?? Projection.Snapshot?.Result?.InspectionEvidence?.Message ?? "—";
 
     internal string CurrentCameraInspectionMetricsText =>
         Projection.Snapshot?.Result?.InspectionEvidence?.Metrics is { Count: > 0 } metrics

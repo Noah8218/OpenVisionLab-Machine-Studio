@@ -1,0 +1,69 @@
+<Window x:Class="OpenVisionLab.MachineStudio.Modules.Learning.Help.HelpGlossaryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1080" Height="700"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12.5}" Foreground="{DynamicResource Ovl.text}">
+    <Window.Resources>
+        <!-- H7: .r66-spec-tab. selected = white fill + 2px top line cta-bg + text, Strong weight (selected name); others = chrome fill + muted, regular weight, left/right 1px line. -->
+        <Style x:Key="HelpTab" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1,0,1,0">
+                            <Grid>
+                                <Rectangle x:Name="Top" Height="2" VerticalAlignment="Top" Fill="{DynamicResource Ovl.cta-bg}" Visibility="Collapsed" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ovl.panel}" />
+                                <Setter TargetName="Top" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                                <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Selected}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.n4}" BorderThickness="1" CornerRadius="8">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border Height="57" Padding="16,0" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0" MouseLeftButtonDown="OnHeaderMouseDown">
+                <DockPanel>
+                    <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.14}" VerticalAlignment="Center" Click="OnCloseClick" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="TitleText" FontSize="{DynamicResource Ovl.FontSize.14}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" VerticalAlignment="Center" />
+                        <Border Margin="8,0,0,0" Height="22" Padding="8,0" Background="{DynamicResource Ovl.sel}" BorderBrush="{DynamicResource Ovl.sel-line}" BorderThickness="1" CornerRadius="4" VerticalAlignment="Center">
+                            <TextBlock x:Name="BadgeText" FontSize="{DynamicResource Ovl.FontSize.10.5}" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Grid.Row="1" MinHeight="37" Padding="16,8,16,0" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
+                <WrapPanel x:Name="TabStrip" Orientation="Horizontal" VerticalAlignment="Bottom" />
+            </Border>
+            <ScrollViewer x:Name="BodyScroll" Grid.Row="2" Padding="20,16,20,2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ContentControl x:Name="BodyHost" IsTabStop="False" />
+            </ScrollViewer>
+            <Border Grid.Row="3" Style="{StaticResource Ovl.Dialog.Footer}" MinHeight="49" CornerRadius="0,0,7,7">
+                <DockPanel>
+                    <Button x:Name="OkButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnCloseClick" />
+                    <Button x:Name="DownloadButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding DownloadCommand}" />
+                    <TextBlock x:Name="NoticeText" FontSize="{DynamicResource Ovl.FontSize.11.5}" Foreground="{DynamicResource Ovl.n7}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

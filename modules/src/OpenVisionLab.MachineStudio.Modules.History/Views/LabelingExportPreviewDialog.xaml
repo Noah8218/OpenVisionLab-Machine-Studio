@@ -1,0 +1,80 @@
+﻿<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.LabelingExportPreviewDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Width="780" SizeToContent="Height" MaxHeight="900" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{Binding TitleText}">
+    <!-- 시안 labelExportDlg: 경고 안내 · 항목 · 함께 보낼 정보 · 라벨 후보 · 받는 정보 · 포함하지 않는 기능 · [닫기].
+         WPF는 같은 미리보기에 실행 → 카메라 폴더 구성과 "실제 내보내기 · 규격 확정 전" 안내를 더한다(기존 촬영 폴더 내보내기 도구가 없음). -->
+    <Window.Resources>
+        <Style x:Key="KeyText" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Margin" Value="0,0,16,8" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+        <Style x:Key="ValueText" TargetType="TextBlock"><Setter Property="Grid.Column" Value="1" /><Setter Property="Margin" Value="0,0,0,8" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn" Style="{StaticResource Ovl.Dialog.Card.Themed}">
+            <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.25" /></Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" Padding="18,14">
+                    <TextBlock x:Name="TitleTextBlock" Text="{Binding TitleText}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+                </Border>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="18,16">
+                        <Border x:Name="SpecNotice" BorderBrush="{DynamicResource Ovl.warn}" BorderThickness="3,0,0,0" Background="{DynamicResource Ovl.warn-tint}" Padding="12,9" Margin="0,0,0,16">
+                            <TextBlock Text="{loc:Tr Labeling 연동 규격이 아직 없습니다(공유 Contracts 패키지에 Labeling 수신 측 없음). 이 화면은 보낼 패키지 구성만 미리 보여 줍니다.}" TextWrapping="Wrap" FontSize="{DynamicResource Ovl.FontSize.Body}" />
+                        </Border>
+                        <Grid x:Name="PackageFacts">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="120" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="{loc:Tr 항목}" Style="{StaticResource KeyText}" />
+                            <TextBlock Grid.Row="0" x:Name="ItemsTextBlock" Text="{Binding ItemsText}" Style="{StaticResource ValueText}" />
+                            <TextBlock Grid.Row="1" Text="{loc:Tr 함께 보낼 정보}" Style="{StaticResource KeyText}" />
+                            <TextBlock Grid.Row="1" Text="{loc:Tr Text='형식·분해능·단위, 소스(합성 이미지/이미지 파일/재생/AI)·모델·재현 번호, 실행·제품·카메라·사이클 순번, 촬영 조건 값, 검사 결과(판정·측정값)'}" Style="{StaticResource ValueText}" />
+                            <TextBlock Grid.Row="2" Text="{loc:Tr 라벨 후보}" Style="{StaticResource KeyText}" />
+                            <TextBlock Grid.Row="2" x:Name="LabelsTextBlock" Text="{Binding LabelsText}" Style="{StaticResource ValueText}" />
+                            <TextBlock Grid.Row="3" Text="{loc:Tr 받는 정보}" Style="{StaticResource KeyText}" />
+                            <TextBlock Grid.Row="3" Text="{loc:Tr Text='처리 결과: 수락·반려 항목, 데이터셋 버전'}" Style="{StaticResource ValueText}" />
+                            <TextBlock Grid.Row="4" Text="{loc:Tr 포함하지 않는 기능}" Style="{StaticResource KeyText}" />
+                            <TextBlock Grid.Row="4" Text="{loc:Tr Text='학습·추론 실행, 라벨 확정. 학습 모델로 즉시 추론하는 연동은 별도 규격(요청/결과)으로 설계'}" Style="{StaticResource ValueText}" />
+                        </Grid>
+                        <!-- 무엇을 어떤 폴더로 묶어 보낼지(미리보기): 실행 기록 → 카메라. Labeling 저장 형식을 추측하지 않으려고 파일 형식 · 파일 이름은 적지 않는다. -->
+                        <TextBlock Text="{loc:Tr 폴더 구성 (미리보기)}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Margin="0,10,0,6" />
+                        <Border x:Name="FolderPreview" Background="{DynamicResource Ovl.panel2}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock x:Name="RootFolderTextBlock" Text="{Binding RootFolderText}" ToolTip="{Binding RootFolderTip}" FontFamily="{DynamicResource Ovl.Font.Mono}" FontSize="{DynamicResource Ovl.FontSize.Label}" />
+                                <ItemsControl x:Name="FolderLines" ItemsSource="{Binding Folders}" Margin="18,6,0,0" Focusable="False">
+                                    <ItemsControl.ItemTemplate><DataTemplate>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <TextBlock Text="{Binding FolderText}" ToolTip="{Binding FolderTip}" FontFamily="{DynamicResource Ovl.Font.Mono}" FontSize="{DynamicResource Ovl.FontSize.Label}" />
+                                            <TextBlock Text="{Binding DetailText}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="14,2,0,0" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding SampleText}" ToolTip="{Binding SampleTip}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Margin="14,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" FontFamily="{DynamicResource Ovl.Font.Mono}" />
+                                        </StackPanel>
+                                    </DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="NoCapturesText" Text="{loc:Loc Key=RunHistory.Replay.NoCaptures}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="18,6,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap">
+                                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasCaptures}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{loc:Tr 실행 기록 → 카메라 순으로 묶은 미리보기입니다. 폴더 이름과 파일 형식은 Labeling 수신 규격이 정해지면 바뀔 수 있습니다.}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Margin="0,4,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <!-- 실제 내보내기: 기존 촬영 폴더 내보내기 도구가 없어 규격 확정 전 안내만 보인다(원인 · 지금 할 수 있는 일). -->
+                        <Border x:Name="ExportUnavailableCard" Margin="0,14,0,0" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="{loc:Tr 실제 내보내기 · 규격 확정 전}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                                <TextBlock Text="{loc:Tr Labeling Studio가 받을 형식(공유 Contracts 패키지의 Labeling 수신 측)이 정해지지 않아 파일을 만들지 않습니다. 이 실행의 이미지는 결과 분석의 이미지 탭에서 확인할 수 있습니다.}"
+                                           FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}" Background="{DynamicResource Ovl.chrome}">
+                    <Button x:Name="CloseButton" HorizontalAlignment="Right" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True" IsDefault="True"
+                            AutomationProperties.Name="{loc:Tr 닫기}" Click="OnCloseClick" />
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

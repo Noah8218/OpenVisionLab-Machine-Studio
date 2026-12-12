@@ -1,0 +1,298 @@
+{
+  "schema": "1.22",
+  "id": "learning-parcel",
+  "name": "Parcel dispatch",
+  "createdAt": "2026-12-13T00:00:00+09:00",
+  "modifiedAt": "2026-12-13T00:00:00+09:00",
+  "simulation": {
+    "fixedStepMilliseconds": 5,
+    "defaultTimeScale": 1,
+    "seed": 1001,
+    "testScenarioProfileId": "normal",
+    "testScenarioDurationCycles": 200,
+    "testScenarioBatchRepetitions": 3,
+    "testScenarioAssertions": [],
+    "activeLayoutId": "main-cell",
+    "automaticRun": {
+      "sequenceId": "sequence-parcel",
+      "startInputValue": true,
+      "repeat": false,
+      "repeatDelayMilliseconds": 0
+    }
+  },
+  "materialFlow": {
+    "enabled": true,
+    "workpieceName": "Parcel",
+    "okRoute": "OK",
+    "ngRoute": "NG",
+    "totalFeedCount": 1
+  },
+  "stations": [
+    {
+      "id": "training-line",
+      "name": "Parcel dispatch",
+      "units": [
+        {
+          "id": "parcel",
+          "name": "Parcel dispatch",
+          "slotName": "",
+          "repeatCount": 1
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "main-cell",
+      "name": "Main Cell",
+      "gridSize": 10,
+      "snapToGrid": true,
+      "components": [
+        {
+          "id": "conveyor-1",
+          "name": "Parcel conveyor",
+          "kind": "Conveyor",
+          "transform": {
+            "x": 0,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 520,
+            "height": 110
+          },
+          "unitId": "parcel",
+          "verticalEnvelope": {
+            "baseElevation": -4,
+            "height": 18
+          },
+          "zIndex": 10,
+          "behaviorBindingId": "device.conveyor-1"
+        },
+        {
+          "id": "feed-position-1",
+          "name": "Parcel infeed",
+          "kind": "FeedPosition",
+          "transform": {
+            "x": -200,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "parcel",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1"
+        },
+        {
+          "id": "sensor-1",
+          "name": "Parcel sensor",
+          "kind": "DigitalSensor",
+          "transform": {
+            "x": 50,
+            "y": 60,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 20,
+            "height": 120
+          },
+          "unitId": "parcel",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 44
+          },
+          "zIndex": 30,
+          "behaviorBindingId": "device.sensor-1"
+        },
+        {
+          "id": "exit-position-1",
+          "name": "Dispatch",
+          "kind": "ExitPosition",
+          "transform": {
+            "x": 240,
+            "y": 0,
+            "rotationDegrees": 0
+          },
+          "size": {
+            "width": 80,
+            "height": 40
+          },
+          "unitId": "parcel",
+          "verticalEnvelope": {
+            "baseElevation": 0,
+            "height": 20
+          },
+          "zIndex": 25,
+          "materialConveyorId": "conveyor-1",
+          "materialRoute": "COMMON"
+        }
+      ]
+    }
+  ],
+  "axes": [],
+  "devices": [
+    {
+      "id": "device.conveyor-1",
+      "name": "Parcel conveyor",
+      "kind": "Conveyor",
+      "mountPosition": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "channelIds": [
+        "do.conveyor-1.run",
+        "do.conveyor-1.reverse"
+      ],
+      "conveyor": {
+        "runCommandChannelId": "do.conveyor-1.run",
+        "reverseCommandChannelId": "do.conveyor-1.reverse",
+        "speedUnitsPerSecond": 200
+      },
+      "properties": {}
+    },
+    {
+      "id": "device.sensor-1",
+      "name": "Parcel sensor",
+      "kind": "Sensor",
+      "mountPosition": {
+        "x": 50,
+        "y": 60,
+        "z": 0
+      },
+      "channelIds": [
+        "di.sensor-1.det"
+      ],
+      "sensor": {
+        "outputChannelId": "di.sensor-1.det",
+        "targetComponentId": "",
+        "detectAllProducts": true,
+        "useMillisecondDelays": true,
+        "detectionCenterY": 0,
+        "onDelayMilliseconds": 10,
+        "offDelayMilliseconds": 10
+      },
+      "properties": {}
+    }
+  ],
+  "channels": [
+    {
+      "id": "do.conveyor-1.run",
+      "name": "Conveyor 1 Run",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "do.conveyor-1.reverse",
+      "name": "Conveyor 1 Reverse",
+      "kind": "DigitalOutput",
+      "initialValue": 0,
+      "interlockIds": []
+    },
+    {
+      "id": "di.sensor-1.det",
+      "name": "Parcel sensor",
+      "kind": "DigitalInput",
+      "initialValue": 0,
+      "interlockIds": []
+    }
+  ],
+  "sequences": [
+    {
+      "id": "sequence-parcel",
+      "name": "Parcel dispatch",
+      "unitId": "parcel",
+      "watchdogTimeoutMs": 0,
+      "steps": [
+        {
+          "id": "auto.feed",
+          "name": "Feed Parcel",
+          "action": "FeedUnitWorkpiece",
+          "targetId": "parcel",
+          "parameter": "",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.sensor-1.conveyor-run"
+        },
+        {
+          "id": "auto.sensor-1.conveyor-run",
+          "name": "Start conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.sensor-1.detect"
+        },
+        {
+          "id": "auto.sensor-1.detect",
+          "name": "Wait for Parcel sensor",
+          "action": "WaitSignal",
+          "targetId": "di.sensor-1.det",
+          "parameter": "true",
+          "timeoutMs": 10000,
+          "nextStepId": "auto.sensor-1.conveyor-stop"
+        },
+        {
+          "id": "auto.sensor-1.conveyor-stop",
+          "name": "Stop conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.exit-position-1.conveyor-run"
+        },
+        {
+          "id": "auto.exit-position-1.conveyor-run",
+          "name": "Start conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "true",
+          "timeoutMs": 0,
+          "nextStepId": "auto.exit-position-1.transport"
+        },
+        {
+          "id": "auto.exit-position-1.transport",
+          "name": "Move to Dispatch",
+          "action": "Delay",
+          "targetId": "",
+          "parameter": "1.1",
+          "timeoutMs": 0,
+          "nextStepId": "auto.exit-position-1.conveyor-stop"
+        },
+        {
+          "id": "auto.exit-position-1.conveyor-stop",
+          "name": "Stop conveyor",
+          "action": "SetSignal",
+          "targetId": "do.conveyor-1.run",
+          "parameter": "false",
+          "timeoutMs": 0,
+          "nextStepId": "auto.eject"
+        },
+        {
+          "id": "auto.eject",
+          "name": "Dispatch parcel",
+          "action": "EjectUnitWorkpiece",
+          "targetId": "parcel",
+          "parameter": "auto",
+          "timeoutMs": 0,
+          "nextStepId": "auto.complete"
+        },
+        {
+          "id": "auto.complete",
+          "name": "Finish cycle",
+          "action": "Complete",
+          "targetId": "",
+          "parameter": "",
+          "timeoutMs": 0
+        }
+      ]
+    }
+  ]
+}

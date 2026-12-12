@@ -1,0 +1,82 @@
+Key	Korean	English
+Module.Commissioning.Name	시운전	Commissioning
+Axis.MultiAxisRecipe	다축 이동	Multi-axis move
+Axis.CreateRecipe	여러 축 목표 만들기	Create multi-axis targets
+Axis.DeleteRecipe	다축 이동 지우기	Delete multi-axis move
+Axis.AddRecipeTarget	축 추가	Add axis
+Axis.MoveTargetUp	위로	Move up
+Axis.MoveTargetDown	아래로	Move down
+Axis.RemoveTarget	목록에서 빼기	Remove from list
+Axis.RunRecipe	목표로 이동	Move to targets
+Axis.StopRecipe	정지	Stop
+Axis.RecipeNotConfigured	구성되지 않음	Not configured
+Axis.RecipeNotConfiguredHint	두 개 이상의 축이 있는 프로젝트에서 레시피를 만들 수 있습니다.	Create a recipe in a project with at least two axes.
+Axis.RecipeTwoAxesRequired	축은 2개 이상이어야 합니다.	Use at least two axes.
+Axis.RecipeDuplicateAxis	같은 축을 두 번 사용할 수 없습니다.	The same axis cannot be used twice.
+Axis.RecipeInvalid	레시피가 유효하지 않음	Recipe invalid
+Axis.RecipeMoving	이동 중	Moving
+Axis.RecipeAtTarget	모두 목표 위치	All axes at target
+Axis.RecipeReady	실행 준비	Ready to run
+Axis.ActionRunRecipe	다축 이동	Multi-axis move
+Axis.ActionStopRecipe	다축 이동 정지	Multi-axis stop
+Axis.RecipeValidationRepetitions	검증 반복 횟수	Validation repetitions
+Axis.RecipeRepetitionsInvalid	반복 횟수는 2~100으로 입력하세요.	Enter 2 to 100 repetitions.
+Axis.RunRecipeValidation	반복 검증	Validate repeats
+Axis.RecipeValidationReady	반복 검증 대기	Repeat validation ready
+Axis.RecipeValidationRunning	반복 검증 {0} / {1}회	Repeat check {0} / {1}
+Axis.RecipeValidationPassed	{0}회 모두 같음	{0} identical runs
+Axis.RecipeValidationMismatch	반복 결과가 다름	Repeated runs differ
+Axis.RecipeValidationNoResult	장비 배치의 [반복 검증]으로 기록을 만듭니다.	Use [Validate repeats] in Equipment to create a record.
+Axis.RecipeEvidenceMemoryOnly	레시피를 저장하면 기록도 함께 저장됩니다.	Save the project to link this result record.
+Axis.RecipeEvidenceSaved	레시피 파일 옆에 기록을 저장했습니다.	Result record saved beside the project.
+Axis.RecipeEvidenceRestored	저장된 결과 기록을 복원했습니다. 자동 실행하지 않았습니다.	Saved result record restored without execution.
+Axis.RecipeEvidenceStale	레시피를 바꿔 이전 결과를 쓰지 않습니다.	Previous evidence is stale because the project or recipe changed.
+Axis.RecipeEvidenceSaveFailed	결과 기록을 저장하지 못했습니다.	Result record could not be saved.
+Axis.RecipeEvidenceNone	저장된 결과 기록 없음	No saved result record
+Axis.RecipeValidationStarted	반복 검증을 시작했습니다.	Repeat check started.
+Axis.RecipeValidationPassedStatus	반복한 이동 결과가 모두 같습니다.	All repeated moves produced the same result.
+Axis.RecipeValidationMismatchStatus	반복한 이동 결과가 서로 다릅니다.	Repeated moves produced different results.
+Axis.RecipeValidationRejected	반복 검증을 시작할 수 없습니다.	The repeat check could not start.
+Axis.RecipeHistory	검증 결과 이력	Validation result history
+Axis.RecipeHistoryEmpty	저장된 검증 결과 이력이 없습니다.	No saved validation result history.
+Axis.RecipeHistorySummary	최근 결과 {0}/{1}개	Recent results {0}/{1}
+Axis.RecipeAcceptBaseline	기준으로 지정	Set as reference
+Axis.RecipeClearBaseline	기준 해제	Clear reference
+Axis.RecipeGoToMismatch	축 보기	Show axis
+Axis.RecipeBaselineNone	기준으로 지정한 결과가 없습니다.	No reference result.
+Axis.RecipeBaselineAccepted	기준 결과가 있습니다.	A reference result is set.
+Axis.RecipeBaselineMatch	기준과 같음	Same as reference
+Axis.RecipeBaselineMismatch	기준과 다름	Different from reference
+Axis.RecipeBaselineAcceptedStatus	선택한 검증 결과를 기준으로 지정했습니다.	The selected result is now the reference.
+Axis.RecipeBaselineClearedStatus	기준을 해제했습니다.	Reference cleared.
+Axis.RecipeMismatchNavigationStatus	{0}: {1} s부터 동작이 다릅니다.	{0}: motion differs from {1} s.
+Workspace.ResultsHint	다축 반복 검증 이력을 선택하고 기준 결과와 비교하세요. 검증 결과는 제품 검사 판정과 별도로 관리합니다.	Select a multi-axis validation run and compare it with the baseline. Test results are separate from product inspection judgments.
+History.LatestValidation	마지막 검증 결과	Latest validation result
+History.ValidationPassed	검증 통과	Validation passed
+History.ValidationFailed	검증 실패	Validation failed
+History.SelectRecord	왼쪽에서 검증 기록을 선택하세요.	Select a commissioning validation record on the left.
+History.SelectedRecord	선택한 검증 기록	Selected validation record
+History.CapturedAtUtc	기록 시각	Recorded at
+History.CompletedRuns	완료 반복 횟수	Completed repetitions
+History.EvidenceHash	결과 해시	Result hash
+History.ReferenceUnavailable	이 기록에는 당시 장비·레시피의 참조가 없습니다.	This record has no captured machine or commissioning recipe reference.
+History.ProjectHash	장비 설정 해시	Machine settings hash
+History.RecipeId	레시피 ID	Commissioning recipe ID
+History.RecipeHash	설정 해시	Commissioning settings hash
+History.Mismatch	불일치 항목	Mismatch
+History.Expected	기준 해시	Expected hash
+History.Actual	관측 해시	Observed hash
+Shell.Status.MultiAxisRecipeChanged	다축 이동 목표를 바꿨습니다. 유지하려면 레시피를 저장하세요	Multi-axis targets changed. Save the recipe to keep them
+MultiAxis.TargetRange	{0}~{1} {2} 범위로 입력하세요.	Enter {0} to {1} {2}.
+MultiAxis.Axis	축	Axis
+MultiAxis.Target	목표	Target
+MultiAxis.Current	현재	Current
+MultiAxis.RowMenu	축 작업	Axis actions
+MultiAxis.Menu	다축 이동 작업	Multi-axis actions
+MultiAxis.RepetitionUnit	회	runs
+MultiAxis.CheckTip	장면은 그대로 두고 처음 위치부터 같은 이동을 반복해 결과가 같은지 비교합니다.	Repeats the same move from the start position without moving the scene and compares the results.
+MultiAxis.Records	기록 보기	Show records
+MultiAxis.DifferenceDetail	{0} s부터 동작이 다릅니다. 목표, 속도, 가감속을 바꿨는지 확인하세요.	Motion differs from {0} s. Check whether the target, speed or acceleration changed.
+MultiAxis.RepeatDetail	{0}번째 이동이 {1} s부터 첫 이동과 다릅니다. 같은 조건에서 결과가 달라졌습니다.	Move {0} differs from the first move from {1} s under the same conditions.
+MultiAxis.Evidence	증거 정보	Evidence details
+MultiAxis.ReturnToEditing	처음 위치로 되돌리고 편집	Reset position and edit

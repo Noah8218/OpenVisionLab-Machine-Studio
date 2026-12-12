@@ -1,0 +1,44 @@
+<!-- Generated file - do not edit by hand. Source: spec\foundation\theme-tokens.tsv, generator: spec\tools\gen_theme_xaml.py.
+     Theme-independent values (length, radius, time, easing, raw: same in Light and Dark): 27 of 105 variables, keys: 33.
+     color 0, length 22, radius 4, time 2, ease 3, shadow 0, gradient 0, raw 0 () -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po">
+    <KeySpline x:Key="Ovl.Ease.r42-spring" ControlPoint1="0.34,1.56" ControlPoint2="0.64,1" po:Freeze="True" />
+    <KeySpline x:Key="Ovl.Ease.r42-smooth" ControlPoint1="0.22,1" ControlPoint2="0.36,1" po:Freeze="True" />
+    <sys:Double x:Key="Ovl.r43-sm">28</sys:Double>
+    <sys:Double x:Key="Ovl.r43-md">34</sys:Double>
+    <sys:Double x:Key="Ovl.r43-radius">6</sys:Double>
+    <CornerRadius x:Key="Ovl.Radius.r43-radius">6</CornerRadius>
+    <sys:Double x:Key="Ovl.r43-dock-h">240</sys:Double>
+    <sys:Double x:Key="Ovl.dk-left">0</sys:Double>
+    <sys:Double x:Key="Ovl.dk-split-left">0</sys:Double>
+    <sys:Double x:Key="Ovl.dk-right">0</sys:Double>
+    <sys:Double x:Key="Ovl.dk-split-right">0</sys:Double>
+    <sys:Double x:Key="Ovl.dk-bottom">0</sys:Double>
+    <sys:Double x:Key="Ovl.dk-split-bottom">0</sys:Double>
+    <sys:Double x:Key="Ovl.sp-1">4</sys:Double>
+    <sys:Double x:Key="Ovl.sp-2">8</sys:Double>
+    <sys:Double x:Key="Ovl.sp-3">12</sys:Double>
+    <sys:Double x:Key="Ovl.sp-4">16</sys:Double>
+    <sys:Double x:Key="Ovl.sp-5">24</sys:Double>
+    <sys:Double x:Key="Ovl.r-1">4</sys:Double>
+    <CornerRadius x:Key="Ovl.Radius.r-1">4</CornerRadius>
+    <sys:Double x:Key="Ovl.r-2">6</sys:Double>
+    <CornerRadius x:Key="Ovl.Radius.r-2">6</CornerRadius>
+    <sys:Double x:Key="Ovl.r-3">6</sys:Double>
+    <CornerRadius x:Key="Ovl.Radius.r-3">6</CornerRadius>
+    <sys:Double x:Key="Ovl.fs-1">11</sys:Double>
+    <sys:Double x:Key="Ovl.fs-2">12.5</sys:Double>
+    <sys:Double x:Key="Ovl.fs-3">14</sys:Double>
+    <Duration x:Key="Ovl.Duration.dur-1">0:0:0.150</Duration>
+    <sys:Double x:Key="Ovl.dur-1">150</sys:Double>
+    <Duration x:Key="Ovl.Duration.dur-2">0:0:0.250</Duration>
+    <sys:Double x:Key="Ovl.dur-2">250</sys:Double>
+    <KeySpline x:Key="Ovl.Ease.ease-std" ControlPoint1="0.2,0" ControlPoint2="0,1" po:Freeze="True" />
+    <sys:Double x:Key="Ovl.r81-zoom">1.06</sys:Double>
+    <CornerRadius x:Key="Ovl.Radius.r8">8</CornerRadius>
+</ResourceDictionary>

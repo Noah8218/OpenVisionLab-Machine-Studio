@@ -214,6 +214,7 @@
       "mountPosition": { "x": 470, "y": 230, "z": 120 },
       "channelIds": [],
       "camera": {
+        "sampleAppearance": "wafer",
         "exposureDelayMilliseconds": 20,
         "transferDelayMilliseconds": 30,
         "placeholderDecision": "Pass"

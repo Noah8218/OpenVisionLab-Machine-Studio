@@ -1,0 +1,43 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RenameRecipeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{loc:Tr 레시피 이름 바꾸기}">
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Tr 레시피 이름 바꾸기}" />
+                </Border>
+                <StackPanel Grid.Row="1" Margin="16">
+                    <TextBlock Text="{loc:Loc Key=RenameRecipe.NameLabel}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.muted}" Margin="0,0,0,4" />
+                    <TextBox x:Name="NameTextBox" Height="28" MaxLength="60" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalContentAlignment="Center"
+                             Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=RenameRecipe.NameLabel}" />
+                    <TextBlock x:Name="ErrorText" Margin="0,4,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.x-danger-bg}" Text="{loc:Loc Key=RenameRecipe.NameRequired}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowNameRequired}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button Content="{loc:Tr 취소}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True" />
+                        <Button Content="{loc:Loc Key=RenameRecipe.Apply}" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True" Command="{Binding RenameCommand}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

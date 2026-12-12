@@ -50,7 +50,9 @@ public enum SimulationCommandErrorCode
     ExternalInspectionNotPending,
     ExternalInspectionAcquisitionMismatch,
     ExternalInspectionConflictingDuplicate,
-    TimeScaleInvalid
+    TimeScaleInvalid,
+    AxisServoOff,
+    ForceTagReadOnly
 }
 
 public sealed record SimulationCommandResult(

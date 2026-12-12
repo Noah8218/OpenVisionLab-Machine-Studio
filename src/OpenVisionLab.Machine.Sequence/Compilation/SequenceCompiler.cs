@@ -72,10 +72,14 @@ public sealed class SequenceCompiler
             var nextStepId = NormalizeId(source.NextStepId);
             var errorStepId = NormalizeId(source.ErrorStepId);
             var failureStepId = NormalizeId(source.FailureStepId);
-            var actionName = source.Action.ToString();
+            var actionName = OpenVisionLab.Machine.Core.Kinds.OpenEnum<SequenceStepAction>.NameOf(source.Action);
             var isComplete = string.Equals(actionName, "Complete", StringComparison.Ordinal)
                 || source.Action == SequenceStepAction.None;
-            var isWaitVisionResult = source.Action is SequenceStepAction.WaitVisionResult or SequenceStepAction.BranchInspection;
+            var isWaitVisionResult = source.Action is SequenceStepAction.WaitVisionResult or SequenceStepAction.BranchInspection or SequenceStepAction.IfSignal or SequenceStepAction.Loop or SequenceStepAction.CorrectPose or SequenceStepAction.BranchAnalogRange;
+
+            if (source.Action == SequenceStepAction.CorrectPose && !sourceSteps.Take(index).Any(candidate => candidate.Id == source.CorrectionCaptureStepId
+                && candidate.Action == SequenceStepAction.TriggerCamera && candidate.TargetId == source.TargetId))
+                AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Pose correction requires an earlier capture step of the same camera.");
 
             if (isComplete)
             {
@@ -99,11 +103,18 @@ public sealed class SequenceCompiler
 
             if (isWaitVisionResult && failureStepId is null)
             {
-                AddError(errors, SequenceCompilationErrorCode.FailureStepRequired, source.Id, "WaitVisionResult requires failureStepId.");
+                AddError(errors, SequenceCompilationErrorCode.FailureStepRequired, source.Id, $"{actionName} requires failureStepId.");
             }
             else if (!isWaitVisionResult && failureStepId is not null)
             {
-                AddError(errors, SequenceCompilationErrorCode.FailureStepNotAllowed, source.Id, "failureStepId is supported only by WaitVisionResult.");
+                AddError(errors, SequenceCompilationErrorCode.FailureStepNotAllowed, source.Id, "This step does not support an alternate result path.");
+            }
+
+            // 반복의 failureStepId는 되돌아갈 스텝이다. 배열에서 반복 스텝보다 앞에 있어야 한다.
+            if (source.Action == SequenceStepAction.Loop && failureStepId is not null && knownStepIds.Contains(failureStepId)
+                && sourceSteps.FindIndex(item => string.Equals(item?.Id, failureStepId, StringComparison.Ordinal)) >= index)
+            {
+                AddError(errors, SequenceCompilationErrorCode.FailureStepNotFound, source.Id, "Loop must return to a step before the loop step.");
             }
 
             ValidateExpectedStateCheckpoint(source, errors);
@@ -141,6 +152,12 @@ public sealed class SequenceCompiler
     {
         var name = string.IsNullOrWhiteSpace(source.Name) ? source.Id : source.Name;
 
+        if (source.Action != SequenceStepAction.WaitSignal && Extensions.SequenceStepHandlers.HasWaitOptions(source))
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Extended inputs are only valid for WaitSignal.");
+        if (source.MaterialPositionId is not null && (string.IsNullOrWhiteSpace(source.MaterialPositionId) || source.Action is not (SequenceStepAction.MoveAxis
+            or SequenceStepAction.FeedUnitWorkpiece or SequenceStepAction.ReceiveUnitWorkpiece or SequenceStepAction.TransferUnitWorkpiece or SequenceStepAction.EjectUnitWorkpiece)))
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Material position requires an axis or material operation.");
+
         if (!string.IsNullOrWhiteSpace(source.WorkpieceComponentId)
             && actionName is not (nameof(SequenceStepAction.TriggerCamera)
                 or nameof(SequenceStepAction.FeedWorkpiece)
@@ -151,6 +168,12 @@ public sealed class SequenceCompiler
                 SequenceCompilationErrorCode.UnexpectedWorkpieceComponentId,
                 source.Id,
                 "workpieceComponentId is only valid for TriggerCamera, FeedWorkpiece, or EjectWorkpiece.");
+            return null;
+        }
+
+        if (source.WaitForHandoffAcknowledgement && source.Action != SequenceStepAction.TransferUnitWorkpiece)
+        {
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "Handoff acknowledgement waiting is only valid for material transfer.");
             return null;
         }
 
@@ -171,9 +194,16 @@ public sealed class SequenceCompiler
             nameof(SequenceStepAction.FeedUnitWorkpiece) or nameof(SequenceStepAction.ReceiveUnitWorkpiece)
                 or nameof(SequenceStepAction.TransferUnitWorkpiece) or nameof(SequenceStepAction.EjectUnitWorkpiece)
                 => CompileUnitOperation(source, name, unitId, nextStepId, errorStepId, targets, errors),
+            nameof(SequenceStepAction.Loop) => CompileLoop(source, name, nextStepId, errorStepId, failureStepId, errors),
+            nameof(SequenceStepAction.IfSignal) => CompileIfSignal(source, name, nextStepId, errorStepId, failureStepId, targets, errors),
             nameof(SequenceStepAction.BranchInspection) => CompileInspectionBranch(source, name, unitId, nextStepId, errorStepId, failureStepId, targets, errors),
             "Complete" => CompileComplete(source, name, errors),
             nameof(SequenceStepAction.None) => CompileComplete(source, name, errors),
+            // 코어 switch에 없는 종류는 등록된 모듈의 단계 처리기가 맡는다.
+            _ when Extensions.SequenceStepHandlers.TryGet(source.Action, out var handler) =>
+                handler.Compile(new Extensions.SequenceStepCompileContext(source, name, unitId, nextStepId, errorStepId, failureStepId, targets, errors)),
+            _ when Extensions.AcquisitionRequiredStep.Handles(source.Action) =>
+                new Extensions.AcquisitionRequiredStep(source.Id, name, source.Action, nextStepId, failureStepId),
             _ => Unsupported(source, errors)
         };
     }
@@ -226,9 +256,48 @@ public sealed class SequenceCompiler
             ValidateReadableDigitalSignal(source.Id, targetId, targets, errors);
         }
 
-        return targetId is not null && expectedValue.HasValue && timeout.HasValue
-            ? new WaitSignalStep(source.Id, name, targetId, expectedValue.Value, nextStepId, errorStepId, timeout.Value)
+        if (targetId is null || !expectedValue.HasValue || !timeout.HasValue) return null;
+        var step = new WaitSignalStep(source.Id, name, targetId, expectedValue.Value, nextStepId, errorStepId, timeout.Value);
+        if (!Extensions.SequenceStepHandlers.HasWaitOptions(source)) return step;
+        if (Extensions.SequenceStepHandlers.WaitSignal is not { } extension) return step with { MissingExtension = true };
+        var context = new Extensions.SequenceStepCompileContext(source, name, null, nextStepId, errorStepId, null, targets, errors);
+        return step with { Condition = extension.Compile(context, step) };
+    }
+
+    private static CompiledSequenceStep? CompileIfSignal(
+        SequenceStepDefinition source,
+        string name,
+        string? nextStepId,
+        string? errorStepId,
+        string? failureStepId,
+        SequenceCompilationTargets? targets,
+        List<SequenceCompilationError> errors)
+    {
+        var targetId = RequireTarget(source, errors);
+        var expectedValue = ParseBoolean(source, errors);
+        ValidateNoTimeout(source, errors);
+        if (targetId is not null) ValidateReadableDigitalSignal(source.Id, targetId, targets, errors);
+
+        return targetId is not null && expectedValue.HasValue && failureStepId is not null
+            ? new IfSignalStep(source.Id, name, targetId, expectedValue.Value, failureStepId, nextStepId, errorStepId)
             : null;
+    }
+
+    private static CompiledSequenceStep? CompileLoop(
+        SequenceStepDefinition source,
+        string name,
+        string? nextStepId,
+        string? errorStepId,
+        string? failureStepId,
+        List<SequenceCompilationError> errors)
+    {
+        // spec5 1875: 반복 횟수는 1~1000 정수.
+        bool validCount = int.TryParse(source.Parameter, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int count) && count is >= 1 and <= 1000;
+        if (!validCount) AddError(errors, SequenceCompilationErrorCode.InvalidNumericParameter, source.Id, "Loop count must be an integer between 1 and 1000.");
+        if (!string.IsNullOrWhiteSpace(source.TargetId)) AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Loop does not accept a target.");
+        ValidateNoTimeout(source, errors);
+        return validCount && string.IsNullOrWhiteSpace(source.TargetId) && source.TimeoutMs == 0 && failureStepId is not null
+            ? new LoopStep(source.Id, name, count, failureStepId, nextStepId, errorStepId) : null;
     }
 
     private static CompiledSequenceStep? CompileSetSignal(
@@ -241,14 +310,19 @@ public sealed class SequenceCompiler
     {
         var targetId = RequireTarget(source, errors);
         var value = ParseBoolean(source, errors);
-        ValidateNoTimeout(source, errors);
+        var timeout = ParseWaitTimeout(source, errors); // 장치 응답 대기 시간(0 = 기다리지 않음)
         if (targetId is not null)
         {
             ValidateWritableDigitalSignal(source.Id, targetId, targets, errors);
+            if (source.TimeoutMs != 0 && targets?.IsResponselessSignal(targetId) == true)
+            {
+                AddError(errors, SequenceCompilationErrorCode.InvalidTimeout, source.Id, "Immediate step timeoutMs must be zero.");
+                return null;
+            }
         }
 
-        return targetId is not null && value.HasValue && source.TimeoutMs == 0
-            ? new SetSignalStep(source.Id, name, targetId, value.Value, nextStepId, errorStepId)
+        return targetId is not null && value.HasValue && timeout.HasValue
+            ? new SetSignalStep(source.Id, name, targetId, value.Value, nextStepId, errorStepId, timeout.Value)
             : null;
     }
 
@@ -261,7 +335,8 @@ public sealed class SequenceCompiler
         List<SequenceCompilationError> errors)
     {
         var targetId = RequireTarget(source, errors);
-        var targetPosition = ParseFiniteDouble(source, errors);
+        var materialPositionId = NormalizeId(source.MaterialPositionId);
+        var targetPosition = materialPositionId is null ? ParseFiniteDouble(source, errors) : 0d;
         var timeout = source.WaitForAxisCompletion ? ParseWaitTimeout(source, errors) : TimeSpan.Zero;
         if (!source.WaitForAxisCompletion) ValidateNoTimeout(source, errors);
         if (targetId is not null)
@@ -270,7 +345,7 @@ public sealed class SequenceCompiler
         }
 
         return targetId is not null && targetPosition.HasValue && timeout.HasValue && (source.WaitForAxisCompletion || source.TimeoutMs == 0)
-            ? new MoveAxisStep(source.Id, name, targetId, targetPosition.Value, nextStepId, errorStepId, source.WaitForAxisCompletion, timeout.Value)
+            ? new MoveAxisStep(source.Id, name, targetId, targetPosition.Value, nextStepId, errorStepId, source.WaitForAxisCompletion, timeout.Value) { MaterialPositionId = materialPositionId }
             : null;
     }
 
@@ -307,32 +382,46 @@ public sealed class SequenceCompiler
     {
         int errorCount = errors.Count;
         bool transfer = source.Action == SequenceStepAction.TransferUnitWorkpiece;
+        var materialPositionId = NormalizeId(source.MaterialPositionId);
         bool eject = source.Action == SequenceStepAction.EjectUnitWorkpiece;
+        bool exitTarget = eject && unitId is not null && source.TargetId is not null && targets is not null && targets.ContainsExitPosition(source.TargetId, unitId);
+        bool feedTarget = source.Action == SequenceStepAction.FeedUnitWorkpiece && unitId is not null
+            && source.TargetId is { } feedId && targets?.ContainsFeedPosition(feedId, unitId) == true;
         if (string.IsNullOrWhiteSpace(unitId) || targets is not null && !targets.ContainsUnit(unitId))
             AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Material steps require a declared owning unit.");
         if (transfer)
         {
-            if (string.IsNullOrWhiteSpace(source.TargetId) || targets is not null && !targets.ContainsConveyor(source.TargetId))
+            if (materialPositionId is null && (string.IsNullOrWhiteSpace(source.TargetId) || targets is not null && !targets.ContainsConveyor(source.TargetId)))
                 AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Transfer requires an active-layout conveyor target.");
             if (string.IsNullOrWhiteSpace(source.DestinationUnitId) || source.DestinationUnitId == unitId
                 || targets is not null && !targets.ContainsUnit(source.DestinationUnitId))
                 AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Transfer requires a different declared destination unit.");
         }
-        else if (source.TargetId != unitId || !string.IsNullOrWhiteSpace(source.DestinationUnitId))
+        else if (eject && source.TargetId != unitId && !exitTarget)
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Ejection target must be its owning unit or one of its exit positions.");
+        else if (!string.IsNullOrWhiteSpace(source.DestinationUnitId) || !eject && !feedTarget && source.TargetId != unitId)
             AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "The step target must match its owning unit and have no destination.");
-        double? seconds = transfer ? ParseFiniteDouble(source, errors) : eject ? source.EjectionDelayMilliseconds / 1000d : 0;
+        double? seconds = transfer && materialPositionId is null ? ParseFiniteDouble(source, errors) : eject ? source.EjectionDelayMilliseconds / 1000d : 0;
         if (source.EjectionDelayMilliseconds is < 0 or > 86400000 || !eject && source.EjectionDelayMilliseconds != 0)
             AddError(errors, SequenceCompilationErrorCode.InvalidNumericParameter, source.Id, "Ejection delay is only valid for ejection, between 0 and 86400000 ms.");
         if (seconds is < 0 or > 86400)
             AddError(errors, SequenceCompilationErrorCode.InvalidNumericParameter, source.Id, "Transfer duration must be between 0 and 86400 seconds.");
-        if (eject && source.Parameter is not ("auto" or "OK" or "NG"))
-            AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "Ejection route must be auto, OK, or NG.");
+        if (eject && source.Parameter is not ("auto" or "OK" or "NG" or "uninspected"))
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "Ejection route must be auto, OK, NG, or uninspected.");
+        if (eject && source.Parameter == "uninspected" && !exitTarget
+            && (targets is not null || string.IsNullOrWhiteSpace(source.TargetId) || source.TargetId == unitId))
+            AddError(errors, SequenceCompilationErrorCode.UnexpectedTargetId, source.Id, "Uninspected ejection requires a named exit owned by the unit.");
         if (!transfer && !eject && !string.IsNullOrWhiteSpace(source.Parameter))
             AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "Feed and receive do not accept a parameter.");
         var timeout = ParseWaitTimeout(source, errors);
         return errorCount == errors.Count && seconds.HasValue && timeout.HasValue
-            ? new UnitOperationStep(source.Id, name, source.Action, unitId!, source.DestinationUnitId, transfer ? source.TargetId : null,
-                eject ? source.Parameter : "", TimeSpan.FromSeconds(seconds.Value), nextStepId, errorStepId, timeout.Value) : null;
+            ? new UnitOperationStep(source.Id, name, source.Action, unitId!, source.DestinationUnitId, transfer && materialPositionId is null ? source.TargetId : null,
+                eject ? source.Parameter : "", TimeSpan.FromSeconds(seconds.Value), nextStepId, errorStepId, timeout.Value, exitTarget ? source.TargetId : null)
+                {
+                    FeedPositionId = feedTarget ? source.TargetId : null,
+                    MaterialPositionId = materialPositionId,
+                    WaitForHandoffAcknowledgement = source.WaitForHandoffAcknowledgement
+                } : null;
     }
 
     private static CompiledSequenceStep? CompileInspectionBranch(SequenceStepDefinition source, string name, string? unitId, string? nextStepId,
@@ -401,6 +490,10 @@ public sealed class SequenceCompiler
         }
 
         ValidateNoTimeout(source, errors);
+        if (source.ScanSign is not (-1 or 0 or 1))
+        {
+            AddError(errors, SequenceCompilationErrorCode.InvalidNumericParameter, source.Id, "TriggerCamera scanSign must be -1, 0 or 1.");
+        }
         if (cameraId is not null)
         {
             ValidateCamera(source.Id, cameraId, targets, errors);
@@ -410,7 +503,7 @@ public sealed class SequenceCompiler
             ValidateWorkpieceComponent(source.Id, workpieceComponentId, targets, errors);
         }
 
-        return cameraId is not null && recipeId is not null && source.TimeoutMs == 0
+        return cameraId is not null && recipeId is not null && source.TimeoutMs == 0 && source.ScanSign is -1 or 0 or 1
             ? new TriggerCameraStep(
                 source.Id,
                 name,
@@ -418,7 +511,8 @@ public sealed class SequenceCompiler
                 recipeId,
                 nextStepId,
                 errorStepId,
-                workpieceComponentId)
+                workpieceComponentId,
+                source.ScanSign)
             : null;
     }
 
@@ -500,7 +594,7 @@ public sealed class SequenceCompiler
                     failureStepId,
                     nextStepId,
                     errorStepId,
-                    timeout.Value)
+                    timeout.Value) { GeneratedVisionAggregation = source.GeneratedVisionAggregation }
                 : null;
     }
 
@@ -566,7 +660,7 @@ public sealed class SequenceCompiler
         return null;
     }
 
-    private static string? RequireTarget(SequenceStepDefinition source, List<SequenceCompilationError> errors)
+    internal static string? RequireTarget(SequenceStepDefinition source, List<SequenceCompilationError> errors)
     {
         if (string.IsNullOrWhiteSpace(source.TargetId))
         {
@@ -615,7 +709,7 @@ public sealed class SequenceCompiler
         return null;
     }
 
-    private static TimeSpan? ParseWaitTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
+    internal static TimeSpan? ParseWaitTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
     {
         if (source.TimeoutMs < 0)
         {
@@ -626,18 +720,18 @@ public sealed class SequenceCompiler
         return TimeSpan.FromMilliseconds(source.TimeoutMs);
     }
 
-    private static TimeSpan? ParsePositiveTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
+    internal static TimeSpan? ParsePositiveTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
     {
         if (source.TimeoutMs <= 0)
         {
-            AddError(errors, SequenceCompilationErrorCode.InvalidTimeout, source.Id, "WaitVisionResult timeoutMs must be positive.");
+            AddError(errors, SequenceCompilationErrorCode.InvalidTimeout, source.Id, $"{source.Action} timeoutMs must be positive.");
             return null;
         }
 
         return TimeSpan.FromMilliseconds(source.TimeoutMs);
     }
 
-    private static void ValidateNoTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
+    internal static void ValidateNoTimeout(SequenceStepDefinition source, List<SequenceCompilationError> errors)
     {
         if (source.TimeoutMs != 0)
         {
@@ -699,7 +793,7 @@ public sealed class SequenceCompiler
         }
     }
 
-    private static void ValidateCamera(
+    internal static void ValidateCamera(
         string stepId,
         string cameraId,
         SequenceCompilationTargets? targets,

@@ -100,7 +100,7 @@
           "name": "Camera Trigger Zone",
           "kind": "DigitalSensor",
           "transform": {
-            "x": 470,
+            "x": 360,
             "y": 360,
             "rotationDegrees": 0
           },
@@ -284,7 +284,7 @@
       "name": "Camera Zone Sensor",
       "kind": "Sensor",
       "mountPosition": {
-        "x": 470,
+        "x": 360,
         "y": 360,
         "z": 0
       },
@@ -353,6 +353,7 @@
       },
       "channelIds": [],
       "camera": {
+        "sampleAppearance": "carrier",
         "exposureDelayMilliseconds": 20,
         "transferDelayMilliseconds": 30,
         "placeholderDecision": "Pass"
@@ -370,6 +371,7 @@
       },
       "channelIds": [],
       "camera": {
+        "sampleAppearance": "carrier-height",
         "exposureDelayMilliseconds": 20,
         "transferDelayMilliseconds": 30,
         "placeholderDecision": "Pass"
@@ -461,6 +463,7 @@
     {
       "id": "wafer-efem-cycle",
       "name": "Wafer EFEM Vision Cycle",
+      "unitId": "unit-inspection",
       "steps": [
         {
           "id": "active-on",

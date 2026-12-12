@@ -1,38 +1,66 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.StudioStatusBarView" x:Name="StatusBarViewRoot"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
-             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Shell">
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
+             xmlns:diag="clr-namespace:OpenVisionLab.MachineStudio.View.Diagnostics">
     <UserControl.Style>
         <Style TargetType="local:StudioStatusBarView">
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
             <Style.Triggers>
+                <!-- 시안 시작 화면에는 상태줄이 없다. 레시피가 열리면 다시 보인다. -->
+                <DataTrigger Binding="{Binding Navigation.IsStartupChoiceVisible}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                 <Trigger Property="IsR24Workspace" Value="True"><Setter Property="UseLayoutRounding" Value="False" /></Trigger>
                 <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
                 <DataTrigger Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
                 <DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
                 <DataTrigger Binding="{Binding Navigation.IsResultsWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
+                <DataTrigger Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
+                <DataTrigger Binding="{Binding Navigation.IsExperimentWorkspace}" Value="True"><Setter Property="IsR24Workspace" Value="True" /></DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Style>
     <UserControl.Resources>
         <Style x:Key="StatusTextStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="11.5" /><Setter Property="LineHeight" Value="16.675" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /></DataTrigger></Style.Triggers>
+            <Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" /><Setter Property="LineHeight" Value="15.95" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" /></DataTrigger></Style.Triggers>
         </Style>
         <Style x:Key="StatusTelemetryStyle" TargetType="TextBlock" BasedOn="{StaticResource TelemetryTextStyle}">
-            <Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="11.5" /><Setter Property="LineHeight" Value="16.675" /></DataTrigger></Style.Triggers>
+            <Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" /><Setter Property="LineHeight" Value="15.95" /></DataTrigger></Style.Triggers>
         </Style>
         <Style x:Key="EquipmentStatusFieldStyle" TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}">
             <Setter Property="Margin" Value="14,0,0,0" />
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" />
-            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" />
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="LineHeight" Value="16.675" />
+            <Setter Property="LineHeight" Value="15.95" />
             <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-            <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
             <Setter Property="Visibility" Value="{Binding IsR24Workspace, ElementName=StatusBarViewRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </Style>
+        <!-- 시안 v26 R06: "촬영 조건"은 3. 비전 설정이나 실행 중에만 보인다. 1 · 2 · 4단계에서는 늘 같은 기준 글이라 뺀다. -->
+        <Style x:Key="CaptureConditionFieldStyle" TargetType="TextBlock" BasedOn="{StaticResource EquipmentStatusFieldStyle}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True" />
+                        <Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True" />
+                        <Condition Binding="{Binding IsRunning}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="EquipmentExternalWaitStyle" TargetType="TextBlock" BasedOn="{StaticResource EquipmentStatusFieldStyle}">
-            <Setter Property="Foreground" Value="{DynamicResource State.Warning}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
                 <MultiDataTrigger>
@@ -45,37 +73,80 @@
             </Style.Triggers>
         </Style>
         <Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}" />
+        <!-- 시안 .r58-foot button: 24x20, 배경 없음, 글자색 muted. -->
+        <Style x:Key="StatusFootButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Icon.Small}">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
     </UserControl.Resources>
-    <Border BorderThickness="0,1,0,0">
-        <Border.Style>
-            <Style TargetType="Border">
-                <Setter Property="Background" Value="{DynamicResource Surface.Root}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
-                <Style.Triggers>
-                    <DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True">
-                        <Setter Property="Background" Value="{DynamicResource Surface.Tinted}" />
-                        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
-                    </DataTrigger>
-                </Style.Triggers>
-            </Style>
-        </Border.Style>
-        <Grid Margin="10,0">
+    <Border Height="24" BorderThickness="0,1,0,0"
+            Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}">
+        <Grid Margin="12,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="TelemetryColumn" Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0" Height="22" MinWidth="0" Margin="0,0,8,0" Padding="6,0"
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- 시안 #r58Foot: 설정(톱니바퀴)과 도움말(?) 단추. 상단의 안내 · 도움말 · 용어집 단추는 ? 메뉴로 옮겼다. -->
+            <Border x:Name="StatusFootGroup" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,1,0" Margin="0,2,10,2" Padding="0,0,8,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="StatusSettingsButton" Style="{StaticResource StatusFootButtonStyle}"
+                            Command="{Binding OpenSettingsCommand}" CommandParameter="general"
+                            ToolTip="{loc:Tr '설정 (Ctrl+,)'}" AutomationProperties.Name="{loc:Tr 설정}">
+                        <ovl:OvlIcon Kind="studio.settings" Size="14" />
+                    </Button>
+                    <Button x:Name="StatusHelpButton" Style="{StaticResource StatusFootButtonStyle}" Click="OnStatusHelpClick"
+                            Content="?" ToolTip="{loc:Tr 도움말}" AutomationProperties.Name="{loc:Tr 도움말}">
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="StatusHelpMenu" Style="{StaticResource Ovl.ContextMenu}" Placement="Top" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                <MenuItem x:Name="StatusHelpGuideItem" Header="{loc:Tr 따라 하기 안내}" Command="{Binding FirstUseGuide.ReopenCommand}" Visibility="{Binding HasInspectionLink, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <MenuItem x:Name="StatusHelpGlossaryItem" Header="{loc:Tr 도움말 · 용어집}" Command="{Binding OpenHelpGlossaryCommand}"
+                                          Visibility="{Binding HasHelp, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <MenuItem x:Name="StatusHelpKeysItem" Header="{loc:Tr 단축키}" InputGestureText="Ctrl+," Command="{Binding OpenSettingsCommand}" CommandParameter="general" />
+                                <!-- 사용자 결정 6(2026-12-05): 도움말 메뉴 맨 아래 [테마 컨트롤 모음…]. 개발판(버전 X.Y.Z-dev.N)에서만 보이고 공개판에서는 구분선과 함께 숨긴다. -->
+                                <Separator x:Name="StatusHelpThemeGallerySeparator" Visibility="{x:Static diag:ThemeGalleryWindow.MenuVisibility}" />
+                                <MenuItem x:Name="StatusHelpThemeGalleryItem" Header="{loc:Loc Key=ThemeGallery.MenuEntry}" Command="{x:Static diag:ThemeGalleryWindow.OpenCommand}"
+                                          Visibility="{x:Static diag:ThemeGalleryWindow.MenuVisibility}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
+            </Border>
+            <!-- 시안 v24 상태 줄 "문제 n건"(S08): 활동 막대의 [문제 목록]과 같은 목록을 위로 연다. 문제가 없으면 숨긴다. -->
+            <Button x:Name="StatusProblemsButton" Height="22" MinHeight="0" MinWidth="0" Margin="0,0,10,0" Padding="7,0" Click="OnStatusProblemsClick"
+                    Foreground="{DynamicResource Ovl.warn}" ToolTip="{loc:Loc Key=Shell.Problems.Tip}" AutomationProperties.Name="{Binding Camera.ProjectProblemCountText}">
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}"><Style.Triggers>
+                    <DataTrigger Binding="{Binding Camera.ProjectProblemCount}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers></Style></Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <Path Width="11" Height="11" Margin="0,0,5,0" Stretch="Uniform" Stroke="{DynamicResource Ovl.warn}" StrokeThickness="1.7" StrokeLineJoin="Round"
+                          VerticalAlignment="Center" Data="M12 3 L22 20 H2 Z M12 9v5 M12 17v.5" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Camera.ProjectProblemCountText}" />
+                </StackPanel>
+            </Button>
+            <!-- 알람 띠 모듈이 없을 때만 보이는 멈춘 이유. 누르면 문제 목록을 연다. -->
+            <Button x:Name="StatusAlarmProblem" Height="22" MinHeight="0" MinWidth="0" MaxWidth="420" Margin="0,0,8,0" Padding="6,0" Style="{StaticResource Ovl.Button.Subtle}" Click="OnAlarmProblemClick"
+                    ToolTip="{Binding RunAlarmProblemText}" AutomationProperties.Name="{Binding RunAlarmProblemText}" Visibility="{Binding HasRunAlarmProblem, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding RunAlarmProblemText}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ovl.bad}" />
+            </Button>
+            <Button shellmod:ModuleGate.Module="diagnostics" Height="22" MinHeight="0" MinWidth="0" Margin="0,0,8,0" Padding="6,0"
                     Command="{Binding Navigation.ToggleEvidenceDrawerCommand}"
                     Content="{loc:Loc Key=Shell.Evidence}"
                     AutomationProperties.Name="{loc:Loc Key=Diagnostics.Toggle}"
                     ToolTip="{loc:Loc Key=Diagnostics.Hint}">
                 <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource GlobalCommandButtonStyle}">
+                    <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -84,23 +155,24 @@
                     </Style>
                 </Button.Style>
             </Button>
+            </StackPanel>
             <TextBlock x:Name="CommonSaveStateText" Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}">
                         <Setter Property="Text" Value="{Binding ProjectSaveStateText}" />
-                        <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
+                        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                             <DataTrigger Binding="{Binding HasUnsavedChanges}" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource State.Warning}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding SequenceEditor.HasPendingStepDraft}" Value="True">
                                 <Setter Property="Text" Value="{loc:Loc Key=Sequence.StepDraftPending}" />
-                                <Setter Property="Foreground" Value="{DynamicResource State.Warning}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Layout.SelectedComponentEditor.HasPendingInspectorDraft}" Value="True">
                                 <Setter Property="Text" Value="{loc:Loc Key=Sequence.StepDraftPending}" />
-                                <Setter Property="Foreground" Value="{DynamicResource State.Warning}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -109,7 +181,6 @@
             <TextBlock x:Name="StatusRecipeSummaryText" Grid.Column="2"
                        MaxWidth="280"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Text.Secondary}"
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding RecipeTitleText}">
                 <TextBlock.Style>
@@ -127,7 +198,6 @@
             <TextBlock Grid.Column="3"
                        Margin="16,0,12,0"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Text.Secondary}"
                        Text="{Binding SelectionStatusText}"
                        TextTrimming="CharacterEllipsis"
                        ToolTip="{Binding SelectionStatusText}">
@@ -143,23 +213,65 @@
             </TextBlock>
 
             <StackPanel x:Name="StatusSimulationTelemetry" Orientation="Horizontal" VerticalAlignment="Center">
-                <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Grid.Column" Value="4" /><Setter Property="Margin" Value="10,0" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="Grid.Column" Value="0" /><Setter Property="Margin" Value="0" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                <TextBlock x:Name="StatusSimulationTimeText" FontFamily="Segoe UI, Malgun Gothic" FontSize="11.5"
-                           LineHeight="16.675" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Text.Secondary}"
-                           Text="{Binding SimulationSecondsStatusText}" />
-                <TextBlock x:Name="StatusSimulationSpeedText" Margin="14,0,0,0" FontFamily="Segoe UI, Malgun Gothic" FontSize="11.5"
-                           LineHeight="16.675" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Text.Secondary}"
+                <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Grid.Column" Value="4" /><Setter Property="Margin" Value="10,0" /><Style.Triggers><DataTrigger Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="Grid.Column" Value="1" /><Setter Property="Margin" Value="0" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                <!-- 시안 r56-attn: 실패 · 준비 안 됨 검증 항목이 있을 때만 상태줄 맨 왼쪽에 보인다. 누르면 4단계 검증에서 첫 항목을 고른다. -->
+                <!-- 팝업 점검 P2-09(2026-12-05): 알약(반경 10, 높이 19) 지역 템플릿이 상태 줄 위아래에서 잘렸다 → 테마 단추(반경 4) · 높이 18(Ovl.Size.Badge) · bad 글.
+                     바탕은 bad-tint로 채우고 테두리는 없다. 올림 · 누름 · 포커스 고리는 테마가 그린다. -->
+                <Button x:Name="StatusAttentionButton" Margin="0,0,12,0" VerticalAlignment="Center"
+                        Command="{Binding OpenVerificationAttentionCommand}" Content="{Binding VerificationAttentionText}"
+                        ToolTip="{loc:Tr 실패하거나 준비가 안 된 검증 항목으로 이동}" Visibility="{Binding HasVerificationAttention, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}">
+                            <Setter Property="Height" Value="{DynamicResource Ovl.Size.Badge}" /><Setter Property="MinHeight" Value="0" /><Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control.Small}" />
+                            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" />
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <TextBlock x:Name="StatusSimulationTimeText" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11}"
+                           LineHeight="15.95" LineStackingStrategy="BlockLineHeight"
+                           Text="{Binding ShellRunTimeStatusText}" />
+                <TextBlock x:Name="StatusEquipmentCaptureConditionText">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource CaptureConditionFieldStyle}"><Setter Property="Margin" Value="16,0,0,0" /></Style></TextBlock.Style>
+                    <Run Text="{Binding EquipmentCaptureConditionLabelText, Mode=OneWay}" />
+                </TextBlock>
+                <!-- 시안은 "촬영 조건: 기준"과 괄호 설명을 별도 span으로 둔다(대조 짝지음). -->
+                <TextBlock x:Name="StatusEquipmentCaptureConditionDetailText" Style="{StaticResource CaptureConditionFieldStyle}" Margin="0" Text="{Binding EquipmentCaptureConditionDetailText, Mode=OneWay}" />
+                <TextBlock x:Name="StatusCurrentRunText">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource EquipmentStatusFieldStyle}">
+                            <Setter Property="Margin" Value="16,0,0,0" />
+                            <!-- 시안 v21: 실행이 없으면 실행 요약 칸을 비운다(앞 칸 "실행 전 · 0.00 s"와 "현재 실행 없음"이 되풀이되지 않게). 실행 중일 때만 보인다. -->
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasActiveSimulationRun}" Value="True"><Setter Property="Visibility" Value="Visible" /><Setter Property="Text" Value="{Binding CurrentRunStatusText}" /><Setter Property="ToolTip" Value="{Binding ResponseWaitTooltipText}" /></DataTrigger>
+                                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding HasActiveSimulationRun}" Value="False" /><Condition Binding="{Binding RunHistory.IsEmpty}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsCompactWidth, ElementName=StatusBarViewRoot}" Value="True" />
+                                        <Condition Binding="{Binding HasActiveSimulationRun}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding RunHistory.IsEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                    <TextBlock x:Name="StatusEquipmentVerdictPrefixText" Style="{StaticResource EquipmentStatusFieldStyle}" Margin="16,0,4,0" Text="{loc:Loc Key=Shell.StatusProduct}" />
+                    <TextBlock x:Name="StatusEquipmentVerdictText" Style="{StaticResource EquipmentStatusFieldStyle}" Margin="0" Text="{Binding EquipmentVerdictStatusText}" />
+                </StackPanel>
+                <TextBlock x:Name="StatusSimulationSpeedText" Margin="14,0,0,0" Visibility="Collapsed" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11}"
+                           LineHeight="15.95" LineStackingStrategy="BlockLineHeight"
                            Text="{Binding SimulationSpeedText}" />
                 <TextBlock x:Name="StatusEquipmentExternalWaitText" Style="{StaticResource EquipmentExternalWaitStyle}" Text="{Binding EquipmentExternalInspectionWaitText}" />
-                <TextBlock x:Name="StatusEquipmentVerdictText" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentVerdictStatusText}" />
-                <TextBlock x:Name="StatusEquipmentTwoDText" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentTwoDStatusText}" />
-                <TextBlock x:Name="StatusEquipmentThreeDText" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentThreeDStatusText}" />
-                <TextBlock x:Name="StatusEquipmentAiText" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentAiStatusText}" />
+                <TextBlock x:Name="StatusEquipmentTwoDText" Visibility="Collapsed" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentTwoDStatusText}" />
+                <TextBlock x:Name="StatusEquipmentThreeDText" Visibility="Collapsed" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentThreeDStatusText}" />
+                <TextBlock x:Name="StatusEquipmentAiText" Visibility="Collapsed" Style="{StaticResource EquipmentStatusFieldStyle}" Text="{Binding EquipmentAiStatusText}" />
             </StackPanel>
             <TextBlock Grid.Column="5"
                        Margin="10,0"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource Text.Secondary}"
                        Text="{Binding FixedStepStatusText}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}">
@@ -171,13 +283,95 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <TextBlock x:Name="StatusEquipmentSelectionText" Grid.Column="4" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right"
-                       FontFamily="Segoe UI, Malgun Gothic" FontSize="11.5" LineHeight="16.675" LineStackingStrategy="BlockLineHeight"
-                       Foreground="{DynamicResource Text.Secondary}" Text="{Binding EquipmentSelectionStatusText}" TextTrimming="None"
-                       Visibility="{Binding IsR24Workspace, ElementName=StatusBarViewRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <TextBlock x:Name="StatusEquipmentSimulationOnlyText" Grid.Column="5" Margin="14,0,0,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource Text.Secondary}" Text="{loc:Loc Key=Equipment.SimulationOnly}"
-                       Visibility="{Binding IsR24Workspace, ElementName=StatusBarViewRoot, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Grid x:Name="StatusEquipmentSelectionText" Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right"
+                        Visibility="{Binding IsR24Workspace, ElementName=StatusBarViewRoot, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Grid.Style><Style TargetType="Grid"><Setter Property="ToolTip" Value="{Binding EquipmentSelectionStatusText}" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="ToolTip" Value="{Binding Camera.InspectionSceneSelectionText}" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                <TextBlock x:Name="StatusEquipmentSelectionLabelText" Style="{StaticResource StatusTextStyle}"
+                           FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="15.95" LineStackingStrategy="BlockLineHeight"
+                           FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" Text="{Binding EquipmentSelectionLabelText, Mode=OneWay}" />
+                <TextBlock x:Name="StatusEquipmentSelectionNameText" Grid.Column="1"
+                           FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="15.95" LineStackingStrategy="BlockLineHeight"
+                           Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}"><Setter Property="Text" Value="{Binding EquipmentSelectionNameText, Mode=OneWay}" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Text" Value="{Binding Camera.CurrentCameraName, Mode=OneWay}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+            </Grid>
+            <TextBlock x:Name="StatusEquipmentSimulationOnlyText" Grid.Column="5" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                       Text="{loc:Loc Key=Equipment.SimulationOnly}"
+                       />
+            <!-- 시안 r57-sb 판정 방식 점: 외부 검사는 ok 색 점, 내장 판정은 흐린 점, 카메라가 없으면 표시하지 않는다. -->
+            <StackPanel x:Name="StatusVerdictModePanel" Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Setter Property="ToolTip" Value="{loc:Tr 판정 방식: 내장 판정 · 설정에서 연동 확인}" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsR24Workspace, ElementName=StatusBarViewRoot}" Value="True" />
+                                    <Condition Binding="{Binding Camera.HasVirtualCamera}" Value="True" />
+                                    <Condition Binding="{Binding HasInspectionLink}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True"><Setter Property="ToolTip" Value="{loc:Tr 판정 방식: 외부 검사 · 설정에서 연동 확인}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="ToolTip" Value="{loc:Loc Key=V26Vis.LinkIndicatorTip}" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <!-- 시안: 점을 누르면 설정의 검사 연동 분류를 연다. 오른쪽에는 톱니바퀴를 두지 않는다.
+                     시안 v26 V12: 3. 비전 설정에서는 이 자리가 연동 상태 하나(연동 안 함 · 연동 대기 · 연동 오류)이고, 누르면 속성 열 "검사 프로그램 연동" 묶음을 연다. -->
+                <!-- 테마 약한 단추(Ovl.Button.Subtle): 올림 · 누름 · 포커스 고리는 테마 템플릿이 그린다. 글은 상태 줄 글과 같은 보통 굵기(Label)다. -->
+                <Button x:Name="StatusVerdictModeButton" Click="OnStatusVerdictModeClick" Padding="6,0" MinHeight="0" Height="20" Focusable="True"
+                        AutomationProperties.Name="{loc:Tr 검사 연동 설정 열기}">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}"><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Label}" /><Setter Property="Command" Value="{Binding OpenSettingsCommand}" /><Setter Property="CommandParameter" Value="link" />
+                        <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Command" Value="{x:Null}" /><Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=V26Vis.LinkIndicatorTip}" /></DataTrigger></Style.Triggers></Style></Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                <Border x:Name="StatusVerdictModeDot" Margin="0,0,6,0" VerticalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot}">
+                            <Setter Property="Background" Value="{DynamicResource Ovl.faint}" />
+                            <Style.Triggers><DataTrigger Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.ok}" /></DataTrigger><DataTrigger Binding="{Binding Integration.StatusChips.HasErrorLine}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.bad}" /></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                </Border>
+                <TextBlock x:Name="StatusVerdictModeText" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}">
+                            <Setter Property="Text" Value="{loc:Tr 내장 판정}" />
+                            <Style.Triggers><DataTrigger Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True"><Setter Property="Text" Value="{loc:Tr 외부 검사}" /></DataTrigger>
+                                <DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=V26Vis.LinkNone}" /></DataTrigger>
+                                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" /><Condition Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Text" Value="{loc:Loc Key=V26Vis.LinkWaiting}" /></MultiDataTrigger>
+                                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" /><Condition Binding="{Binding Integration.StatusChips.HasErrorLine}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Text" Value="{loc:Loc Key=V26Vis.LinkErrorState}" /></MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="StatusProductNameText" Grid.Column="6" Margin="14,0,0,0" VerticalAlignment="Center"
+                       Text="{loc:Tr Machine Studio}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource StatusTextStyle}">
+                        <Style.Triggers><DataTrigger Binding="{Binding IsCompactWidth, ElementName=StatusBarViewRoot}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+
+            <!-- 시안 v26 R05 · V11: 컨트롤에 마우스 · 키보드 포커스가 가면(shell:StatusHint.Text) 그 설명을 왼쪽 상태 글 위에 한 줄로 보인다.
+                 늘 보이는 설명 줄을 없앤 대신이다. 글이 있는 동안 원래 상태 글은 가려지고, 벗어나면 돌아온다. -->
+            <Border x:Name="StatusHintPanel" Grid.Column="1" Grid.ColumnSpan="4" Panel.ZIndex="10" IsHitTestVisible="False"
+                    Background="{DynamicResource Ovl.chrome}" DataContext="{x:Static local:StatusHint.Current}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers><DataTrigger Binding="{Binding HasText}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock x:Name="StatusHintText" Text="{Binding Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           FontSize="{DynamicResource Ovl.FontSize.11}" Foreground="{DynamicResource Ovl.text}" />
+            </Border>
         </Grid>
     </Border>
 </UserControl>

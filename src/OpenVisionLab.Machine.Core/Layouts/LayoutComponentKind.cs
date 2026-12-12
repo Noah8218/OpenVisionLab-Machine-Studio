@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenVisionLab.Machine.Core.Layouts;
 
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(OpenVisionLab.Machine.Core.Kinds.OpenEnumJsonConverter<LayoutComponentKind>))]
 public enum LayoutComponentKind
 {
     MachineFrame,
@@ -15,5 +15,6 @@ public enum LayoutComponentKind
     Camera,
     DigitalIo,
     FeedPosition,
-    ExitPosition
+    ExitPosition,
+    Robot
 }

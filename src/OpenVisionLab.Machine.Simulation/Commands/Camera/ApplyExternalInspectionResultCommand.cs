@@ -101,6 +101,8 @@ public sealed class ApplyExternalInspectionResultCommand : SimulationCommand
         RunId = string.IsNullOrWhiteSpace(runId) ? null : runId;
     }
 
+    public OwnedHeightInspectionAcquisition? OwnedHeightAcquisition { get; init; }
+
     public ExternalInspectionMessageChain MessageChain { get; }
     public ExternalInspectionCorrelationIdentity ExpectedCorrelation { get; }
     public ExternalInspectionCorrelationIdentity ResultCorrelation { get; }

@@ -1,214 +1,241 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Shell.GlobalCommandBarView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
              xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell"
              xmlns:conv="clr-namespace:OpenVisionLab.MachineStudio.Converter"
-             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization" UseLayoutRounding="False">
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme" UseLayoutRounding="False">
     <UserControl.Resources>
-        <SolidColorBrush x:Key="Text.Primary" Color="{StaticResource Color.Text.Primary}" /><SolidColorBrush x:Key="Text.Secondary" Color="{StaticResource Color.Text.Secondary}" />
-        <SolidColorBrush x:Key="Accent.Primary" Color="{StaticResource Color.Accent.Primary}" /><SolidColorBrush x:Key="Text.OnAccent" Color="{StaticResource Color.Text.OnAccent}" />
-        <SolidColorBrush x:Key="Border.Default" Color="{StaticResource Color.Border.Subtle}" />
+        <Style x:Key="RunIconPath" TargetType="Path" BasedOn="{StaticResource Ovl.Icon.ButtonStroke}" />
         <conv:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" />
+            <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
             <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}" />
             <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" />
             <Setter Property="LineHeight" Value="18.85" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
             <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="LineHeight" Value="18.125" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="RunToolbarLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-            <Setter Property="Margin" Value="4,0,0,0" /><Setter Property="VerticalAlignment" Value="Center" />
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
-        </Style>
-        <Style x:Key="RunToolbarButton" TargetType="Button" BasedOn="{StaticResource GlobalCommandButtonStyle}">
-            <Style.Resources>
-                <SolidColorBrush x:Key="Surface.Hover" Color="{StaticResource Color.Surface.Hover}" /><SolidColorBrush x:Key="Surface.Selected" Color="{StaticResource Color.Surface.Pressed}" />
-            </Style.Resources>
-            <Setter Property="Height" Value="28.85" /><Setter Property="MinHeight" Value="28" /><Setter Property="MinWidth" Value="0" />
+        <!-- 실행 막대 글 단추: 테마 단추(Ovl.Button: 반경 · 올림 · 누름 · 포커스 고리 · 꺼짐은 테마 템플릿)에 막대 배치 값(높이 32 · 여백)만 얹는다. -->
+        <Style x:Key="RunToolbarButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Height" Value="32" /><Setter Property="MinHeight" Value="32" /><Setter Property="MinWidth" Value="0" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
             <Setter Property="Padding" Value="10,0" /><Setter Property="Margin" Value="0,0,6,0" />
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Background" Value="{DynamicResource Surface.Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
-            <Setter Property="Template"><Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="RunButtonBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RunButtonBorder" Property="Background" Value="{DynamicResource Surface.Hover}" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="RunButtonBorder" Property="Background" Value="{DynamicResource Surface.Selected}" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RunButtonBorder" Property="BorderBrush" Value="{DynamicResource Accent.Primary}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter TargetName="RunButtonBorder" Property="Background" Value="{DynamicResource Surface.Disabled}" /><Setter TargetName="RunButtonBorder" Property="BorderBrush" Value="{DynamicResource Border.Disabled}" /><Setter Property="Cursor" Value="Arrow" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value></Setter>
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="Height" Value="28.125" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="RunStartButtonStyle" TargetType="Button" BasedOn="{StaticResource RunToolbarButton}">
-            <Setter Property="Margin" Value="0" /><Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" /><Setter Property="Background" Value="{DynamicResource Accent.Primary}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent.Primary}" />
-            <Setter Property="Template"><Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="StartBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5,0,0,5">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="StartBorder" Property="Background" Value="{DynamicResource Accent.Hover}" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="StartBorder" Property="Background" Value="{DynamicResource Accent.Pressed}" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="StartBorder" Property="BorderBrush" Value="{DynamicResource Accent.Hover}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter TargetName="StartBorder" Property="Background" Value="{DynamicResource Accent.Soft}" /><Setter TargetName="StartBorder" Property="BorderBrush" Value="{DynamicResource State.RunningBorder}" /><Setter Property="Cursor" Value="Arrow" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value></Setter>
+        <Style x:Key="RunStartButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+            <Setter Property="Height" Value="26" /><Setter Property="MinHeight" Value="26" /><Setter Property="MinWidth" Value="0" /><Setter Property="Padding" Value="8,0" /><Setter Property="Margin" Value="0,0,2,0" />
             <Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="RunSummaryChipStyle" TargetType="ToggleButton" BasedOn="{StaticResource ShellChipToggleStyle}">
-            <Setter Property="Height" Value="22" /><Setter Property="Padding" Value="9,1" /><Setter Property="MaxWidth" Value="300" />
-            <Setter Property="Background" Value="{DynamicResource Surface.Tinted}" /><Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" /><Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
-            <Setter Property="Template"><Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="SummaryBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="SummaryBorder" Property="Background" Value="{DynamicResource Surface.Hover}" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="SummaryBorder" Property="Background" Value="{DynamicResource Surface.Pressed}" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="SummaryBorder" Property="BorderBrush" Value="{DynamicResource Accent.Primary}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter TargetName="SummaryBorder" Property="Background" Value="{DynamicResource Surface.Disabled}" /><Setter TargetName="SummaryBorder" Property="BorderBrush" Value="{DynamicResource Border.Disabled}" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value></Setter>
+        <Style x:Key="RunIconButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Width" Value="34" /><Setter Property="Height" Value="26" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Margin" Value="0,0,2,0" /><Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="RunStopIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RunIconButtonStyle}">
+            <Style.Triggers><Trigger Property="IsEnabled" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.cta-fg}" /><Setter Property="Background" Value="{DynamicResource Ovl.x-danger-bg}" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.x-danger-bg}" /></Trigger></Style.Triggers>
+        </Style>
+        <Style x:Key="RunTextButtonStyle" TargetType="Button" BasedOn="{StaticResource RunIconButtonStyle}">
+            <Setter Property="Width" Value="NaN" /><Setter Property="Padding" Value="8,0" /><Setter Property="Margin" Value="0,0,7,0" /><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+        </Style>
+        <Style x:Key="RunSpeedComboStyle" TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox}">
+            <Setter Property="Height" Value="24" /><Setter Property="MinHeight" Value="0" /><Setter Property="Width" Value="62" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.11}" /><Setter Property="Padding" Value="6,0" />
+        </Style>
+        <Style x:Key="RunOptionsIconToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="Width" Value="34" /><Setter Property="Height" Value="26" /><Setter Property="MinHeight" Value="0" /><Setter Property="MinWidth" Value="0" /><Setter Property="Margin" Value="0,0,2,0" /><Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" />
+            <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /></Trigger></Style.Triggers>
+        </Style>
+        <!-- 실행 요약 칩: 알약(반경 12) 지역 템플릿 → 테마 켜기 단추(반경 4, 올림 · 누름 · 켜짐 sel · 포커스 고리 · 꺼짐은 테마). 높이 32 · 최대 폭은 배치 값. -->
+        <Style x:Key="RunSummaryChipStyle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
+            <Setter Property="Height" Value="32" /><Setter Property="Padding" Value="9,1" /><Setter Property="MaxWidth" Value="300" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="Normal" />
             <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="MaxWidth" Value="190" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="RunOptionsSplitStyle" TargetType="ToggleButton" BasedOn="{StaticResource ShellChipToggleStyle}">
-            <Setter Property="Height" Value="28.85" /><Setter Property="Width" Value="25" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Padding" Value="6,0" /><Setter Property="BorderThickness" Value="0,1,1,1" />
-            <Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" /><Setter Property="Background" Value="{DynamicResource Accent.Primary}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent.Primary}" />
-            <Setter Property="Template"><Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="OptionsBorder" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="0,5,5,0">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="OptionsBorder" Property="Background" Value="{DynamicResource Accent.Hover}" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="OptionsBorder" Property="Background" Value="{DynamicResource Accent.Pressed}" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="OptionsBorder" Property="BorderBrush" Value="{DynamicResource Accent.Hover}" /></Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter TargetName="OptionsBorder" Property="Background" Value="{DynamicResource Accent.Soft}" /><Setter TargetName="OptionsBorder" Property="BorderBrush" Value="{DynamicResource State.RunningBorder}" /><Setter Property="Cursor" Value="Arrow" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value></Setter>
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="Height" Value="28.125" /></DataTrigger></Style.Triggers>
-        </Style>
         <DataTemplate x:Key="RunOptionCaptionTemplate">
-            <TextBlock Text="{Binding}" FontFamily="Segoe UI, Malgun Gothic" LineStackingStrategy="BlockLineHeight"
+            <TextBlock Text="{Binding}" FontFamily="{DynamicResource Ovl.Font.Base}" LineStackingStrategy="BlockLineHeight"
                        FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=ContentControl}}"
                        FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ContentControl}}"
                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ContentControl}}">
-                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="LineHeight" Value="18.85" /><Style.Triggers>
-                    <DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True"><Setter Property="LineHeight" Value="18.125" /></DataTrigger>
+                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="LineHeight" Value="18" /><Style.Triggers>
+                    <DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=ContentControl}}" Value="True"><Setter Property="LineHeight" Value="18" /></DataTrigger>
                 </Style.Triggers></Style></TextBlock.Style>
             </TextBlock>
         </DataTemplate>
         <Style x:Key="RunOptionActionStyle" TargetType="Button" BasedOn="{StaticResource RunToolbarButton}">
-            <Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="ContentTemplate" Value="{StaticResource RunOptionCaptionTemplate}" />
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /></DataTrigger></Style.Triggers>
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" /><Setter Property="ContentTemplate" Value="{StaticResource RunOptionCaptionTemplate}" />
+            <Setter Property="Height" Value="28" /><Setter Property="MinHeight" Value="28" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" /><Setter Property="Height" Value="28" /></DataTrigger></Style.Triggers>
         </Style>
         <Style x:Key="RunOptionModeStyle" TargetType="RadioButton" BasedOn="{StaticResource WorkspaceModeRadioStyle}">
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" /><Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.13}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
             <Setter Property="ContentTemplate" Value="{StaticResource RunOptionCaptionTemplate}" />
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /></DataTrigger></Style.Triggers>
-        </Style>
-        <DataTemplate x:Key="SpeedChoiceCaptionTemplate">
-            <TextBlock Text="{Binding}" FontFamily="Segoe UI, Malgun Gothic" LineStackingStrategy="BlockLineHeight"
-                       FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=MenuItem}}"
-                       Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}">
-                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="LineHeight" Value="18.85" /><Style.Triggers>
-                    <DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=MenuItem}}" Value="True"><Setter Property="LineHeight" Value="18.125" /></DataTrigger>
-                </Style.Triggers></Style></TextBlock.Style>
-            </TextBlock>
-        </DataTemplate>
-        <Style x:Key="SpeedChoiceStyle" TargetType="MenuItem" BasedOn="{StaticResource MachineSubmenuItemStyle}">
-            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" /><Setter Property="HeaderTemplate" Value="{StaticResource SpeedChoiceCaptionTemplate}" />
-            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /></DataTrigger></Style.Triggers>
+            <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12.5}" /></DataTrigger></Style.Triggers>
         </Style>
     </UserControl.Resources>
-    <UserControl.Style><Style TargetType="UserControl"><Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="12.5" /></DataTrigger></Style.Triggers></Style></UserControl.Style>
-    <Border Height="44" Background="{DynamicResource Shell.WorkbarSurface}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="0,0,0,1">
-        <StackPanel x:Name="CommonRunCommands" Margin="8,0,10,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-            <Border Height="22" Padding="9,1" Margin="0,0,6,0" Background="{DynamicResource Surface.Tinted}" BorderBrush="{DynamicResource Accent.Primary}" BorderThickness="1" CornerRadius="12">
-                <TextBlock x:Name="CommonRunStateText" Text="{Binding RunStateCaptionText}" VerticalAlignment="Center" FontSize="11.5" LineHeight="16.675" Foreground="{DynamicResource Accent.Primary}" />
-            </Border>
-            <Border Height="22" Padding="9,1" Margin="0,0,6,0" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="12"
-                    Visibility="{Binding HasRecipeExecutionStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
-                <TextBlock x:Name="CommonRecipeStateText" Text="{Binding RecipeExecutionStatusText}" VerticalAlignment="Center" FontSize="11.5" LineHeight="16.675" />
-            </Border>
-            <ToggleButton x:Name="RunTargetDetailsButton" Margin="0,0,6,0" Style="{StaticResource RunSummaryChipStyle}" AutomationProperties.Name="{loc:Loc Key=Shell.RunTargetDetails}">
-                <TextBlock x:Name="CommonRunSummaryText" Text="{Binding RunTargetSummaryText}" TextTrimming="CharacterEllipsis" FontSize="11.5" LineHeight="16.675" />
-            </ToggleButton>
-            <Popup x:Name="RunTargetDetailsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunTargetDetailsButton}" VerticalOffset="8"
-                   IsOpen="{Binding IsChecked, ElementName=RunTargetDetailsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True" Opened="OnPopupOpened" Closed="OnPopupClosed">
-                <Border Focusable="True" KeyDown="OnPopupKeyDown" KeyboardNavigation.TabNavigation="Cycle" Width="390" Padding="12" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="5">
-                    <StackPanel>
-                        <TextBlock Text="{loc:Loc Key=Shell.RunTargetDetails}" FontWeight="SemiBold" Margin="0,0,0,8" />
-                        <ScrollViewer x:Name="CommonRunTargetScrollViewer" MaxHeight="240" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
-                                <TextBlock x:Name="CommonRunSummaryDetailsText" Text="{Binding RunTargetSummaryText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,8" />
-                                <TextBlock x:Name="CommonRunTargetText" Text="{Binding RunTargetText}" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </StackPanel>
-                </Border>
-            </Popup>
-            <StackPanel Orientation="Horizontal" Margin="0,0,6,0">
-                <Button x:Name="RunStartButton" Style="{StaticResource RunStartButtonStyle}" Command="{Binding RunCommand}" AutomationProperties.Name="{loc:Loc Key=Shell.SimulationOn}" ToolTip="{loc:Loc Key=Shell.SimulationOnTooltip}">
-                    <StackPanel Orientation="Horizontal"><TextBlock Text="▶" /><TextBlock x:Name="RunStartCaption" Margin="4,0,0,0" Text="{loc:Loc Key=Shell.SimulationOn}" FontWeight="SemiBold" /></StackPanel>
+    <UserControl.Style><Style TargetType="UserControl"><Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.13}" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12.5}" /></DataTrigger></Style.Triggers></Style></UserControl.Style>
+    <Border x:Name="RunCommandBarSurface" Background="Transparent" VerticalAlignment="Center">
+        <StackPanel x:Name="CommonRunCommands" Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="CommonRunStateText" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="14.85" Foreground="{DynamicResource Ovl.text}">
+                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Text" Value="{Binding RunStateCaptionText}" /><Setter Property="ToolTip" Value="{Binding ResponseWaitTooltipText}" /><Style.Triggers>
+                    <DataTrigger Binding="{Binding ResponseWaitTooltipText}" Value="{x:Null}"><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.Run.StateTooltip}" /></DataTrigger>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsRunning}" Value="False" /><Condition Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="False" /><Condition Binding="{Binding RunHistory.IsEmpty}" Value="True" /><Condition Binding="{Binding IsRecipeEditedAfterRun}" Value="False" />
+                    </MultiDataTrigger.Conditions><Setter Property="Text" Value="{loc:Tr 대기}" /></MultiDataTrigger>
+                    <DataTrigger Binding="{Binding IsRecipeEditedAfterRun}" Value="True"><Setter Property="ToolTip" Value="{Binding RunStateEditedTooltipText}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding HasRunForcedCaption}" Value="True"><Setter Property="Margin" Value="0" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsStateTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers></Style></TextBlock.Style>
+            </TextBlock>
+            <TextBlock x:Name="CommonRunForcedText" Margin="0,0,10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="14.85" Foreground="{DynamicResource Ovl.bad}" Text="{Binding RunForcedCaptionText}">
+                <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding HasRunForcedCaption}" Value="True" /><Condition Binding="{Binding IsStateTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="False" />
+                    </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                </Style.Triggers></Style></TextBlock.Style>
+            </TextBlock>
+            <Button x:Name="RunResultsButton" Command="{Binding Navigation.OpenResultsWorkspaceCommand}" Content="{loc:Tr 결과 보기}" AutomationProperties.Name="{loc:Tr 결과 보기}" ToolTipService.ShowOnDisabled="True">
+                <!-- 사용자 결정 2026-12-06: 기록이 없을 때도 단추를 보이되 꺼 두고 이유를 도움말로 알린다(예전에는 숨겨서 실행 기록으로 가는 길이 보이지 않았다). 메뉴 [결과 분석 열기]는 늘 열린다. -->
+                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RunTextButtonStyle}"><Setter Property="ToolTip" Value="{loc:Tr 마지막 실행의 결과(제품별 판정 · 알람)}" /><Style.Triggers><DataTrigger Binding="{Binding RunHistory.IsEmpty}" Value="True"><Setter Property="IsEnabled" Value="False" /><Setter Property="ToolTip" Value="{loc:Tr '아직 실행 기록이 없습니다. 실행하면 여기서 결과를 봅니다.'}" /></DataTrigger><DataTrigger Binding="{Binding IsStateTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Width" Value="34" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,6,0" /><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><Viewbox Width="15" Height="15" IsHitTestVisible="False"><Canvas Width="24" Height="24"><Path Data="M4,5 H20 M4,12 H20 M4,19 H20" Style="{StaticResource RunIconPath}" /></Canvas></Viewbox></DataTemplate></Setter.Value></Setter></DataTrigger><DataTrigger Binding="{Binding IsResultsIconOnly, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Width" Value="34" /><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0,0,6,0" /><Setter Property="ContentTemplate"><Setter.Value><DataTemplate><Viewbox Width="15" Height="15" IsHitTestVisible="False"><Canvas Width="24" Height="24"><Path Data="M4,5 H20 M4,12 H20 M4,19 H20" Style="{StaticResource RunIconPath}" /></Canvas></Viewbox></DataTemplate></Setter.Value></Setter></DataTrigger></Style.Triggers></Style></Button.Style>
                 </Button>
-                <ToggleButton x:Name="RunOptionsButton" Margin="0" Style="{StaticResource RunOptionsSplitStyle}" AutomationProperties.Name="{loc:Loc Key=Shell.RunOptions}"><TextBlock Text="▾" /></ToggleButton>
-                <Popup x:Name="RunOptionsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunOptionsButton}" HorizontalOffset="-285" VerticalOffset="4" IsOpen="{Binding IsChecked, ElementName=RunOptionsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True" Opened="OnPopupOpened" Closed="OnPopupClosed">
-                    <Border Focusable="True" KeyDown="OnPopupKeyDown" KeyboardNavigation.TabNavigation="Cycle" Width="310" Padding="5" Background="{DynamicResource Surface.Panel}" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="6">
+            <!-- 판정 표시는 상태 표시줄의 점으로 옮겼다(시안 r54). 이름으로 찾는 자동화가 깨지지 않도록 요소와 바인딩은 두고 숨기기만 한다. -->
+            <Border x:Name="RunVerdictChip" Height="22" CornerRadius="{DynamicResource Ovl.Radius.Control}" Background="{DynamicResource Ovl.ok-tint}">
+                <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Setter Property="Padding" Value="8,0" /><Setter Property="Margin" Value="0,0,6,0" /><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.Run.VerdictBuiltinTooltip}" /><Style.Triggers>
+                    <DataTrigger Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True"><Setter Property="ToolTip" Value="{x:Null}" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsStateTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Padding" Value="5,0" /><Setter Property="Margin" Value="0,0,4,0" /></DataTrigger>
+                    <DataTrigger Binding="{Binding IsVerdictTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Padding" Value="8,0" /><Setter Property="ToolTip" Value="{Binding Text, ElementName=RunVerdictText}" /><Setter Property="AutomationProperties.Name" Value="{Binding Text, ElementName=RunVerdictText}" /></DataTrigger>
+                </Style.Triggers></Style></Border.Style>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="RunVerdictDot" Margin="0,0,6,0" VerticalAlignment="Center">
+                        <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Ovl.StatusDot.Ok}"><Style.Triggers>
+                            <DataTrigger Binding="{Binding IsVerdictTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Margin" Value="0" /></DataTrigger>
+                        </Style.Triggers></Style></Border.Style>
+                    </Border>
+                    <TextBlock x:Name="RunVerdictText" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="14.85" Foreground="{DynamicResource Ovl.ok}">
+                        <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Text" Value="{loc:Tr 판정: 내장(외부 프로그램 안 씀)}" /><Style.Triggers>
+                            <DataTrigger Binding="{Binding Integration.Setup.WaitForExternalResult}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=Shell.Run.VerdictExternal}" /></DataTrigger>
+                            <DataTrigger Binding="{Binding IsVerdictTextHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+            <Border x:Name="ConditionBatchChip" Height="22" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="8,0" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource Ovl.ok-tint}" Visibility="{Binding IsConditionBatchRunning, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="14.85" Foreground="{DynamicResource Ovl.ok}" Text="{Binding ConditionBatchStatusText}" />
+            </Border>
+            <Border x:Name="SimulationSpeedMenu" Margin="0,0,10,0" Padding="0" Height="24" BorderThickness="0" VerticalAlignment="Center" AutomationProperties.Name="{loc:Tr 실행 속도 배율}">
+                <Border.Style><Style TargetType="Border"><Style.Triggers>
+                    <DataTrigger Binding="{Binding IsSpeedInPopup, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="False" /><Condition Binding="{Binding Navigation.IsExperimentWorkspace}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                </Style.Triggers></Style></Border.Style>
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="RunSpeedComboBar" Style="{StaticResource RunSpeedComboStyle}" SelectedValuePath="Content" SelectedValue="{Binding SimulationSpeedText, Mode=TwoWay}" ToolTip="{loc:Tr 실행 속도 배율}" AutomationProperties.Name="{loc:Tr 실행 속도 배율}">
+                        <ComboBoxItem Content="×1" Tag="1" ToolTip="{loc:Loc Key=Cmd.RunSpeed1}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed1}" />
+                        <ComboBoxItem Content="×2" Tag="2" ToolTip="{loc:Loc Key=Cmd.RunSpeed2}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed2}" />
+                        <ComboBoxItem Content="×4" Tag="4" ToolTip="{loc:Loc Key=Cmd.RunSpeed4}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed4}" />
+                    </ComboBox>
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal">
+                <!-- r81Pulse 링은 단추 위에 겹치는 Border라 단추 크기 · 배치는 그대로다(Grid는 단추 높이에 맞춘다). -->
+                <Grid VerticalAlignment="Center">
+                <Button x:Name="RunStartButton" ovl:OvlPulse.IsTarget="{Binding Lessons.HighlightsRun, FallbackValue=False}" Style="{StaticResource RunStartButtonStyle}" Command="{Binding RunButtonCommand}" AutomationProperties.Name="{Binding RunButtonText}" ToolTip="{Binding RunButtonTooltip}">
+                    <StackPanel Orientation="Horizontal"><ovl:OvlIcon Kind="ico.play" Size="15" /><TextBlock x:Name="RunStartCaption" Margin="2,0,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{Binding RunButtonText}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers><DataTrigger Binding="{Binding IsRunCaptionHidden, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></StackPanel>
+                </Button>
+                <Border x:Name="RunStartPulseRing" Margin="0,0,2,0" Opacity="0" IsHitTestVisible="False" BorderThickness="2" BorderBrush="{DynamicResource Ovl.cta-bg}" CornerRadius="{DynamicResource Ovl.Radius.r-1}" />
+                </Grid>
+                <ToggleButton x:Name="RunOptionsButton" AutomationProperties.Name="{loc:Tr 실행 방식 선택}" ToolTip="{loc:Tr 실행 방식 선택}">
+                    <ToggleButton.Style><Style TargetType="ToggleButton" BasedOn="{StaticResource RunOptionsIconToggleStyle}"><Style.Triggers>
+                        <!-- 일시정지 중에는 [1사이클 실행]이 접히고 [실행 재개]가 대신하므로, 실행 방식 화살표만 빈 자리 옆에 남지 않게 함께 접는다. 배속이 이 팝업 안에 있는 좁은 폭에서는 배속을 바꿀 수 있게 남겨 둔다. -->
+                        <MultiDataTrigger><MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True" />
+                            <Condition Binding="{Binding IsSpeedInPopup, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="False" />
+                        </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                    </Style.Triggers></Style></ToggleButton.Style>
+                    <ovl:OvlIcon Kind="ico.chevronDown" Size="15" /></ToggleButton>
+                <Popup x:Name="RunOptionsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunOptionsButton}" HorizontalOffset="-29" VerticalOffset="4" IsOpen="{Binding IsChecked, ElementName=RunOptionsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True" Opened="OnPopupOpened" Closed="OnPopupClosed">
+                    <Border Focusable="True" KeyDown="OnPopupKeyDown" KeyboardNavigation.TabNavigation="Cycle" Width="310" Padding="7" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="4">
                         <StackPanel>
-                            <TextBlock Text="{loc:Loc Key=Shell.RunOptions}" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,8" />
-                            <RadioButton Content="{loc:Loc Key=Workspace.EndAndEdit}" GroupName="WorkspaceMode" IsChecked="{Binding IsDesignMode, Mode=TwoWay}" Style="{StaticResource RunOptionModeStyle}" ToolTip="{loc:Loc Key=Workspace.EndAndEditHint}" />
-                            <RadioButton Margin="0,6,0,8" Content="{loc:Loc Key=Shell.Run}" GroupName="WorkspaceMode" IsChecked="{Binding IsRunMode, Mode=TwoWay}" Style="{StaticResource RunOptionModeStyle}" />
-                            <Button Content="{loc:Loc Key=Shell.RetrySequence}" Command="{Binding RetrySequenceCommand}" Style="{StaticResource RunOptionActionStyle}" Margin="0,0,0,6" />
-                            <Button Content="{loc:Loc Key=Shell.CycleStart}" Command="{Binding CycleStartCommand}" Style="{StaticResource RunOptionActionStyle}" Margin="0,0,0,6" />
-                            <Button Content="{loc:Loc Key=Shell.SingleTick}" Command="{Binding StepCommand}" Style="{StaticResource RunOptionActionStyle}" />
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{loc:Tr 실행 방식}" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="×" AutomationProperties.Name="{loc:Loc Key=Cmd.CloseQuickMenu}" Width="26" Height="24" MinWidth="0" MinHeight="0" Padding="0" FontSize="{DynamicResource Ovl.FontSize.12}" Style="{StaticResource Ovl.Button}" Click="OnRunOptionsCloseClick" />
+                            </Grid>
+                            <Button x:Name="RunOneCycleOption" Command="{Binding RunOneCycleOptionCommand}" Click="OnRunOptionsCloseClick" Height="28" MinHeight="28" Margin="0,0,0,4" ContentTemplate="{x:Null}" Style="{StaticResource RunOptionActionStyle}" AutomationProperties.Name="{Binding RunOneCycleOptionText}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding RunModeUnavailableTooltip}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="✓ " FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsRunModeOne}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                    <TextBlock Text="{Binding RunOneCycleOptionNameText}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RunOneCycleOptionSubText}" Margin="6,0,0,0" FontSize="{DynamicResource Ovl.FontSize.10}" FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RunAsConfiguredOption" Command="{Binding RunModeOptionCommand}" CommandParameter="Recipe" Click="OnSimulationRunOptionClick" Tag="{Binding Navigation.IsSimulationOverviewWorkspace}" Height="28" MinHeight="28" Margin="0,0,0,4" ContentTemplate="{x:Null}" Style="{StaticResource RunOptionActionStyle}" AutomationProperties.Name="{Binding RunAsConfiguredOptionText}" ToolTipService.ShowOnDisabled="True" ToolTip="{Binding RunModeUnavailableTooltip}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="✓ " FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsRunModeRecipe}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                    <TextBlock Text="{Binding RunAsConfiguredOptionNameText}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RunAsConfiguredOptionSubText}" Margin="6,0,0,0" FontSize="{DynamicResource Ovl.FontSize.10}" FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RunContinuousOption" Command="{Binding RunModeOptionCommand}" CommandParameter="Continuous" Click="OnSimulationRunOptionClick" Tag="{Binding Navigation.IsSimulationOverviewWorkspace}" Height="28" MinHeight="28" Margin="0,0,0,4" ContentTemplate="{x:Null}" Style="{StaticResource RunOptionActionStyle}" AutomationProperties.Name="{Binding RunContinuousOptionText}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="✓ " FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsRunModeContinuous}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                    <TextBlock Text="{Binding RunContinuousOptionNameText}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding RunContinuousOptionSubText}" Margin="6,0,0,0" FontSize="{DynamicResource Ovl.FontSize.10}" FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Text="{loc:Loc Key=Shell.Run.NgSampleNote}" Visibility="{Binding HasMaterialHandling, Converter={StaticResource BooleanToVisibilityConverter}}" Height="22" Margin="0,0,0,16" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center" />
+                            <Button x:Name="RunSettingsOption" Height="28" MinHeight="28" Command="{Binding MaterialFlowSettings.OpenRunSettingsCommand}" Style="{StaticResource RunOptionActionStyle}" ContentTemplate="{x:Null}" Margin="0,0,0,4" AutomationProperties.Name="{loc:Tr 실행 설정…}">
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{loc:Tr 실행 설정…}" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding RunSettingsSummaryText}" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.10}" FontWeight="{DynamicResource Ovl.FontWeight.Label}" LineHeight="12" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" TextAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="RunScenarioOption" shellmod:ModuleGate.Module="verification" Height="28" MinHeight="28" Margin="0" Command="{Binding ConditionBatch.OpenCommand}" Style="{StaticResource RunOptionActionStyle}" ContentTemplate="{x:Null}" AutomationProperties.Name="{loc:Tr 조건별 일괄 실행…}">
+                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{loc:Tr 조건별 일괄 실행…}" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{loc:Loc Key=Shell.Run.ScenarioHint}" Margin="8,0,0,0" FontSize="{DynamicResource Ovl.FontSize.10}" FontWeight="{DynamicResource Ovl.FontWeight.Label}" LineHeight="12" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" TextAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                            <StackPanel x:Name="RunSpeedOptions" Orientation="Horizontal" Margin="0,8,0,0" AutomationProperties.Name="{loc:Tr 실행 속도 배율}">
+                                <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers>
+                                    <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsSpeedInPopup, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True" /><Condition Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                                    <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsSpeedInPopup, RelativeSource={RelativeSource AncestorType={x:Type shell:GlobalCommandBarView}}}" Value="True" /><Condition Binding="{Binding Navigation.IsExperimentWorkspace}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                                </Style.Triggers></Style></StackPanel.Style>
+                    <ComboBox x:Name="RunSpeedComboPopup" Style="{StaticResource RunSpeedComboStyle}" SelectedValuePath="Content" SelectedValue="{Binding SimulationSpeedText, Mode=TwoWay}" ToolTip="{loc:Tr 실행 속도 배율}" AutomationProperties.Name="{loc:Tr 실행 속도 배율}">
+                        <ComboBoxItem Content="×1" Tag="1" ToolTip="{loc:Loc Key=Cmd.RunSpeed1}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed1}" />
+                        <ComboBoxItem Content="×2" Tag="2" ToolTip="{loc:Loc Key=Cmd.RunSpeed2}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed2}" />
+                        <ComboBoxItem Content="×4" Tag="4" ToolTip="{loc:Loc Key=Cmd.RunSpeed4}" AutomationProperties.Name="{loc:Loc Key=Cmd.RunSpeed4}" />
+                    </ComboBox>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Popup>
+                <Button x:Name="RunAllImageSetsButton" Style="{StaticResource RunToolbarButton}" Height="26" MinHeight="26" Margin="4,0,2,0" Command="{Binding RunAllImageSetsCommand}" Content="{Binding RunAllImageSetsText}" AutomationProperties.Name="{Binding RunAllImageSetsText}" Visibility="{Binding IsRunAllImageSetsVisible, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </StackPanel>
-            <Button x:Name="RunPauseButton">
-                <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RunToolbarButton}">
-                    <Setter Property="Command" Value="{Binding PauseCommand}" /><Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Shell.Pause}" /><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.PauseTooltip}" />
-                    <Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Command" Value="{Binding RunCommand}" /><Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Shell.ContinueRun}" /><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.ContinueRunTooltip}" /></DataTrigger></Style.Triggers>
-                </Style></Button.Style>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock FontFamily="Segoe UI Symbol"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Text" Value="⏸" /><Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Text" Value="▶" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                    <TextBlock x:Name="RunPauseCaption"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource RunToolbarLabel}"><Setter Property="Text" Value="{loc:Loc Key=Shell.Pause}" /><Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=R24.Resume}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                </StackPanel>
+            <Button x:Name="RunPauseButton" Margin="0,0,2,0">
+                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource RunIconButtonStyle}">
+                        <Setter Property="Command" Value="{Binding PauseCommand}" /><Setter Property="AutomationProperties.Name" Value="{loc:Tr 일시정지}" /><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.Run.PauseShortcutTooltip}" />
+                        <Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Command" Value="{Binding RunCommand}" /><Setter Property="AutomationProperties.Name" Value="{loc:Tr 실행 재개}" /><Setter Property="ToolTip" Value="{loc:Loc Key=Shell.ContinueRunTooltip}" /></DataTrigger></Style.Triggers>
+                    </Style></Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <ovl:OvlIcon x:Name="RunPauseGlyph" Size="15"><ovl:OvlIcon.Style><Style TargetType="ovl:OvlIcon"><Setter Property="Kind" Value="ico.pause" /><Style.Triggers><DataTrigger Binding="{Binding RuntimeDebugger.IsPausedForContinuation}" Value="True"><Setter Property="Kind" Value="ico.play" /></DataTrigger></Style.Triggers></Style></ovl:OvlIcon.Style></ovl:OvlIcon>
+                    </StackPanel>
+                </Button>
+            <Button x:Name="SemanticSequenceStepButton" Command="{Binding StepOnceCommand}" AutomationProperties.Name="{loc:Tr 1스텝 진행}" Style="{StaticResource RunIconButtonStyle}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Loc Key=Shell.Run.StepOnceTooltip}">
+                <ovl:OvlIcon Kind="ico.stepOnce" Size="15" />
             </Button>
-            <Button x:Name="SemanticSequenceStepButton" Command="{Binding RuntimeDebugger.SemanticStepCommand}" AutomationProperties.Name="{loc:Loc Key=Debugger.NextSequenceStep}" Style="{StaticResource RunToolbarButton}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Loc Key=Debugger.NextSequenceStepTooltip}">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="⏭" FontFamily="Segoe UI Symbol" /><TextBlock x:Name="RunStepCaption" Style="{StaticResource RunToolbarLabel}" Text="{loc:Loc Key=R24.OneStep}" /></StackPanel>
+            <Button x:Name="RunStopButton" Margin="0" Command="{Binding AbortSequenceCommand}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource RunStopIconButtonStyle}">
+                        <Setter Property="AutomationProperties.Name" Value="{loc:Tr 정지}" />
+                        <Setter Property="ToolTip" Value="{loc:Tr 정지 (Shift+F5)}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRunStopEndingAlarm}" Value="True">
+                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Alarm.EndStoppedRun}" />
+                                <Setter Property="ToolTip" Value="{loc:Loc Key=Alarm.EndStoppedRunTip}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <ovl:OvlIcon x:Name="RunStopGlyph" Kind="ico.stop" Size="15" />
             </Button>
-            <Button x:Name="RunStopButton" Command="{Binding AbortSequenceCommand}" AutomationProperties.Name="{loc:Loc Key=Shell.AbortSequence}" Style="{StaticResource RunToolbarButton}" ToolTip="{loc:Loc Key=Shell.AbortSequenceTooltip}">
-                <StackPanel Orientation="Horizontal"><TextBlock x:Name="RunStopGlyph" Text="■" /><TextBlock x:Name="RunStopCaption" Style="{StaticResource RunToolbarLabel}" Text="{loc:Loc Key=R24.Stop}" /></StackPanel>
-            </Button>
-            <Button x:Name="RunResetButton" Command="{Binding ResetCommand}" AutomationProperties.Name="{loc:Loc Key=Shell.Reset}" Style="{StaticResource RunToolbarButton}" ToolTip="{loc:Loc Key=Shell.ResetTooltip}">
-                <StackPanel Orientation="Horizontal"><TextBlock Text="⟲" /><TextBlock x:Name="RunResetCaption" Style="{StaticResource RunToolbarLabel}" Text="{loc:Loc Key=Shell.Reset}" /></StackPanel>
-            </Button>
-            <Border Width="52" BorderBrush="{DynamicResource Border.Default}" BorderThickness="1" CornerRadius="4">
-                <Border.Style><Style TargetType="Border"><Setter Property="Height" Value="29" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="Height" Value="28" /></DataTrigger></Style.Triggers></Style></Border.Style>
-                <Menu Background="{DynamicResource Surface.Input}" Padding="0">
-                    <MenuItem x:Name="SimulationSpeedMenu" Foreground="{DynamicResource Text.Primary}" Width="50" Height="26" Padding="7,0" Style="{StaticResource MachineTopMenuItemStyle}" AutomationProperties.Name="{loc:Loc Key=Shell.Speed}">
-                        <MenuItem.Header><Grid Width="36"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="SimulationSpeedCaption" Text="{Binding SimulationSpeedText}" />
-                            <Path x:Name="SimulationSpeedArrow" Grid.Column="1" Data="M 1,1 L 4,4 L 7,1" Width="8" Height="5" Stretch="None" StrokeThickness="2" StrokeLineJoin="Round" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=MenuItem}}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,2,-3,0" />
-                        </Grid></MenuItem.Header>
-                        <MenuItem Header="×1" Command="{Binding SetSimulationSpeedCommand}" CommandParameter="1" Style="{StaticResource SpeedChoiceStyle}" />
-                        <MenuItem Header="×2" Command="{Binding SetSimulationSpeedCommand}" CommandParameter="2" Style="{StaticResource SpeedChoiceStyle}" />
-                        <MenuItem Header="×4" Command="{Binding SetSimulationSpeedCommand}" CommandParameter="4" Style="{StaticResource SpeedChoiceStyle}" />
-                        <MenuItem Header="×8" Command="{Binding SetSimulationSpeedCommand}" CommandParameter="8" Style="{StaticResource SpeedChoiceStyle}" />
-                    </MenuItem>
-                </Menu>
-            </Border>
         </StackPanel>
     </Border>
 </UserControl>

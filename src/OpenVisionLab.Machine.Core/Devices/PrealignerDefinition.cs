@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class PrealignerDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("rotaryStageComponentId")]
     public string RotaryStageComponentId { get; set; } = string.Empty;
 

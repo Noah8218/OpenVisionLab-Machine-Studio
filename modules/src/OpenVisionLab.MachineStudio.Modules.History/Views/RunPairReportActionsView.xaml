@@ -1,0 +1,18 @@
+﻿<UserControl x:Class="OpenVisionLab.MachineStudio.View.Diagnostics.RunPairReportActionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio">
+    <WrapPanel x:Name="Actions" Margin="0,0,0,8">
+        <Button x:Name="SaveRunPairReportButton" Content="{loc:Loc RunPairReport.Save}"
+                AutomationProperties.Name="{loc:Loc RunPairReport.Save}"
+                AutomationProperties.HelpText="{Binding StatusText}" ToolTipService.ShowOnDisabled="True"
+                ToolTip="{Binding StatusText}" Command="{Binding SaveCommand}"
+                Style="{StaticResource GlobalCommandButtonStyle}" Margin="0,0,8,4" />
+        <Button x:Name="OpenRunPairReportButton" Content="{loc:Loc RunPairReport.Open}"
+                AutomationProperties.Name="{loc:Loc RunPairReport.Open}" Command="{Binding OpenCommand}"
+                Style="{StaticResource GlobalCommandButtonStyle}" Margin="0,0,8,4" />
+        <TextBlock x:Name="RunPairReportStatus" Text="{Binding StatusText}"
+                   AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"
+                   Margin="0,0,0,4" Style="{StaticResource Ovl.Text.Muted.Wrap}" />
+    </WrapPanel>
+</UserControl>

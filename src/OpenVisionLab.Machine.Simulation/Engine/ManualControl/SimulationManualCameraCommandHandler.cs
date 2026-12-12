@@ -82,14 +82,15 @@ internal sealed class SimulationManualCameraCommandHandler
             triggerCamera.GeneratesNumericalInput ? null : triggerCamera.FrameEvidence,
             triggerCamera.InspectionEvidence,
             triggerCamera.WaitForExternalResult,
-            axisOffset: referenceAxis?.Position ?? 0);
+            axisOffset: referenceAxis?.Position ?? 0,
+            captureInput: triggerCamera.CaptureInput);
         if (!trigger.IsAccepted || string.IsNullOrWhiteSpace(trigger.AcquisitionId))
         {
             return SimulationManualControlCommandHandler.Reject(
                 command,
                 context,
                 SimulationCommandErrorCode.CameraTriggerRejected,
-                $"Virtual camera '{triggerCamera.CameraId}' trigger failed: {trigger.ErrorCode}.");
+                $"Virtual camera '{triggerCamera.CameraId}' trigger failed: {trigger.ErrorCode}{(trigger.NotMeasurableReason is { } reason ? $" ({reason})" : "")}.");
         }
 
         return SimulationManualControlCommandHandler.Accept(

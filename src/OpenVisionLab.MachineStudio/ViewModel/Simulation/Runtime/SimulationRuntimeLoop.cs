@@ -27,6 +27,7 @@ internal sealed class SimulationRuntimeLoop : IDisposable
     private readonly Action<SimulationSnapshot> _publishSnapshot;
     private readonly Action<SimulationSnapshot> _applySnapshot;
     private readonly Func<SimulationSnapshot, bool>? _canApplySnapshot;
+    private readonly Func<CancellationToken, Task>? _yieldToInput;
     private readonly Action _onInitialRuntimeApplied;
     private readonly Action<string> _onInitialConfigurationRejected;
     private readonly Action<SimulationEvent> _onEvent;
@@ -56,13 +57,15 @@ internal sealed class SimulationRuntimeLoop : IDisposable
         Action<Exception> onUnhandledException,
         Action<SimulationEvent>? onCanonicalEvent = null,
         Action<SimulationEventJournalSnapshot>? onCanonicalJournalCompleted = null,
-        Func<SimulationSnapshot, bool>? canApplySnapshot = null)
+        Func<SimulationSnapshot, bool>? canApplySnapshot = null,
+        Func<CancellationToken, Task>? yieldToInput = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _dispatch = dispatch ?? throw new ArgumentNullException(nameof(dispatch));
         _publishSnapshot = publishSnapshot ?? throw new ArgumentNullException(nameof(publishSnapshot));
         _applySnapshot = applySnapshot ?? throw new ArgumentNullException(nameof(applySnapshot));
         _canApplySnapshot = canApplySnapshot;
+        _yieldToInput = yieldToInput;
         _onInitialRuntimeApplied = onInitialRuntimeApplied
             ?? throw new ArgumentNullException(nameof(onInitialRuntimeApplied));
         _onInitialConfigurationRejected = onInitialConfigurationRejected
@@ -187,35 +190,14 @@ internal sealed class SimulationRuntimeLoop : IDisposable
     private async Task ConsumeSnapshotsAsync()
     {
         var monitorStopwatch = Stopwatch.StartNew();
+        var sceneStopwatch = Stopwatch.StartNew();
         SimulationSnapshot? lastMonitorSnapshot = null;
-        await foreach (var snapshot in _engine.SnapshotReader.ReadAllAsync(_cancellation.Token))
+        SimulationSnapshot? lastMonitorRequest = null;
+        SimulationSnapshot? lastSceneSnapshot = null;
+        Task monitorUpdate = Task.CompletedTask;
+
+        async Task ApplyMonitorAsync(SimulationSnapshot snapshot, bool externalWait)
         {
-            // Snapshot projections must leave dispatcher time for input and rendering.
-            var externalWait = snapshot.RunMode == SimulationRunMode.Paused
-                && snapshot.AutomaticRun.IsActive
-                && snapshot.Cameras.Any(camera => camera.State == VirtualCameraState.AwaitingExternalResult);
-            var repeatedExternalWait = externalWait
-                && lastMonitorSnapshot?.RunMode == SimulationRunMode.Paused
-                && lastMonitorSnapshot.RuntimeGeneration == snapshot.RuntimeGeneration
-                && lastMonitorSnapshot.ProjectId == snapshot.ProjectId
-                && lastMonitorSnapshot.TickIndex == snapshot.TickIndex
-                && lastMonitorSnapshot.SignalRevision == snapshot.SignalRevision
-                && lastMonitorSnapshot.SequenceDebug.PauseReason == snapshot.SequenceDebug.PauseReason
-                && lastMonitorSnapshot.AutomaticRun == snapshot.AutomaticRun
-                && lastMonitorSnapshot.Cameras.SequenceEqual(snapshot.Cameras);
-            var repeatedRealTime = snapshot.RunMode == SimulationRunMode.RealTime
-                && lastMonitorSnapshot?.RunMode == SimulationRunMode.RealTime
-                && lastMonitorSnapshot.RuntimeGeneration == snapshot.RuntimeGeneration
-                && lastMonitorSnapshot.ProjectId == snapshot.ProjectId
-                && lastMonitorSnapshot.ControlOwner == snapshot.ControlOwner;
-            if ((repeatedExternalWait || repeatedRealTime) && monitorStopwatch.Elapsed < MonitorRefreshInterval)
-            {
-                continue;
-            }
-            if (IsSnapshotAdmitted(snapshot))
-            {
-                _publishSnapshot(snapshot);
-            }
             await _dispatch(() =>
             {
                 if (IsSnapshotAdmitted(snapshot))
@@ -224,9 +206,67 @@ internal sealed class SimulationRuntimeLoop : IDisposable
                     lastMonitorSnapshot = snapshot;
                 }
             }).ConfigureAwait(false);
+            // 실시간 실행 · 외부 결과 대기처럼 스냅샷이 계속 들어오는 동안, 적용이 부른 장면 다시 그리기(Render 우선순위)가
+            // 갱신 간격보다 오래 걸리면 그 사이에 다음 적용(Normal)이 줄을 선다. 그러면 Input 우선순위 이하 작업
+            // (Input 문맥에서 이어지는 await, Background 명령 재질의, 유휴 작업)이 실행 내내 돌지 못한다.
+            // 이때는 디스패처가 Background 우선순위까지 처리한 뒤부터 간격을 센다. 멈춤 상태의 개별 상태 변화는 기다리지 않고 바로 이어 적용한다.
+            if (_yieldToInput is not null && (snapshot.RunMode == SimulationRunMode.RealTime || externalWait))
+            {
+                await _yieldToInput(_cancellation.Token).ConfigureAwait(false);
+            }
             monitorStopwatch.Restart();
         }
+
+        try
+        {
+            await foreach (var snapshot in _engine.SnapshotReader.ReadAllAsync(_cancellation.Token))
+            {
+                var externalWait = snapshot.RunMode == SimulationRunMode.Paused
+                    && snapshot.AutomaticRun.IsActive
+                    && snapshot.Cameras.Any(camera => camera.State == VirtualCameraState.AwaitingExternalResult);
+                // The scene store and viewport each retain only the latest snapshot. A slow monitor's
+                // input/idle fence must not freeze that scene, or enqueue another monitor projection.
+                if (!IsRepeatedSnapshot(snapshot, lastSceneSnapshot, externalWait) || sceneStopwatch.Elapsed >= MonitorRefreshInterval)
+                {
+                    if (IsSnapshotAdmitted(snapshot))
+                    {
+                        _publishSnapshot(snapshot);
+                        lastSceneSnapshot = snapshot;
+                        sceneStopwatch.Restart();
+                    }
+                }
+
+                bool repeatedMonitor = IsRepeatedSnapshot(snapshot, lastMonitorRequest, externalWait);
+                if (repeatedMonitor && !monitorUpdate.IsCompleted) continue;
+                await monitorUpdate.ConfigureAwait(false);
+                if (IsRepeatedSnapshot(snapshot, lastMonitorSnapshot, externalWait) && monitorStopwatch.Elapsed < MonitorRefreshInterval) continue;
+                lastMonitorRequest = snapshot;
+                monitorUpdate = ApplyMonitorAsync(snapshot, externalWait);
+                // Pause, end, reset and configuration boundaries must be applied in reader order.
+                if (snapshot.RunMode != SimulationRunMode.RealTime && !externalWait) await monitorUpdate.ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            await monitorUpdate.ConfigureAwait(false);
+        }
     }
+
+    private static bool IsRepeatedSnapshot(SimulationSnapshot snapshot, SimulationSnapshot? previous, bool externalWait) =>
+        snapshot.RunMode == SimulationRunMode.RealTime
+            && previous?.RunMode == SimulationRunMode.RealTime
+            && previous.RuntimeGeneration == snapshot.RuntimeGeneration
+            && previous.ProjectId == snapshot.ProjectId
+            && previous.ControlOwner == snapshot.ControlOwner
+        || externalWait
+            && previous?.RunMode == SimulationRunMode.Paused
+            && previous.RuntimeGeneration == snapshot.RuntimeGeneration
+            && previous.ProjectId == snapshot.ProjectId
+            && previous.TickIndex == snapshot.TickIndex
+            && previous.SignalRevision == snapshot.SignalRevision
+            && previous.SequenceDebug.PauseReason == snapshot.SequenceDebug.PauseReason
+            && previous.AutomaticRun == snapshot.AutomaticRun
+            && previous.Cameras.SequenceEqual(snapshot.Cameras);
 
     private bool IsSnapshotAdmitted(SimulationSnapshot snapshot) =>
         _canApplySnapshot is null || _canApplySnapshot(snapshot);

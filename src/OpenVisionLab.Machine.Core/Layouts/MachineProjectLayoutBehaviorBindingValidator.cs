@@ -34,6 +34,24 @@ public sealed class MachineProjectLayoutBehaviorBindingValidator
 
         foreach (var (layout, component) in components)
         {
+            if (component.MaterialSlots is { } slots)
+            {
+                string? problem = slots.Validate();
+                if (component.Kind is not (LayoutComponentKind.FeedPosition or LayoutComponentKind.ExitPosition)) problem = "재료 자리는 투입·배출 위치에 설정하세요";
+                if (slots.Kind is MaterialSlotKind.Magazine or MaterialSlotKind.Shuttle && !axesById.Contains(slots.AxisId!)) problem = "매거진·셔틀 축을 찾을 수 없습니다";
+                if (slots.Kind == MaterialSlotKind.Shuttle && !layout.Components.Any(part => part.Id == component.MaterialConveyorId
+                    && part.Kind == LayoutComponentKind.LinearStage && part.BehaviorBindingId == slots.AxisId && part.UnitId == component.UnitId))
+                    problem = "셔틀 투입 위치의 운반 축과 원점 확인 축을 맞추세요";
+                if (new[] { slots.PresentInputId, slots.TransferInputId, slots.RetractedInputId, slots.ConfirmationInputId }
+                    .Any(id => id is not null && channelsById[id].FirstOrDefault()?.Kind != ChannelKind.DigitalInput)) problem = "재료 자리의 확인 신호는 디지털 입력이어야 합니다";
+                if (slots.Kind == MaterialSlotKind.Buffer && (slots.ReceivingUnitId == component.UnitId
+                    || !project.Stations.SelectMany(station => station.Units).Any(unit => unit.Id == slots.ReceivingUnitId))) problem = "서로 다른 보내는 유닛과 받는 유닛을 선택하세요";
+                if (slots.ReceivingRobotId is { } receiver && (!devicesById[receiver].Any(device => device.Robot is not null)
+                    || !layout.Components.Any(part => part.BehaviorBindingId == receiver && part.UnitId == slots.ReceivingUnitId))) problem = "받는 유닛의 로봇을 선택하세요";
+                if (slots.SampleCameraIds?.Any(id => id is not ("" or "*") && !devicesById[id].Any(device => device.Camera is not null)) == true)
+                    problem = "제품별 시편의 검사 카메라를 찾을 수 없습니다";
+                if (problem is not null) errors.Add(Error(MachineProjectLayoutValidationErrorCode.UnsupportedBehaviorBinding, layout.Id, component.Id, problem));
+            }
             if (!Enum.IsDefined(component.Kind))
             {
                 continue;
@@ -110,6 +128,18 @@ public sealed class MachineProjectLayoutBehaviorBindingValidator
                     break;
 
                 case LayoutComponentKind.DigitalIo:
+                    var ioBlock = devicesById[component.BehaviorBindingId ?? string.Empty].FirstOrDefault();
+                    if (ioBlock is { Kind: DeviceKind.IoBlock })
+                    {
+                        var points = ioBlock.ChannelIds ?? new List<string>();
+                        if (points.Count == 0 || points.Distinct(StringComparer.Ordinal).Count() != points.Count
+                            || points.Any(pointId => channelsById[pointId ?? string.Empty].FirstOrDefault() is not { Kind: ChannelKind.DigitalInput or ChannelKind.DigitalOutput or ChannelKind.AnalogInput }))
+                        {
+                            errors.Add(Error(MachineProjectLayoutValidationErrorCode.UnsupportedBehaviorBinding, layout.Id, component.Id, "I/O point block requires one or more declared digital or analog input channels."));
+                        }
+                        break;
+                    }
+
                     var ioChannels = channelsById[component.BehaviorBindingId ?? string.Empty].ToArray();
                     if (ioChannels.Length != 1 || ioChannels[0].Kind is not (ChannelKind.DigitalInput or ChannelKind.DigitalOutput))
                     {
@@ -121,14 +151,25 @@ public sealed class MachineProjectLayoutBehaviorBindingValidator
                     ValidateCameraBinding(layout, component, devicesById, errors);
                     break;
 
+                case LayoutComponentKind.Robot:
+                    ValidateRobotBinding(layout, component, devicesById, channelsById, errors);
+                    break;
+
                 case LayoutComponentKind.FeedPosition:
                 case LayoutComponentKind.ExitPosition:
                     if (!string.IsNullOrWhiteSpace(component.BehaviorBindingId))
                         errors.Add(Error(MachineProjectLayoutValidationErrorCode.UnsupportedBehaviorBinding, layout.Id, component.Id, "Material positions use the owning unit slot, not a device behavior binding."));
                     if (component.MaterialConveyorId is { } conveyorId && !layout.Components.Any(candidate => candidate.Id == conveyorId
-                        && candidate.Kind == LayoutComponentKind.Conveyor && candidate.UnitId == component.UnitId))
+                        && (candidate.Kind is LayoutComponentKind.Conveyor or LayoutComponentKind.LinearStage && candidate.UnitId == component.UnitId
+                            || candidate.Kind == LayoutComponentKind.RotaryStage && devicesById.SelectMany(group => group).Any(device => device.IndexTable?.RotaryStageComponentId == conveyorId))))
                         errors.Add(Error(MachineProjectLayoutValidationErrorCode.WorkpieceCarrierMustBeConveyor, layout.Id, component.Id, "Material position conveyor must belong to the same layout and unit."));
-                    if (component.MaterialRoute is { } route && (component.Kind != LayoutComponentKind.ExitPosition || route is not ("auto" or "OK" or "NG")))
+                    // The feed angle around the table center sets where the product starts, so the feed must lie near the table radius.
+                    if (component.Kind == LayoutComponentKind.FeedPosition && component.MaterialConveyorId is { } tableStageId
+                        && devicesById.SelectMany(group => group).FirstOrDefault(device => device.IndexTable?.RotaryStageComponentId == tableStageId)?.IndexTable is { } indexTable
+                        && layout.Components.FirstOrDefault(candidate => candidate.Id == tableStageId) is { } tableStage
+                        && !indexTable.IsFeedDistanceAllowed(Math.Sqrt(Math.Pow(component.Transform.X - tableStage.Transform.X, 2) + Math.Pow(component.Transform.Y - tableStage.Transform.Y, 2))))
+                        errors.Add(Error(MachineProjectLayoutValidationErrorCode.WorkpieceCarrierMustBeConveyor, layout.Id, component.Id, "Feed position must lie near the index table radius."));
+                    if (component.MaterialRoute is { } route && (component.Kind != LayoutComponentKind.ExitPosition || route is not ("auto" or "COMMON" or "OK" or "NG")))
                         errors.Add(Error(MachineProjectLayoutValidationErrorCode.UnsupportedBehaviorBinding, layout.Id, component.Id, "Exit route must be auto, OK or NG."));
                     break;
             }
@@ -749,6 +790,44 @@ public sealed class MachineProjectLayoutBehaviorBindingValidator
                 component.Id,
                 $"Camera binding '{component.BehaviorBindingId}' must identify a Camera device."));
         }
+    }
+
+    private static void ValidateRobotBinding(
+        MachineLayoutDefinition layout,
+        LayoutComponentDefinition component,
+        ILookup<string, DeviceDefinition> devicesById,
+        ILookup<string, ChannelDefinition> channelsById,
+        ICollection<MachineProjectLayoutValidationError> errors)
+    {
+        var devices = devicesById[component.BehaviorBindingId ?? string.Empty].Take(2).ToArray();
+        string? problem = devices.Length != 1 || devices[0] is not { Kind: DeviceKind.Robot, Robot: not null }
+            ? $"Robot binding '{component.BehaviorBindingId}' must identify one Robot device with robot settings."
+            : RobotSettingsProblem(devices[0].Robot!, channelsById);
+        if (problem is not null)
+        {
+            errors.Add(Error(MachineProjectLayoutValidationErrorCode.UnsupportedBehaviorBinding, layout.Id, component.Id, problem));
+        }
+    }
+
+    private static string? RobotSettingsProblem(RobotDefinition robot, ILookup<string, ChannelDefinition> channelsById)
+    {
+        var points = robot.Points ?? new List<RobotPointDefinition>();
+        if (points.Count == 0 || points.Any(point => point is null || string.IsNullOrWhiteSpace(point.Id))
+            || points.Select(point => point.Id).Distinct(StringComparer.Ordinal).Count() != points.Count)
+        {
+            return "Robot requires one or more taught points with unique ids.";
+        }
+
+        if (points.Any(point => !double.IsFinite(point.X) || !double.IsFinite(point.Y)) || !double.IsFinite(robot.Speed) || robot.Speed <= 0)
+        {
+            return "Robot requires finite point coordinates and a finite speed greater than zero.";
+        }
+
+        bool IsKind(string? channelId, ChannelKind kind) => channelsById[channelId ?? string.Empty].FirstOrDefault() is { } channel && channel.Kind == kind;
+        return points.All(point => IsKind(point.MoveCommandChannelId, ChannelKind.DigitalOutput)) && IsKind(robot.GripCommandChannelId, ChannelKind.DigitalOutput)
+            && IsKind(robot.InPositionChannelId, ChannelKind.DigitalInput) && IsKind(robot.GrippedChannelId, ChannelKind.DigitalInput)
+            ? null
+            : "Robot move and grip commands must be declared DigitalOutput channels; in-position and gripped must be declared DigitalInput channels.";
     }
 
     private static MachineProjectLayoutValidationError Error(

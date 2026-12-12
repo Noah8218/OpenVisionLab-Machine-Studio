@@ -12,7 +12,7 @@ internal enum SceneViewportMoveAction
     MoveBy
 }
 
-internal sealed record SceneSelectionRequest(LayoutItem Item, bool Toggle);
+internal sealed record SceneSelectionRequest(LayoutItem Item, bool Toggle, bool SingleDevice = false);
 
 internal sealed record SceneMoveRequest(SceneViewportMoveAction Action, (double X, double Y) Delta);
 
@@ -28,4 +28,5 @@ internal sealed record SceneTransformRequest(
 
 internal sealed record SceneLibraryComponentDropRequest(
     LayoutComponentKind Kind,
-    (double X, double Y) WorldPoint);
+    (double X, double Y) WorldPoint,
+    DeviceCardItem? Card = null);

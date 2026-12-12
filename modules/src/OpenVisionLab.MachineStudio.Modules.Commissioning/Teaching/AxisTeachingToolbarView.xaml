@@ -1,0 +1,31 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.Teaching.AxisTeachingToolbarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ext="clr-namespace:OpenVisionLab.MachineStudio.Extensibility;assembly=OpenVisionLab.MachineStudio.Extensibility"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning.Teaching">
+    <!-- 위치 티칭 머리의 표 도구 줄: 검색 · 연속 입력 · + 위치 · 범위·속도(1-c3, 셸 RightToolRegionView의 AxisTeachingToolbar에서 옮김).
+         DataContext는 AxisTeachingTableViewModel이다. 표는 셸 장치 편집기의 "teach" 설정 칸 초안을 고치므로 [변경 적용] · [되돌리기]는 셸 막대가 맡는다. -->
+    <UserControl.Resources>
+        <loc:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <!-- 셸 속성 칸 스타일과 같은 값(그 스타일은 셸 뷰 안에 있어 여기 다시 둔다). -->
+        <Style x:Key="EquipmentInspectorTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}" />
+        <Style x:Key="EquipmentInspectorActionStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="AxisTeachingToolbar" Margin="0,10,0,0">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid Margin="0,0,0,6" Visibility="{Binding IsTableMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <TextBox x:Name="AxisTeachingSearch" Style="{StaticResource EquipmentInspectorTextBoxStyle}" MaxLength="80" AutomationProperties.Name="{loc:Tr 티칭 위치 검색}" Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="6,0,22,0" />
+            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 이름·위치 찾기}" Visibility="{Binding HasSearchText, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
+            <Button Style="{StaticResource Ovl.Button.Icon.Small}" HorizontalAlignment="Right" Width="22" Padding="0" Background="Transparent" BorderThickness="0" Content="×" Command="{Binding ClearSearchCommand}" AutomationProperties.Name="{loc:Tr 티칭 위치 검색 해제}" ToolTip="{loc:Tr 티칭 위치 검색 해제}" Visibility="{Binding HasSearchText, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </Grid>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
+            <CheckBox x:Name="AxisTeachingContinuous" Margin="0,0,8,0" VerticalAlignment="Center" Content="{loc:Tr 연속 입력}" IsChecked="{Binding IsContinuousEntry, Mode=TwoWay}" ToolTip="{loc:Tr 마지막 위치에서 Enter를 누르면 새 위치 입력을 이어 갑니다.}" Visibility="{Binding IsTableMode, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button x:Name="AxisTeachingAddButton" Margin="0,0,4,0" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{loc:Tr + 위치}" AutomationProperties.Name="{loc:Tr + 위치}" Command="{Binding AddCommand}" Visibility="{Binding IsTableMode, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Button x:Name="AxisTeachingRangeToggle" Style="{StaticResource EquipmentInspectorActionStyle}" Content="{Binding RangeToggleText}" AutomationProperties.Name="{Binding RangeToggleText}" Command="{Binding ToggleRangeModeCommand}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -132,7 +132,7 @@ public sealed record SimulationEventJournalExportPackage(
             Directory.CreateDirectory(directory);
         }
 
-        AtomicEvidenceFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, json, Encoding.UTF8));
+        OpenVisionLab.IO.AtomicFile.Write(fullPath, temporaryPath => File.WriteAllText(temporaryPath, json, Encoding.UTF8));
     }
 
     public static SimulationEventJournalExportPackage? LoadFromJson(string path)

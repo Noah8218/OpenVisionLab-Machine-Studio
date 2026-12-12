@@ -26,7 +26,6 @@ internal sealed record ProjectUnsavedChangesResult(ProjectUnsavedChangesOutcome 
 internal sealed class ProjectUnsavedChangesWorkflow
 {
     private readonly Func<Task> _commitFocusedEditor;
-    private readonly Action _prepareProject;
     private readonly Func<bool> _hasUnsavedChanges;
     private readonly Action _refreshDirtyState;
     private readonly Func<UnsavedProjectDecision> _getDecision;
@@ -34,14 +33,12 @@ internal sealed class ProjectUnsavedChangesWorkflow
 
     internal ProjectUnsavedChangesWorkflow(
         Func<Task> commitFocusedEditor,
-        Action prepareProject,
         Func<bool> hasUnsavedChanges,
         Action refreshDirtyState,
         Func<UnsavedProjectDecision> getDecision,
         Func<Task<bool>> saveCurrentProject)
     {
         _commitFocusedEditor = commitFocusedEditor ?? throw new ArgumentNullException(nameof(commitFocusedEditor));
-        _prepareProject = prepareProject ?? throw new ArgumentNullException(nameof(prepareProject));
         _hasUnsavedChanges = hasUnsavedChanges ?? throw new ArgumentNullException(nameof(hasUnsavedChanges));
         _refreshDirtyState = refreshDirtyState ?? throw new ArgumentNullException(nameof(refreshDirtyState));
         _getDecision = getDecision ?? throw new ArgumentNullException(nameof(getDecision));
@@ -51,7 +48,6 @@ internal sealed class ProjectUnsavedChangesWorkflow
     internal async Task<ProjectUnsavedChangesResult> ResolveAsync()
     {
         await _commitFocusedEditor();
-        _prepareProject();
         _refreshDirtyState();
         if (!_hasUnsavedChanges())
         {

@@ -1,0 +1,1261 @@
+끊김 시험 중(이상 조건)	Disconnect test on (fault condition)
+표시 ✓	Shown ✓
+숨김	Hidden
+자세히 ▾	Details ▾
+시작	Start
+실행에 씀	Used in runs
+실행에 씀	Used in runs
+완료 기록으로 세는 조건: 이 안내의 [조건 확인 후 실행]으로 시작한 실행이 정상 완료되고, 시험 조건이 그 과제의 고정 값(응답 지연 · 허용 대기)과 같으며, 실행 중 조건을 바꾸지 않았을 때입니다. 연동 마법사나 실행 메뉴에서 직접 시작한 실행은 이 목록에 세지 않습니다.	A run counts as a completed record only if it was started with this guide's run button, finished normally, kept the task's fixed test conditions (response delay · allowed wait) and no condition was changed during the run. Runs started from the integration wizard or the run menu are not counted here.
+밀어내는 방향 +Y · 전진 거리 	Push direction +Y · stroke 
+규격 0.1(요청 · 결과 메시지 형식 버전) · 상대 프로그램 	Spec 0.1 (request / result message format version) · peer program 
+en	ko
+en	ko
+의 실행 입력으로 쓸 이미지를 고릅니다. 한 사이클 안의 촬영은 같은 이미지를 씁니다.	: choose the images to use as the run input of this camera. Captures within one cycle use the same image.
+ · 실행 때 파일 이름 순서로 한 장씩: 	 · one per product in file-name order during the run: 
+feed	제품 투입
+on	이송 시작
+wait	정지 센서 도착 대기
+off	작업 위치 정지
+on	클램프 전진
+wait	클램프 전진 완료 대기
+delay	작업 유지
+off	클램프 후진
+wait	클램프 후진 완료 대기
+move	검사 위치로 이동
+waitAxis	이동 완료 대기
+capture	촬영
+move	대기 위치로 복귀
+waitAxis	복귀 완료 대기
+wait	배출 센서 도착 대기
+branch	판정 분기
+eject	OK 배출
+on	경광등 켜기
+on	NG 위치 이송
+wait	NG 위치 센서 도착 대기
+off	NG 위치 정지
+on	NG 푸셔 전진
+wait	푸셔 전진 완료 대기
+eject	NG 배출
+off	NG 푸셔 후진
+wait	푸셔 후진 완료 대기
+off	경광등 끄기
+on	완료등 켜기
+delay	완료등 유지
+off	완료등 끄기
+eject	제품 배출
+ · 배출 스텝 앞의 마지막 이송 스텝이 정지입니다	 · The last conveying step before the eject step is stop
+ · 배출 스텝 앞의 이송 스텝과 배출 위치의 X를 확인하세요	 · Check the conveying steps before the eject step and the X of the eject position
+원인 후보 · 	Possible cause · 
+이 유닛에 검사 스텝이 없습니다 · 분기 앞에 검사 스텝을 넣으세요	This unit has no inspect step · add one before the branch
+이 스텝 앞에서 투입한 제품이 없거나 이미 밖으로 나갔습니다 · 투입 스텝이 이 스텝보다 앞에 있는지 확인하세요	No product was fed before this step, or it already left · check that the feed step is before this one
+이 유닛에 투입 스텝이 없습니다 · 제품을 투입하는 스텝을 이 스텝 앞에 넣으세요	This unit has no feed step · add a step that feeds the product before this one
+이번 사이클에 이 카메라 촬영이 실행되지 않았습니다 · 분기로 촬영 스텝을 건너뛰는지 확인하세요	The capture for this camera did not run this cycle · check whether a branch skips it
+이 검사 스텝 앞에 같은 카메라의 촬영 스텝이 없습니다 · 촬영 스텝을 넣으세요	There is no capture step for the same camera before this inspect step · add one
+원인 후보 · 	Possible cause · 
+오류 내용을 복사했습니다.	Error details copied.
+복사하지 못했습니다. 오류 내용은 개발자 도구 콘솔에 있습니다.	Could not copy. The error details are in the developer console.
+내부 오류로 화면을 그리지 못했습니다: 	The screen could not be drawn because of an internal error: 
+되돌릴 정상 상태가 없습니다.	There is no good state to restore.
+카메라를 옮기면 시야도 같이 움직입니다 — 카메라 위치만 바꿔도 시야 가운데가 따라가므로 제품과의 어긋남은 그대로일 수 있습니다	The view moves together with the camera — moving only the camera position drags the view center along, so the offset from the product may remain
+측면 카메라: 시야 판정은 상면과 같은 방식입니다(시안 단순화)	Side camera: the view check works the same way as a top camera (mockup simplification)
+원인 후보 · 	Possible cause · 
+대기 · 고친 뒤	Idle · edited
+정답 	truth 
+판정 	verdict 
+정답 	truth 
+판정 	verdict 
+판정 기준: 	rule: 
+검사 결과 값 없음	no inspection values
+제품 번호 읽는 법	How to read product numbers
+제품 번호 R〈실행 번호〉-WP〈순번〉(WP = 투입한 제품에 차례로 붙는 번호) · FIX-〈유닛〉 = 고정 지그 제품(투입 장치 없이 유닛 설정의 고정 자리에 처음부터 놓아 둔 제품, 유닛마다 1개) · 장비 잔류 = 배출되지 않고 아직 장비 안에 있는 제품	Product no. R<run no.>-WP<seq> (WP = a number given to each fed product in order) · FIX-<unit> = fixed jig product (a product placed from the start at the fixed spot in the unit settings, without a feed device; one per unit) · Left in equipment = a product not ejected and still inside the equipment
+제품 번호	Product no.
+정답과 판정이 다른 제품의 근거	Why verdict differs from truth
+높이맵 색 = 높이(mm)	Height map colour = height (mm)
+(낮음 → 높음 · 높이를 못 잰 픽셀은 회색 바둑무늬)	(low → high · pixels with no height are grey checks)
+내장 판정 요청 기록	Built-in judgement request log
+요청 번호 읽는 법	How to read request numbers
+요청 번호 Q-〈순번〉 = 내장 판정 한 번의 기록 (외부 프로그램에 보내지 않음) · 제품 번호 = 그 요청을 만든 제품	Request no. Q-<seq> = one built-in judgement record (not sent to an external program) · product no. = the product that made it
+요청 번호 Q-〈순번〉 = 검사 프로그램에 보낸 요청 하나 · 제품 번호 = 그 요청을 만든 제품	Request no. Q-<seq> = one request sent to the inspection program · product no. = the product that made it
+요청 번호	Request no.
+제품 번호	Product no.
+장비 동작에 반영	Applied to equipment
+반영함 (배출 · 분기에 씀)	Applied (used for eject · branch)
+반영 안 함 (표시만)	Not applied (display only)
+반영 안 함	Not applied
+스텝 타이밍	Step timing
+촬영	Capture
+대기(타이머·신호)	Wait
+동작	Action
+이 실행 기록에는 스텝별 시각이 없습니다.	This run record has no per-step times.
+유닛	Unit
+스텝	Step
+종류	Kind
+시작(s)	Start(s)
+끝(s)	End(s)
+걸린(s)	Took(s)
+신호 파형 보기 (4단계 화면으로)	View signal waveform (to step 4 screen)
+로봇 집기 · 놓기	Robot pick · place
+시간 순 상태 (실행 기록 화면으로)	Timeline state (to run record screen)
+실행 비교 (실행 기록 화면으로)	Compare runs (to run record screen)
+이 실행에는 해당 표가 없습니다.	This run has no such table.
+아래 시퀀스 패널의 타이밍 차트를 열었습니다 (실행 #	Opened the timing chart in the bottom sequence panel (run #
+유닛 설정을 적용하지 못했습니다: 	Could not apply unit settings: 
+요청 거부	Request rejected
+연결 끊김 — 처음부터	Disconnected — from the start
+ · 이상 조건은 꺼져 있었습니다 — 검사 프로그램 쪽 응답을 확인하세요	 · No fault condition was on — check the response from the inspection program
+연동 설정 열기	Open integration settings
+원인 후보 · 	Possible cause · 
+참고용 요청은 응답 기한이 없어 이 타임아웃도 쓰이지 않습니다	A reference-only request has no response deadline, so this timeout is not used either
+고정 지그	the fixed jig
+컨베이어 밖 자리	a spot outside any conveyor
+원인 후보 · 	Possible cause · 
+연결 끊김	Disconnected
+요청 거부	Request rejected
+이상 조건 켜짐: 	Fault condition on: 
+이상 조건 끄기 (연결 끊김 — 처음부터)	Turn off fault condition (Disconnected — from the start)
+이상 조건을 껐습니다: 연결 끊김 · 레시피는 바뀌지 않았습니다 · 다시 실행하세요	Turned off the fault condition: Disconnected · the recipe is unchanged · run again
+파일과 같음	Same as file
+연 .json 파일 내용 그대로입니다 · 이 레시피는 브라우저 보관 한도(약 5 MB)를 넘어 이 브라우저 저장 목록에 넣을 수 없습니다(Ctrl+S가 실패합니다) — 레시피 파일(.json)로 보관하세요	Exactly as in the opened .json file · this recipe exceeds the browser storage limit (about 5 MB) and cannot go into this browser's saved list (Ctrl+S fails) — keep it as a recipe file (.json)
+연 .json 파일 내용 그대로입니다 · 이 브라우저 저장 목록에는 아직 없습니다 — Ctrl+S로 넣기	Exactly as in the opened .json file · not yet in this browser's saved list — press Ctrl+S to add it
+ · 실행 기록 · 촬영 이미지 · 이미지 세트도 저장 전입니다	 · run records, captured images and image sets are also unsaved
+파일에서 연 그대로(이 브라우저에는 저장 전)	as in the opened file (not yet saved in this browser)
+ · 실행 기록 저장 전	 · run records unsaved
+실행 기록 저장 전	Run records unsaved
+레시피는 저장된 그대로입니다 · 실행 기록 · 촬영 이미지 · 이미지 세트를 이 브라우저에 남기려면 Ctrl+S	The recipe is exactly as saved · press Ctrl+S to keep run records, captured images and image sets in this browser
+실행 기록 저장 전	run records unsaved
+파일에서 연 그대로 (이 브라우저에는 저장 전)	As in the opened file (not yet saved in this browser)
+촬영 시야 안: 	Inside the camera view: 
+제품이 촬영 자리에 있는 대기: 	Wait that keeps the product at the capture spot: 
+ · 지금 값은 범위 밖입니다	 · the current value is outside this range
+테이블 밖 · 칸을 고르면 옮깁니다	Off the table · pick a slot to move
+테이블 칸	Table slot
+테이블 칸	Table slot
+장치 지우기	Delete device
+시야는 직접 넣은 값입니다 — 렌즈 f를 고르면 WD × 7.2 ÷ f로 계산해 WD를 바꿀 때 시야도 따라갑니다	The view is a value you entered — pick a lens f and it is calculated as WD × 7.2 ÷ f, following WD changes
+계산값으로 시야 바꾸기	Set view to calculated value
+투입 위치 넣기	Add feed position
+고정 지그 켜기	Turn on fixed jig
+카메라를 축에 장착	Mount camera on axis
+고정 지그를 축에 얹기	Put fixed jig on axis
+카메라를 축에 장착	Mount camera on axis
+고정 지그를 축에 얹기	Put fixed jig on axis
+자동	auto
+자동	auto
+피치 = 시야 가로 ÷ 가로 해상도 — 픽셀 한 칸이 재는 길이(mm/px)입니다. 줄 = 한 장을 이루는 줄(행) 수입니다.	Pitch = view width / horizontal resolution — the length one pixel covers (mm/px). Lines = number of lines (rows) in one image.
+X (가로)	X (along X)
+Y (앞뒤)	Y (along Y)
+고정 (바닥)	Fixed (floor)
+위에서 아래 (상면)	Top-down (top face)
+아래에서 위 (하면)	Bottom-up (bottom face)
+측면 (앞 · 보는 사람 쪽)	Side (front · viewer side)
+측면 (뒤 · 안쪽)	Side (back · far side)
+측면 (좌 · −X 쪽)	Side (left · −X side)
+측면 (우 · +X 쪽)	Side (right · +X side)
+비전 설정에서 바꾸기	Edit in vision setup
+비우면 이송 장치 속도	blank = carrier speed
+스캔 속도는 1~3000 mm/s 사이로 입력하세요(비우면 이송 장치 속도).	Scan speed must be 1~3000 mm/s (blank = carrier speed).
+촬영 간격은 1~2000 mm 사이로 입력하세요(비우면 자동).	Spot pitch must be 1~2000 mm (blank = auto).
+판정 없음	No verdict
+판정 없음	No verdict
+카메라를 지그 줄 위로	Camera over jig line
+ · 다시 실행하세요 (Ctrl+Z로 되돌림)	 · run again (Ctrl+Z to undo)
+ · 다시 실행하세요 (Ctrl+Z로 되돌림)	 · run again (Ctrl+Z to undo)
+끊긴 뒤 다시 연결 · 요청 다시 보내기 · ACK만의 제한 시간: 아직 정하지 않음(본 프로그램 개발 때 정할 항목). 이 시안은 끊기면 그 요청만 실패로 끝내고 자동으로 다시 연결하거나 다시 보내지 않으며, ACK 대기도 따로 제한 없이 응답 제한 시간을 함께 씁니다.	Reconnecting after a drop · resending a request · a separate ACK time limit: Not decided yet (to be decided when the main program is built). This mockup ends only that request as failed when the link drops, does not reconnect or resend automatically, and waits for the ACK under the same response limit.
+다시 연결 · 재시도: 아직 정하지 않음(본 프로그램 개발 때 정할 항목) — 시안은 그 요청만 실패로 처리하고 다시 연결하지 않음	Reconnect · retry: Not decided yet (to be decided when the main program is built) — the mockup only fails that request and does not reconnect
+내장 판정으로 바꾸기	Switch to built-in judgement
+(레시피가 바뀝니다 · Ctrl+Z로 되돌림)	(changes the recipe · undo with Ctrl+Z)
+이 카메라의 판정 방식을 내장 판정으로 바꿉니다 (레시피 변경 · Ctrl+Z로 되돌림)	Changes this camera's judgement method to built-in (recipe change · undo with Ctrl+Z)
+내장 판정으로 바꾸기	Switch to built-in judgement
+연결 안 됨 — 이상 조건 '연결 끊김'이 켜져 있습니다	Not connected — the fault condition 'Disconnected' is on
+이상 조건 끄기	Turn off fault condition
+판정 방식을 내장 판정으로 바꿨습니다 · Ctrl+Z로 되돌릴 수 있습니다 · 다시 실행하세요	Switched the judgement method to built-in · undo with Ctrl+Z · run again
+연결 안 됨 — 이상 조건 '연결 끊김'이 켜져 있습니다 (연동 패널의 [이상 조건 끄기])	Not connected — the fault condition 'Disconnected' is on (use Turn off fault condition in the integration panel)
+카메라를 축에 장착	Mount camera on axis
+카메라를 끝 축으로 옮기고 시퀀스를 다시 만듭니다 · Ctrl+Z로 한 번에 되돌리기	Moves the camera to the end axis and regenerates the sequence · undo with Ctrl+Z
+1 = 한 곳 · 2 = X로 두 곳 · 4 = 2×2 · 9 = 3×3 — 바꾸면 시퀀스를 곳마다 축 이동 · 촬영 · 판정 스텝으로 다시 만듭니다	1 = one spot · 2 = two along X · 4 = 2×2 · 9 = 3×3 — changing it rebuilds the sequence as axis move, capture and judge steps per spot
+촬영 위치 수	Capture spots
+카메라가 내려다보는 점(시야 가운데)의 Y입니다. 카메라 몸체 위치 Y와 따로 저장되며 점선 사각형 시야가 이 점을 가운데로 그려집니다	Y of the point the camera looks at (the view centre). Stored separately from the camera body Y; the dashed FOV rectangle is drawn around this point
+자동	auto
+자동	auto
+ · 레시피 파일(.json)로 저장한 내용 그대로입니다 · 이 레시피는 브라우저 보관 한도(약 5 MB)를 넘어 이 브라우저 저장 목록에 넣을 수 없습니다(Ctrl+S가 실패합니다)	 · Exactly as saved to the recipe file (.json) · this recipe exceeds the browser storage limit (about 5 MB) and cannot go into this browser's saved list (Ctrl+S fails)
+ · 레시피 파일(.json)로 저장한 내용 그대로입니다 · 이 브라우저 저장 목록에는 아직 넣지 않았습니다 — Ctrl+S	 · Exactly as saved to the recipe file (.json) · not yet put into this browser's saved list — Ctrl+S
+레시피 파일 열기 (.json)	Open recipe file (.json)
+레시피 파일로 저장 (.json)	Save recipe file (.json)
+연속 실행	Continuous run
+바로 시작해도 됩니다	OK to start
+이상 조건 없음	no fault conditions
+이상 조건 시험이 걸려 있습니다: 	Fault-condition tests are on: 
+ — 알람 · NG가 날 수 있습니다	 — alarms or NG results may occur
+"확인 생략"을 켜 두어도 이상 조건이 켜져 있으면 이 확인 창을 보입니다	This window is still shown with "skip confirmation" on when a fault condition is on
+이상 조건 모두 해제	Clear all fault conditions
+걸어 둔 이상 조건 없음	No fault conditions on
+실행 설정 바꾸기…	Change run settings…
+경고가 있으면 계속 표시 · 시뮬레이션·진단 메뉴에서 바꿀 수 있음	Still shown when there are warnings · can be changed in the Simulation / Diagnostics menu
+다음부터 확인할 것이 없으면 바로 시작	If there is nothing to check, start without this confirmation from now on
+수동 위치: 실행 전에 손으로 옮겨 둔 장치 위치입니다. 이전 제품 초기화: 앞 실행에서 남은 제품을 지우고 새로 시작합니다. 둘 다 시작할 때 처음 상태로 돌아갑니다.	Manual positions: device positions you moved by hand before the run. Previous products reset: leftover products from the earlier run are cleared. Both return to the initial state at start.
+(수동 위치 · 이전 제품 초기화)	(resets manual positions · previous products)
+앞 유닛 선택이 사라졌습니다 — [유닛 설정]에서 투입을 다시 고르세요	The picked previous unit is gone — pick the feed again in [Unit settings]
+연결 끊김	Disconnected
+참고용 요청이라 응답을 기다리지 않고, 이 값은 쓰이지 않습니다	A reference-only request does not wait for a response, so this value is not used
+외부 검사 응답을 기다리다 사용자가 정지했습니다	The user stopped the run while it waited for the external inspection response
+외부 검사 응답이 응답 제한 안에 오지 않아 타임아웃으로 멈췄습니다	The run stopped on a timeout: no external inspection response within the limit
+켜 둔 이상 조건: 	Fault conditions on: 
+없음	none
+응답 제한 고치기 →	Fix response limit →
+이상 조건 끄기	Turn off fault condition
+ 후 실행	 and run
+고친 뒤 시작 점검을 다시 하고, 막힘이 없으면 실행 시작 흐름(확인 창)으로 이어 갑니다	After the fix, the start check runs again; if nothing blocks, the start flow (confirmation window) continues
+경고	Warnings
+아직 안 된 것: 타임아웃으로 끝난 요청이 나중에 응답을 받은 기록("늦게 받음")이 없습니다 — 응답 지연 시간이 지난 뒤 [요청 이력]에서 확인하세요	Not done yet: no record that the timed-out request received its response later ("received late") — check [Request history] after the response delay has passed
+타임아웃으로 끝난 요청이 없습니다(응답 지연이 허용 대기보다 길어야 함)	no request ended with a timeout (the response delay must be longer than the allowed wait)
+실행 중 시험 조건이 바뀌었습니다(고정 조건 아님)	a test condition was changed during the run (not fixed conditions)
+결과를 장비 동작에 반영한 요청이 없습니다	no request had its result applied to the equipment
+응답 제한 칸으로 왔습니다 · 값을 고친 뒤 다시 실행하세요	Moved to the response limit field · change the value and run again
+3D 장면 위에 장치 신호의 채널 코드(I/O 태그)를 보입니다. 다시 누르면 숨깁니다.	Showing the channel codes of device signals (I/O tags) over the 3D scene. Press again to hide them.
+진공 ON	Vacuum ON
+진공 확인	Vacuum confirmed
+OK 판정 제품	OK-judged products
+NG 판정 제품	NG-judged products
+집기 도구	Gripping tool
+도구에 따라 신호 · 스텝 이름만 바뀝니다 (그리퍼 닫기 ↔ 진공 ON). 시안은 두 도구를 같은 동작으로 다룹니다.	Only signal and step names change with the tool (Close gripper ↔ Vacuum ON). The mockup handles both tools the same way.
+그리퍼	Gripper
+진공 흡착	Vacuum pad
+NG 판정 제품	NG-judged products
+비어 있음	empty
+NG 판정 제품을 내려놓을 자리. 값을 넣으면 티칭 점 P3이 만들어집니다.	Where NG-judged products are placed. Entering a value creates taught point P3.
+진공 미확인	Vacuum not confirmed
+장치별 스텝 표로	To the per-device step table
+로봇 스텝 넣기	Add robot steps
+카메라가 없습니다	there is no camera
+로봇 티칭 점이 2개 미만입니다	the robot has fewer than 2 taught points
+회전 테이블이 여러 개입니다	there are several rotary tables
+카메라 판정이 여럿이고 판정 분기가 앞쪽에 있어 건드리지 않았습니다	there are several camera judgments with a branch among the earlier ones, so it was left alone
+카메라 넣기	Add camera
+카메라가 없습니다	there is no camera
+로봇 티칭 점이 2개 미만입니다	the robot has fewer than 2 taught points
+조건이 맞는데 만들어지지 않았습니다	the conditions are met but it was not generated
+유닛 설정 "고정 지그에 제품 놓기"가 꺼져 있습니다	"Place product on fixed jig" is off in the unit settings
+카메라 시야 중심이 컨베이어 밖입니다	the camera view center is off the conveyor
+이미 판정 분기가 있거나 로봇 스텝이 있어 건드리지 않았습니다	a judgment branch or robot step already exists, so it was left alone
+카메라 넣기	Add camera
+로봇 집기 도구가 이미 진공 흡착입니다 — 이 진공 흡착 장치는 시퀀스에 쓰이지 않고, 로봇 신호(진공 ON · 진공 확인)를 씁니다	The robot gripping tool is already Vacuum pad — this vacuum device is not used in the sequence; the robot signals (Vacuum ON · Vacuum confirmed) are used
+장치별 스텝 표로	To the per-device step table
+로봇 집기 도구로 쓰려면 로봇 속성 "집기 도구"에서 진공 흡착을 고르세요	To use it as the robot gripping tool, pick Vacuum pad under "Gripping tool" in the robot properties
+로봇 집기 도구를 진공 흡착으로	Set robot gripping tool to vacuum
+로봇 집기 도구를 진공 흡착으로	Set robot gripping tool to vacuum
+로봇 티칭 점 P3(NG 플레이스 위치)를 만들었습니다	Taught point P3 (NG place position) was created
+고정 제품 자리	fixed product position
+로봇 놓는 자리가 테이블 투입 칸이지만 집을 자리(테이블 밖 투입 위치 · 고정 제품)가 없어 로봇 스텝을 만들지 않았습니다 — 투입 위치를 테이블 밖에 넣으세요	The robot place target is the table feed slot but there is no pick source (a feeder outside the table or a fixed product), so no robot steps were generated — put a feeder outside the table
+로봇이 테이블 카메라 칸에서 집어 꺼냅니다 · 제품을 테이블에 올리는 흐름은 로봇 속성 "놓는 자리"에서 테이블 투입 칸을 고르세요	The robot picks from the table camera slot and takes the product out · to have it put products on the table, pick the table feed slot in the robot property "Place target"
+타워램프 스텝을 넣었습니다 — 판정 분기가 없어 모든 제품에서 적색이 켜집니다. 카메라를 넣어 판정 분기가 생긴 뒤 램프를 넣으면 적색 ON은 NG 경로에만 들어갑니다	Tower lamp step inserted — there is no judgment branch, so red turns on for every product. Add a camera first (to create a judgment branch); then the lamp goes on the NG path only
+판정 분기 넣기	Add judgment branch
+적색 ON은 판정 분기 NG 경로 맨 앞, 적색 OFF는 OK 경로 맨 앞에 넣었습니다 · 카메라가 여럿이어도 하나라도 NG이면 NG 경로로 갑니다	Red ON was inserted at the start of the judgment-branch NG path and Red OFF at the start of the OK path · with several cameras, any NG sends the product down the NG path
+로봇 스텝 넣기	Add robot steps
+놓는 자리	Place target
+직접 좌표: 로봇이 테이블 카메라 칸에서 집어 OK · NG 놓기 자리에 놓습니다. 테이블 투입 칸: 로봇이 테이블 밖 투입 위치에서 집어 테이블 투입 칸에 올리고, 테이블이 돌며 촬영 · 판정 · 배출합니다(푸셔가 있으면 NG를 푸셔로 배출).	Direct coordinates: the robot picks from the table camera slot and puts products at the OK / NG place spots. Table feed slot: the robot picks from a feeder outside the table and puts it on the table feed slot; the table then turns, captures, judges and ejects (NG goes out by the pusher if there is one).
+직접 좌표 (P2 · P3)	Direct coordinates (P2 · P3)
+로봇 집기 도구가 진공 흡착이라 이 그리퍼는 쓰이지 않습니다 — 로봇 집기 도구를 그리퍼로 바꾸면 이 그리퍼를 집기 도구로 셉니다	The robot gripping tool is Vacuum pad, so this gripper is not used — set the robot gripping tool to gripper and it is counted as the gripping tool
+로봇 집기 도구를 그리퍼로	Set robot gripping tool to gripper
+카메라가 없어 NG 판정이 없습니다 — 카메라를 넣으면 판정 분기를 만들고 푸셔를 NG 경로에 씁니다(R5ZR1)	There is no camera, so there is no NG judgment — adding a camera creates the judgment branch and uses the pusher on the NG path
+카메라 넣기	Add camera
+푸셔는 판정 분기의 NG 경로에 전진 · 후진 스텝이 있어야 쓰입니다 — 누르면 NG 경로에 넣습니다(분기가 없으면 먼저 만듭니다)	A pusher is used only when its extend / retract steps are on the NG path of a judgment branch — the button adds them (it creates the branch first if there is none)
+푸셔를 NG 배출에 쓰기	Use pusher for NG eject
+로봇이 제품을 테이블에 올리지 않습니다. [로봇이 테이블 투입 칸에 놓기로]를 누르면 로봇이 투입 자리에서 집어 테이블에 올리고 NG는 푸셔로 배출합니다.	The robot does not put products on the table. Press [Robot places on the table feed slot] and the robot picks from the feed position, puts it on the table, and NG goes out by the pusher.
+로봇 스텝을 넣었습니다 — 시퀀스를 다시 만들었습니다(고친 값 유지) · Ctrl+Z로 되돌림	Robot steps added — the sequence was regenerated (edited values kept) · Ctrl+Z to undo
+카메라 장착 풀기(지금 자리에 고정)	Detach camera (fix in place)
+원인 · 카메라와 제품이 같은 축에 실려 함께 움직입니다 — 서로의 위치가 바뀌지 않아 이동 값을 고쳐도 같은 알람이 납니다	Cause · the camera and the product ride on the same axis and move together — their relative position never changes, so editing move values will not fix this alarm
+축 범위 안으로 격자 옮기기	Move the grid inside the axis range
+격자를 축 범위 안으로 옮기기	Move grid inside axis range
+진공 흡착 · 실린더	Vacuum pad / cylinder
+실린더	Cylinder
+장치별 스텝 표로	To the per-device step table
+이 입력을 ON으로 강제합니다 — 다시 실행하면 트리거가 들어온 것으로 촬영합니다(라이브 I/O에서 해제)	Forces this input ON — run again and the trigger counts as received (release it in Live I/O)
+트리거 입력 보내기	Send trigger input
+트리거 입력 보내기	Send trigger input
+이 레시피는 외부 트리거를 시뮬레이션이 자동으로 보냅니다(다음 실행부터)	This recipe lets the simulation send external triggers automatically (from the next run)
+자동으로 보내기	Send automatically
+외부 트리거를 기다립니다 — 	Waiting for an external trigger — 
+트리거 입력 보내기	Send trigger input
+자동으로 보내기	Send automatically
+외부 트리거는 시뮬레이션이 자동으로 보냅니다 · 	The simulation sends external triggers automatically · 
+직접 보내기로	Switch to manual
+참고용 모드로	Switch to reference mode
+이 카메라의 결과 연동을 참고용으로 바꿉니다 — 결과를 기다리지 않고 분기는 내장 판정 (레시피 변경 · Ctrl+Z로 되돌림)	Switches this camera to reference-only result linking (no waiting; branching uses built-in judgement · recipe change · undo with Ctrl+Z)
+자세히	Details
+지금은 내장 판정이라 외부 프로그램에 요청을 보내지 않습니다	Built-in judgement is selected, so no request is sent to an external program
+외부 2D 프로그램으로	Use external 2D program
+결과 연동을 참고용으로 바꿨습니다 · Ctrl+Z로 되돌릴 수 있습니다 · 다시 실행하세요	Result linking set to reference-only · undo with Ctrl+Z · run again
+한 번 촬영: 시야 전체를 한 번에 높이맵으로 얻습니다. 스캔: 이송(컨베이어 · 축)이 움직이는 동안 스캔 길이만큼 찍어 한 장으로 만듭니다. 스캔으로 바꾸면 스캔 길이 · 스캔 속도 칸이 나옵니다.	One shot: the whole view becomes one height map at once. Scan: while the transport (conveyor or axis) moves, it captures over the scan length into one image. Scan shows the scan length and scan speed fields.
+촬영 방식	Capture mode
+한 번 촬영 (시야 전체)	One shot (whole view)
+스캔 (이송 중 촬영)	Scan (captured while moving)
+3D 프로파일 센서를 스캔으로 바꿨습니다 · 스캔 길이 · 속도는 센서 속성에서 정합니다 · 이송(컨베이어 · 축)이 필요하고, 시퀀스는 자동으로 바뀌지 않으니 필요하면 시퀀스 자동 생성을 다시 하세요	3D profile sensor set to scan · set scan length and speed in its properties · needs a transport (conveyor or axis); the sequence is not changed automatically, so regenerate it if needed
+3D 프로파일 센서를 한 번 촬영으로 되돌렸습니다	3D profile sensor set back to one shot
+ · 시퀀스 자동 생성은 '고친 값 유지'로 바뀌었습니다 — 장치를 바꾼 뒤 다시 만들려면 [시퀀스 자동 생성]	 · Sequence auto-generate is now "keeping edits" — to rebuild after changing devices, use [Sequence auto-generate]
+이 유닛에는 회전 테이블이 없습니다	This unit has no rotary table
+카메라 넣기	Add camera
+라이브러리 2D 카메라와 같은 길로 넣고 시퀀스를 다시 만듭니다 · Ctrl+Z로 되돌리기	Adds it the same way as the library 2D camera and regenerates the sequence · Ctrl+Z to undo
+투입 위치를 테이블 밖에 넣기	Put feeder outside table
+투입 위치를 원판 가장자리에서 120 mm 밖(트레이 자리)에 두고(없으면 새로 넣고) 시퀀스를 다시 만듭니다 · Ctrl+Z로 되돌리기	Puts the feed position 120 mm outside the disc edge (tray spot), adding one if none, and regenerates the sequence · Ctrl+Z to undo
+NG 배출 위치 넣기	Add NG exit position
+라이브러리 배출 위치와 같은 길로 넣고 시퀀스를 다시 만듭니다 · Ctrl+Z로 되돌리기	Adds it the same way as the library exit position and regenerates the sequence · Ctrl+Z to undo
+같은 경로의 다른 배출 위치로 나가던 배출 스텝이 있으면 이 배출 위치로 바꾸고, 없으면 판정 분기 그 경로 맨 앞에 배출 스텝을 넣습니다 · Ctrl+Z로 되돌리기	Retargets an eject step of the same path that went to another exit; if none, adds an eject step at the start of that branch path · Ctrl+Z to undo
+이 카메라가 제품을 찍는 회전 테이블 칸입니다. 칸 번호는 투입 칸에서 돈 칸 수이고, 고르면 카메라 자리가 그 칸 위로 옮겨집니다	The rotary-table slot this camera shoots. The number is how many slots from the feed slot; picking one moves the camera over that slot
+검사 칸	Inspection slot
+ · 다른 장치 있음	 · occupied
+ (배출 칸 뒤 — 검사 안 됨)	 (after the exit slot — not inspected)
+3D 장면이나 목록에서 지금 골라 둔 장치 이름입니다. 오른쪽 속성 패널은 이 장치의 것입니다	The name of the device currently picked in the 3D scene or a list. The properties panel on the right belongs to it
+자세히 ▾	Details ▾
+이 유닛은 컨베이어가 있어 NG 배출 칸이 없습니다	This unit has a conveyor, so it has no NG eject slot
+카메라와 OK 배출 위치가 있어야 NG 배출 칸을 고를 수 있습니다	Needs a camera and an OK eject position to choose an NG eject slot
+실행 중에는 바꿀 수 없습니다	Cannot change while running
+NG 배출 칸 다시 고르기	Choose NG eject slot again
+NG 배출 칸 다시 고르기	Choose NG eject slot again
+NG 배출 칸을 같은 고르기 창으로 다시 고릅니다 · Ctrl+Z 한 번으로 되돌림	Choose the NG eject slot again in the same dialog · Ctrl+Z to undo
+NG 배출 칸 다시 고르기	Choose NG eject slot again
+카메라가 없어 판정 분기를 만들 수 없습니다 — 카메라를 넣으면 촬영 · 판정 · NG 경로를 함께 만듭니다	No camera, so no judgment branch can be made — adding a camera creates the capture, judgment and NG path
+카메라 넣기	Add camera
+촬영 · 판정 스텝이 없어 판정 분기를 만들 수 없습니다 — 누르면 촬영 · 판정 스텝을 넣고 분기까지 만듭니다	There are no capture / judgment steps, so no branch can be made — the button adds them and creates the branch
+촬영 · 판정 스텝 넣기	Add capture / judgment steps
+촬영 스텝을 배출 앞으로 옮기기	Move capture before eject
+원인 후보 · 촬영 스텝이 배출 스텝보다 뒤에 있어 촬영할 때 제품이 이미 나갔습니다	Possible cause · the capture step is after the eject step, so the product has already left
+촬영 스텝을 배출 앞으로 옮겼습니다 · 다시 실행하세요 (Ctrl+Z로 되돌림)	Moved the capture step before the eject step · run again (Ctrl+Z to undo)
+센서가 움직이게 바꾸기	Move the sensor instead
+이 유닛에 축이 없습니다 — 축을 먼저 넣으세요	This unit has no axis — add one first
+스캔할 때 움직이는 것을 고릅니다. 제품: 센서는 고정이고 제품이 놓인 고정 지그가 축에 실려 센서 아래를 지나갑니다. 센서: 센서가 축에 실려 움직이고 제품은 고정입니다. 바꾸면 유닛 설정의 "고정 지그를 얹을 곳"과 카메라 "장착"이 함께 바뀌고 시퀀스를 다시 만듭니다(Ctrl+Z 한 번).	Choose what moves while scanning. Product: the sensor is fixed and the fixed jig rides on the axis under it. Sensor: the sensor rides on the axis and the product stays. Changing it updates the unit setting "jig mount" and the camera mount together and regenerates the sequence (one Ctrl+Z).
+스캔할 때 움직이는 것	What moves while scanning
+제품 (축 위 지그가 센서 아래를 지나감)	Product (jig on the axis passes under the sensor)
+센서 (센서가 축에 실려 움직임)	Sensor (rides on the axis)
+움직이지 않음 (축과 연결 안 됨)	Not moving (not linked to an axis)
+손대지 않은 값이 바뀜 · 	Values changed on their own · 
+ · Ctrl+Z로 되돌림	 · Ctrl+Z to undo
+이 미리보기는 기준 평면(10 mm)으로 만든 예시입니다 — 방금 실행한 촬영 이미지와 판정(위 라벨)은 이것이 아닙니다.	This preview is made from the reference plane (10 mm) — it is not the image or verdict of the run you just made (see the label above).
+촬영 원본으로 보기	Show the captured image
+이 레시피 카메라의 이미지 소스는 고정 파일입니다 — 체크하면 이번 실행만 합성 결함 이미지로 촬영해 NG가 나옵니다.	The camera image source of this recipe is a fixed file — with this on, only this run captures a synthetic defect image so the result is NG.
+지난 실행 설정이 남아 있습니다 	Setting kept from the last run 
+처음 값으로	Reset
+[지난 실행 설정] 	[Setting kept from the last run] 
+세트 	Set 
+세트 	Set 
+이번 실행에 쓴 "NG 샘플로 투입" 체크는 풀렸습니다. 다음 실행 확인 창에서 필요하면 다시 켜세요.	The "feed as NG sample" check used in this run is now cleared. Turn it on again in the next run confirm window if needed.
+NG 놓기 위치를 맞추는 자동 만들기 규칙이 바꿨습니다	changed by the auto-build rule that matches the NG drop position
+ mm로 되돌리기	 mm — undo
+실행 중에는 바꿀 수 없습니다. 정지한 뒤 바꾸세요.	Cannot change while running. Stop first.
+로봇 티칭 점 값 되돌리기	Undo robot teach point change
+값이 다시 바뀌었습니다 — 자동 만들기 규칙이 맞춘 값입니다	The value changed again — set by the auto-build rule
+ 스텝 삽입 완료 · 출력 ON은 판정 분기 NG 갈래 맨 앞, OFF는 OK 갈래 맨 앞에 넣었습니다(모든 제품에서 켜지지 않음)	 steps inserted · output ON is at the start of the NG branch of the judgment, OFF at the start of the OK branch (it does not turn on for every product)
+다시 켜기	Turn on
+이미지 소스를 생성 세트로	Use a generated image set as the source
+"촬영마다 생성"에 필요한 가상 생성기 사용을 켰습니다 — 끄려면 속성의 체크를 해제하세요	Turned on the virtual generator that "generate per capture" needs — clear the check in the properties to turn it off
+이 레시피에 해당 없음	Not applicable to this recipe
+이 레시피에는 컨베이어 · 투입 위치가 없어 이 기본 시험 항목은 해당 없습니다(고칠 것 없음)	This recipe has no conveyor / feeder, so this default test item does not apply (nothing to fix)
+이 항목 빼기	Remove this item
+해당 없음	n/a
+을(를) 시험 목록에서 뺐습니다(이 화면에서만 · 레시피에는 저장하지 않음)	 removed from the test list (this screen only · not saved in the recipe)
+되돌리기	Undo
+실행 중에는 바꿀 수 없습니다. 정지한 뒤 바꾸세요.	Cannot change while running. Stop first.
+이 유닛에는 컨베이어 · 회전 테이블이 있어 제품이 투입 위치로 들어옵니다 — 트레이(고정 지그)는 컨베이어 · 테이블이 없는 유닛에 넣습니다	This unit has a conveyor / rotary table, so products come in at the feeder — the tray (fixed jig) goes into a unit without them
+이 유닛에는 이미 트레이(고정 지그)가 있습니다 — [유닛 설정]에서 자리를 바꿉니다	This unit already has a tray (fixed jig) — change its position in [Unit settings]
+트레이 칸 여러 개는 아직 없음 — 칸 하나 고정 지그로 넣습니다	Several tray slots are not available yet — added as a one-slot fixed jig
+트레이(고정 지그)	Tray (fixed jig)
+이 파일에는 이미지 세트가 없습니다	This file has no image set
+다른 세트를 쓰려면 아래 단추를 누르세요. 쓰지 않으려면 [세트 비우기]로 이 브라우저의 세트를 지웁니다.	To use another set, press a button below. To not use it, [Clear set] deletes the set from this browser.
+세트 비우기	Clear set
+다른 세트 가져오기…	Import another set…
+그대로 쓰기	Keep using
+레시피 파일을 열지 못했습니다	Could not open the recipe file
+지금 화면은 그대로입니다. 같은 파일이 안 열리면 파일이 잘렸거나 다른 프로그램이 쓰는 중일 수 있습니다.	The current screen is unchanged. If the same file keeps failing it may be truncated or in use by another program.
+다시 열기	Open again
+푸셔 미는 방향 ▶ 	Pusher push direction ▶ 
+판정 분기 만들기	Create judgment branch
+이 스텝 빼기	Remove this step
+원인 · 이 유닛에는 판정 분기가 없어 모든 제품이 첫 배출에서 나간 뒤 다음 배출 스텝이 또 실행됩니다	Cause · this unit has no judgment branch, so every product leaves at the first eject and the next eject runs again
+원인 · 복제한 센서의 감지 대기 스텝이라 제품이 오지 않는 자리에서 기다립니다	Cause · this is the wait step of a duplicated sensor, which waits where no product arrives
+스텝을 뺐습니다 · 다시 실행하세요 (Ctrl+Z로 되돌림)	Removed the step · run again (Ctrl+Z to undo)
+옆에서 본 카메라 배치 도식	Side view of the camera layout
+옆에서 본 모습	Side view
+시야가 제품 밖	View misses product
+고정	Fixed
+위에서 아래를 봄	Looks down
+아래에서 위를 봄	Looks up
+카메라 바로 아래	Right below the camera
+카메라 바로 위	Right above the camera
+카메라와 같은 Y	Same Y as camera
+센서가 움직이며 스캔	Sensor moves while scanning
+제품이 움직이며 스캔	Product moves while scanning
+누르면 3D 장면에서 이 카메라를 선택해 보여 줍니다	Click to select this camera in the 3D scene
+3D 장면에서 이 카메라를 선택합니다 — 장면에서 끌어 옮길 수 있습니다	Selects this camera in the 3D scene — drag it there to move it
+장면에서 보기	Show in scene
+장치	Device
+장착	Mount
+장착	Mount
+붙일 축을 장면에서 고르기	Pick the axis to attach to in the scene
+위치 숫자 (자세히)	Position numbers (details)
+시야	View
+켜면 보는 점 Y를 카메라 Y에 맞춥니다. 끄면 보는 점 Y를 따로 정합니다	On: the look-at Y follows the camera Y. Off: set the look-at Y by hand
+카메라 바로 아래를 봄	Look right below the camera
+카메라 바로 위를 봄	Look right above the camera
+카메라와 같은 Y를 봄	Look at the same Y as the camera
+보는 점 Y (mm)	Look-at Y (mm)
+1곳	1 spot
+2곳 (X로 두 곳)	2 spots (along X)
+4곳 (2×2)	4 spots (2×2)
+9곳 (3×3)	9 spots (3×3)
+촬영 위치 수	Capture spots
+바꾸면 시퀀스의 이동 · 촬영 · 판정 스텝을 다시 만듭니다 (Ctrl+Z로 되돌림)	Changing it rebuilds the sequence move, capture and judge steps (Ctrl+Z to undo)
+스캔	Scan
+보는 점 Y를 카메라 Y에 맞춤	Set look-at Y to the camera Y
+카메라 위치 맞춤	Fit camera position
+ 바꿨습니다 · Ctrl+Z로 되돌림	 changed · Ctrl+Z to undo
+시퀀스 다시 만들기	Regenerate sequence
+시퀀스 다시 만들기	Regenerate sequence
+NG 배출 위치 넣기	Add NG eject position
+NG 배출 위치 넣기	Add NG eject position
++ 내 장비 종류 추가…	+ Add my device type…
++ 추가 후 계속	+ Add and continue
+X (mm)	X (mm)
+Y (mm)	Y (mm)
+시퀀스 편집 위치	Sequence edit position
+유닛 추가…	Add unit…
+이름	Name
+준비 중입니다	Coming soon
+추가 후 닫기	Add and close
+장치를 넣으면 그 장치를 쓰는 기본 스텝도 시퀀스에 넣습니다.	Adding a device also adds the default steps that use it to the sequence.
+기본 스텝 자동 연결	Auto-link default steps
+누르면 장면에 추가 · 목록은 그대로 남음	Click to add to the scene · the list stays as is
+시퀀스 자동 생성 꺼짐 · 자동 결과와 다름	Auto-Generate Sequence is off · differs from the automatic result
+이름·위치 정해서 추가…	Add with name · position…
+장치 검색	Search devices
+장치 라이브러리	Device library
+장치 라이브러리 열기	Open device library
+장치 라이브러리 접기	Collapse device library
+(PC 제어 보드의 입출력 번호)	(I/O number of the PC control board)
+속성 열기	Open properties
+위치 X (mm)	Position X (mm)
+1사이클 실행 · 제품 1개 투입	Run 1 cycle · feed 1 product
+1스텝 진행	Advance 1 step
+결과 보기	View results
+마지막 실행의 결과(제품별 판정 · 알람)	Result of the last run (verdict · alarm per product)
+실행 속도 배율	Run speed multiplier
+실행 재개	Resume run
+실행 재개 (F5)	Resume run (F5)
+연속 실행 · 정지를 누를 때까지	Continuous run · until you press Stop
+판정: 내장(외부 프로그램 안 씀)	Verdict: built-in (no external program)
++ 3D 프로파일 센서	+ 3D profile sensor
+2D	2D
+3D	3D
+AI 생성 작업…	AI generation job…
+I/O 태그 = 장치 신호(장치 ID.신호)마다 방향 · 채널 · 강제값을 적은 줄	I/O tag = one line per device signal (device ID.signal) with direction · channel · forced value
+mm 입력	mm input
+가상 생성기 · 촬영 조건 · 장수 · NG 비율	Virtual generator · capture condition · image count · NG ratio
+강제값과 보드#·채널 매핑 적용	Apply forced values and board #·channel mapping
+골라서 실행 → 장치·카메라 → 분기·알람 → 내 프로그램 연동	Pick and run → devices · cameras → branches · alarms → link my program
+그룹 풀기	Ungroup
+그룹으로 묶기	Group
+다른 이름으로 저장…	Save as…
+따라 하기…	Follow along…
+리비전 기록…	Revision history…
+모두 선택	Select all
+변경 비교 · 복원	Compare changes · restore
+복구 파일 열기…	Open recovery file…
+붙여넣기	Paste
+샘플 프로젝트 저장 (.py / .cs+.csproj / .cpp+CMake)	Save sample project (.py / .cs+.csproj / .cpp+CMake)
+생성 이미지 세트 만들기…	Create generated image set…
+선택 이동…	Move selection…
+스텝 묶음 넣기(블록 템플릿)…	Insert step group (block template)…
+실행 설정…	Run settings…
+이미지 세트 가져오기…	Import image set…
+제품 1개로 실행하며 타이밍 차트를 남김	Run with 1 product and keep a timing chart
+조건별 일괄 실행…	Batch run by condition…
+진행 · 취소 · 실패	Progress · Cancel · Failure
+촬영·검사 · 이송·정지 · 실린더 왕복	Capture · inspection · transfer · stop · cylinder stroke
+투입 수량 · NG 샘플 · 촬영 조건 · 실행 대상	Feed count · NG samples · capture condition · run target
+폴더 · PNG/JPG/PGM/RAW → 실행 입력	Folder · PNG/JPG/PGM/RAW → run input
+표준 2D 라인 · 대규모 120장치 · 예제 30종	Standard 2D line · large 120 devices · 30 examples
+File Drop	File Drop
+MMF	MMF
+NG 패킷	NG packet
+OK 패킷	OK packet
+WebSocket JSON	WebSocket JSON
+규격 0.1(요청 · 결과 메시지 형식 버전)	Spec 0.1 (request · result message format version)
+영상 불량 주입	Inject image defect
+지연 주입	Inject delay
+코드 복사	Copy code
+코드 저장	Save code
+파일 교환 · TCP (앱 연동 설정)	File exchange · TCP (app link settings)
+프레임 저장	Save frame
+Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.	Machine Studio is a Windows program that simulates inspection equipment on the computer so you can test integration of your existing inspection program in the office, without the equipment.
+검사 장비 예제 열기	Open inspection equipment examples
+과제 하나에 동작 하나. 화면이 누를 자리를 가리킵니다. 골라서 실행 → 장치·카메라. 레벨 3 · 4: 불량 분기·알람 다루기, 내 프로그램 연동	One task, one action. The screen points to where to click. Pick and run → devices · cameras. Levels 3 · 4: handle defect branches · alarms, link my program
+그림을 보고 내 라인과 비슷한 예제를 골라 바로 실행해 봅니다.	Look at the pictures, pick an example similar to your line, and run it right away.
+기본 공정의 장치와 스텝을 불러와 필요한 값과 배치를 수정합니다.	Load the devices and steps of the default process and edit the values and layout you need.
+기본 유닛으로 시작	Start with a default unit
+내 2D 검사 프로그램이 할 일을 먼저 체험하세요	Try what your 2D inspection program will do first
+내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.	This example tests capture · verdict · eject with the built-in verdict. After opening it, press [Run 1 cycle] at the top.
+따라 하기 1~4	Follow along 1~4
+레벨 4개	4 levels
+레시피 시작	Start a recipe
+레시피는 레시피 파일(.ovmachine)로 저장됩니다 · 레시피를 연 뒤 메뉴 파일 › 다른 이름으로 저장	Recipes are saved as recipe files (.ovmachine) · open a recipe, then File › Save as from the menu
+복구 파일 열기	Open recovery file
+실제 AI·검사 프로그램·장비 연결은 시뮬레이션	Real AI · inspection program · equipment connections are simulated
+장비 작업 시작	Start equipment work
+장치를 알고 있다면 빈 작업 공간에서 직접 배치하고 스텝을 작성합니다.	If you know the devices, place them yourself in an empty workspace and write the steps.
+저장한 레시피가 없습니다	No saved recipes
+저장한 레시피는 여기에서 다시 열 수 있습니다.	Saved recipes can be reopened here.
+제공 장치 모델 기반 가상 시뮬레이션	Virtual simulation based on the provided device models
+첫 2D 연동 체험	First 2D integration trial
+컨베이어 위 제품을 촬영하는 가상 검사 셀	Virtual inspection cell that captures products on a conveyor
+통신 방식 → 이미지 규격 → 요청·결과 왕복 → 지연·타임아웃 → 수정 전후 비교	Communication method → image spec → request · result round trip → delay · timeout → before/after comparison
+통신 방식 → 이미지 규격 → 요청·결과 왕복 → 지연·타임아웃 → 수정 전후 비교 프로그램 안의 시뮬레이션 체험입니다. 실제 고객 프로그램·장비는 호출하지 않습니다.	Communication method → image spec → request · result round trip → delay · timeout → before/after comparison. This is a simulation trial inside the program. It does not call real customer programs or equipment.
+프로그램 안의 시뮬레이션 체험입니다. 실제 고객 프로그램·장비는 호출하지 않습니다.	This is a simulation trial inside the program. It does not call real customer programs or equipment.
+1 mm 칸에 맞춤	Snap to 1 mm cells
+10 mm 칸에 맞춤	Snap to 10 mm cells
+5 mm 칸에 맞춤	Snap to 5 mm cells
+50 mm 칸에 맞춤	Snap to 50 mm cells
+Ctrl+D: 복제	Ctrl+D: Duplicate
+Ctrl+Y: 다시 하기	Ctrl+Y: Redo
+Ctrl+Z: 실행 취소	Ctrl+Z: Undo
+F: 맞춤	F: Fit
+격자 스냅	Grid snap
+기본 보기	Default view
+기본 보기 (Home)	Default view (Home)
+끌기: 이동	Drag: Move
+끔 (1 mm씩)	Off (1 mm steps)
+안내 숨기기	Hide guide
+유닛 설정	Unit settings
+유닛 이름 · 지그에 고정된 제품 자리	Unit name · product position fixed on the jig
+결과 분석	Result Analysis
+시뮬레이션	Simulation
+시뮬레이션만 보는 화면 (Ctrl+Shift+F)	Simulation-only view (Ctrl+Shift+F)
+검증	Check
+검증 조건	Verification conditions
+따라보기	Follow
+목록	List
+목록 종류	List type
+선택 장치	Selected device
+선택됨: 없음	Selected: none
+시뮬레이션 시간 · 이송 · 대기처럼 시간이 걸리는 스텝이 없으면 바로 끝납니다	Finishes immediately if there is no step that takes time, such as simulation time · transfer · wait
+실행 결과 보기	View run results
+실행 요약	Run summary
+알람 · 이상 조건	Alarm · abnormal conditions
+위치 X	Position X
+위치 Y	Position Y
+위치 찾기	Find position
+장	images
+진행	Progress
+최근 촬영	Recent captures
+카메라 고르기	Select camera
+판정	Verdict
+Machine Studio	Machine Studio
+(수정 번호)	(revision no.)
+레시피를 고칠 때마다 1씩 올라가는 번호, 저장 횟수 아님.	A number that goes up by 1 each time the recipe is edited, not the save count.
+이상 조건 켜짐	Abnormal condition on
+저장 (Ctrl+S)	Save (Ctrl+S)
+프로그램 저장은 따로 — Ctrl+S (.ovmachine 파일로 저장해도 이 표시는 그대로)	Saving the program is separate — Ctrl+S (this indicator stays the same even if you save as an .ovmachine file)
+규격 0.1 · 상대 프로그램 미연결	Spec 0.1 · Peer program not connected
+규격 0.1 · 상대 프로그램 연결 대기	Spec 0.1 · Waiting for peer program
+요청 · 결과 메시지 형식 버전	Request / result message format version
+Ctrl+A: 모두 선택	Ctrl+A: Select all
+Esc: 선택 해제	Esc: Deselect
+장착된 카메라: 끌면 Y만 이동 (X는 축을 따름)	Mounted camera: drag moves Y only (X follows the axis)
+PixelDock은 외부 프로그램·네트워크·실제 장비를 호출하지 않습니다. 제시된 시간은 시뮬레이션 시험 입력값이며 실측 성과가 아닙니다. 기존 장비·공정·촬영·실험·실행·결과 기능은 장비 배치 · 시퀀스 편집 · 비전 설정 · 검증 조건 4단계에서 이어서 작업할 수 있습니다.	This HTML does not call external programs, the network or real equipment. The times shown are simulation test inputs, not measured results. The existing equipment, process, capture, experiment, run and result features are available in the four steps: Device Layout · Sequence Edit · Vision Setup · Check conditions.
+✓ 완료 7/7 · {0}	✓ 완료 7/7 · {0}
+과제 {0}/7 · {1}	과제 {0}/7 · {1}
+내 프로그램 · 시뮬레이션 대상	내 프로그램 · 시뮬레이션 대상
+내 프로그램의 통신 방식과 경로를 정하세요	Choose how my program will communicate
+내 프로그램이 받을 이미지 규격을 확인하세요	Check the image spec my program will receive
+늦게 온 결과가 무시되는지 요청 기록을 확인하세요	늦게 온 결과가 무시되는지 요청 기록을 확인하세요
+수정 전후 비교	수정 전후 비교
+수정 전후 비교 — 조정 효과 · 정상 복귀	수정 전후 비교 — 조정 효과 · 정상 복귀
+시뮬레이션 대상 {0}	시뮬레이션 대상 {0}
+실행 #{0} · 실행 중	실행 #{0} · 실행 중
+아직 안 된 것: 「{0}」 실행이 없습니다 — 이 카드의 [조건 확인 후 실행]으로 시작한 실행만 과제로 셉니다	아직 안 된 것: 「{0}」 실행이 없습니다 — 이 카드의 [조건 확인 후 실행]으로 시작한 실행만 과제로 셉니다
+아직 안 된 것: 「{0}」 실행이 없습니다 — 이 카드의 [조건 확인 후 실행]으로 시작한 실행만 과제로 셉니다 (실행 #{1}은 실행 메뉴 · 연동 마법사 등 다른 방법으로 시작해 세지 않음)	아직 안 된 것: 「{0}」 실행이 없습니다 — 이 카드의 [조건 확인 후 실행]으로 시작한 실행만 과제로 셉니다 (실행 #{1}은 실행 메뉴 · 연동 마법사 등 다른 방법으로 시작해 세지 않음)
+아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 결과를 장비 동작에 반영한 요청이 없습니다	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 결과를 장비 동작에 반영한 요청이 없습니다
+아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 시작 때 테스트 조건이 과제 고정 값과 달랐습니다	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 시작 때 테스트 조건이 과제 고정 값과 달랐습니다
+아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 실행 중 테스트 조건이 바뀌었습니다(고정 조건 아님)	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 실행 중 테스트 조건이 바뀌었습니다(고정 조건 아님)
+아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 정상 완료로 끝나지 않았습니다({1})	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 정상 완료로 끝나지 않았습니다({1})
+아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 타임아웃으로 끝난 요청이 없습니다(응답 지연이 허용 대기보다 길어야 함)	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 타임아웃으로 끝난 요청이 없습니다(응답 지연이 허용 대기보다 길어야 함)
+완료 기록 있음	완료 기록 있음
+요청 이력	요청 이력
+응답 지연	응답 지연
+응답 지연 {0:0.#} s · 허용 대기 {1} s	응답 지연 {0:0.#} s · 허용 대기 {1} s
+응답이 늦을 때 — 타임아웃 재현	Late response — reproduce timeout
+이 단추의 동작은 다음 단계에서 연결됩니다.	이 단추의 동작은 다음 단계에서 연결됩니다.
+이미지 선택	이미지 선택
+정상 복귀 비교	Return-to-normal comparison
+정상 복귀 비교 — 정상 왕복 ↔ 정상 조건 복원	정상 복귀 비교 — 정상 왕복 ↔ 정상 조건 복원
+정상 왕복	정상 왕복
+정상 왕복 — 요청 받기 → 결과 돌려주기	Normal round trip — receive request → return result
+정상 조건 복원	정상 조건 복원
+정상 조건으로 되돌리기	Back to normal conditions
+조건 변경됨 · 고정 조건 아님	조건 변경됨 · 고정 조건 아님
+조건 확인 후 실행	Check conditions and run
+중단됨 · 완료 아님	중단됨 · 완료 아님
+체험 완료 — 과제 7개를 모두 마쳤습니다	체험 완료 — 과제 7개를 모두 마쳤습니다
+통신 방식·경로: 적용됨	통신 방식·경로: 적용됨
+통신 방식·경로: 준비·재확인 필요	통신 방식·경로: 준비·재확인 필요
+해당 완료 기록 없음	해당 완료 기록 없음
+허용 대기 시간을 내 프로그램 처리 시간에 맞추세요	Match the wait limit to my program
+허용 대기 조정	허용 대기 조정
+현재 실행	현재 실행
+조건과 실행	Conditions and run
+내 프로그램(여기서는 내장 자동 응답)이 트리거를 받고 OK/NG를 돌려주면 촬영 → 요청 → 판정 → 배출이 이어집니다.	내 프로그램(여기서는 내장 자동 응답)이 트리거를 받고 OK/NG를 돌려주면 촬영 → 요청 → 판정 → 배출이 이어집니다.
+같은 입력에서 응답만 5 s 늦춥니다. 허용 대기 3 s를 넘기면 늦게 온 결과는 버립니다.	같은 입력에서 응답만 5 s 늦춥니다. 허용 대기 3 s를 넘기면 늦게 온 결과는 버립니다.
+5 s 지연은 그대로 두고 허용 대기만 3 → 6 s로 늘립니다. 처리 속도가 좋아졌다는 뜻이 아니라 타임아웃을 내 프로그램에 맞춘 것입니다.	5 s 지연은 그대로 두고 허용 대기만 3 → 6 s로 늘립니다. 처리 속도가 좋아졌다는 뜻이 아니라 타임아웃을 내 프로그램에 맞춘 것입니다.
+정상 왕복과 같은 0.8 s / 3 s로 되돌립니다. 응답 지연 테스트와 다른 점은 지연을 없앤 것이며, 허용 대기 조정 효과와는 따로 봅니다.	정상 왕복과 같은 0.8 s / 3 s로 되돌립니다. 응답 지연 테스트와 다른 점은 지연을 없앤 것이며, 허용 대기 조정 효과와는 따로 봅니다.
+시뮬레이션 전용 자동 응답	시뮬레이션 전용 자동 응답
+현재 적용한 내장 합성 예제	현재 적용한 내장 합성 예제
+정상 왕복 실행 #{0}에서 저장한 픽셀	정상 왕복 실행 #{0}에서 저장한 픽셀
+정상 왕복 실행에서 저장한 픽셀	정상 왕복 실행에서 저장한 픽셀
+입력: 	입력: 
+전체 장비 · 투입 1개 · 장비는 초기 상태부터 다시 움직이고, 수동 조작한 위치는 초기화됩니다.	전체 장비 · 투입 1개 · 장비는 초기 상태부터 다시 움직이고, 수동 조작한 위치는 초기화됩니다.
+실제 외부 프로그램 · 네트워크 · 장비는 호출하지 않으며, 표시한 시간은 시뮬레이션 입력값입니다.	실제 외부 프로그램 · 네트워크 · 장비는 호출하지 않으며, 표시한 시간은 시뮬레이션 입력값입니다.
+응답 지연 {0} → {1}	응답 지연 {0} → {1}
+응답 제한 {0} → {1}	응답 제한 {0} → {1}
+꺼짐: 비전 응답 이상 조건 (켜짐 → 꺼짐)	꺼짐: 비전 응답 이상 조건 (켜짐 → 꺼짐)
+꺼짐: 연결 끊김 — 처음부터 연결 안 됨 (켜짐 → 꺼짐)	꺼짐: 연결 끊김 — 처음부터 연결 안 됨 (켜짐 → 꺼짐)
+꺼짐: 요청 거부(ACK 거부) (켜짐 → 꺼짐)	꺼짐: 요청 거부(ACK 거부) (켜짐 → 꺼짐)
+꺼짐: 	꺼짐: 
+이 단추를 누르면 바뀌는 것	What this button changes
+이 단추를 누르면 바뀌는 것 — 켜 둔 이상 조건이 꺼집니다	이 단추를 누르면 바뀌는 것 — 켜 둔 이상 조건이 꺼집니다
+지금 값에서 바뀌는 조건이 없습니다.	No condition changes from the current values.
+응답 타임아웃을 {0}에서 {1}로 바꾸는 기능은 아직 연결되지 않아 적용할 수 없습니다.	응답 타임아웃을 {0}에서 {1}로 바꾸는 기능은 아직 연결되지 않아 적용할 수 없습니다.
+정상 왕복 실행의 저장 이미지가 먼저 필요합니다.	정상 왕복 실행의 저장 이미지가 먼저 필요합니다.
+지금 조건과 다릅니다. [조건 적용하고 실행]을 누르면 위 조건으로 바꾼 뒤 실행합니다.	The conditions differ from the current ones. [Apply conditions and run] changes them to the above and then runs.
+표시한 조건이 이미 적용돼 있습니다.	The conditions shown are already applied.
+지금은 실행을 시작할 수 없습니다. 실행 중이거나 준비가 끝나지 않았는지 확인하세요.	지금은 실행을 시작할 수 없습니다. 실행 중이거나 준비가 끝나지 않았는지 확인하세요.
+현재 실행을 먼저 마치거나 정지하세요.	현재 실행을 먼저 마치거나 정지하세요.
+시뮬레이션 응답 지연	시뮬레이션 응답 지연
+실행 방식	실행 방식
+조건만 적용	Apply conditions only
+조건 적용하고 실행	Apply conditions and run
+검사 실행 방식	Inspection run mode
+자동 응답	automatic response
+요청마다 수동 실행	manual per request
+이 리비전으로 복원	Restore this revision
+✓ 이름 표시	✓ Labels
+✓ I/O 태그	✓ I/O Tags
+실행 진단	Run Diagnostics
+공정 / 스텝	Process / Step
+상태와 대기 원인	Status and Wait Cause
+실제 → 목표	Actual → Target
+경과 / 기준	Elapsed / Limit
+현재 실행 없음. 이전 버전 기록은 이벤트와 검사 요청에서 확인하세요.	No run in progress. Check events and inspection requests for earlier version records.
+실제 앱에서 확인할 PC 연동 설정	PC integration settings to check in the running app
+이 PC의 연동 설정 (내보내기 제외)	Integration settings on this PC (excluded from export)
+설정 파일	Settings File
+파일 상태	File Status
+확인 시각	Checked At
+실행 중인 앱에서 확인	Check in the running app
+준비 중	Coming soon
+장치를 알고 있다면 빈 작업 공간에서	If you know the devices, place them yourself
+직접 배치하고 스텝을 작성합니다.	in an empty workspace and write the steps.
+기본 공정의 장치와 스텝을 불러와	Load the devices and steps of the default process
+필요한 값과 배치를 수정합니다.	and edit the values and layout you need.
+그림을 보고 내 라인과 비슷한 예제를 골라	Look at the pictures, pick an example similar to your line,
+바로 실행해 봅니다.	and run it right away.
+처음이라면 여기서	Start here if you are new
+과제 하나에 동작 하나. 화면이 누를 자리를	One task, one action. The screen points to
+가리킵니다. 골라서 실행 → 장치·카메라.	where to click. Pick and run → devices · cameras.
+레벨 3 · 4: 불량 분기·알람 다루기, 내 프로그램 연동	Levels 3 · 4: handle defect branches · alarms, link my program
+이미지 세트	Image set
+누르면	When pressed
+신호	Signal
+하는 일	What it does
+스텝 편집	Edit step
+전체 레인	All lanes
+촬영 · 검사 · 분기 위치	Capture · inspection · branch points
+5. 화면 동작 명세 — 시안 전체	5. Screen behavior spec — full mockup
+개발 참고(시안 코드 위치 · 화면 사용에는 필요 없음)	Developer reference (mockup code locations · not needed to use the screen)
+시안 구현	Mockup implementation
+스텝 추가	Add step
+경고가 없으면 실행 시작 전 확인을 생략합니다 (경고가 있으면 계속 표시)	Skip the pre-run confirmation when there are no warnings (still shown when there are warnings)
+내보내기	Export
+(검출 상자 · 결함 위치를 영상 위에 겹침)	(overlays detection boxes · defect positions on the image)
+검사 실행/실행을 명시 시작하면 기록됩니다.	Recorded once an inspection run or a run is explicitly started.
+결과 JSON 검사·주입	Check · inject result JSON
+다음 요청 자동 응답	Auto-reply to the next request
+송신 헤더	Sent header
+연결 대기	Waiting for connection
+연결 확인	Check connection
+외부 프로그램 판정을 쓰는 카메라를 선택하면 편집할 수 있습니다. 1~120초이며 Enter 또는 포커스 이동 시 적용됩니다.	Select a camera that uses an external program's judgment to edit this. 1–120 s; applied on Enter or when focus moves.
+응답	Response
+응답 제한 (s)	Response limit (s)
+주입할 결과 패킷	Result packet to inject
+지연 미배출 3D 확인	Check 3D delayed non-ejection
+촬영 스텝	Capture step
+촬영 작업 · 스텝 선택 보기	Capture tasks · step selection
+패킷 JSON	Packet JSON
+현재 요청 예제	Current request example
+현재 요청에 주입	Inject into current request
+형식 검사	Validate format
+규모	Scale
+반도체 샘플	Semiconductor samples
+분야	Field
+연동	Integration
+예제를 열어도 바로 실행되지는 않습니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요 · 처음이라면 "소"에서 고르세요.	Opening an example does not run it. After opening, press [Run 1 Cycle] at the top · if you are new, pick from "Small".
+조건에 맞는 예제가 없습니다.	No examples match the filters.
+삽입	Insert
+스텝 묶음 넣기(블록 템플릿)	Insert step group (block template)
+템플릿	Template
+컨베이어 검사 셀	Conveyor inspection cell
+실패	Failed
+준비 안 됨	Not ready
+판정 안 함	Not judged
+재검증	Revalidate
+도움말	Help
+중지	Stop
+중지 요청됨	Stop requested
+검증 실행 중	Verification running
+현재 항목이 끝나면 멈춥니다.	Stops after the current item finishes.
+알 수 없는 조건: {0}	Unknown condition: {0}
+{0} / {1} 완료	{0} / {1} done
+실패 {0}	{0} failed
+조건: unit:유닛 · status:실패|통과|준비안됨|판정안함|미실행|재검증 · kind:이름 일부 · cause:원인 문구 일부	Conditions: unit:unit · status:fail|pass|notready|nojudge|notrun|revalidate · kind:part of name · cause:part of cause text
+센서 OFF 대기 스텝 없음	No sensor OFF wait step
+확인 필요 {0}	Needs attention {0}
+실패하거나 준비가 안 된 검증 항목으로 이동	Go to failed or not-ready verification cases
+외부 검사	External inspection
+판정 방식: 내장 판정 · 설정에서 연동 확인	Judgement method: built-in judgement · check the link in settings
+판정 방식: 외부 검사 · 설정에서 연동 확인	Judgement method: external inspection · check the link in settings
+유닛 추가	Add unit
+설정	Settings
+앱으로 돌아가기	Back to app
+설정 검색	Search settings
+닫기	Close
+설정 / 검색 결과	Settings / Search results
+이 PC	This PC
+레시피	Recipe
+일반	General
+화면 배치	Layout
+실행	Run
+검사 연동	Inspection link
+확인 창	Confirmations
+레시피 값	Recipe values
+데이터 · 진단	Data and diagnostics
+표시	Display
+테마	Theme
+언어	Language
+라이트	Light
+다크	Dark
+시스템	System
+시작 화면	Start screen
+최근 레시피 수	Recent recipes
+초기화	Reset
+폴더 열기	Open folder
+연동 마법사 열기	Open integration wizard
+도크 배치	Dock layout
+실행 기록	Run history
+실패 표시	Failure display
+현재 레시피	Current recipe
+지우기 전에 확인	Confirm before deleting
+폴더	Folders
+이 레시피에 저장되는 값	Values saved in this recipe
+판정 방식	Judgement method
+마지막 레시피 열기	Open last recipe
+시스템을 고르면 Windows 설정을 따릅니다.	System follows the Windows setting.
+화면 문구와 내보내는 보고서의 언어입니다.	Language of screen text and exported reports.
+앱을 열면 처음 보이는 화면입니다.	Screen shown first when the app opens.
+시작 화면의 최근 목록에 보이는 개수입니다.	Number of items in the recent list on the start screen.
+작업 모드별 배치 저장	Save layout per work mode
+편집 · 시뮬레이션 · 검증에서 마지막 도크 배치를 각각 기억합니다.	Edit, Simulation and Verification each remember their last dock layout.
+배치 초기화	Reset layout
+모든 도크를 기본 위치와 크기로 되돌립니다.	Return all docks to the default position and size.
+도크 배치를 기본값으로 되돌렸습니다.	Dock layout was reset to default.
+보관할 실행 기록 수	Run records to keep
+넘으면 오래된 기록부터 지웁니다. 고정한 기록은 지우지 않습니다.	Oldest records are deleted first when the limit is exceeded. Pinned records are kept.
+실패하면 원인 카드 띄우기	Show the cause card on failure
+검증이 끝나면 첫 실패 항목의 원인 카드를 장면 오른쪽에 띄웁니다.	When verification ends, the cause card of the first failed case opens on the right of the scene.
+실패 항목을 고르면 타이밍 차트 열기	Open the timing chart when a failed case is selected
+하단 도크를 타이밍 차트로 바꿉니다.	Switches the bottom dock to the timing chart.
+상태 표시줄에 확인 필요 수 표시	Show the attention count in the status bar
+실패하거나 준비가 안 된 검증 항목 수를 보여 줍니다.	Shows the number of failed or not-ready verification cases.
+외부 검사 프로그램과 연동합니다.	Linked with an external inspection program.
+내장 판정을 씁니다. 외부 프로그램은 쓰지 않습니다.	Uses built-in judgement. No external program is used.
+연동 설정	Link settings
+교환 폴더, 통신 주소, 검사 프로그램 버전은 연동 마법사에서 바꿉니다.	Change the exchange folder, address and inspection program version in the integration wizard.
+장치 · 스텝 삭제	Delete device or step
+실행 취소할 수 있어도 확인 창을 띄웁니다.	Asks for confirmation even though the deletion can be undone.
+검증 결과 지우기	Clear verification results
+지운 결과는 다시 실행해야 돌아옵니다.	Cleared results return only after running again.
+실행 중 편집 안내	Edit-while-running notice
+실행 중에 편집하려 하면 정지 방법을 알려 줍니다.	When you try to edit while running, shows how to stop.
+촬영 조건 세트	Capture condition sets
+레시피 파일에 저장되고 실행 취소할 수 있습니다.	Saved in the recipe file and can be undone.
+실험·데이터에서 열기	Open in Experiment and data
+NG 투입 규칙	NG feed rule
+정상 대조 제품이 NG 순번에 걸리는지 여기서 확인합니다.	Check here whether a good reference product falls on an NG turn.
+시뮬레이션에서 열기	Open in Simulation
+이 분류는 레시피 파일의 값으로 가는 길만 보여 줍니다. 값은 각 화면에서 바꿉니다.	This category only links to values in the recipe file. Change the values on each screen.
+설정 폴더	Settings folder
+이 PC 설정이 저장되는 곳입니다.	Where this PC's settings are saved.
+로그 폴더	Log folder
+오류를 알릴 때 이 폴더의 최근 파일을 함께 보내 주세요.	When reporting an error, please send the latest files in this folder.
+"{0}"에 맞는 설정이 없습니다.	No setting matches "{0}".
+설정 (Ctrl+,)	Settings (Ctrl+,)
+따라 하기 안내	Guided walkthrough
+단축키	Keyboard shortcuts
+검사 연동 설정 열기	Open inspection link settings
+제한 없음	No limit
+개수를 고르면 넘는 만큼 오래된 기록부터 지웁니다. 제한 없음이면 지우지 않습니다.	When a count is chosen, the oldest records beyond it are deleted. With no limit nothing is deleted.
+3D 포커스 맞춤	Fit 3D to unit
+현재 선택된 공정 설비로 3D 화면 맞춤	Fit the 3D view to the selected process unit
+보기 설정	View settings
+시점 이동	Go to view
+시점 선택	Choose a view
+전체 장비 맞춤	Fit all equipment
+공정 맞춤	Fit process
+기억한 시점	Saved view
+이 공정 시점 기억	Remember this process view
+기억 시점 지우기	Clear saved view
+장치 이름 표시	Show device names
+촬영·감지 범위 표시	Show camera and sensor ranges
+보기 초기화	Reset view
+보기만 바뀝니다. 기억한 시점은 이 PC에 보관하며 레시피에는 저장하지 않습니다.	Only the view changes. Saved views are kept on this PC and are not saved in the recipe.
+공정을 고르지 않아 기억할 수 없습니다. 위쪽 공정 라인에서 유닛을 고르세요.	No process is selected, so the view cannot be remembered. Choose a unit in the process line above.
+{0} 시점을 기억했습니다. 이 PC에 보관해 다음에도 사용할 수 있습니다.	Remembered the {0} view. It is kept on this PC for next time.
+이 공정의 기억 시점을 지웠습니다.	Cleared the saved view for this process.
+장치 구성이 달라 공정 맞춤을 사용합니다. 시점을 다시 기억하세요.	The unit's devices changed, so the process fit is used instead. Remember the view again.
+기본 보기로 돌아왔습니다. 기억한 공정 시점은 유지됩니다.	Returned to the default view. Saved process views are kept.
+시뮬레이션 확인 · 실제 연결 아님	Simulated check · not a real connection
+연결 안 됨 — 이상 조건 '연결 끊김'이 켜져 있습니다. [4. 검증 조건]의 비전 응답에서 '연결 끊김 — 처음부터 연결 안 됨'을 끄세요.	Not connected — the fault condition 'Disconnected' is on. Turn off 'Disconnected — never connected' under Vision response in [4. Verification conditions].
+자동 생성 상태	Auto-generate status
+다시 만들기 (고친 값 유지)	Rebuild (keep edits)
+자동 생성 끄기 (장치를 넣을 때마다 묻기)	Turn off auto-generate (ask each time a device is added)
+스텝 흐름도로 다 그리지 못함	Cannot fully draw as a step flow
+스텝 흐름도에서 열기 →	Open in step flow →
+스텝 흐름도에서 열기	Open in step flow
+이유 {0}개 보기	Show {0} reasons
+현재 목록은 작성 노드 전체이며 실행 순서를 뜻하지 않습니다. 전체 스텝 흐름도에서 연결을 수정하세요.	The current list shows every authored node and does not mean the run order. Fix the links in the full step flow.
+신호 검색	Signal search
+태그·장치·이름	Tag · device · name
+태그	Tag
+방향	Direction
+시뮬레이션 현재	Simulation now
+참조 스텝	Referencing steps
+미기록	Not recorded
+시뮬레이션 준비	Simulation setup
+시뮬레이션 뷰	Simulation view
+장치가 없습니다	No devices
+스텝이 없습니다	No steps
+1. 장비 배치에서 컨베이어·센서·카메라 같은 장치를 추가하면 여기에 장면이 그려집니다.	1. Add devices such as conveyors, sensors and cameras in Device Layout to draw the scene here.
+2. 시퀀스 편집에서 스텝을 만들면 실행할 수 있습니다.	2. Create steps in Sequence Edit to run the simulation.
+1. 장비 배치로	1. Go to Device Layout
+2. 시퀀스 편집으로	2. Go to Sequence Edit
+위치 티칭	Position teaching
+현재 위치	Current position
+원점 위치 이동	Move to home
+목표 위치	Target position
+목표 0.1 mm 감소	Decrease target by 0.1 mm
+목표 0.1 mm 증가	Increase target by 0.1 mm
+현재값	Current
+현재 위치를 목표로	Use current position as target
+목표 위치로 이동	Move to target
+조그 이동량	Jog distance
+±0.1 · 현재값은 목표 칸만 바꿉니다. 장치 이동은 ‘목표 위치로 이동’ · JOG는 지정량만큼 실제로 이동합니다.	±0.1 and Current change only the target field. The device moves with ‘Move to target’ · JOG moves by the set distance.
+티칭 위치 검색	Search teaching positions
+이름·위치 찾기	Find name or position
+티칭 위치 검색 해제	Clear teaching position search
+연속 입력	Continuous entry
+마지막 위치에서 Enter를 누르면 새 위치 입력을 이어 갑니다.	Press Enter on the last position to continue with a new position.
++ 위치	+ Position
+범위·속도	Range · speed
+위치 표로	Position table
+이름 / 사용 스텝	Name / used steps
+위치	Position
+현재값 기록	Record current value
+위치 복제	Duplicate position
+위치 삭제	Delete position
+Enter: 이름 → 위치 → 다음 행 · Esc: 입력 취소	Enter: name → position → next row · Esc: cancel input
+이전 위치	Previous
+다음 위치	Next
+원점 위치 이동은 저장된 원점 위치로 이동합니다. 원점 검색은 하지 않습니다.	Move to home goes to the saved home position. It does not run a home search.
+티칭 보기 초기화	Reset teaching view
+검색과 연속 입력 옵션만 초기화합니다. 티칭 위치와 목표는 유지합니다.	Resets only search and continuous entry. Teaching positions and the target are kept.
+공정 편집으로	Back to process editing
+장치 배치로	Back to device layout
+티칭 위치 {0} 선택	Select teaching position {0}
+티칭 위치 {0} 이름	Teaching position {0} name
+티칭 위치 {0} 값 (mm)	Teaching position {0} value (mm)
+티칭 위치 {0} 작업	Teaching position {0} actions
+검색 {0} / 전체 {1}	Search {0} / total {1}
+위치 {0}개	{0} positions
+{0} / {1}쪽	page {0} / {1}
+선택 {0}	selected {0}
+(검색 밖)	(outside search)
+검색 결과가 없습니다. 검색을 해제하면 전체 위치를 볼 수 있습니다.	No matching positions. Clear the search to see all positions.
+위치를 추가하고 이름과 값을 입력하세요.	Add a position and enter its name and value.
+위치 이름은 1~60자로 입력하세요.	Enter a position name of 1 to 60 characters.
+위치 이름에는 ; 와 = 를 쓸 수 없습니다. 다른 글자로 바꾸세요.	Position names cannot contain ; or =. Replace them with other characters.
+위치 이름 "{0}"이 중복됩니다.	Position name "{0}" is used more than once.
+"{0}" 위치에 숫자를 입력하세요.	Enter a number for position "{0}".
+"{0}" 위치는 {1}~{2} {3} 범위로 입력하세요.	Enter position "{0}" within {1} to {2} {3}.
+사용 스텝 {0}개	Used by {0} steps
+사용 중인 스텝 없음	Not used by any step
+축의 현재 위치를 읽을 수 없어 기록하지 않았습니다. [수동 조작] 탭에서 현재 위치가 보이는지 확인한 뒤 다시 기록하세요.	The axis position could not be read, so nothing was recorded. Check that the Single-part check tab shows the current position, then record again.
+현재 위치를 입력했습니다. 아래 [변경 적용]을 눌러야 레시피에 반영됩니다.	Entered the current position. Press [Apply changes] below to save it to the recipe.
+입력할 위치를 표시하도록 검색을 해제했습니다.	Cleared the search to show the position being edited.
+목표 위치 · {0}~{1} {2}	Target position · {0} to {1} {2}
+규격 0.1(요청 · 결과 메시지 형식 버전) · 상대 프로그램 {0}	Spec 0.1 (request / result message format version) · Peer program {0}
+연결 확인 안 됨 — 교환 폴더가 비었거나 없습니다. 연결 설정의 [교환 폴더]에 있는 폴더를 지정한 뒤 다시 확인하세요.	Not checked — the exchange folder is empty or missing. Set an existing folder in [Exchange folder] under connection settings and check again.
+하단 패널을 크게 봅니다. 다시 누르면 되돌립니다.	Bottom panel enlarged. Press again to restore.
+하단 패널을 원래 크기로 되돌렸습니다.	Bottom panel restored to normal size.
+첫 시뮬레이션 시험 · 현재 {0}/7	First simulation test · current {0}/7
+내 프로그램이 요청을 받아 결과를 돌려주는지, 공정이 그 결과로 진행하는지 따로 확인하세요.	Check separately that my program receives the request and returns a result, and that the process continues with that result.
+내 프로그램이 읽을 폴더·포트와 응답 타임아웃을 정합니다(연동 마법사 1~2단계). 실제 프로그램 대신 내장 자동 응답으로 진행할 수 있습니다.	Set the folder · port my program reads and the response timeout (integration wizard steps 1–2). You can continue with the built-in automatic response instead of a real program.
+해상도·픽셀 형식·피치가 트리거 패킷에 실립니다. 예제 이미지를 골라 규격을 확인합니다. 선택만으로 실행을 시작하지 않습니다.	Resolution · pixel format · pitch are carried in the trigger packet. Pick a sample image to check the spec. Selecting an image does not start a run.
+원래 요청의 늦게 받음 · 장비 동작에 반영 안 함 이력을 확인한 뒤 다음으로 갑니다.	Check the original request history (received late · not applied to machine motion), then move on.
+다음에 해 볼 것: [전체 과정]에서 두 비교를 다시 열거나, [연결 준비]에서 통신 방식 · 타임아웃을 바꾸거나, [이미지 선택]에서 다른 이미지를 고를 수 있습니다. [레시피 저장]을 누르면 레시피가 파일로 남습니다. 실행 기록은 실행이 끝날 때마다 따로 보관됩니다.	Next things to try: reopen the two comparisons from [Full process], change the communication method · timeout in [Prepare link], or pick another image in [Choose image]. [Save recipe] keeps the recipe as a file. Run records are kept separately each time a run ends.
+응답 지연 ↔ 허용 대기 조정: 조정 효과 / 정상 왕복 ↔ 정상 조건 복원: 정상 복귀. 실제 고객 검증은 아닙니다.	Late response ↔ wait adjustment: effect of the adjustment / Normal round trip ↔ restored conditions: return to normal. This is not a real customer verification.
+조정 효과 비교를 열었습니다. 이어서 정상 왕복과 정상 조건 복원 기록을 비교합니다. 실제 고객 검증은 아닙니다.	The adjustment comparison was opened. Next, compare the normal round trip and restored-condition records. This is not a real customer verification.
+시뮬레이션 연결 설정: 적용됨 · 내 검사 프로그램과는 아직 안 이어 봄	Simulation connection settings: applied · not yet tried with my inspection program
+시뮬레이션 연결 설정: 재확인 필요	Simulation connection settings: needs rechecking
+내장 이미지: 적용됨	Built-in image: applied
+내장 이미지: 미선택 또는 사용 불가	Built-in image: not selected or unavailable
+{0}: 해당 조건의 완료 기록 없음	{0}: no completed record for this condition
+{0}: 기록 #{1} · {2}	{0}: record #{1} · {2}
+비교·저장: 보관된 기록을 열어 근거를 확인하세요.	Compare · save: open the kept records and check the evidence.
+초안·설정 적용·저장·촬영·실행은 서로 다른 행동입니다. 저장 기록으로 실제 고객 연결이나 현장 성능을 인증하지 않습니다.	Drafts, applying settings, saving, capturing and running are separate actions. Saved records do not certify a real customer connection or field performance.
+{0} · 지연 {1:0.#} s / 타임아웃 {2} s	{0} · delay {1:0.#} s / timeout {2} s
+통신 방식·경로: 적용됨 · 내 검사 프로그램과는 아직 안 이어 봄	Communication method · path: applied · not yet tried with my inspection program
+이미지 규격: 적용됨	Image spec: applied
+이미지 규격: 선택 필요	Image spec: selection needed
+{0} · 해당 완료 기록 없음	{0} · no completed record
+{0} · 기록 #{1} {2}	{0} · record #{1} {2}
+수정 전후 비교 · 타임아웃 조정 {0} / 정상 복귀 {1}	Before/after comparison · timeout adjustment {0} / return to normal {1}
+확인함	checked
+아직 안 봄	not viewed yet
+첫 사용 전체 과정	First-use full process
+응답 지연 ↔ 허용 대기 조정 비교	Late response ↔ wait adjustment comparison
+정상 왕복 ↔ 정상 조건 복원 비교	Normal round trip ↔ restored conditions comparison
+보관·비교와 상세	Records · comparisons and details
+이미지 소스	Image source
+시뮬레이션 연결 준비	Prepare simulation connection
+보관 저장	Save and keep
+저장·복구 상태	Save · recovery status
+다음 행동으로	Go to next action
+응답 지연과 허용 대기 조정 시험을 각각 [조건 확인 후 실행]으로 마치면 비교할 수 있습니다.	Finish the late-response and wait-adjustment tests with [Check conditions and run] to compare them.
+정상 왕복과 정상 조건 복원 시험을 각각 [조건 확인 후 실행]으로 마치면 비교할 수 있습니다.	Finish the normal round trip and restored-conditions tests with [Check conditions and run] to compare them.
+클릭은 장치 선택과 동작 초안만 기록했습니다. 반복 클릭도 같은 기본 동작입니다. 아래에서 ON/OFF·이동 목표를 명시 확인하세요.	Clicks record only the device choice and a draft action. Repeated clicks add the same default action. Confirm ON/OFF and move targets below.
+아직 기록이 없습니다. 닫고 Scene 장치를 누르세요.	Nothing recorded yet. Close this and click a device in the Scene.
+적용 시 현재 입력·실행 잠금을 다시 확인합니다. 분기 뒤 경로는 임의 선택하지 않습니다.	Applying checks the current input and run lock again. The path after a branch is not chosen for you.
+클릭 기록을 취소할까요?	Discard the click recording?
+{0}개 미적용 동작 초안을 버립니다. 레시피는 바뀌지 않습니다.	Discards {0} unapplied draft actions. The recipe is not changed.
+미적용 클릭 기록이 있습니다	There is an unapplied click recording
+현재 기록을 검토하거나 직접 취소한 뒤 레시피를 이동하세요.	Review or discard the current recording before switching recipes.
+기록 검토	Review recording
+기록 기본 목표는 축의 현재 설정 원점, 실린더는 원상 후진입니다. 공정 의도·위치·신호 조건을 점검하세요.	Recorded defaults move axes to their configured home and retract cylinders. Check process intent, positions and signal conditions.
+일반 연결	Normal link
+센서 → 명령 · 시퀀스 초안	Sensor → Command · Sequence draft
+센서 → 명령 · 시퀀스 초안…	Sensor → Command · Sequence draft…
+센서 → 명령 · 장치 고르기	Sensor → Command · Pick devices
+초안 검토	Review draft
+시작은 센서/입력 장치여야 합니다.	The start must be a sensor or input device.
+대상은 출력 명령 또는 지원 카메라여야 합니다.	The target must be an output command or a supported camera.
+자기 참조 연결은 만들지 않습니다.	A device cannot be linked to itself.
+연결 그래프의 순환이 생깁니다. 기존 연결을 먼저 검토하세요.	This link would create a cycle. Review the existing links first.
+시뮬레이션 촬영	Simulated capture
+동일 연결이 이미 있습니다.	The same link already exists.
+먼저 유닛을 선택하세요.	Select a unit first.
+{0} ON 대기	Wait for {0} ON
+{0} OFF 대기	Wait for {0} OFF
+{0} 정지	Stop {0}
+직접 연결 초안 적용	Apply direct link draft
+연결 초안 적용됨 · Undo 가능 · 물리 인터록 검증 아님	Link draft applied · Undo available · Not a physical interlock check
+연결을 적용하지 못했습니다. 원본은 유지됩니다.	Could not apply the link. The original is kept.
+전진 완료	Extended
+후진 완료	Retracted
+입력	Input
+유닛 끝	End of unit
+입력 시작 장치	Input start device
+명령 대상	Command target
+입력 ON/OFF를 기다린 뒤 명령을 보냅니다. 실제 안전 인터록·배선 검증은 아닙니다. 검토 전 레시피는 바뀌지 않습니다.	Waits for the input ON/OFF and then sends the command. This is not a real safety interlock or wiring check. The recipe is unchanged until you apply.
+대기 상태	Wait state
+명령	Command
+삽입 위치	Insert position
+대기 스텝 + 명령 스텝, 한 번의 Undo로 복구됩니다. 분기 뒤 삽입은 경로를 지정하세요.	Wait step + command step, restored with one Undo. To insert after a branch, choose the path.
+분기 경로	Branch path
+로컬 이미지 세트	Local image sets
+촬영 조건으로 생성한 이미지를 확인하고 촬영 소스로 재사용합니다.	Review images generated from capture conditions and reuse them as capture sources.
+기준 이미지의 로컬 변형을 사용합니다. 실제 AI 생성 엔진은 연결되지 않았습니다.	Uses local variations of the reference image. No real AI generation engine is connected.
+생성한 이미지 세트가 없습니다	No generated image sets
+2D 카메라를 추가한 뒤 이미지 세트를 만들 수 있습니다.	Add a 2D camera before creating an image set.
+카메라와 촬영 조건을 선택해 첫 세트를 만드세요.	Choose a camera and capture conditions to create the first set.
+이미지 세트 만들기	Create image set
+이미지 없음	No images
+고르기 필요	Choosing needed
+{0}장	{0} images
+실행에 쓰는 {0}장 (승인 {0} · 반려 {1} · 전체 {2})	{0} images used in runs (approved {0} · rejected {1} · total {2})
+쓰기로 함(승인) {0} · 뺌(반려) {1}	Chosen (approved) {0} · left out (rejected) {1}
+실행에 씀 {0} (가져온 그대로 — 고르기 필요 없음)	Used in runs {0} (as imported — no choosing needed)
+이미지 확인·조건 보기	Review images · conditions
+세트 보기 · 정답 표시	View set · mark truth
+생성된 이미지 없음	No generated images
+Labeling으로 내보내기	Export to Labeling
+Labeling으로 내보내기…	Export to Labeling…
+데이터셋 내보내기와 학습 모델 추론은 다른 연동입니다. Labeling 연동 규격이 아직 없어 패키지 구성만 미리 봅니다.	Dataset export and inference with a trained model are separate integrations. There is no Labeling integration spec yet, so only the package contents are previewed.
+Labeling 연동 규격이 아직 없습니다(공유 Contracts 패키지에 Labeling 수신 측 없음). 이 화면은 보낼 패키지 구성만 미리 보여 줍니다.	There is no Labeling integration spec yet (the shared Contracts package has no Labeling receiver). This window only previews the package to be sent.
+항목	Items
+함께 보낼 정보	Information sent along
+형식·분해능·단위, 소스(합성 이미지/이미지 파일/재생/AI)·모델·재현 번호, 실행·제품·카메라·사이클 순번, 촬영 조건 값, 검사 결과(판정·측정값)	Format, resolution and units; source (synthetic image/image file/replay/AI), model and seed; run, product, camera and cycle order; capture condition values; inspection results (verdict and measurements)
+라벨 후보	Label candidates
+AI 자동 라벨 후보 {0}개 · 검사 결과에서 만든 결함 위치 후보 {1}개 — 모두 "확인 전"으로 표시	{0} AI auto-label candidates · {1} defect-location candidates from inspection results — all marked "not reviewed"
+받는 정보	Information received
+처리 결과: 수락·반려 항목, 데이터셋 버전	Processing result: accepted and rejected items, dataset version
+포함하지 않는 기능	Not included
+학습·추론 실행, 라벨 확정. 학습 모델로 즉시 추론하는 연동은 별도 규격(요청/결과)으로 설계	Running training or inference and confirming labels. Immediate inference with a trained model is designed as a separate spec (request/result)
+이미지 {0}개 ({1}개 2D · {2}개 높이맵)	{0} images ({1} 2D · {2} height maps)
+{0} · 이미지 {1}개 (2D {2} · 높이맵 {3})	{0} · {1} images (2D {2} · height maps {3})
+외 {0}개	and {0} more
+폴더 구성 (미리보기)	Folder layout (preview)
+실행 기록 → 카메라 순으로 묶은 미리보기입니다. 폴더 이름과 파일 형식은 Labeling 수신 규격이 정해지면 바뀔 수 있습니다.	Preview grouped by run record, then camera. Folder names and file formats may change once the Labeling receiving spec is decided.
+실제 내보내기 · 규격 확정 전	Actual export · spec not decided
+Labeling Studio가 받을 형식(공유 Contracts 패키지의 Labeling 수신 측)이 정해지지 않아 파일을 만들지 않습니다. 이 실행의 이미지는 결과 분석의 이미지 탭에서 확인할 수 있습니다.	No files are created because the format Labeling Studio will receive (the Labeling receiver in the shared Contracts package) is not decided. You can review this run's images on the Images tab of Results.
+현재 유닛 복제	Duplicate current unit
+배치 X 편차 (mm)	Placement X offset (mm)
+배치 Y 편차 (mm)	Placement Y offset (mm)
+스테이션	Station
+바깥 연결은 그대로 두고 복제합니다.	Duplicate and keep the outside links as they are.
+이 유닛 밖을 가리키는 연결이 없습니다.	No links point outside this unit.
+복제하지 못하면 아무것도 바뀌지 않고, 복제한 뒤에는 실행 취소 한 번으로 되돌립니다. 바깥 연결을 그대로 두었다면 복제한 유닛이 그 장치를 함께 써도 되는지 실행해 확인하세요.	If the duplicate fails, nothing changes, and one undo reverts a finished duplicate. If you kept outside links, run the machine to check that the duplicated unit can share those devices.
+보관 청사진 · 스탬프	Stored blueprints · stamp
+보관한 청사진이 없습니다. 장비·공정 › 유닛 청사진·바닥 구역의 현재 유닛 청사진 보관을 먼저 선택하세요.	No blueprints are stored. First choose Equipment·Process › Unit blueprint · floor zone › Store current unit blueprint.
+배치/외부 참조 검토	Review placement and external references
+아래 항목은 참고용 장치 도감이며 추가·연결·안전 검증은 지원하지 않습니다.	The items below are a reference catalog. Adding, wiring and safety validation are not supported.
+장면의 바닥 드래그와 동일한 구역 미리보기입니다. mm 단위입니다.	Same zone preview as dragging on the scene floor. Values are in mm.
+X 시작 (mm)	X start (mm)
+X 끝 (mm)	X end (mm)
+Y 시작 (mm)	Y start (mm)
+Y 끝 (mm)	Y end (mm)
+구역/스테이션 이름	Zone / station name
+적용 방식	Apply as
+부분 유닛의 소속과 장착/스텝 관계는 바꾸지 않습니다. 위치 자동 보정도 하지 않습니다. 적용 전 취소 가능, 적용 후 실행 취소 가능.	Partially included units keep their membership, mounts and step links. Positions are not adjusted. You can cancel before applying and undo after.
+포함 대상 미리보기	Preview included devices
+레이어 · 격리 설정	Layers · isolation
+표시만 바꿉니다. 장치·레시피·검사 결과를 삭제하거나 실행에서 건너뛰지 않습니다.	Only the display changes. Devices, the recipe and inspection results are not deleted or skipped in runs.
+현재 범위만 격리	Isolate the current scope
+표시 적용	Apply display
+현재 유닛 복제 검토…	Review duplicating current unit…
+현재 유닛 청사진 보관	Store current unit blueprint
+보관 청사진 스탬프…	Stamp stored blueprint…
+바닥 구역 좌표 입력…	Floor zone by coordinates…
+레이어·격리 설정…	Layers and isolation…
+장치 확장 도감 · 읽기 전용	Device extension catalog · read only
+대상 유닛을 고르지 않았습니다. 위쪽 공정 라인에서 유닛을 고른 뒤 다시 여세요.	No unit is selected. Pick a unit in the process line above, then open this again.
+보관 청사진의 외부 대상이 현재 레시피에 없습니다. 부분 복제 없이 취소합니다.	External targets of the stored blueprint are not in the current recipe. Cancelled without a partial duplicate.
+외부 참조 확인이 필요합니다.	Confirm the external references first.
+레시피가 바뀌었습니다. 다시 미리보기 하세요.	The recipe changed. Preview again.
+복제 결과가 배치 규칙에 맞지 않아 취소했습니다. 원본은 그대로입니다.	Cancelled because the duplicate breaks a layout rule. The original is unchanged.
+유닛 청사진 복제	Unit blueprint duplicate
+복제를 적용하지 못했습니다. 원본은 유지됩니다.	Could not apply the duplicate. The original is kept.
+유닛을 복제했습니다 · 실행 취소 가능	Unit duplicated · undo available
+청사진을 보관하지 못했습니다. 설정 폴더에 쓸 수 있는지 확인한 뒤 다시 시도하세요.	Could not store the blueprint. Check that the settings folder is writable, then try again.
+청사진 보관됨 · 스탬프 메뉴에서 재사용 · 이 PC에 보관	Blueprint stored on this PC · reuse it from the stamp menu
+구역 좌표의 시작/끝과 범위를 확인하세요.	Check the zone start/end and range.
+구역 안에 장치가 없습니다. 배치는 바뀌지 않았습니다.	No devices are inside the zone. The layout was not changed.
+이름을 입력하세요.	Enter a name.
+구역에 모두 들어간 유닛이 없어 새 스테이션을 만들 수 없습니다. 구역을 넓혀 유닛의 모든 장치가 들어가게 하세요.	No unit is fully inside the zone, so a new station cannot be made. Widen the zone so every device of a unit is inside.
+유닛 구역 지정	Assign unit zone
+구역을 적용하지 못했습니다. 레시피는 그대로입니다.	Could not apply the zone. The recipe is unchanged.
+새 스테이션 {0}에 유닛 {1}개를 옮겼습니다 · 실행 취소 가능	Moved {1} unit(s) to new station {0} · undo available
+{0}의 장치 · 카메라 설정 · 스텝을 복제해 새 유닛을 만듭니다. 기존 이미지 · 레시피 · 기록은 덮어쓰지 않습니다.	Makes a new unit by duplicating the devices, camera settings and steps of {0}. Existing images, recipes and records are not overwritten.
+{0} · 장치 {1} · 스텝 {2}	{0} · {1} devices · {2} steps
+새 유닛	New unit
+바깥 연결	Outside link
+이 유닛 밖의 장치 · 스텝을 가리키는 연결이 {0}개 있습니다. 복제한 유닛도 같은 대상을 가리킵니다.	{0} link(s) point to devices or steps outside this unit. The duplicated unit points to the same targets.
+미리보기를 만들지 못했습니다. 입력값을 확인하세요.	Could not build the preview. Check the input values.
+위치 편차는 ±5000 mm, 최종 배치도 ±5000 mm 범위여야 합니다.	The offset and the final placement must both be within ±5000 mm.
+레시피에 배치가 없어 복제할 수 없습니다. 장치를 하나 이상 배치한 뒤 다시 시도하세요.	The recipe has no layout, so nothing can be duplicated. Place at least one device, then try again.
+레시피에 스테이션이 없어 복제할 수 없습니다. 유닛을 하나 추가한 뒤 다시 시도하세요.	The recipe has no station, so the unit cannot be duplicated. Add a unit, then try again.
+복제할 객체를 읽지 못했습니다.	Could not read an object to duplicate.
+복제한 객체를 만들지 못했습니다.	Could not create a duplicated object.
+복제할 유닛이 없습니다.	The unit to duplicate does not exist.
+복제할 유닛에 배치가 없습니다.	The unit to duplicate has no layout.
+새 유닛 구역	New unit zone
+바닥 구역 · 변경 미리보기	Floor zone · change preview
+바닥 구역 · 좌표 입력	Floor zone · coordinates
+포함 장치 {0}개 · 장착된 장치는 함께 포함합니다.	{0} devices included · mounted devices are included with their mount.
+완전 포함 유닛	Fully included units
+부분 포함 유닛	Partially included units
+배치 구역만 기록하려면 레시피 저장 형식에 구역 항목을 더해야 해 아직 쓸 수 없습니다.	Recording a placement zone needs a new zone entry in the recipe file format, so it is not available yet.
+배치 구역만 기록 · 기존 소속 유지	Record placement zone only · keep membership
+완전 포함 유닛만 새 스테이션으로	Move fully included units to a new station
+구역에 모두 들어간 유닛이 없어 적용할 수 있는 방식이 없습니다. 구역을 넓혀 유닛의 모든 장치가 들어가게 하세요.	No unit is fully inside the zone, so there is nothing to apply. Widen the zone so every device of a unit is inside.
+컨베이어	Conveyor
+투입 위치	Feed position
+배출 위치	Exit position
+리니어 축	Linear axis
+2D 카메라	2D camera
+3D 프로파일 센서	3D profile sensor
+디지털 I/O	Digital I/O
+회전 인덱스 테이블	Rotary index table
+I/O 점 블록	I/O point block
+입출력 신호 점(조명 · 트리거 · 타워램프 등)을 묶은 장치	A device that groups I/O signal points (lights, triggers, tower lamps and so on)
+픽 앤 플레이스 로봇	Pick-and-place robot
+미지원	Not supported
+장치 라이브러리의 {0}(으)로 추가	Add as {0} from the device library
+이송·물류	Transport·logistics
+모션·액추에이터	Motion·actuators
+비전·3D 촬상	Vision·3D imaging
+광학·조명	Optics·lighting
+감지·계측	Sensing·measurement
+제어·안전·I/O	Control·safety·I/O
+인덱스 턴테이블	Index turntable
+리프트·셔틀	Lift·shuttle
+매거진 로더/언로더	Magazine loader/unloader
+XY 직교 갠트리	XY Cartesian gantry
+θ 정렬 스테이지	θ alignment stage
+공압·전동 그리퍼	Pneumatic·electric gripper
+2D 라인스캔 카메라	2D line-scan camera
+바코드·QR·OCR 리더	Barcode·QR·OCR reader
+스마트 비전 센서	Smart vision sensor
+텔레센트릭·FA 렌즈	Telecentric·FA lens
+LED 검사 조명	LED inspection light
+스트로브 컨트롤러	Strobe controller
+로터리 엔코더	Rotary encoder
+레이저 변위 센서	Laser displacement sensor
+광파이버 센서	Fiber sensor
+비전 트리거 보드	Vision trigger board
+PLC 인터페이스	PLC interface
+안전 인터록	Safety interlock
+{0}장치 · {1}스텝	{0} devices · {1} steps
+보관 청사진을 읽지 못했습니다. 청사진 파일이 손상되었을 수 있으니 현재 유닛을 다시 보관하세요.	Could not read the stored blueprint. The file may be damaged; store the current unit again.
+미지정	Unassigned
+(없는 스텝)	(missing step)
+참	True
+거짓	False
+유닛 청사진·바닥 구역	Unit blueprint · floor zone
+레시피를 파일로 저장하고 카메라를 추가해야 이미지 세트를 만들 수 있습니다. 저장(Ctrl+S)한 뒤 다시 누르세요.	An image set needs a saved recipe file and a camera. Save the recipe (Ctrl+S) and try again.
+대응하는 두 시험 기록이 아직 없습니다. 두 시험을 이 카드의 [조건 확인 후 실행]으로 마치면 비교할 수 있습니다.	The two matching test records do not exist yet. Finish both tests with [Check conditions and run] on this card to compare them.
+연결 초안…	Link draft…
+← 편집 위치로	← Return to work
+이미지를 표시할 수 없습니다. {0} 파일이 촬영 때와 다릅니다. 촬영 당시 파일로 되돌리거나 다시 촬영하세요.	The image cannot be displayed. {0} differs from the captured file. Restore the original file or capture again.
+이미지를 표시할 수 없습니다. 레시피 폴더에 {0} 파일이 없습니다. 파일을 그 위치로 되돌리거나 다른 프레임을 고르세요.	The image cannot be displayed. {0} is missing from the recipe folder. Put the file back in that location or choose another frame.
+이미지를 표시할 수 없습니다. {0} 파일을 읽지 못했습니다: {1}	The image cannot be displayed. {0} could not be read: {1}
+레시피를 닫는 중이라 촬영할 수 없습니다.	The recipe is closing, so capture is unavailable.
+저장하지 않은 레시피에서는 촬영할 수 없습니다. 파일 › 저장으로 레시피를 먼저 저장하세요.	Capture is unavailable for an unsaved recipe. Save the recipe first with File › Save.
+촬영을 진행하는 중입니다. 끝나면 다시 누를 수 있습니다.	A capture is in progress. You can press this again when it finishes.
+바꾼 설정을 시뮬레이션에 반영하는 중입니다. 잠시 뒤 다시 누르세요.	Applying the changed settings to the simulation. Try again in a moment.
+검증을 실행하는 중입니다. 끝난 뒤 다시 누르세요.	A validation run is in progress. Try again after it finishes.
+실행 중에는 테스트 촬영을 할 수 없습니다. 실행을 멈춘 뒤 다시 누르세요.	Test capture is unavailable while running. Stop the run, then try again.
+{0} 중에만 촬영할 수 있습니다. 장비 배치에서 카메라를 선택하고 {0} → {1}을 누른 뒤 F10으로 촬영을 끝내고 비전 설정으로 돌아오세요.	Capture works only during {0}. In Device Layout, select the camera, open {0} and choose {1}. Finish the capture with F10, then return to Vision Setup.
+이전 촬영이 아직 끝나지 않았습니다. F10으로 촬영을 끝낸 뒤 누르세요.	The previous capture has not finished. Finish it with F10, then try again.
+카메라가 오류 상태라 촬영할 수 없습니다. 초기화한 뒤 수동 조작을 다시 시작하세요.	The camera is in a fault state. Reset, then start single-part check again.
+카메라 상태를 아직 읽지 못했습니다. 잠시 뒤 다시 누르세요.	The camera state is not available yet. Try again in a moment.
+이전 검사 요청을 처리하는 중입니다. 끝난 뒤 다시 누르세요.	The previous inspection request is still being processed. Try again after it finishes.
+검사 프로그램에 보낼 준비가 되지 않았습니다. [검사 프로그램 연동] 탭에서 교환 폴더와 검사 프로그램 설정을 확인하세요.	Not ready to send to the inspection program. Check the exchange folder and program settings on the [Inspection Program Interface] tab.
+이미지가 없습니다. [촬영]으로 이미지를 만든 뒤 검사하세요.	No image. Create one with [Capture], then run the inspection.
+영상 변동 값과 판정 기준을 레시피에 저장합니다. 이미지 소스는 바꾸지 않습니다.	Saves the image variation values and judgment criteria to the recipe. The image source is not changed.
+영상 변동 값과 판정 기준을 레시피에 저장된 값으로 되돌립니다.	Restores the image variation values and judgment criteria saved in the recipe.
+실행 {0} · 스텝 {1}	Run {0} · Step {1}
+결과 거르기	Result filter
+서보 축	Servo axis
+서보 모터·드라이버로 목표 위치까지 이동(소프트 리밋·속도·티칭 위치)	Moves to a target position with a servo motor and driver (soft limits, speed, teaching positions)
+스텝 축	Stepper axis
+스텝 모터·드라이버 축(저속·개루프)	Stepper motor and driver axis (low speed, open loop)
+리니어 모터 축	Linear motor axis
+리니어 모터 축(고속·긴 행정)	Linear motor axis (high speed, long stroke)
+회전 축(θ)	Rotary axis (θ)
+각도 위치결정 축(값은 도 단위로 읽음)	Angular positioning axis (values read in degrees)
+티칭 점 사이를 이동하고 그리퍼로 제품을 옮김(점마다 이동 명령 출력 · 위치 도달 · 그리퍼 닫기 · 그리퍼 감지)	Moves between teaching points and carries the product with a gripper (per point: move command output, position reached, gripper close, gripper detect)
+액추에이터	Actuator
+공압 실린더	Pneumatic cylinder
+솔레노이드 밸브 출력으로 전진·후진, 리드 스위치로 완료 확인	Extends and retracts with a solenoid valve output; reed switches confirm completion
+전동 실린더	Electric cylinder
+모터식 실린더(속도 설정)	Motor-driven cylinder (speed setting)
+닫기 명령 출력, 닫힘·열림 확인 입력	Close command output, closed/open confirmation inputs
+진공 ON 출력, 진공 압력 확인 입력	Vacuum ON output, vacuum pressure confirmation input
+스토퍼	Stopper
+상승 명령 출력, 상승·하강 확인 입력	Raise command output, raised/lowered confirmation inputs
+푸셔	Pusher
+제품을 옆으로 밀어내는 실린더	Cylinder that pushes the product sideways
+클램프	Clamp
+클램프 명령 출력, 클램프·해제 확인 입력	Clamp command output, clamped/released confirmation inputs
+광전 센서	Photoelectric sensor
+감지 영역에 제품이 들어오면 ON 지연 뒤 감지 ON	Turns detection ON after the ON delay once a product enters the detection area
+근접 센서	Proximity sensor
+짧은 감지 영역, 짧은 지연	Short detection area, short delay
+아주 짧은 감지 영역	Very short detection area
+리미트 스위치	Limit switch
+접점 입력 1점	1 contact input
+원점 센서	Home sensor
+원점 입력 1점	1 home input
+압력·진공 스위치	Pressure/vacuum switch
+압력 도달 입력 1점	1 pressure-reached input
+압력 센서(아날로그)	Pressure sensor (analog)
+압력 값(bar) 입력과 도달 신호(값 ≥ 도달 기준)	Pressure value (bar) input and reached signal (value ≥ reach threshold)
+벨트 컨베이어	Belt conveyor
+이송 출력 ON이면 위의 제품을 이송(속도·길이)	Carries the products on top while the transport output is ON (speed, length)
+롤러 컨베이어	Roller conveyor
+롤러로 이송	Transports with rollers
+타이밍벨트 컨베이어	Timing-belt conveyor
+타이밍벨트 이송(고속)	Timing-belt transport (high speed)
+장거리 컨베이어	Long conveyor
+4.5 m 장거리 이송(대형 설비, 장면 축척 막대로 크기 확인)	4.5 m long transport (large equipment; check the size with the scene scale bar)
+투입 스텝이 제품을 놓는 위치(컨베이어에 연결)	Position where the feed step places the product (linked to a conveyor)
+배출 스텝이 영역 안 제품을 내보내는 위치(OK/NG 경로)	Position where the exit step sends out products inside the area (OK/NG route)
+회전 명령 출력으로 한 칸 돌고 위치 도달 입력(분할 수·한 칸 회전 시간(인덱스)·반지름)	Turns one slot with the rotate command output; position-reached input (division count, time per slot (index), radius)
+2D 에어리어 카메라	2D area camera
+촬영 스텝에서 2D 이미지(흑백 8비트 (Mono8))	2D image in the capture step (monochrome 8-bit (Mono8))
+라인스캔 카메라	Line-scan camera
+이송 중에 스캔 길이만큼 촬영(트리거 입력·스트로브 조명은 카메라 속성에서 연결) — 스트로브: 촬영 스텝 동안만 조명 출력을 켜고 스텝이 끝나면 끕니다. 상시: 실행 내내 켜져 있어야 합니다(꺼져 있으면 어두운 이미지).	Captures the scan length while the product is moving (connect the trigger input and strobe light in the camera properties) — Strobe: the light output is ON only during the capture step and turns OFF when the step ends. Always on: it must stay ON for the whole run (an OFF light gives a dark image).
+촬영 스텝에서 높이맵(Float32)	Height map (Float32) in the capture step
+조명	Light
+점등 출력 1점(카메라 속성에서 조명으로 연결: 스트로브·상시) — 스트로브: 촬영 스텝 동안만 조명 출력을 켜고 스텝이 끝나면 끕니다. 상시: 실행 내내 켜져 있어야 합니다(꺼져 있으면 어두운 이미지).	1 lighting output (connect it as the light in the camera properties: strobe or always on) — Strobe: the light output is ON only during the capture step and turns OFF when the step ends. Always on: it must stay ON for the whole run (an OFF light gives a dark image).
+외부 트리거 입력	External trigger input
+트리거 입력 1점(카메라 속성에서 HW 트리거 입력으로 연결)	1 trigger input (connect it as the HW trigger input in the camera properties)
+표시·출력	Indicators and outputs
+출력 1점·입력 1점	1 output, 1 input
+타워램프	Tower lamp
+점등 출력 3점(적·황·녹)	3 lighting outputs (red, yellow, green)
+부저	Buzzer
+울림 출력 1점	1 sounder output
+솔레노이드 밸브	Solenoid valve
+밸브 출력 1점	1 valve output
+릴레이 출력	Relay output
+접점 출력 1점	1 contact output
+범용	General purpose
+범용 액추에이터	General-purpose actuator
+동작 명령 출력 → 소요 시간 → 동작 완료 입력(어떤 장비든 이 모델로)	Motion command output → duration → motion-complete input (model any equipment with this)
+범용 센서	General-purpose sensor
+감지 영역·지연만 정하는 센서	Sensor defined only by its detection area and delay
+범용 디지털 출력	General-purpose digital output
+출력 1점	1 output
+범용 디지털 입력	General-purpose digital input
+입력 1점	1 input
+점 목록(출력·입력·아날로그 입력)을 가진 범용 장치(기본: 출력 2·입력 2)	General-purpose device with a point list (outputs, inputs, analog inputs) (default: 2 outputs, 2 inputs)
+템플릿을 열었습니다	Template opened
+검사 장비	Inspection equipment
+검사 컨베이어 유닛	Inspection conveyor unit
+· 판정 분기와 NG 푸셔 경로 · NG 배출 박스(EX-02)까지 만들었습니다	· Added the decision branch, the NG pusher route, and the NG exit box (EX-02)
+표준 2D 비전 검사 라인 (기본)	Standard 2D vision inspection line (default)
+단계	Stage
+언어 / Language	Language
+개발 명세서(.md)가 다운로드되었습니다.	The development spec (.md) was downloaded.
+카드 제목 · 행 글자로 찾기	Search card titles and row text
+폭	Width
+고정 바닥	Fixed floor
+유닛 이름을 1~60자로 입력하세요.	Enter a unit name of 1 to 60 characters.
+고정 제품 X · Y는 -5000~5000 mm 사이 숫자로 입력하세요.	Enter the fixed product X and Y as numbers between -5000 and 5000 mm.
+단계 접기	Collapse stage
+단계 펴기	Expand stage
+촬영·검사	Capture and inspect
+촬영·검사·판정 분기	Capture, inspect, and decision branch
+이송·정지	Transport and stop
+실린더 왕복	Cylinder cycle
+삽입 위치 (선택한 스텝 뒤)	Insert position (after the selected step)
+2D 카메라/3D 프로파일 센서	2D camera / 3D profile sensor
+스텝을 넣을 수 없습니다.	The step could not be inserted.
+처음	Beginning
+배출 지연 (ms)	Exit delay (ms)
+이송 목적지 유닛	Transport destination unit
+시험 작업물	Test workpiece
+파형	Waveform
+미달	Not met
+확인 필요	To check
+목표는 레시피를 만들 때 자동으로 정해집니다	Goals are set automatically when the recipe is created
+검증 목표 미설정 — 정상 완료만으로 공정 합격을 뜻하지 않습니다.	No verification goal set — a normal completion alone does not mean the process passed.
+실행이 정상 완료되지 않아 목표를 확인하지 않았습니다.	The run did not complete normally, so the goal was not checked.
+이 유닛의 제품 기록이 없습니다.	There are no product records for this unit.
+아직 실행 기록이 없습니다. 실행하면 여기서 결과를 봅니다.	No run records yet. Run the recipe to see its results here.

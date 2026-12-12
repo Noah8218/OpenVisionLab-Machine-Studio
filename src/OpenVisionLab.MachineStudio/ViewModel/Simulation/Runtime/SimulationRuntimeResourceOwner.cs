@@ -13,22 +13,22 @@ internal sealed class SimulationRuntimeResourceOwner
     private readonly ISimulationEngine _engine;
     private readonly SimulationRuntimeLoop _runtimeLoop;
     private readonly SimulationWorkspaceViewModel _workspace;
-    private readonly SimulationScenarioBatchViewModel? _scenarioBatch;
-    private readonly MultiAxisCommissioningViewModel? _multiAxisCommissioning;
+    private readonly IRunEvidence? _runEvidence;
+    private readonly StudioSessionParticipants _participants;
     private bool _disposed;
 
     internal SimulationRuntimeResourceOwner(
         ISimulationEngine engine,
         SimulationRuntimeLoop runtimeLoop,
         SimulationWorkspaceViewModel workspace,
-        SimulationScenarioBatchViewModel? scenarioBatch = null,
-        MultiAxisCommissioningViewModel? multiAxisCommissioning = null)
+        IRunEvidence? runEvidence = null,
+        StudioSessionParticipants? participants = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _runtimeLoop = runtimeLoop ?? throw new ArgumentNullException(nameof(runtimeLoop));
         _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
-        _scenarioBatch = scenarioBatch;
-        _multiAxisCommissioning = multiAxisCommissioning;
+        _runEvidence = runEvidence;
+        _participants = participants ?? StudioSessionParticipants.Empty;
     }
 
     internal bool IsDisposed
@@ -42,9 +42,9 @@ internal sealed class SimulationRuntimeResourceOwner
         }
     }
 
-    internal Task? ScenarioBatchTask => _scenarioBatch?.BatchTask;
+    internal Task? ScenarioBatchTask => _runEvidence?.BatchTask;
 
-    internal Task? CommissioningValidationTask => _multiAxisCommissioning?.ValidationTask;
+    internal Task? ParticipantTask => _participants.CurrentTask;
 
     internal void RequestCancellation()
     {
@@ -56,8 +56,8 @@ internal sealed class SimulationRuntimeResourceOwner
             }
 
             _runtimeLoop.Cancel();
-            _scenarioBatch?.CancelBatch();
-            _multiAxisCommissioning?.CancelValidation();
+            _runEvidence?.CancelBatch();
+            _participants.Cancel();
         }
     }
 
@@ -74,8 +74,8 @@ internal sealed class SimulationRuntimeResourceOwner
             _engine.Dispose();
             _workspace.Dispose();
             _runtimeLoop.Dispose();
-            _multiAxisCommissioning?.Dispose();
-            _scenarioBatch?.Dispose();
+            _participants.Dispose();
+            _runEvidence?.Dispose();
             return true;
         }
     }
@@ -83,6 +83,6 @@ internal sealed class SimulationRuntimeResourceOwner
     private bool CanDisposeResources() =>
         _engine.Termination.IsCompleted
         && _runtimeLoop.IsCompleted
-        && (_scenarioBatch?.BatchTask is not { IsCompleted: false })
-        && (_multiAxisCommissioning?.ValidationTask is not { IsCompleted: false });
+        && (_runEvidence?.BatchTask is not { IsCompleted: false })
+        && (_participants.CurrentTask is not { IsCompleted: false });
 }

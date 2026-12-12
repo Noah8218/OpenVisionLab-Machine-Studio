@@ -19,7 +19,11 @@ internal sealed class MachineProjectRuntimeSequenceCompiler
         ICollection<MachineProjectRuntimeCompilationError> errors,
         IReadOnlyList<MachineUnitDefinition>? units = null,
         IEnumerable<string>? conveyorIds = null,
-        int? totalFeedCount = null)
+        int? totalFeedCount = null,
+        IReadOnlyDictionary<string, string>? exitPositionUnits = null,
+        int? feedlessRepeatCount = null,
+        IEnumerable<string>? responselessSignalIds = null,
+        IReadOnlyDictionary<string, string>? feedPositionUnits = null)
     {
         var definitionList = definitions.ToArray();
         var targets = new SequenceCompilationTargets(
@@ -29,7 +33,7 @@ internal sealed class MachineProjectRuntimeSequenceCompiler
             definitionList
                 .Where(definition => definition is not null)
                 .Select(definition => definition.Id),
-            workpieceComponentIds, units?.Select(unit => unit.Id), conveyorIds);
+            workpieceComponentIds, units?.Select(unit => unit.Id), conveyorIds, exitPositionUnits, responselessSignalIds, feedPositionUnits);
         var compiler = new SequenceCompiler();
         var compiled = new List<CompiledSequence>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -59,7 +63,7 @@ internal sealed class MachineProjectRuntimeSequenceCompiler
             var usesSupply = totalFeedCount is not null && definition.UnitId is not null
                 && definition.Steps.Any(step => step.Action is SequenceStepAction.FeedUnitWorkpiece or SequenceStepAction.ReceiveUnitWorkpiece);
             SequenceCompilationResult result = compiler.Compile(definition, targets,
-                usesSupply ? totalFeedCount!.Value : units?.FirstOrDefault(unit => unit.Id == definition.UnitId)?.RepeatCount ?? 1);
+                usesSupply ? totalFeedCount!.Value : feedlessRepeatCount ?? units?.FirstOrDefault(unit => unit.Id == definition.UnitId)?.RepeatCount ?? 1);
             if (!result.IsSuccess)
             {
                 foreach (SequenceCompilationError error in result.Errors)

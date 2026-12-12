@@ -1,0 +1,81 @@
+[
+  {
+    "FileName": "parcel.ovmachine",
+    "Title": "Parcel dispatch",
+    "TitleKey": "Gallery.Industry.Parcel.Title",
+    "Description": "Trace a missed sensor signal and restore dispatch.",
+    "DescriptionKey": "Gallery.Industry.Parcel.Description",
+    "IsTutorialStarter": true,
+    "Scale": "소", "Kind": "제어만", "Link": "내장",
+    "UnitCount": 1, "DeviceCount": 4, "StepCount": 9,
+    "Parts": [
+      { "Name": "컨베이어", "Count": 1 },
+      { "Name": "투입 위치", "Count": 1 },
+      { "Name": "센서", "Count": 1 },
+      { "Name": "배출 위치", "Count": 1 }
+    ]
+  },
+  {
+    "FileName": "pcb.ovmachine",
+    "Title": "Board inspection",
+    "TitleKey": "Gallery.Industry.Board.Title",
+    "Description": "Sort good and defective boards using one camera.",
+    "DescriptionKey": "Gallery.Industry.Board.Description",
+    "Scale": "소", "Kind": "2D", "Link": "내장 판정",
+    "UnitCount": 1, "DeviceCount": 6, "StepCount": 16,
+    "Parts": [
+      { "Name": "컨베이어", "Count": 1 },
+      { "Name": "투입 위치", "Count": 1 },
+      { "Name": "센서", "Count": 1 },
+      { "Name": "2D 카메라", "Count": 1 },
+      { "Name": "배출 위치", "Count": 2 }
+    ]
+  },
+  {
+    "FileName": "chip.ovmachine",
+    "Title": "IC package inspection",
+    "TitleKey": "Gallery.Industry.Chip.Title",
+    "Description": "Compare mark and lead camera verdicts for one package.",
+    "DescriptionKey": "Gallery.Industry.Chip.Description",
+    "Scale": "소", "Kind": "2D", "Link": "내장 판정",
+    "UnitCount": 1, "DeviceCount": 7, "StepCount": 21,
+    "Parts": [
+      { "Name": "컨베이어", "Count": 1 },
+      { "Name": "투입 위치", "Count": 1 },
+      { "Name": "센서", "Count": 1 },
+      { "Name": "2D 카메라", "Count": 2 },
+      { "Name": "배출 위치", "Count": 2 }
+    ]
+  },
+  {
+    "FileName": "battery.ovmachine",
+    "Title": "Terminal height",
+    "TitleKey": "Gallery.Industry.Battery.Title",
+    "Description": "Capture a 3D height map and sort battery cells by verdict.",
+    "DescriptionKey": "Gallery.Industry.Battery.Description",
+    "Scale": "소", "Kind": "3D", "Link": "내장 판정",
+    "UnitCount": 1, "DeviceCount": 6, "StepCount": 16,
+    "Parts": [
+      { "Name": "컨베이어", "Count": 1 },
+      { "Name": "투입 위치", "Count": 1 },
+      { "Name": "센서", "Count": 1 },
+      { "Name": "3D 프로파일 센서", "Count": 1 },
+      { "Name": "배출 위치", "Count": 2 }
+    ]
+  },
+  {
+    "FileName": "bearing.ovmachine",
+    "Title": "Bearing inspection",
+    "TitleKey": "Gallery.Industry.Bearing.Title",
+    "Description": "Index the bearing to the camera, discharge it and return to the loading position.",
+    "DescriptionKey": "Gallery.Industry.Bearing.Description",
+    "Scale": "소", "Kind": "2D", "Link": "내장 판정",
+    "UnitCount": 1, "DeviceCount": 4, "StepCount": 17,
+    "Parts": [
+      { "Name": "회전 인덱스 테이블", "Count": 1 },
+      { "Name": "투입 위치", "Count": 1 },
+      { "Name": "2D 카메라", "Count": 1 },
+      { "Name": "배출 위치", "Count": 1 }
+    ]
+  }
+]

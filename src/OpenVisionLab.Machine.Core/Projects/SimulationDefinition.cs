@@ -45,6 +45,11 @@ public sealed class SimulationDefinition
 
     [JsonPropertyName("pickPlaceWorkpiece")]
     public PickPlaceWorkpieceDefinition? PickPlaceWorkpiece { get; set; }
+
+    /// <summary>spec5 R5ZD1: 외부 트리거 입력 자동 전송. null(옛 파일) 또는 true = 자동(기본), false = 직접 보냄.</summary>
+    [JsonPropertyName("autoTrigger")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoTrigger { get; set; }
 }
 
 public sealed class TestScenarioAxisFaultDefinition

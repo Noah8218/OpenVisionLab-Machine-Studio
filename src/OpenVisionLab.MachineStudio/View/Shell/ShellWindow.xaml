@@ -9,25 +9,35 @@
         xmlns:simulation="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation"
         xmlns:inspector="clr-namespace:OpenVisionLab.MachineStudio.View.Inspector"
         xmlns:diagnostics="clr-namespace:OpenVisionLab.MachineStudio.View.Diagnostics"
+        xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
         xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:dock="clr-namespace:OpenVisionLab.Wpf.Docking;assembly=OpenVisionLab.Wpf.Docking"
+        xmlns:sequence="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
         Title="{Binding Title}"
         MinWidth="1000"
         MinHeight="720"
-        Background="{DynamicResource Surface.Root}"
+        Background="{DynamicResource Ovl.bg}"
         ExtendsContentIntoTitleBar="True"
         shell:ShellWindow.IsCompactLayout="{Binding Navigation.IsCompactLayout, Mode=TwoWay}"
         shell:ShellWindow.IsNarrowLayout="{Binding Navigation.IsNarrowLayout, Mode=TwoWay}"
         shell:ShellWindow.IsEquipmentInspectorOpen="{Binding Navigation.IsDockedInspectorOpen}"
+        shell:ShellWindow.IsEquipmentPaletteOpen="{Binding Navigation.IsEquipmentPaletteOpen}"
+        shell:ShellWindow.IsLeftPanelOpen="{Binding Navigation.IsLeftPanelOpen}"
         shell:ShellWindow.IsEquipmentWorkspace="{Binding Navigation.IsEquipmentWorkspace}"
         shell:ShellWindow.IsSequenceWorkspace="{Binding Navigation.IsSequenceWorkspace}"
         shell:ShellWindow.IsInspectionWorkspace="{Binding Navigation.IsInspectionWorkspace}"
         shell:ShellWindow.IsResultsWorkspace="{Binding Navigation.IsResultsWorkspace}"
+        shell:ShellWindow.IsSimulationOverviewWorkspace="{Binding Navigation.IsSimulationOverviewWorkspace}"
+        shell:ShellWindow.IsExperimentWorkspace="{Binding Navigation.IsExperimentWorkspace}"
+        shell:ShellWindow.IsResultsListExpanded="{Binding Navigation.IsResultsListExpanded}"
         WindowStartupLocation="CenterScreen">
     <scene:MachineSceneViewport.LabelOverlayElement>
         <Binding ElementName="RightToolRegionView" />
     </scene:MachineSceneViewport.LabelOverlayElement>
     <b:Interaction.Behaviors>
         <behavior:ShellKeyboardCommandBehavior
+            ToggleSimulationPauseCommand="{Binding ToggleSimulationPauseShortcutCommand}"
             DeleteCommand="{Binding DeleteLayoutComponentCommand}"
             DuplicateCommand="{Binding DuplicateLayoutSelectionCommand}"
             SaveCommand="{Binding SaveProjectCommand}"
@@ -36,21 +46,40 @@
             CloseOverlayCommand="{Binding Navigation.CloseModalOverlayCommand}" />
     </b:Interaction.Behaviors>
     <shell:MachineFluentWindow.InputBindings>
+        <KeyBinding Modifiers="Control+Alt" Key="D1" Command="{Binding Navigation.ToggleDockPaneCommand}" CommandParameter="explorer" />
+        <KeyBinding Modifiers="Control+Alt" Key="D2" Command="{Binding Navigation.ToggleDockPaneCommand}" CommandParameter="inspector" />
+        <KeyBinding Modifiers="Control+Alt" Key="D3" Command="{Binding Navigation.ToggleDockPaneCommand}" CommandParameter="library" />
+        <KeyBinding Modifiers="Control+Alt" Key="D4" Command="{Binding Navigation.ToggleDockPaneCommand}" CommandParameter="evidence" />
+        <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding OpenSettingsCommand}" />
         <KeyBinding Key="N" Modifiers="Control" Command="{Binding NewProjectCommand}" />
         <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenProjectCommand}" />
-        <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoLayoutEditCommand}" />
-        <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoLayoutEditCommand}" />
+        <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoLayoutEditKeyCommand}" />
+        <KeyBinding Key="Y" Modifiers="Control" Command="{Binding RedoLayoutEditKeyCommand}" />
+        <KeyBinding Key="Z" Modifiers="Control+Shift" Command="{Binding RedoLayoutEditKeyCommand}" />
+        <KeyBinding Key="A" Modifiers="Control" Command="{Binding Layout.SelectAllCommand}" />
+        <KeyBinding Key="G" Modifiers="Control" Command="{Binding CreateLayoutGroupCommand}" />
+        <KeyBinding Key="G" Modifiers="Control+Shift" Command="{Binding UngroupLayoutSelectionCommand}" />
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding Navigation.ToggleLeftPanelCommand}" />
+        <KeyBinding Key="B" Modifiers="Control+Alt" Command="{Binding Navigation.ToggleInspectorCommand}" />
+        <KeyBinding Key="J" Modifiers="Control" Command="{Binding Navigation.ToggleEvidenceDrawerCommand}" />
         <KeyBinding Key="C" Modifiers="Control" Command="{Binding CopyLayoutSelectionCommand}" />
         <KeyBinding Key="V" Modifiers="Control" Command="{Binding PasteLayoutSelectionCommand}" />
-        <KeyBinding Key="F5" Command="{Binding RunCommand}" />
-        <KeyBinding Key="F6" Command="{Binding PauseCommand}" />
+        <KeyBinding Key="Insert" Command="{Binding OpenEquipmentComponentLibraryDialogCommand}" />
+        <KeyBinding Key="D1" Modifiers="Control" Command="{Binding Navigation.OpenEquipmentWorkspaceCommand}" />
+        <KeyBinding Key="F" Modifiers="Control+Shift" Command="{Binding Navigation.ToggleSimulationOverviewWorkspaceCommand}" />
+        <KeyBinding Key="D2" Modifiers="Control" Command="{Binding Navigation.OpenProcessWorkspaceCommand}" />
+        <KeyBinding Key="D3" Modifiers="Control" Command="{Binding Navigation.OpenInspectionWorkspaceCommand}" />
+        <KeyBinding Key="D4" Modifiers="Control" Command="{Binding Navigation.OpenExperimentWorkspaceCommand}" />
+        <KeyBinding Key="F5" Command="{Binding RunButtonCommand}" />
+        <KeyBinding Key="F5" Modifiers="Shift" Command="{Binding AbortSequenceCommand}" />
         <KeyBinding Key="F10" Command="{Binding StepCommand}" />
         <KeyBinding Key="R" Modifiers="Control+Shift" Command="{Binding ResetCommand}" />
-        <KeyBinding Key="Escape" Command="{Binding SemiconductorRecipes.CloseCommand}" />
+        <KeyBinding Key="K" Modifiers="Control" Command="{Binding Navigation.OpenCommandPaletteCommand}" />
     </shell:MachineFluentWindow.InputBindings>
 
     <Grid x:Name="ShellRoot"
-          Background="{DynamicResource Surface.Root}"
+          shell:ShellScale.FollowWindow="True"
+          Background="{DynamicResource Ovl.bg}"
           UseLayoutRounding="True"
           SnapsToDevicePixels="True">
         <Grid.Resources>
@@ -58,8 +87,8 @@
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True">
                         <Setter Property="Width" Value="Auto" />
-                        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
-                        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+                        <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
                         <Setter Property="BorderThickness" Value="1,0,1,0" />
                         <Setter Property="Template">
                             <Setter.Value>
@@ -74,7 +103,7 @@
                             <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
                             <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
                         </MultiDataTrigger.Conditions>
-                        <Setter Property="Background" Value="{DynamicResource Border.Subtle}" />
+                        <Setter Property="Background" Value="{DynamicResource Ovl.line}" />
                     </MultiDataTrigger>
                 </Style.Triggers>
             </Style>
@@ -82,8 +111,8 @@
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True">
                         <Setter Property="Width" Value="Auto" />
-                        <Setter Property="Background" Value="{DynamicResource Surface.Panel}" />
-                        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+                        <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
                         <Setter Property="BorderThickness" Value="1,0,1,0" />
                         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GridSplitter">
                             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
@@ -92,7 +121,7 @@
                     <MultiDataTrigger><MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
                         <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
-                    </MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Border.Subtle}" /></MultiDataTrigger>
+                    </MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Ovl.line}" /></MultiDataTrigger>
                 </Style.Triggers>
             </Style>
             <Style x:Key="OpenedRecipeVisibility" TargetType="FrameworkElement">
@@ -107,53 +136,187 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="0" />
             <RowDefinition Height="*" />
-            <RowDefinition>
-                <RowDefinition.Style>
-                    <Style TargetType="RowDefinition">
-                        <Setter Property="Height" Value="29" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="Height" Value="24" /></DataTrigger>
-                            <DataTrigger Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True"><Setter Property="Height" Value="24" /></DataTrigger>
-                            <DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Height" Value="24" /></DataTrigger>
-                            <DataTrigger Binding="{Binding Navigation.IsResultsWorkspace}" Value="True"><Setter Property="Height" Value="24" /></DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </RowDefinition.Style>
-            </RowDefinition>
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <shell:StudioTitleBar Grid.Row="0" />
+        <shell:StudioTitleBar Grid.Row="0" Style="{StaticResource OpenedRecipeVisibility}" />
 
         <Grid x:Name="WorkspaceRowsGrid" Grid.Row="2" Style="{StaticResource OpenedRecipeVisibility}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="0" />
-                <RowDefinition Height="2*" MinHeight="240" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="2*" MinHeight="240">
+                    <RowDefinition.Style><Style TargetType="RowDefinition">
+                        <Style.Triggers>
+                            <!-- spec5:209 최대화: 하단 패널 높이 = 중앙 영역 높이의 80%(위 20%). -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsDockMaximized}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsDockOnRight}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="1*" /><Setter Property="MinHeight" Value="0" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style></RowDefinition.Style>
+                </RowDefinition>
                 <RowDefinition Height="Auto" />
                 <RowDefinition x:Name="BottomWorkspaceRow">
                     <RowDefinition.Style><Style TargetType="RowDefinition">
-                        <Setter Property="Height" Value="31" /><Setter Property="MinHeight" Value="31" /><Setter Property="MaxHeight" Value="31" />
-                        <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True"><Setter Property="Height" Value="221" /><Setter Property="MinHeight" Value="221" /><Setter Property="MaxHeight" Value="221" /></DataTrigger></Style.Triggers>
+                        <Setter Property="Height" Value="36" /><Setter Property="MinHeight" Value="36" /><Setter Property="MaxHeight" Value="36" />
+                        <Style.Triggers>
+                            <!-- 시안 시뮬레이션 뷰에는 하단 패널 탭 막대가 없다(본문 끝 1004). 펼쳐진 경우(IsEvidenceExpanded)에는 기존 동작. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="0" />
+                            </MultiDataTrigger>
+                            <!-- 시안 시퀀스 편집 뷰: 닫힌 하단 패널은 탭 막대 없이 띠(ClosedDockOpenButton)만 보인다(spec5:243). -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="0" />
+                            </MultiDataTrigger>
+                            <!-- 시안 3단계(비전) 닫힌 도크: 띠 없이 완전히 숨는다(spec dock-step-default). 열기는 Ctrl+J · 상태 표시줄 단추. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="0" />
+                            </MultiDataTrigger>
+                            <!-- R54 .ng-timing-dock.collapsed is 34 DIP; the Equipment step dock and other workspaces keep their own rows. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEquipmentTimingChartTabActive}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="34" /><Setter Property="MinHeight" Value="34" /><Setter Property="MaxHeight" Value="34" />
+                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True"><Setter Property="Height" Value="258" /><Setter Property="MinHeight" Value="258" /><Setter Property="MaxHeight" Value="258" /></DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="{Binding EquipmentDockDisplayHeight, RelativeSource={RelativeSource AncestorType=shell:ShellWindow}}" />
+                                <Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="Infinity" />
+                            </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding Navigation.IsLiveIoSimulationDockOpen}" Value="True"><Setter Property="Height" Value="200" /><Setter Property="MinHeight" Value="200" /><Setter Property="MaxHeight" Value="200" /></DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsResultsWorkspace}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="155" /><Setter Property="MinHeight" Value="155" /><Setter Property="MaxHeight" Value="155" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsResultsWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding IsShortViewport, RelativeSource={RelativeSource AncestorType=shell:ShellWindow}}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="132" /><Setter Property="MinHeight" Value="132" /><Setter Property="MaxHeight" Value="132" />
+                            </MultiDataTrigger>
+                            <!-- 시안 3단계(비전) 열린 도크: 머리 32 + 본문 40 = 72 시안 px(÷1.15). -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="62.6" /><Setter Property="MinHeight" Value="62.6" /><Setter Property="MaxHeight" Value="62.6" />
+                            </MultiDataTrigger>
+                            <!-- 전체 레인 켜짐: 레인이 읽히도록 2단계 열림 높이. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding VisionDock.IsFullLane}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="258" /><Setter Property="MinHeight" Value="258" /><Setter Property="MaxHeight" Value="258" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="{Binding SequenceDockDisplayHeight, RelativeSource={RelativeSource AncestorType=shell:ShellWindow}}" />
+                                <Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="Infinity" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsDockMaximized}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsDockOnRight}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Height" Value="4*" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="Infinity" />
+                            </MultiDataTrigger>
+                            <!-- 우측 배치에서는 도크나 접힌 띠만 가운데 열 오른쪽에 둔다. -->
+                            <DataTrigger Binding="{Binding Navigation.IsDockOnRight}" Value="True"><Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="0" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Navigation.IsDockCollapsedRight}" Value="True"><Setter Property="Height" Value="0" /><Setter Property="MinHeight" Value="0" /><Setter Property="MaxHeight" Value="0" /></DataTrigger>
+                        </Style.Triggers>
                     </Style></RowDefinition.Style>
                 </RowDefinition>
             </Grid.RowDefinitions>
 
-            <Grid x:Name="CommonWorkspaceToolbar" MinHeight="44" Background="{DynamicResource Shell.WorkbarSurface}">
+            <Grid x:Name="CommonWorkspaceToolbar" Background="{DynamicResource Ovl.chrome}">
                 <Grid.Resources>
-                    <Style x:Key="RunWorkspaceTabStyle" TargetType="RadioButton" BasedOn="{StaticResource WorkspaceTabStyle}">
+                    <!-- 탭 막대 A안(2026-12-05 사용자 승인): [시뮬레이션]은 묶음 밖에 혼자 선 단추(반경 6), 1~4단계는 회색 묶음(WorkspaceStageTrack) 안에 놓이고 고른 단계만 흰 칸으로 올린다. -->
+                    <Style x:Key="StepperTabStyle" TargetType="RadioButton">
                         <Style.Resources>
-                            <SolidColorBrush x:Key="Accent.Soft" Color="{StaticResource Color.Accent.Soft}" /><SolidColorBrush x:Key="Accent.Primary" Color="{StaticResource Color.Accent.Primary}" /><SolidColorBrush x:Key="Text.Secondary" Color="{StaticResource Color.Text.Secondary}" />
-                            <SolidColorBrush x:Key="Surface.Hover" Color="{StaticResource Color.Surface.Hover}" />
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            </Style>
                         </Style.Resources>
-                        <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" />
-                        <Setter Property="Height" Value="43" /><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Normal" />
-                        <Setter Property="ContentTemplate"><Setter.Value>
-                            <DataTemplate><TextBlock Text="{Binding}" FontFamily="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=RadioButton}}" FontSize="{Binding FontSize, RelativeSource={RelativeSource AncestorType=RadioButton}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=RadioButton}}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" /></DataTemplate>
-                        </Setter.Value></Setter>
-                        <Setter Property="Margin" Value="0,0,2,0" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True"><Setter Property="Padding" Value="10,0" /><Setter Property="FontSize" Value="12.5" /></DataTrigger>
-                        </Style.Triggers>
+                        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+                        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+                        <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+                        <Setter Property="Height" Value="28" />
+                        <Setter Property="Margin" Value="0,0,4,0" />
+                        <Setter Property="Padding" Value="6,0,10,0" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Frame" Background="Transparent" CornerRadius="{DynamicResource Ovl.Radius.Field}" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="False" TextElement.Foreground="{TemplateBinding Foreground}" />
+                                    </Border>
+                                    <!-- 오버 바탕은 시안의 sel(#e8e8e8) 대신 단계 묶음 색을 쓴다. sel 위 틸 글자는 4.47:1로 4.5:1에 못 미친다(묶음 색 4.63:1, accent-tint 4.65:1). -->
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource Ovl.x-stepper-track}" /></Trigger>
+                                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Ovl.accent-tint}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <!-- 1~4단계 칸: 테마 세그먼트 칸(Ovl.Segment = 작업 탭 A안, 사용자 결정 D6). 회색 묶음(Ovl.Segment.Group) 위에서 고른 칸만 panel + line2 흰 칸으로 올라오고,
+                         누름은 흰 칸을 미리 올리며, 키보드 포커스 고리(Ovl.FocusVisual.Segment)는 칸 안쪽에 그린다. 굵기는 고를 때 바꾸지 않는다(칸 폭 유지).
+                         높이 28 · 여백 12는 탭 막대(40) 안의 승인 배치 값이다. 칸 안 TextBlock은 칸의 글꼴 · 크기를 따른다. -->
+                    <Style x:Key="StepperEditTabStyle" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}">
+                        <Style.Resources>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontFamily" Value="{Binding FontFamily, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                <Setter Property="FontSize" Value="{Binding FontSize, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                            </Style>
+                        </Style.Resources>
+                        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+                        <Setter Property="Height" Value="28" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="Padding" Value="12,0" />
+                        <Setter Property="VerticalAlignment" Value="Center" />
                     </Style>
                 </Grid.Resources>
                 <Grid.RowDefinitions>
@@ -164,62 +327,74 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Border x:Name="WorkspaceTabsRegion" Height="44" VerticalAlignment="Bottom" Padding="10,0,0,0" Background="{DynamicResource Shell.WorkbarSurface}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,0,0,1">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True">
-                                    <Setter Property="Grid.ColumnSpan" Value="2" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <StackPanel Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once">
-                        <RadioButton x:Name="EquipmentWorkspaceButton" GroupName="TaskWorkspace"
-                                     Content="{loc:Loc Key=Workspace.Equipment}"
-                                     IsChecked="{Binding Navigation.IsEquipmentWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                        <RadioButton x:Name="ProcessWorkspaceButton" GroupName="TaskWorkspace"
-                                     Content="{loc:Loc Key=Process.Workspace}"
-                                     IsChecked="{Binding Navigation.IsProcessWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                        <RadioButton x:Name="InspectionWorkspaceButton" GroupName="TaskWorkspace"
-                                     Content="{loc:Loc Key=Camera.Workspace}"
-                                     IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                        <RadioButton x:Name="SimulationWorkspaceButton" GroupName="TaskWorkspace"
-                                     Content="{loc:Loc Key=Process.SimulationWorkspace}"
-                                     IsChecked="{Binding Navigation.IsSimulationOverviewWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                        <RadioButton x:Name="ExperimentWorkspaceButton" GroupName="TaskWorkspace"
-                                     Content="{loc:Loc Key=Experiment.Workspace}"
-                                     IsChecked="{Binding Navigation.IsExperimentWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                        <RadioButton x:Name="ResultsWorkspaceButton" GroupName="TaskWorkspace" Margin="0"
-                                     Content="{loc:Loc Key=RunHistory.AnalysisTitle}"
-                                     IsChecked="{Binding Navigation.IsResultsWorkspace, Mode=TwoWay}"
-                                     Style="{StaticResource RunWorkspaceTabStyle}" />
-                    </StackPanel>
+                <Border x:Name="WorkspaceTabsRegion" Grid.ColumnSpan="2" MinHeight="40" VerticalAlignment="Top" Padding="14,1,12,0" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
+                    <ovl:OvlToolbarPanel>
+                        <StackPanel Orientation="Horizontal" MinHeight="38" KeyboardNavigation.TabNavigation="Once">
+                            <RadioButton x:Name="SimulationWorkspaceButton" GroupName="TaskWorkspace" Margin="0,0,12,0"
+                                         IsChecked="{Binding Navigation.IsSimulationOverviewWorkspace, Mode=TwoWay}"
+                                         ToolTip="{loc:Tr 시뮬레이션만 보는 화면 (Ctrl+Shift+F)}" AutomationProperties.Name="{loc:Tr 시뮬레이션}"
+                                         Style="{StaticResource StepperTabStyle}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Border Width="18" Height="18" Margin="0,0,5,0" CornerRadius="9" Background="{DynamicResource Ovl.cta-bg}" IsHitTestVisible="False"><ovl:OvlIcon Kind="ico.play" Size="11" Foreground="{DynamicResource Ovl.cta-fg}" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                                    <TextBlock Text="{loc:Tr 시뮬레이션}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </RadioButton>
+                            <Border Width="1" Height="18" Margin="0,0,12,0" Background="{DynamicResource Ovl.line2}" />
+                            <TextBlock Text="{loc:Tr 편집}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <!-- 단계 묶음: 채운 회색 바탕(반경 7) 하나에 1~4단계를 칸 사이 선 없이 붙여 놓는다. 끝 칸은 시안처럼 바깥쪽 여백을 1 더 둔다(13).
+                                 개수 "(n)"은 고른 단계에서도 보통 굵기로 둔다(시안 .tabs-cnt). 묶음 색은 2단계 문제 개수(Ovl.bad)가 4.5:1을 넘는 값이다(Ovl.x-stepper-track). -->
+                            <Border x:Name="WorkspaceStageTrack" Style="{StaticResource Ovl.Segment.Group}" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="EquipmentWorkspaceButton" GroupName="TaskWorkspace" Padding="13,0,12,0" IsChecked="{Binding Navigation.IsEquipmentWorkspace, Mode=TwoWay}"
+                                                 ToolTip="{loc:Tr 단계 1 이동 (Ctrl+1)}" AutomationProperties.Name="{loc:Tr 1단계 장비 배치}"
+                                                 Style="{StaticResource StepperEditTabStyle}">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="1." /><TextBlock Margin="3.5,0,0,0"><Run Text="{loc:Tr 장비 배치}" /><Run Text=" (" FontWeight="Normal" /><Run Text="{Binding Layout.Items.Count, Mode=OneWay}" FontWeight="Normal" /><Run Text=")" FontWeight="Normal" /></TextBlock></StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="ProcessWorkspaceButton" shellmod:ModuleGate.Module="sequenceediting" GroupName="TaskWorkspace" IsChecked="{Binding Navigation.IsProcessWorkspace, Mode=TwoWay}"
+                                                 ToolTip="{loc:Tr 단계 2 이동 (Ctrl+2)}" AutomationProperties.Name="{loc:Tr 2단계 시퀀스 편집}"
+                                                 Style="{StaticResource StepperEditTabStyle}">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="2." /><TextBlock Margin="3.5,0,0,0"><Run Text="{loc:Tr 시퀀스 편집}" /><Run Text=" (" FontWeight="Normal" /><Run Text="{Binding SequenceEditor.StepCount, Mode=OneWay}" FontWeight="Normal" /><Run Text=")" FontWeight="Normal" /></TextBlock><TextBlock x:Name="SequenceStepIssueBadge" Margin="5,0,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.bad}" Text="{Binding SequenceEditor.StepIssueBadgeText}" ToolTip="{Binding SequenceEditor.StepIssueBadgeToolTip}" Visibility="{Binding SequenceEditor.HasStepIssueBadge, Converter={StaticResource BooleanToVisibilityConverter}}" /></StackPanel>
+                                    </RadioButton>
+                                    <RadioButton x:Name="InspectionWorkspaceButton" GroupName="TaskWorkspace" IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}"
+                                                 ToolTip="{loc:Tr 단계 3 이동 (Ctrl+3)}" AutomationProperties.Name="{loc:Tr 3단계 비전 설정}"
+                                                 Style="{StaticResource StepperEditTabStyle}">
+                                        <StackPanel Orientation="Horizontal"><TextBlock Text="3." shellmod:ModuleGate.Module="sequenceediting" /><TextBlock Text="2." shellmod:ModuleGate.Without="sequenceediting" /><TextBlock Margin="3.5,0,0,0"><Run Text="{loc:Tr 비전 설정}" /><Run Text=" (" FontWeight="Normal" /><Run Text="{Binding VirtualCameras.Count, Mode=OneWay}" FontWeight="Normal" /><Run Text=")" FontWeight="Normal" /></TextBlock></StackPanel>
+                                    </RadioButton>
+                                </StackPanel>
+                            </Border>
+                            <!-- 시안 막대에 결과 탭이 없다. 같은 명령이 제목 줄 [결과 보기]와 메뉴 "결과 분석 열기"에 있다. -->
+                            <RadioButton x:Name="ResultsWorkspaceButton" GroupName="TaskWorkspace" Visibility="Collapsed"
+                                         Content="{loc:Tr 결과 분석}"
+                                         IsChecked="{Binding Navigation.IsResultsWorkspace, Mode=TwoWay}"
+                                         Style="{StaticResource StepperTabStyle}" />
+                        </StackPanel>
+                        <shell:WorkflowStepperBarView MinHeight="32" VerticalAlignment="Center" />
+                    </ovl:OvlToolbarPanel>
                 </Border>
-                <shell:GlobalCommandBarView x:Name="CommonCommandBar">
-                    <shell:GlobalCommandBarView.Style>
-                        <Style TargetType="{x:Type shell:GlobalCommandBarView}">
-                            <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" /><Setter Property="FontSize" Value="13" />
-                            <Setter Property="Grid.Column" Value="1" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Navigation.IsCompactLayout}" Value="True">
-                                    <Setter Property="FontSize" Value="12.5" />
-                                    <Setter Property="Grid.Row" Value="1" />
-                                    <Setter Property="Grid.Column" Value="0" />
-                                    <Setter Property="Grid.ColumnSpan" Value="2" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </shell:GlobalCommandBarView.Style>
-                </shell:GlobalCommandBarView>
             </Grid>
 
-            <Grid x:Name="WorkspaceColumnsGrid" Grid.Row="2" Grid.IsSharedSizeScope="True">
+            <!-- ìì v24: 2. ìíì¤ í¸ì§ì ëª¨ë  ì¹¸(3D Â· íë¦ë Â· ì¤í í Â· ì¥ì¹ë³ í¸ë) ìì ì¬ì ë§ë í ì¤ì ëë¤. -->
+            <DockPanel Grid.Row="2" Grid.RowSpan="3">
+                <!-- 시안 v24(7차) 맨 왼쪽 활동 막대: 1 · 2 · 3단계에서 단계 탭 아래 왼쪽 끝에 늘 있다. -->
+                <shell:ShellActivityBarView x:Name="ShellActivityBar" DockPanel.Dock="Left"
+                                            Visibility="{Binding Navigation.HasActivityBar, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <!-- 알람 띠(역할 실습 R1 후속, 2026-12-06 권장안): 내용 위에 떠 있으면 결과 분석 머리 · 장면 위쪽을 가려 작업면 맨 위에 자기 자리를 차지한다.
+                     띠가 보이는 동안 아래 칸(재생 막대 · 도킹 칸)이 띠 높이만큼 내려가고, 숨으면 자리도 없어진다. 카드 모양 · 단추는 RuntimeAlarmBandView 그대로다. -->
+                <shellmod:ModuleSlot x:Name="RuntimeAlarmBandHost" Slot="shell.alarms" DockPanel.Dock="Top" Margin="12,8,12,4" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                            Visibility="{Binding RuntimeAlarmBand.ShowAlarmOrRecovery, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <!-- 외부 트리거 대기 띠도 같은 자리를 쓴다(예전에는 내용 위 (250,80)에 떠서 가렸다). 알람 띠가 보이면 스스로 숨고, 숨으면 여백까지 자리가 없어진다. -->
+                <shellmod:ModuleSlot x:Name="ExternalTriggerBandHost" Slot="shell.external-trigger" DockPanel.Dock="Top" />
+                <Grid>
+                    <DockPanel>
+                        <shellmod:ModuleSlot x:Name="SequencePlaybackBar" Slot="sequence.playback" DockPanel.Dock="Top"
+                                                          Visibility="{Binding Navigation.IsSequenceWorkspace, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <dock:DockWorkspaceHost x:Name="WorkspaceDockHost" />
+                    </DockPanel>
+                    <!-- 본문 화면도 두 띠 아래 공간을 써서 알람과 조치 단추를 가리지 않는다. -->
+                    <Grid x:Name="SimulationBodyScreens" Panel.ZIndex="40" Background="{DynamicResource Ovl.n1}" Visibility="Collapsed" />
+                </Grid>
+            </DockPanel>
+            <Grid x:Name="WorkspaceColumnsGrid" Grid.Row="2" Grid.IsSharedSizeScope="True" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" SharedSizeGroup="EquipmentFooter" />
@@ -244,8 +419,8 @@
                                 <Setter Property="Margin" Value="16,138,16,10" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True">
-                                <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic, Segoe UI" />
-                                <Setter Property="FontSize" Value="13" />
+                                <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+                                <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
                                 <Setter Property="Grid.Column" Value="4" />
                                 <Setter Property="Grid.RowSpan" Value="2" />
                                 <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -255,7 +430,7 @@
                                 <Setter Property="MaxHeight" Value="10000" />
                                 <Setter Property="Margin" Value="0" />
                             </DataTrigger>
-                            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" /><Condition Binding="{Binding Navigation.IsCompactLayout}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="FontSize" Value="12.5" /></MultiDataTrigger>
+                            <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" /><Condition Binding="{Binding Navigation.IsCompactLayout}" Value="True" /></MultiDataTrigger.Conditions><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12.5}" /></MultiDataTrigger>
                             <DataTrigger Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True">
                                 <Setter Property="Grid.Column" Value="4" />
                                 <Setter Property="Grid.RowSpan" Value="2" />
@@ -282,200 +457,388 @@
                     </Style>
                 </Grid.Resources>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="LeftWorkspaceColumn" Width="240" MinWidth="185" MaxWidth="420" />
+                    <ColumnDefinition x:Name="LeftWorkspaceColumn" Width="280" MinWidth="185" MaxWidth="420" />
                     <ColumnDefinition x:Name="LeftWorkspaceSplitterColumn" Width="4" />
                     <ColumnDefinition x:Name="CenterWorkspaceColumn" Width="*" MinWidth="620" />
                     <ColumnDefinition x:Name="RightWorkspaceSplitterColumn" Width="0" />
                     <ColumnDefinition x:Name="RightWorkspaceColumn" Width="0" MinWidth="0" MaxWidth="0" />
                 </Grid.ColumnDefinitions>
 
-                <project:LeftToolRegionView x:Name="LeftToolRegionView" Grid.Column="0" Grid.RowSpan="2" />
+                <project:LeftToolRegionView x:Name="LeftToolRegionView" FlowDirection="LeftToRight" Grid.Column="0" Grid.RowSpan="2" />
                 <GridSplitter x:Name="LeftWorkspaceSplitter" Grid.Column="1" Grid.RowSpan="2"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch" />
-                <scene:SceneDocumentView x:Name="SceneDocumentView" Grid.Column="2" Grid.RowSpan="2" />
+                              HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                              Focusable="True" KeyboardIncrement="16" FocusVisualStyle="{DynamicResource Ovl.FocusVisual}"
+                              Background="{DynamicResource Ovl.line2}" AutomationProperties.Name="{loc:Loc Key=Diagnostics.SequenceLeftWidth}"
+                              DragCompleted="LeftWorkspaceSplitter_DragCompleted" PreviewKeyDown="LeftWorkspaceSplitter_PreviewKeyDown" />
+                <scene:SceneDocumentView x:Name="SceneDocumentView" FlowDirection="LeftToRight" Grid.Column="2" Grid.RowSpan="2" />
                 <GridSplitter x:Name="RightWorkspaceSplitter" Grid.Column="3" Visibility="Collapsed"
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Stretch"
                               ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                              DragCompleted="RightWorkspaceSplitter_DragCompleted" PreviewKeyDown="RightWorkspaceSplitter_PreviewKeyDown"
                               Style="{StaticResource SequenceInspectorSplitterStyle}"
                               Focusable="True" KeyboardIncrement="16"
                               AutomationProperties.Name="{loc:Loc Key=Shell.Properties}" />
-                <inspector:RightToolRegionView x:Name="RightToolRegionView"
+                <inspector:RightToolRegionView x:Name="RightToolRegionView" FlowDirection="LeftToRight"
                                                Panel.ZIndex="5"
                                                Style="{StaticResource WorkspaceInspectorStyle}" />
             </Grid>
 
-            <GridSplitter x:Name="BottomWorkspaceSplitter" Grid.Row="3" Height="5"
+            <Grid x:Name="EvidenceDockTargets" Grid.Row="2" Grid.RowSpan="3" Visibility="Collapsed" Panel.ZIndex="12">
+                <Border x:Name="EvidenceDockRightTarget" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="16" Padding="16,10" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderThickness="1"
+                        Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" AllowDrop="True"
+                        DragOver="EvidenceDockTarget_DragOver" Drop="EvidenceDockTarget_Drop">
+                    <TextBlock Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=Seq.DockRightName}" />
+                </Border>
+                <Border x:Name="EvidenceDockBottomTarget" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                        Margin="16" Padding="16,10" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderThickness="1"
+                        Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" AllowDrop="True"
+                        DragOver="EvidenceDockTarget_DragOver" Drop="EvidenceDockTarget_Drop">
+                    <TextBlock Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=Seq.DockBottomName}" />
+                </Border>
+            </Grid>
+
+            <GridSplitter x:Name="BottomWorkspaceSplitter"  shellmod:ModuleGate.Module="diagnostics" Grid.Row="3" Height="5"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                           ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
-                          Background="{DynamicResource Border.Default}"
+                          Background="{DynamicResource Ovl.line2}"
                           Focusable="True" KeyboardIncrement="16"
                           AutomationProperties.Name="{loc:Loc Key=Diagnostics.Resize}"
                           >
                 <GridSplitter.Style><Style TargetType="GridSplitter" BasedOn="{StaticResource {x:Type GridSplitter}}"><Setter Property="Visibility" Value="Collapsed" /></Style></GridSplitter.Style>
             </GridSplitter>
-            <diagnostics:EventJournalView Grid.Row="4" />
+            <Thumb x:Name="SequenceBottomResizeThumb"  shellmod:ModuleGate.Module="diagnostics" Height="5" HorizontalAlignment="Stretch"
+                   Cursor="SizeNS" Focusable="True" IsTabStop="True" FocusVisualStyle="{DynamicResource Ovl.FocusVisual}"
+                   DragStarted="SequenceBottomResizeThumb_DragStarted" DragDelta="SequenceBottomResizeThumb_DragDelta"
+                   DragCompleted="SequenceBottomResizeThumb_DragCompleted" KeyDown="SequenceBottomResizeThumb_KeyDown">
+                <Thumb.Style>
+                    <Style TargetType="Thumb">
+                        <Setter Property="Grid.Row" Value="3" />
+                        <Setter Property="Background" Value="{DynamicResource Ovl.line2}" />
+                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Diagnostics.Resize}" />
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsDockOnRight}" Value="False" />
+                                    <Condition Binding="{Binding Navigation.IsDockMaximized}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEquipmentSequenceSelected}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsDockOnRight}" Value="False" />
+                                    <Condition Binding="{Binding Navigation.IsDockMaximized}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Setter Property="Grid.Row" Value="4" />
+                                <Setter Property="VerticalAlignment" Value="Top" />
+                                <Setter Property="Panel.ZIndex" Value="7" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Diagnostics.SequenceDockResize}" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Thumb.Style>
+            </Thumb>
+            <shellmod:JournalHost x:Name="BottomEventJournalView" Grid.Row="4">
+                <shellmod:JournalHost.Style><Style TargetType="shellmod:JournalHost"><Style.Triggers>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True" />
+                        <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                    </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
+                        <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                    </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                    <MultiDataTrigger><MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True" />
+                        <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                    </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
+                </Style.Triggers></Style></shellmod:JournalHost.Style>
+            </shellmod:JournalHost>
+            <!-- spec5:692 (R244): 라이브러리는 작업 영역 아래까지 이어지고, 하단 패널은 라이브러리 왼쪽 가장자리에서 끝난다(오른쪽 여백과 폭은 UpdateAdaptiveLayout이 정한다). -->
+            <!-- 우측 배치 크기 조절 손잡이(시안 r47-dock-resize 세로형). 위치·폭은 UpdateAdaptiveLayout이 정한다. -->
+            <!-- R47 우측 접힘: 폭 42 시안 px 띠. 위치는 ApplyDockPlacement가 정한다. -->
+            <Button x:Name="DockCollapsedRightStrip"  shellmod:ModuleGate.Module="diagnostics" Grid.Row="2" Width="36.52" HorizontalAlignment="Right" VerticalAlignment="Stretch" Panel.ZIndex="6"
+                    Command="{Binding Navigation.ToggleEvidenceDrawerCommand}" AutomationProperties.Name="{loc:Tr 하단 패널 열기}" ToolTip="{loc:Tr 하단 패널 열기}"
+                    FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1,0,0,0" Visibility="Collapsed">
+                <TextBlock Text="{loc:Tr 하단 패널 열기}" TextWrapping="NoWrap"><TextBlock.LayoutTransform><RotateTransform Angle="90" /></TextBlock.LayoutTransform></TextBlock>
+            </Button>
+            <Thumb x:Name="DockRightResizeThumb" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                   Cursor="SizeWE" Visibility="Collapsed" Panel.ZIndex="7" DragStarted="DockRightResizeThumb_DragStarted" DragDelta="DockRightResizeThumb_DragDelta"
+                   DragCompleted="DockRightResizeThumb_DragCompleted" KeyDown="DockRightResizeThumb_KeyDown">
+                <Thumb.Style>
+                    <Style TargetType="Thumb">
+                        <Setter Property="Opacity" Value="0" />
+                        <Setter Property="Width" Value="5" />
+                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Diagnostics.Resize}" />
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="IsTabStop" Value="False" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True">
+                                <Setter Property="Opacity" Value="1" />
+                                <Setter Property="Focusable" Value="True" />
+                                <Setter Property="IsTabStop" Value="True" />
+                                <Setter Property="Background" Value="{DynamicResource Ovl.line2}" />
+                                <Setter Property="FocusVisualStyle" Value="{DynamicResource Ovl.FocusVisual}" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                    <Condition Binding="{Binding Navigation.IsEquipmentSequenceTabActive}" Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Width" Value="7" />
+                                <Setter Property="Opacity" Value="1" />
+                                <Setter Property="Focusable" Value="True" />
+                                <Setter Property="IsTabStop" Value="True" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="FocusVisualStyle" Value="{DynamicResource Ovl.FocusVisual}" />
+                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Diagnostics.SequenceDockWidth}" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Thumb.Style>
+            </Thumb>
+            <project:EquipmentLibraryPaletteView x:Name="EquipmentLibraryPaletteView" Grid.Row="2" Grid.RowSpan="3" HorizontalAlignment="Right" Width="248" Panel.ZIndex="5" />
+            <!-- 시안 #r25Guide: 기본은 중앙 작업 영역 위 전폭 한 줄(1행). 3단계(검사)는 위쪽 공정 라인 줄 오른쪽(위 3 · 오른쪽 92 px, 폭은 코드에서 min(560, 작업 영역 폭 − 500))에 떠서 아래 탭 · 단추를 덮지 않는다. -->
+            <!-- 카드는 검사 연동 모듈이 만들고 ShellWindow가 이 격자에 넣는다. -->
         </Grid>
 
+        <!-- 알람 띠는 작업면 맨 위 자기 자리로 옮겼다(위 DockPanel의 RuntimeAlarmBandHost). ZIndex는 시작 선택 화면(50) 아래. -->
+        <shellmod:ModuleSlot Slot="shell.tasktimer" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="46" DataContext="{Binding TaskTimer}" />
+
         <Border x:Name="StartupChoiceOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="50"
-                Background="{DynamicResource Surface.Root}" UseLayoutRounding="False"
+                Background="{DynamicResource Ovl.panel}" UseLayoutRounding="False"
                 Visibility="{Binding Navigation.IsStartupChoiceVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Border.Resources>
-                <Style x:Key="StartupBodyTextStyle" TargetType="TextBlock">
-                    <Setter Property="FontFamily" Value="Segoe UI" />
-                    <Setter Property="FontSize" Value="13" />
-                    <Setter Property="FontWeight" Value="Normal" />
-                    <Setter Property="Foreground" Value="{DynamicResource Text.Secondary}" />
-                    <Setter Property="LineHeight" Value="18.85" />
-                    <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                    <Setter Property="TextWrapping" Value="Wrap" />
+            <shell:RecipeStartView />
+        </Border>
+        <Border x:Name="LessonPanelHost" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="60"
+                HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,12,0,0">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=shell:ShellWindow}}" Value="True">
-                            <Setter Property="FontSize" Value="12.5" /><Setter Property="LineHeight" Value="18.125" />
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsLessonVisible}" Value="True" />
+                                <Condition Binding="{Binding RecipeGallery.IsOpen, FallbackValue=False}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+        </Border>
+        <ContentControl x:Name="RecipeGalleryHost" Focusable="False" IsTabStop="False" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="100" />
+
+        <project:EquipmentComponentLibraryDialogView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="110" />
+        <!-- 시안 73: 선택 이동 대화상자는 창 중앙에 놓고 배경 흐림(dialog::backdrop)이 창 전체를 덮는다. SceneDocumentView 안에서 옮겨 왔다. -->
+        <Grid Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="115"
+              Visibility="{Binding IsBulkMoveEditorOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
+              AutomationProperties.Name="{Binding BulkMoveTitleText}"
+              FocusManager.IsFocusScope="True"
+              FocusManager.FocusedElement="{Binding ElementName=BulkMoveXNumberBox}">
+            <Border Background="{StaticResource Ovl.Dialog.Backdrop}" ovl:OvlMotion.Enter="r85Fade" />
+            <Border Style="{StaticResource Ovl.Dialog.Card}"
+                    ovl:OvlMotion.Enter="r85DlgIn"
+                    Margin="20"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Ovl.Dialog.Header}">
+                        <TextBlock Style="{StaticResource Ovl.Dialog.Title}"
+                                   Text="{Binding BulkMoveTitleText}"
+                                   TextWrapping="Wrap" />
+                    </Border>
+                    <StackPanel Grid.Row="1" Margin="16">
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}"
+                                   Foreground="{DynamicResource Ovl.muted}"
+                                   LineHeight="19" LineStackingStrategy="BlockLineHeight"
+                                   Text="{loc:Loc Key=Equipment.BulkMoveHint}"
+                                   TextWrapping="Wrap" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Margin="0,0,0,3"
+                                           Style="{StaticResource Ovl.Text.Label}"
+                                           LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                           Text="{loc:Loc Key=Equipment.BulkMoveX}" />
+                                <TextBox x:Name="BulkMoveXNumberBox"
+                                         Style="{StaticResource Ovl.TextBox}"
+                                         AutomationProperties.Name="{loc:Loc Key=Equipment.BulkMoveX}"
+                                         Text="{Binding BulkMoveXText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Margin="0,0,0,3"
+                                           Style="{StaticResource Ovl.Text.Label}"
+                                           LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                           Text="{loc:Loc Key=Equipment.BulkMoveZ}" />
+                                <TextBox Style="{StaticResource Ovl.TextBox}"
+                                         AutomationProperties.Name="{loc:Loc Key=Equipment.BulkMoveZ}"
+                                         Text="{Binding BulkMoveZText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Margin="0,10,0,0"
+                                   Foreground="{DynamicResource Ovl.bad}"
+                                   Text="{Binding BulkMoveValidationText}"
+                                   TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding BulkMoveValidationText}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                    <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                        <WrapPanel HorizontalAlignment="Right">
+                            <Button Margin="0,0,6,0"
+                                    Command="{Binding CancelBulkMoveCommand}"
+                                    Content="{loc:Loc Key=Equipment.BulkMoveCancel}"
+                                    Style="{StaticResource Ovl.Button}" />
+                            <Button IsDefault="True"
+                                    Command="{Binding ApplyBulkMoveCommand}"
+                                    Content="{loc:Loc Key=Equipment.BulkMoveApply}"
+                                    Style="{StaticResource Ovl.Button.Primary}" />
+                        </WrapPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+        <project:NewProjectNameDialogView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="120" />
+
+        <shell:InternalErrorPanelView Grid.Row="2" VerticalAlignment="Top" Panel.ZIndex="105" />
+        <shell:StudioStatusBarView Grid.Row="3" />
+        <Button x:Name="ClosedDockOpenButton"  shellmod:ModuleGate.Module="diagnostics" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="47"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,270,0" Width="194" Height="32"
+                Command="{Binding Navigation.ToggleEvidenceDrawerCommand}"
+                AutomationProperties.Name="{loc:Tr 하단 패널 열기}" ToolTip="{loc:Tr 하단 패널 열기}"
+                FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}"
+                Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1,1,1,0">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6,6,0,0">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ovl:OvlIcon Kind="ico.dockBottom" Size="14" Foreground="{DynamicResource Ovl.text}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock VerticalAlignment="Center">
+                                <Run Text="{loc:Tr 하단 패널 열기}" /><Run Text=" (" /><Run Text="{loc:Tr 스텝}" /><Run Text=" " /><Run Text="{Binding SequenceEditor.StepCount, Mode=OneWay}" /><Run Text=" · " /><Run Text="{loc:Tr 파형}" /><Run Text=")" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Button.Template>
+            <Button.Style>
+                <Style TargetType="Button">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Navigation.IsSequenceWorkspace}" Value="True" />
+                                <Condition Binding="{Binding Navigation.IsEvidenceExpanded}" Value="False" />
+                                <Condition Binding="{Binding Navigation.IsDockRight}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+        </Button>
+        <shell:CommandPaletteView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="140" />
+        <Border x:Name="ShellToast" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="150"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,34"
+                Padding="15.7,7.8" CornerRadius="{DynamicResource Ovl.Radius.Field}" BorderThickness="1"
+                Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" Effect="{DynamicResource Ovl.Shadow.sh-2}"
+                AutomationProperties.LiveSetting="Polite"
+                MouseEnter="ShellToast_PauseTimer" MouseLeave="ShellToast_ResumeTimer"
+                IsKeyboardFocusWithinChanged="ShellToast_FocusWithinChanged">
+            <StackPanel Orientation="Vertical">
+                <WrapPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding ToastText}" Foreground="{DynamicResource Ovl.text}" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                               TextWrapping="Wrap" LineHeight="16.8" LineStackingStrategy="BlockLineHeight" />
+                    <Button x:Name="ShellToastAction" AutomationProperties.AutomationId="ShellToastAction"
+                            Margin="12,0,0,0"
+                            Content="{Binding ToastActionText}" Command="{Binding ToastActionCommand}"
+                            ToolTip="{Binding ToastActionToolTip}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Text}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ToastActionText.Length}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="ShellToastSecondaryAction" AutomationProperties.AutomationId="ShellToastSecondaryAction"
+                            Margin="8,0,0,0"
+                            Content="{Binding ToastSecondaryActionText}" Command="{Binding ToastSecondaryActionCommand}"
+                            ToolTip="{Binding ToastSecondaryActionToolTip}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Small}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ToastSecondaryActionText.Length}" Value="0">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <!-- R5ZP2: 접힌 글이 있는 토스트만 [자세히 ▾] / [접기 ▴]. 열려 있는 동안은 자동으로 사라지지 않는다. -->
+                    <Button x:Name="ShellToastDetailToggle" AutomationProperties.AutomationId="ShellToastDetailToggle"
+                            Margin="8,0,0,0" Style="{StaticResource Ovl.Button.Small}"
+                            Content="{Binding ToastDetailToggleText}" Command="{Binding ToastDetailToggleCommand}"
+                            Visibility="{Binding ToastHasDetail, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                </WrapPanel>
+                <TextBlock x:Name="ShellToastDetail" AutomationProperties.AutomationId="ShellToastDetail"
+                           Text="{Binding ToastDetail}" Foreground="{DynamicResource Ovl.text}" Margin="0,8,0,0"
+                           TextWrapping="Wrap" MaxWidth="520"
+                           Visibility="{Binding ToastDetailOpen, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </StackPanel>
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ToastActionText.Length}" Value="0">
+                            <Setter Property="IsHitTestVisible" Value="False" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ToastHasDetail}" Value="True">
+                            <Setter Property="IsHitTestVisible" Value="True" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding ToastText.Length}" Value="0">
+                            <Setter Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
-                <Style x:Key="StartupTitleStyle" TargetType="TextBlock">
-                    <Setter Property="FontFamily" Value="Segoe UI" /><Setter Property="FontSize" Value="22" />
-                    <Setter Property="FontWeight" Value="Bold" /><Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
-                    <Setter Property="LineHeight" Value="31.9" /><Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-                    <Setter Property="TextWrapping" Value="Wrap" />
-                </Style>
-                <Style x:Key="StartupHeadingStyle" TargetType="TextBlock" BasedOn="{StaticResource StartupTitleStyle}">
-                    <Setter Property="FontSize" Value="16" /><Setter Property="LineHeight" Value="23.2" />
-                </Style>
-                <Style x:Key="StartupCardStyle" TargetType="Border">
-                    <Setter Property="Background" Value="{DynamicResource Surface.Panel}" /><Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
-                    <Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="8" />
-                </Style>
-                <Style x:Key="StartupButtonStyle" TargetType="Button">
-                    <Setter Property="FontFamily" Value="Segoe UI" /><Setter Property="FontSize" Value="13" />
-                    <Setter Property="FontWeight" Value="Normal" /><Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
-                    <Setter Property="Background" Value="{DynamicResource Surface.Raised}" /><Setter Property="BorderBrush" Value="{DynamicResource Border.Default}" />
-                    <Setter Property="BorderThickness" Value="1" /><Setter Property="Height" Value="28.85" />
-                    <Setter Property="Padding" Value="10,4" /><Setter Property="FocusVisualStyle" Value="{x:Null}" />
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="Button">
-                                <Grid>
-                                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
-                                        <TextBlock Text="{TemplateBinding Content}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" Foreground="{TemplateBinding Foreground}" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource StartupBodyTextStyle}" />
-                                    </Border>
-                                    <Border x:Name="StartupButtonFocusCue" Margin="-4" CornerRadius="7" BorderBrush="{DynamicResource Accent.Primary}" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
-                                </Grid>
-                                <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="StartupButtonFocusCue" Property="Visibility" Value="Visible" /></Trigger></ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=shell:ShellWindow}}" Value="True"><Setter Property="FontSize" Value="12.5" /><Setter Property="Height" Value="28.125" /></DataTrigger>
-                        <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Surface.Hover}" /></MultiTrigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter Property="Background" Value="{DynamicResource Surface.Disabled}" /><Setter Property="BorderBrush" Value="{DynamicResource Border.Disabled}" /></Trigger>
-                    </Style.Triggers>
-                </Style>
-                <Style x:Key="StartupPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource StartupButtonStyle}">
-                    <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" />
-                    <Setter Property="Background" Value="{DynamicResource Accent.Primary}" /><Setter Property="BorderBrush" Value="{DynamicResource Accent.Primary}" />
-                    <Style.Triggers><Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource Accent.Pressed}" /></Trigger>
-                        <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsMouseOver" Value="True" /><Condition Property="IsEnabled" Value="True" /></MultiTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Accent.Hover}" /></MultiTrigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Text.Disabled}" /><Setter Property="Background" Value="{DynamicResource Accent.Soft}" /><Setter Property="BorderBrush" Value="{DynamicResource State.RunningBorder}" /></Trigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Resources>
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                <Border x:Name="StartupContent" MaxWidth="1040" Margin="0,72,0,40" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <StackPanel KeyboardNavigation.TabNavigation="Local">
-                        <TextBlock x:Name="StartupTitleText" Style="{StaticResource StartupTitleStyle}"
-                                   Text="{loc:Loc Key=RecipeEntry.Title}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="StartupHintText" Margin="0,6,0,18" Style="{StaticResource StartupBodyTextStyle}"
-                                   Text="{loc:Loc Key=RecipeEntry.Hint}" TextWrapping="Wrap" />
-                        <UniformGrid x:Name="StartupCardsPanel" Rows="1" Columns="3" Margin="-7,0,-7,0">
-                            <Border MinHeight="160" Margin="7,0" Padding="16"
-                                    CornerRadius="8" Style="{StaticResource StartupCardStyle}">
-                                <Grid>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                    <TextBlock Style="{StaticResource StartupHeadingStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.NewTitle}" TextWrapping="Wrap" />
-                                    <TextBlock Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource StartupBodyTextStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.NewDescription}" TextWrapping="Wrap" />
-                                    <Button Grid.Row="2" x:Name="StartBlankLayoutButton" Margin="0,16,0,0"
-                                            Command="{Binding NewProjectCommand}" Content="{loc:Loc Key=RecipeEntry.New}"
-                                            AutomationProperties.Name="{loc:Loc Key=RecipeEntry.New}"
-                                            AutomationProperties.HelpText="{loc:Loc Key=RecipeEntry.NewDescription}"
-                                            Style="{StaticResource StartupPrimaryButtonStyle}" />
-                                </Grid>
-                            </Border>
-                            <Border MinHeight="160" Margin="7,0" Padding="16"
-                                    CornerRadius="8" Style="{StaticResource StartupCardStyle}">
-                                <Grid>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                    <TextBlock Style="{StaticResource StartupHeadingStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.InspectionTitle}" TextWrapping="Wrap" />
-                                    <TextBlock Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource StartupBodyTextStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.InspectionDescription}" TextWrapping="Wrap" />
-                                    <Button Grid.Row="2" x:Name="StartSampleButton" Margin="0,16,0,0"
-                                            Command="{Binding Navigation.OpenBundledSampleCommand}" Content="{loc:Loc Key=RecipeEntry.InspectionOpen}"
-                                            AutomationProperties.Name="{loc:Loc Key=RecipeEntry.InspectionOpen}"
-                                            AutomationProperties.HelpText="{loc:Loc Key=RecipeEntry.InspectionDescription}"
-                                            Style="{StaticResource StartupButtonStyle}"
-                                            ToolTip="{loc:Loc Key=RecipeEntry.InspectionDescription}" />
-                                </Grid>
-                            </Border>
-                            <Border MinHeight="160" Margin="7,0" Padding="16"
-                                    CornerRadius="8" Style="{StaticResource StartupCardStyle}">
-                                <Grid>
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                    <TextBlock Style="{StaticResource StartupHeadingStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.LargeTitle}" TextWrapping="Wrap" />
-                                    <StackPanel Grid.Row="1" Margin="0,8,0,0">
-                                    <TextBlock Style="{StaticResource StartupBodyTextStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.LargeDescription}" TextWrapping="Wrap" />
-                                    <TextBlock Margin="0,8,0,0" FontSize="12" LineHeight="17.4" Style="{StaticResource StartupBodyTextStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.LargeHint}" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <Button Grid.Row="2" x:Name="StartLargeLayoutSampleButton" Margin="0,16,0,0"
-                                            Command="{Binding Navigation.OpenLargeLayoutSampleCommand}"
-                                            Content="{loc:Loc Key=RecipeEntry.LargeOpen}"
-                                            AutomationProperties.Name="{loc:Loc Key=RecipeEntry.LargeOpen}"
-                                            AutomationProperties.HelpText="{loc:Loc Key=RecipeEntry.LargeDescription}"
-                                            Style="{StaticResource StartupButtonStyle}" />
-
-                                </Grid>
-                            </Border>
-                        </UniformGrid>
-                        <Border Margin="0,18,0,0" Padding="16" CornerRadius="8"
-                                Style="{StaticResource StartupCardStyle}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource StartupHeadingStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.SavedTitle}" TextWrapping="Wrap" />
-                                    <TextBlock Margin="0,8,0,0" Style="{StaticResource StartupBodyTextStyle}"
-                                               Text="{loc:Loc Key=RecipeEntry.OpenDescription}" TextWrapping="Wrap" />
-                                </StackPanel>
-                                <Button x:Name="OpenRecipeButton" Grid.Column="1" MinWidth="168"
-                                        Margin="24,0,0,0" Command="{Binding OpenProjectCommand}"
-                                        Content="{loc:Loc Key=RecipeEntry.Open}"
-                                        AutomationProperties.Name="{loc:Loc Key=RecipeEntry.Open}"
-                                        AutomationProperties.HelpText="{loc:Loc Key=RecipeEntry.OpenDescription}"
-                                        Style="{StaticResource StartupButtonStyle}" />
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </ScrollViewer>
+            </Border.Style>
         </Border>
-        <project:SemiconductorRecipeGalleryView Grid.Row="2" Panel.ZIndex="100" />
-
-        <project:EquipmentComponentLibraryDialogView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="110" />
-        <project:NewProjectNameDialogView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="120" />
-
-        <shell:StudioStatusBarView Grid.Row="3" />
-        <project:RecipeConnectionWorkbenchView x:Name="RecipeConnectionsOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="130" />
-        <simulation:SimulationTestWorkspaceView x:Name="TestScenarioOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="130" />
+        <shellmod:ModuleSlot Slot="recipe.connections" x:Name="RecipeConnectionsOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="130" />
+        <!-- 시안 v24 2. 시퀀스 편집의 고른 자리 편집 칸이 뜨는 층(ShellWindow.SequenceEdit.cs). 빈 곳은 클릭을 막지 않는다. -->
+        <Canvas x:Name="SequenceEditOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="150" />
+        <!-- 시안 v26 L01 · 사용자 승인 2026-12-05 "A — 한 조각": 1. 장비 배치에서 목록 열과 [속성] 열 사이 경계(분할선)를 속성 열과 같은 흰색으로 덮고,
+             고른 행 위 · 아래 오른쪽에 오목한 이음을 그려 고른 행이 속성 열로 열린 세로 탭처럼 보이게 하는 층(ShellWindow.EquipmentLink.cs). 클릭은 받지 않아 분할선 끌기는 그대로다. -->
+        <Canvas x:Name="EquipmentLinkOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="30" IsHitTestVisible="False" />
+        <!-- 시안 dialog::backdrop(#66132F45): 모달 창(DialogBackdropState.IsOpen)이 열려 있는 동안 셸 전체를 덮고 클릭을 막는다. 등장은 r85Fade(줄이기 규칙은 OvlMotion이 처리). -->
+        <Border x:Name="ShellModalBackdrop" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="160" Visibility="Collapsed"
+                Background="{StaticResource Ovl.Dialog.Backdrop}" ovl:OvlMotion.Enter="r85Fade"
+                AutomationProperties.AutomationId="ShellModalBackdrop" />
     </Grid>
 </shell:MachineFluentWindow>

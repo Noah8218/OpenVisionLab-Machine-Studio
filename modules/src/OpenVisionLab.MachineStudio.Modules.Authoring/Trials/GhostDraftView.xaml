@@ -1,0 +1,85 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Simulation.GhostDraftView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Simulation"
+             local:GhostDraftView.VisibleCommand="{Binding RefreshCommand}">
+    <!-- DataContext: GhostDraftViewModel. 위 초안 선택 · 이름 · 원본 출처, 가운데 제안 표, 아래 복사 제외 요약 · 추가 단추. 초안이 없으면 빈 상태 문구만 보인다. -->
+    <UserControl.Resources>
+        <conv:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="GhostText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        </Style>
+        <Style x:Key="GhostMessage" TargetType="TextBlock" BasedOn="{StaticResource GhostText}">
+            <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="10,0,0,0" />
+            <Style.Triggers><DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Grid Background="{DynamicResource Ovl.panel}">
+        <TextBlock x:Name="GhostEmptyText" Margin="14,12" Style="{StaticResource GhostText}" Text="{loc:Loc Key=Ghost.Empty}"
+                   AutomationProperties.Name="{loc:Loc Key=Ghost.Empty}"
+                   Visibility="{Binding HasDrafts, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
+        <Grid Margin="14,12" Visibility="{Binding HasDrafts, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource GhostText}" Margin="0,0,0,4" Text="{Binding PickerLabel}" />
+                        <ComboBox x:Name="GhostDraftPicker" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Drafts}" SelectedItem="{Binding SelectedDraft, Mode=TwoWay}"
+                                  DisplayMemberPath="Name" AutomationProperties.Name="{Binding PickerLabel}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource GhostText}" Margin="0,0,0,4" Text="{loc:Loc Key=Ghost.NameLabel}" />
+                        <TextBox x:Name="GhostDraftName" Style="{StaticResource Ovl.TextBox}" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{loc:Loc Key=Ghost.NameLabel}" />
+                        <TextBlock x:Name="GhostNameError" Style="{StaticResource GhostMessage}" Margin="0,4,0,0" Foreground="{DynamicResource Ovl.bad}" Text="{Binding NameError}" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock x:Name="GhostSourceText" Margin="0,10,0,0" Style="{StaticResource GhostText}" FontFamily="{DynamicResource Ovl.Font.Mono}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding SourceText}"
+                           AutomationProperties.Name="{loc:Loc Key=Ghost.SourceLabel}" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="1" Margin="0,12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource GhostText}" Text="{loc:Loc Key=Ghost.ColItem}" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource GhostText}" Text="{loc:Loc Key=Ghost.ColValue}" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource GhostText}" Text="{loc:Loc Key=Ghost.ColBasis}" />
+                    </Grid>
+                    <ItemsControl x:Name="GhostProposalList" ItemsSource="{Binding Proposals}" Focusable="False" AutomationProperties.Name="{loc:Loc Key=Ghost.ColItem}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,6" Opacity="{Binding RowOpacity}">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="140" /><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}" Text="{Binding NameText}" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding OriginalText}" />
+                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.text}" Text="{Binding ProposedText}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.text}" Text="{Binding StateText}" />
+                                        <TextBlock Style="{StaticResource GhostText}" Text="{Binding Basis}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel Grid.Row="2">
+                <TextBlock x:Name="GhostExcludedSummary" Style="{StaticResource GhostText}" Text="{Binding ExcludedSummaryText}" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="GhostAddButton" Style="{StaticResource Ovl.Button}" Padding="11,5" MinHeight="32" Content="{Binding AddButtonText}"
+                            Command="{Binding AddCommand}" AutomationProperties.Name="{Binding AddButtonText}" />
+                    <TextBlock x:Name="GhostErrorText" Style="{StaticResource GhostMessage}" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" />
+                    <TextBlock x:Name="GhostStatusText" Style="{StaticResource GhostMessage}" Foreground="{DynamicResource Ovl.ok}" Text="{Binding StatusText}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

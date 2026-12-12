@@ -1,0 +1,929 @@
+<!-- 담는 컨트롤 암시적 양식(TC-1, 2026-12-05): ScrollBar · ScrollViewer · ToolTip · Expander · GroupBox · TabControl/TabItem · ProgressBar · Separator · GridSplitter · StatusBar ·
+     TreeView/TreeViewItem · ListBox/ListBoxItem · ListView/ListViewItem. 키 변형은 설계 2.2의 Ovl.TabControl.Underline · Ovl.ListBox.Plain · Ovl.Expander.Card만 둔다.
+     값: 색은 DynamicResource Ovl.*, 크기 · 반경 · 글자는 Density 토큰. 시안 컨트롤 모음(pixel_dock_controls_draft.html ?view=gallery)의 .sb · .tip · .pg · .tree · .tr · .tabs · .sec 규칙.
+     상태(설계 3절): 목록 줄 · 탭 칸 = 평소 투명 / 올림 list-hover(탭은 글자 text) / 고름 panel 흰 칸 + line2 1px / 포커스 cta-bg 2px 고리(칸 안쪽) / 꺼짐 dis-fg.
+     템플릿 안 ToggleButton · RepeatButton은 Style="{x:Null}"로 암시적 단추 양식을 받지 않게 한다(높이 28 · 여백이 끼어들지 않게).
+     이 파일은 OpenVisionLab.xaml 병합 목록 끝쪽에 있어 OpenVisionMachineTheme.xaml의 옛 암시적 양식(TreeView · ListBox · StatusBar · GridSplitter)보다 우선한다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="OpenVisionLab.Controls.Inputs.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- 칸 안쪽 포커스 고리(목록 줄 · 트리 줄): 시안 .tr.kf outline 2px cta-bg, offset -2px. -->
+    <Style x:Key="Ovl.FocusVisual.Row">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <ovl:OvlFocusRing Inside="True" CornerRadius="{DynamicResource Ovl.Radius.Row}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}" RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 스크롤 막대 · 스크롤 뷰어: 얇은 막대(= Ovl.ScrollBar.Thin, 두께 11, 손잡이 n4 / 올림 n5 / 끌기 n6). 시안 .sb. 암시적 ScrollViewer는 Focusable을 바꾸지 않는다(키 Ovl.ScrollViewer.Thin과 다른 점). -->
+    <!-- 암시적 스크롤 막대: 내용 위에 겹치므로(아래 ScrollViewer) 손잡이는 가장자리에 붙인다. 평소 11px이면 겹친 글 끝(대화상자 본문 마지막 글자 등)을 가린다(TC-1 비교에서 확인).
+         테마 다듬기(2026-12-05): 평소 4px n4가 흐려 손잡이를 시안 .sb 크기 6px(시안 막대 8 - 좌우 1) · 반경 3으로 넓혔다.
+         색(사용자 결정 2026-12-05): 평소 n5, 막대 · 손잡이 올림과 끌기 n6. 시안 값 n4는 list-bg 위 1.3:1 · panel 위 1.5:1로 너무 흐려 한 단계씩 올렸다
+         (밝은 테마 대비: n5 2.3:1 · 2.6:1, n6 4.2:1 · 4.7:1). 미리 보기 Hover · Pressed도 n6이다. 두께 변화는 두지 않는다(시안에 없음). 끌 수 있는 범위(막대 두께 11)는 그대로다. 키 Ovl.ScrollBar.Thin은 바꾸지 않았다. -->
+    <Style x:Key="Ovl.ScrollBar.Overlay.Page" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 손잡이 색은 Thumb.Background(평소 scroll-thumb, 올림 · 끌기 scroll-thumb-hover. 사용자 결정: 평소 n5 · 올림 n6, 값은 룩 파일)다. 스크롤 막대 템플릿 트리거가 막대 올림 · 미리 보기 상태에서 손잡이(이름 Knob)의 Background를 바꾸고, 손잡이 자신의 올림 · 끌기 트리거가 그 위에 덮는다. -->
+    <ControlTemplate x:Key="Ovl.ScrollBar.Overlay.VerticalThumb" TargetType="Thumb">
+        <Border x:Name="Bar" Width="6" Margin="0,2,2,2" HorizontalAlignment="Right" CornerRadius="3" Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Ovl.ScrollBar.Overlay.HorizontalThumb" TargetType="Thumb">
+        <Border x:Name="Bar" Height="6" Margin="2,0,2,2" VerticalAlignment="Bottom" CornerRadius="3" Background="{TemplateBinding Background}" SnapsToDevicePixels="True" />
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+                <Setter TargetName="Bar" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style TargetType="ScrollBar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Width" Value="{DynamicResource Ovl.Size.ScrollBar}" />
+        <Setter Property="Height" Value="Auto" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource Ovl.ScrollBar.Overlay.Page}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource Ovl.ScrollBar.Overlay.Page}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb x:Name="Knob" Template="{StaticResource Ovl.ScrollBar.Overlay.VerticalThumb}" Background="{DynamicResource Ovl.scroll-thumb}" MinHeight="{DynamicResource Ovl.Size.ScrollBar}" Focusable="False" />
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                            <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Pressed">
+                            <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="Height" Value="{DynamicResource Ovl.Size.ScrollBar}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid Background="Transparent">
+                                <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                    <Track.DecreaseRepeatButton>
+                                        <RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource Ovl.ScrollBar.Overlay.Page}" />
+                                    </Track.DecreaseRepeatButton>
+                                    <Track.IncreaseRepeatButton>
+                                        <RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource Ovl.ScrollBar.Overlay.Page}" />
+                                    </Track.IncreaseRepeatButton>
+                                    <Track.Thumb>
+                                        <Thumb x:Name="Knob" Template="{StaticResource Ovl.ScrollBar.Overlay.HorizontalThumb}" Background="{DynamicResource Ovl.scroll-thumb}" MinWidth="{DynamicResource Ovl.Size.ScrollBar}" Focusable="False" />
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                                </Trigger>
+                                <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                                    <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                                </Trigger>
+                                <Trigger Property="ovl:OvlPreview.State" Value="Pressed">
+                                    <Setter TargetName="Knob" Property="Background" Value="{DynamicResource Ovl.scroll-thumb-hover}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="ScrollViewer">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <!-- 내용은 두 행 · 두 열 전체를 쓰고 막대는 그 위에 겹친다(예전 WPF-UI 스크롤 뷰어와 같은 방식). 막대가 자리를 차지하면 보이는 영역이 11px 줄어
+                             흐름도 · 장면처럼 꽉 찬 화면에 없던 가로 막대가 생긴다(TC-1 전 · 후 비교에서 확인, 뷰포트 보존 규칙). -->
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" Grid.ColumnSpan="2" CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False"
+                                                Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="0" Grid.Column="1" Grid.RowSpan="2" Orientation="Vertical" Cursor="Arrow" AutomationProperties.AutomationId="VerticalScrollBar"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Cursor="Arrow" AutomationProperties.AutomationId="HorizontalScrollBar"
+                                   Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}"
+                                   ViewportSize="{TemplateBinding ViewportWidth}" Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 자동 숨김 겹친 스크롤 뷰어(키 있음, 전역 아님). 암시적 ScrollViewer처럼 내용이 막대 자리까지 다 쓰고 막대는 그 위에 겹친다. 막대는 평소 숨고
+         스크롤 · 포인터 올림 · 끌기 동안만 보인다(OvlScroll.AutoHide, 1 s 뒤 사라짐). 엄지 색은 암시적 ScrollBar 그대로(평소 n5, 올림 · 끌기 n6).
+         고른 행이 옆 열과 한 조각으로 이어지는 목록용이다(2026-12-05, 막대 열이 고른 행을 끊어 보이던 문제). ListBox처럼 템플릿 안에 ScrollViewer가 있는
+         컨트롤은 그 컨트롤에 ovl:OvlScroll.AutoHide="True"만 걸면 된다(막대 배치는 암시적 템플릿이 이미 겹침이다).
+         내용과 막대 사이 층(OvlScroll.Layer)은 뷰포트에 붙는 줄(고른 행 축약 줄)을 두는 자리다. 막대가 그 줄 위에 그려진다. -->
+    <Style x:Key="Ovl.ScrollViewer.Overlay" TargetType="ScrollViewer">
+        <Setter Property="ovl:OvlScroll.AutoHide" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}" CanHorizontallyScroll="False" CanVerticallyScroll="False"
+                                                Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <ContentPresenter x:Name="PART_OverlayLayer" Content="{Binding (ovl:OvlScroll.Layer), RelativeSource={RelativeSource TemplatedParent}}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Orientation="Vertical" Cursor="Arrow" AutomationProperties.AutomationId="VerticalScrollBar"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" Minimum="0" Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                        <ScrollBar x:Name="PART_HorizontalScrollBar" VerticalAlignment="Bottom" Orientation="Horizontal" Cursor="Arrow" AutomationProperties.AutomationId="HorizontalScrollBar"
+                                   Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}"
+                                   ViewportSize="{TemplateBinding ViewportWidth}" Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 도움말: 시안 .tip(어두운 바탕 n9, 흰 글자, 11.5 → 단계 12, 안쪽 여백 5,8, 반경 5). 글자색은 Ovl.n0(밝은 테마 흰색). 긴 글은 줄바꿈한다(최대 폭 360). -->
+    <Style TargetType="ToolTip">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="HasDropShadow" Value="False" />
+        <!-- 그림자 자리(Ovl.Pad.PopupShadow 왼쪽 16 · 위 8)만큼 팝업을 당겨 도움말 틀이 예전 자리에 오게 한다. -->
+        <Setter Property="HorizontalOffset" Value="-16" />
+        <Setter Property="VerticalOffset" Value="-8" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.float-bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.ToolTip}" />
+        <Setter Property="MaxWidth" Value="360" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <!-- 떠 있는 면(룩 토큰 Ovl.float-bg · Ovl.float-line · Ovl.Radius.Float · Ovl.Shadow.float). 그림자는 내용 뒤 형제 층에 걸고, 팝업 안 틀 둘레에 그림자 자리(Ovl.Pad.PopupShadow)를 둔다. -->
+                    <Grid Margin="{DynamicResource Ovl.Pad.PopupShadow}">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="{DynamicResource Ovl.Radius.Float}" Effect="{DynamicResource Ovl.Shadow.float}" IsHitTestVisible="False" />
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource Ovl.float-line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Float}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter>
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <!-- 위치 기준이 왼쪽 · 위 · 가운데이면 그림자 자리의 다른 변만큼 당긴다(왼쪽: 오른쪽 16, 위: 아래 24, 가운데: 위아래 차이의 절반 8). 화면이 위치를 직접 정하면 그 값이 이긴다. -->
+        <Style.Triggers>
+            <Trigger Property="Placement" Value="Left"><Setter Property="HorizontalOffset" Value="16" /></Trigger>
+            <Trigger Property="Placement" Value="Top"><Setter Property="VerticalOffset" Value="24" /></Trigger>
+            <Trigger Property="Placement" Value="Center"><Setter Property="HorizontalOffset" Value="0" /><Setter Property="VerticalOffset" Value="8" /></Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 묶음(Expander): 머리 한 줄(접기 화살표 + 굵은 이름 12.5/600), 상자 없음. 머리 높이 24(시안 .sec>.sh min-height 24). -->
+    <ControlTemplate x:Key="Ovl.Expander.HeaderToggle" TargetType="ToggleButton">
+        <Border x:Name="Bd" Background="Transparent" MinHeight="{DynamicResource Ovl.Size.Control.Small}" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="{TemplateBinding Padding}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ovl:OvlIcon x:Name="Chev" Kind="ico.chevronDown" Size="12" Foreground="{DynamicResource Ovl.muted}" Margin="0,0,6,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <ovl:OvlIcon.RenderTransform>
+                        <RotateTransform Angle="-90" />
+                    </ovl:OvlIcon.RenderTransform>
+                </ovl:OvlIcon>
+                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
+            </StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Chev" Property="RenderTransform">
+                    <Setter.Value>
+                        <RotateTransform Angle="0" />
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chev" Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Surface}" Padding="{TemplateBinding Padding}">
+                        <DockPanel>
+                            <ToggleButton x:Name="HeaderSite" DockPanel.Dock="Top" Style="{x:Null}" Template="{StaticResource Ovl.Expander.HeaderToggle}" Cursor="Hand" HorizontalAlignment="Left"
+                                          Focusable="True" FocusVisualStyle="{StaticResource Ovl.FocusVisual.Input}" Foreground="{TemplateBinding Foreground}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                          FontSize="{DynamicResource Ovl.FontSize.Section}" Padding="0,0,4,0"
+                                          Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <!-- 부품 이름 ContentPresenterBorder: WPF-UI · Ovl.Disclosure 템플릿과 같은 이름(시험 도우미 HiddenShellFixture.ExpanderBody가 이 이름으로 본문을 찾는다). -->
+                            <Border x:Name="ContentPresenterBorder" Margin="0,4,0,0" Visibility="Collapsed">
+                                <ContentPresenter x:Name="ExpandSite" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="ContentPresenterBorder" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Ovl.Expander.Card: 같은 머리를 카드(panel · line 1px · 반경 8 · 안쪽 여백 12) 안에 둔다. -->
+    <Style x:Key="Ovl.Expander.Card" TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.card-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.card-line}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Card}" />
+    </Style>
+
+    <!-- GroupBox: Expander와 같은 머리(굵은 이름), 접기 없음, 상자 없음. -->
+    <Style TargetType="GroupBox">
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GroupBox">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Surface}" Padding="{TemplateBinding Padding}">
+                        <DockPanel>
+                            <ContentPresenter DockPanel.Dock="Top" ContentSource="Header" RecognizesAccessKey="True" MinHeight="{DynamicResource Ovl.Size.Control.Small}" TextElement.FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextElement.FontSize="{DynamicResource Ovl.FontSize.Section}" />
+                            <ContentPresenter Margin="0,4,0,0" />
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 탭(내용을 가진 TabControl): 작업 탭 A안 · 시안 .tabs. 채운 막대(Ovl.x-stepper-track, 반경 7, 높이 28) 안에서 고른 칸만 흰 칸(1px 안쪽 line2 테두리, 반경 6)으로 올라온다.
+         평소 글 muted 12, 올림 글 text, 고름 글 text 600. 탭 줄은 위쪽(Top)만 지원한다. 내용은 막대 아래 8px. -->
+    <Style TargetType="TabItem">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="13,0" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual.Segment}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid Background="Transparent">
+                        <!-- 흰 칸 그림자 층(Ovl.Look.Segment.Thumb.Shadow · Ovl.Shadow.thumb). 흰 칸과 같은 불투명도로 나타난다. -->
+                        <Border x:Name="SelShadow" Margin="1" Background="{DynamicResource Ovl.thumb}" CornerRadius="{Binding CornerRadius, ElementName=SelLayer}" Opacity="{Binding Opacity, ElementName=SelLayer}" Visibility="{DynamicResource Ovl.Look.Segment.Thumb.Shadow}" Effect="{DynamicResource Ovl.Shadow.thumb}" IsHitTestVisible="False" />
+                        <Border x:Name="SelLayer" Margin="1" ovl:OvlControl.CornerRadius="{DynamicResource Ovl.Radius.Thumb}" CornerRadius="{Binding Path=(ovl:OvlControl.CornerRadius), RelativeSource={RelativeSource Self}, Converter={x:Static ovl:OvlControl.RadiusOffset}, ConverterParameter=1}" Background="{DynamicResource Ovl.thumb}" BorderBrush="{DynamicResource Ovl.thumb-line}" BorderThickness="1" Opacity="0" IsHitTestVisible="False" />
+                        <ovl:OvlFadePresenter x:Name="HeaderText" Target="{TemplateBinding Foreground}" ContentSource="Header" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        <!-- 미리 보기 포커스 고리(ovl:OvlPreview.State=Focused). 실제 키보드 포커스는 FocusVisualStyle(Ovl.FocusVisual.Segment, 칸 안쪽 반경 7)이 같은 모양으로 그린다. -->
+                        <ovl:OvlFocusRing x:Name="PreviewFocus" Visibility="Collapsed" Inside="True" CornerRadius="{DynamicResource Ovl.Radius.Track}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}" RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <!-- 누름: 고른 모양을 미리 보인다(설계 3절 "목록 줄 · 탭 칸", OvlTabStripItem과 같다). 탭 칸에는 IsPressed가 없고 누르면 바로 고름이 된다. 굵기는 고른 뒤에만 바꾼다. -->
+                        <Trigger Property="ovl:OvlPreview.State" Value="Pressed">
+                            <Setter TargetName="SelLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Focused">
+                            <Setter TargetName="PreviewFocus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="SelLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                            <!-- 굵기는 머리 글에만 준다. TabItem 자체에 걸면 내용(논리 자식)까지 굵게 상속된다(2026-12-05 비전 설정 탭 안 글이 굵게 보인 결함). -->
+                            <Setter TargetName="HeaderText" Property="TextElement.FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                            <Setter Property="Panel.ZIndex" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TabControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="Track" HorizontalAlignment="Left" Background="{DynamicResource Ovl.x-stepper-track}" CornerRadius="{DynamicResource Ovl.Radius.Track}" SnapsToDevicePixels="True">
+                            <TabPanel x:Name="HeaderPanel" IsItemsHost="True" KeyboardNavigation.TabIndex="1" Background="Transparent" />
+                        </Border>
+                        <Border Grid.Row="1" Margin="0,8,0,0" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabIndex="2">
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="0" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Ovl.TabControl.Underline: 문서 탭(내용 위 줄 + 고른 탭 아래 2px cta-bg). 막대 바탕 없음. -->
+    <Style x:Key="Ovl.TabItem.Underline" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Grid Background="Transparent">
+                        <ovl:OvlFadePresenter x:Name="HeaderText" Target="{TemplateBinding Foreground}" ContentSource="Header" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        <Border x:Name="Underline" Height="2" VerticalAlignment="Bottom" Background="{DynamicResource Ovl.cta-bg}" Opacity="0" IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Underline" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+                            <Setter TargetName="HeaderText" Property="TextElement.FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Ovl.TabControl.Underline" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Ovl.TabItem.Underline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" SnapsToDevicePixels="True">
+                            <TabPanel x:Name="HeaderPanel" IsItemsHost="True" KeyboardNavigation.TabIndex="1" Background="Transparent" />
+                        </Border>
+                        <Border Grid.Row="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
+                                KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.DirectionalNavigation="Contained" KeyboardNavigation.TabIndex="2">
+                            <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 진행 막대: 시안 .pg 4px, 바탕 progress-track(룩 토큰), 채움 cta-bg, 반경 2. 정해지지 않은 진행(IsIndeterminate)은 채움을 40%로 보인다(움직임 없음). -->
+    <Style TargetType="ProgressBar">
+        <Setter Property="Height" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.progress-track}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-bg}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid x:Name="TemplateRoot">
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2" />
+                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="2" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsIndeterminate" Value="True">
+                            <Setter TargetName="PART_Indicator" Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter TargetName="PART_Indicator" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="PART_Indicator" Property="Background" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 구분선: 1px line. 메뉴 · 도구 막대 밖의 Separator. 메뉴 안은 Ovl.MenuSeparator(위아래 4)를 쓴다(Implicit 사전의 ContextMenu · MenuItem 범위). -->
+    <Style TargetType="Separator">
+        <Setter Property="Margin" Value="0,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Border Height="1" Background="{DynamicResource Ovl.line}" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 칸 나누기 막대 · 상태 줄: 옛 팔레트 색을 Ovl 토큰으로(크기 · 동작은 그대로). -->
+    <Style TargetType="GridSplitter">
+        <Setter Property="Background" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="Width" Value="4" />
+        <Setter Property="Height" Value="Auto" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
+            </Trigger>
+            <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                <Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- 상태 줄: 시안 .statusbar(높이 24, 위 1px line, 좌우 10, 항목 사이 14, 글 11.5 → 단계 11 muted, 바탕 chrome). 앱 화면은 아직 WPF StatusBar를 쓰지 않는다(셸 상태 줄은 StudioStatusBarView). -->
+    <Style TargetType="StatusBar">
+        <Setter Property="Background" Value="{DynamicResource Ovl.chrome}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Small}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="StatusBar">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ItemsPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="StatusBarItem">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,14,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="StatusBarItem">
+                    <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 목록 · 트리 줄(설계 2.2 · 3절, 시안 .tree · .tr): 채운 목록 바탕 list-bg, 줄 반경 8, 올림 list-hover, 고른 줄만 panel 흰 칸 + line2 1px.
+         줄 템플릿은 Background · BorderBrush를 그대로 받는다(BasedOn으로 상태 색을 덧붙인 화면 양식이 계속 보이게). -->
+    <ControlTemplate x:Key="Ovl.ListRow.Template" TargetType="ListBoxItem">
+        <Grid>
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Row}" />
+            <Border x:Name="HoverLayer" Background="{DynamicResource Ovl.list-hover}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="0" IsHitTestVisible="False" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms100" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+            <!-- 고른 줄 층(룩 토큰으로 켜고 끔): 그림자 SelShadow(Ovl.Look.Row.Selected.Shadow · Ovl.Shadow.row-selected) → 바탕 SelLayer(Ovl.sel) → 강조 막대 SelBar(Ovl.Look.Row.Selected.Bar.* · Ovl.sel-bar, 폭 0이면 없음). 행 사이 선 Divider(Ovl.Look.Row.Divider · Ovl.row-line). -->
+            <Border x:Name="SelShadow" Background="{DynamicResource Ovl.sel}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="{Binding Opacity, ElementName=SelLayer}" Visibility="{DynamicResource Ovl.Look.Row.Selected.Shadow}" Effect="{DynamicResource Ovl.Shadow.row-selected}" IsHitTestVisible="False" />
+            <Border x:Name="SelLayer" Background="{DynamicResource Ovl.sel}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="0" IsHitTestVisible="False" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms100" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+            <Border x:Name="SelBar" HorizontalAlignment="Left" Width="{DynamicResource Ovl.Look.Row.Selected.Bar.Width}" Height="{DynamicResource Ovl.Look.Row.Selected.Bar.Height}" VerticalAlignment="{DynamicResource Ovl.Look.Row.Selected.Bar.Alignment}" CornerRadius="{DynamicResource Ovl.Look.Row.Selected.Bar.Radius}" Background="{DynamicResource Ovl.sel-bar}" Opacity="{Binding Opacity, ElementName=SelLayer}" IsHitTestVisible="False" />
+            <Border x:Name="Divider" BorderThickness="{DynamicResource Ovl.Look.Row.Divider}" BorderBrush="{DynamicResource Ovl.row-line}" IsHitTestVisible="False" />
+            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </Trigger>
+            <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </Trigger>
+            <Trigger Property="ovl:OvlPreview.State" Value="Pressed">
+                <Setter TargetName="SelLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="SelLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Row}" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual.Row}" />
+        <Setter Property="Template" Value="{StaticResource Ovl.ListRow.Template}" />
+    </Style>
+
+    <ControlTemplate x:Key="Ovl.ListBox.Template" TargetType="ListBox">
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Surface}" SnapsToDevicePixels="True">
+            <ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </ScrollViewer>
+        </Border>
+    </ControlTemplate>
+
+    <Style TargetType="ListBox">
+        <!-- WPF 기본 ListBox 양식과 같은 스크롤 값. 첨부 속성 기본값(가로 Disabled · 세로 Visible)을 그대로 두면 가로로 펼친 목록이 줄바꿈되고 세로 막대가 늘 보인다(TC-1 비교에서 확인). -->
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.list-bg}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template" Value="{StaticResource Ovl.ListBox.Template}" />
+    </Style>
+    <!-- Ovl.ListBox.Plain: 바탕 없는 목록(카드 · 흰 패널 안). 줄 모양은 같다. -->
+    <Style x:Key="Ovl.ListBox.Plain" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <!-- ListView: GridView(머리 줄이 있는 표 보기)는 테마 기본 템플릿을 그대로 쓰고, 보기가 없을 때만 목록 모양을 준다. -->
+    <Style TargetType="ListViewItem">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Row}" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Ovl.FocusVisual.Row}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding View, RelativeSource={RelativeSource AncestorType=ListView}}" Value="{x:Null}">
+                <Setter Property="Template" Value="{StaticResource Ovl.ListRow.Template}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style TargetType="ListView">
+        <!-- WPF 기본 ListBox 양식과 같은 스크롤 값. 첨부 속성 기본값(가로 Disabled · 세로 Visible)을 그대로 두면 가로로 펼친 목록이 줄바꿈되고 세로 막대가 늘 보인다(TC-1 비교에서 확인). -->
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.list-bg}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Style.Triggers>
+            <Trigger Property="View" Value="{x:Null}">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ListView">
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Surface}" SnapsToDevicePixels="True">
+                                <ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                    <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- 트리: 목록과 같은 줄 모양. 줄 높이 28(Ovl.Size.Control.Medium), 접기 화살표 12px muted. 마우스 올림은 자기 줄(Row)만 본다(하위 줄 위에서는 켜지지 않음).
+         들여쓰기(테마 다듬기 2026-12-05, 시안 .tree · .tg · .tr): 줄 바탕 · 고른 흰 칸은 트리 폭 전체에 그린다. 묶음 머리 바로 아래 줄은 들여쓰지 않고(시안), 더 깊은 줄만 내용을 16씩 들인다(ovl:OvlControl.TreeRowPadding).
+         하위 항목이 없는 줄은 접기 화살표 칸을 두지 않는다(시안 .tr은 아이콘 칸부터 시작). -->
+    <Style TargetType="TreeViewItem">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+        <Setter Property="Padding" Value="4,0,8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TreeViewItem">
+                    <StackPanel>
+                        <Grid x:Name="Row" MinHeight="{TemplateBinding MinHeight}">
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Row}" />
+                            <Border x:Name="HoverLayer" Background="{DynamicResource Ovl.list-hover}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="0" IsHitTestVisible="False" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms100" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+                            <!-- 고른 줄 층(룩 토큰으로 켜고 끔): 그림자 SelShadow(Ovl.Look.Row.Selected.Shadow · Ovl.Shadow.row-selected) → 바탕 SelLayer(Ovl.sel) → 강조 막대 SelBar(Ovl.Look.Row.Selected.Bar.* · Ovl.sel-bar, 폭 0이면 없음). 행 사이 선 Divider(Ovl.Look.Row.Divider · Ovl.row-line). -->
+                            <Border x:Name="SelShadow" Background="{DynamicResource Ovl.sel}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="{Binding Opacity, ElementName=SelLayer}" Visibility="{DynamicResource Ovl.Look.Row.Selected.Shadow}" Effect="{DynamicResource Ovl.Shadow.row-selected}" IsHitTestVisible="False" />
+                            <Border x:Name="SelLayer" Background="{DynamicResource Ovl.sel}" CornerRadius="{DynamicResource Ovl.Radius.Row}" Opacity="0" IsHitTestVisible="False" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms100" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+                            <Border x:Name="SelBar" HorizontalAlignment="Left" Width="{DynamicResource Ovl.Look.Row.Selected.Bar.Width}" Height="{DynamicResource Ovl.Look.Row.Selected.Bar.Height}" VerticalAlignment="{DynamicResource Ovl.Look.Row.Selected.Bar.Alignment}" CornerRadius="{DynamicResource Ovl.Look.Row.Selected.Bar.Radius}" Background="{DynamicResource Ovl.sel-bar}" Opacity="{Binding Opacity, ElementName=SelLayer}" IsHitTestVisible="False" />
+                            <Border x:Name="Divider" BorderThickness="{DynamicResource Ovl.Look.Row.Divider}" BorderBrush="{DynamicResource Ovl.row-line}" IsHitTestVisible="False" />
+                            <ovl:OvlFocusRing x:Name="FocusRing" Visibility="Collapsed" Inside="True" CornerRadius="{DynamicResource Ovl.Radius.Row}" Offset="{DynamicResource Ovl.Look.Focus.Offset}" RingThickness="{DynamicResource Ovl.Look.Focus.Thickness}" RingBrush="{DynamicResource Ovl.focus-ring}" GapBrush="{DynamicResource Ovl.focus-gap}" />
+                            <DockPanel Margin="{Binding RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ovl:OvlControl.TreeRowPadding}}">
+                                <ToggleButton x:Name="Expander" Style="{x:Null}" DockPanel.Dock="Left" Width="16" Focusable="False" ClickMode="Press" Cursor="Hand"
+                                              IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="Transparent">
+                                                <ovl:OvlIcon x:Name="Chev" Kind="ico.chevronDown" Size="12" Foreground="{DynamicResource Ovl.muted}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                    <ovl:OvlIcon.RenderTransform>
+                                                        <RotateTransform Angle="-90" />
+                                                    </ovl:OvlIcon.RenderTransform>
+                                                </ovl:OvlIcon>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Chev" Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <RotateTransform Angle="0" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ContentPresenter x:Name="PART_Header" ContentSource="Header" Margin="2,0,0,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                            </DockPanel>
+                        </Grid>
+                        <ItemsPresenter x:Name="ItemsHost" Visibility="Collapsed" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="False">
+                            <Setter TargetName="Expander" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_Header" Property="Margin" Value="0" />
+                        </Trigger>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="ovl:OvlPreview.State" Value="Hover">
+                            <Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="SelLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="TreeView">
+        <!-- WPF 기본 TreeView 양식과 같은 스크롤 값(가로 · 세로 Auto, 픽셀 단위 스크롤). -->
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.list-bg}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <!-- 시안 .tree는 왼쪽 · 위아래 6이고 줄(.tr)이 오른쪽 6을 띄운다. 줄 바탕이 트리 오른쪽 끝에 붙지 않게 오른쪽도 6을 둔다. -->
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TreeView">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource Ovl.Radius.Surface}" SnapsToDevicePixels="True">
+                        <ScrollViewer Focusable="False" Padding="{TemplateBinding Padding}" CanContentScroll="False" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                            <ItemsPresenter />
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 화면 리터럴 정리(T7, 2026-12-06)로 테마에 옮긴 공용 양식 ===== -->
+
+    <!-- Ovl.Card.Outline: 안쪽 글자색을 바꾸지 않는 카드 틀. Ovl.Card와 같은 면 · 테두리 · 반경이지만 TextElement.Foreground · Padding · SnapsToDevicePixels를 두지 않는다
+         (Ovl.Card를 씌우면 안쪽 글이 Ovl.text로 바뀐다). 화면이 면 · 테두리 색 · 반경을 따로 주면 그 값이 이기고 두께(Ovl.Edge.All)만 이 양식에서 온다. -->
+    <Style x:Key="Ovl.Card.Outline" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Ovl.card-bg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.card-line}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.All}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Surface}" />
+    </Style>
+
+    <!-- Ovl.Callout.Info: 왼쪽 3 px 정보색 막대가 있는 안내 상자(정보 옅은 바탕, 막대 쪽은 각지고 오른쪽만 둥글다). -->
+    <Style x:Key="Ovl.Callout.Info" TargetType="Border">
+        <Setter Property="Padding" Value="9,7" />
+        <Setter Property="Background" Value="{DynamicResource Ovl.info-tint}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.info}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.Callout}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource Ovl.Radius.Callout}" />
+    </Style>
+
+    <!-- Ovl.NavItem: 카드 모양 탐색 항목(실행 기록 · 유닛 · 검증 단계 묶음). 평소 = raised 바탕 · line2 둘레 1 · 반경 Control,
+         고름 = accent2 바탕 · cta-bg 테두리 · 왼쪽 강조 막대(Ovl.Edge.Marked), 올림 = hover 바탕, 키보드 포커스 = cta-bg 테두리, 꺼짐 = 흐리게(0.55).
+         트리거 순서(고름 → 올림 → 포커스)는 옮기기 전 화면 템플릿과 같다(고른 항목에 마우스를 올리면 hover 바탕). -->
+    <Style x:Key="Ovl.NavItem" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="Background" Value="{DynamicResource Ovl.raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.All}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="NavItemBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="NavItemBorder" Property="Background" Value="{DynamicResource Ovl.accent2}" />
+                            <Setter TargetName="NavItemBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+                            <Setter TargetName="NavItemBorder" Property="BorderThickness" Value="{DynamicResource Ovl.Edge.Marked}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavItemBorder" Property="Background" Value="{DynamicResource Ovl.hover}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="NavItemBorder" Property="Opacity" Value="0.55" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavItemBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Ovl.NavItem.Tab: 같은 모양의 세로 탐색 탭(검증 조건 단계 묶음). 고른 탭은 머리 글 굵기 Ovl.FontWeight.Strong. -->
+    <Style x:Key="Ovl.NavItem.Tab" TargetType="TabItem">
+        <Setter Property="Background" Value="{DynamicResource Ovl.raised}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.All}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border x:Name="NavItemBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter x:Name="Header" ContentSource="Header" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="NavItemBorder" Property="Background" Value="{DynamicResource Ovl.accent2}" />
+                            <Setter TargetName="NavItemBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+                            <Setter TargetName="NavItemBorder" Property="BorderThickness" Value="{DynamicResource Ovl.Edge.Marked}" />
+                            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NavItemBorder" Property="Background" Value="{DynamicResource Ovl.hover}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="NavItemBorder" Property="Opacity" Value="0.55" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="NavItemBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Ovl.ListRow.Divider: 목록 행 사이 선(두께 룩 토큰 Ovl.Look.Row.Divider, 색 row-line. C 룩은 선 없음). 행 내용을 감싸는 Border에 쓴다. -->
+    <Style x:Key="Ovl.ListRow.Divider" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.row-line}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Look.Row.Divider}" />
+    </Style>
+
+    <!-- Ovl.ListRow.Attached: 속성 열에 이어 붙는 목록 행 단추(장비 배치 목록, 사용자 승인 2026-12-05 "A — 한 조각").
+         고름은 화면이 ovl:OvlListRow.IsSelected에 묶는다. 고른 행 = 속성 열 쪽으로 열린 반경 · 여백(Ovl.Look.Row.Attached.*) + 왼쪽 짧은 강조 막대(Ovl.Look.Row.Selected.Bar.*, 색 sel-bar).
+         올림 = hover 층(0.1 s), 누름 = pressed-bg, 키보드 포커스 = 왼쪽 2 px 선(Ovl.Edge.FocusMark, cta-bg), 꺼짐 = dis-fg 글.
+         행 바탕 · 바깥 여백 · 안쪽 여백(고른 행 들임 포함)과 줄 높이는 화면 양식이 정한다. -->
+    <Style x:Key="Ovl.ListRow.Attached" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Edge.FocusMark}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="HoverLayer" Background="{DynamicResource Ovl.hover}" Opacity="0" IsHitTestVisible="False" ovl:OvlMotion.StateDuration="Ovl.Motion.Ms100" ovl:OvlMotion.StateEase="Ovl.Ease.ease" />
+                        <Border x:Name="RowBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <Border x:Name="SelBar" HorizontalAlignment="Left" Width="{DynamicResource Ovl.Look.Row.Selected.Bar.Width}" Height="{DynamicResource Ovl.Look.Row.Selected.Bar.Height}"
+                                VerticalAlignment="{DynamicResource Ovl.Look.Row.Selected.Bar.Alignment}" CornerRadius="{DynamicResource Ovl.Look.Row.Selected.Bar.Radius}"
+                                Background="{DynamicResource Ovl.sel-bar}" Visibility="Collapsed" IsHitTestVisible="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HoverLayer" Property="ovl:OvlMotion.StateOpacity" Value="1" /></Trigger>
+                        <Trigger Property="ovl:OvlListRow.IsSelected" Value="True">
+                            <Setter TargetName="RowBorder" Property="CornerRadius" Value="{DynamicResource Ovl.Look.Row.Attached.Radius}" />
+                            <Setter TargetName="HoverLayer" Property="CornerRadius" Value="{DynamicResource Ovl.Look.Row.Attached.Radius}" />
+                            <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="RowBorder" Property="Margin" Value="{DynamicResource Ovl.Look.Row.Attached.Margin}" />
+                            <Setter TargetName="HoverLayer" Property="Margin" Value="{DynamicResource Ovl.Look.Row.Attached.Margin}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource Ovl.pressed-bg}" /></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Ovl.ListRow.Attached.Stub: 고른 행이 스크롤로 가려졌을 때 목록 끝에 붙는 축약 줄. 늘 고른 행 모양(이어 붙는 반경)이고 강조 막대 · 올림 층은 없다. -->
+    <!-- 화면이 자기 행 양식(Ovl.ListRow.Attached 기반)을 그대로 이어 받으면서 템플릿만 바꿀 때는 Ovl.ListRow.Attached.StubTemplate을 쓴다. -->
+    <ControlTemplate x:Key="Ovl.ListRow.Attached.StubTemplate" TargetType="Button">
+                    <Border x:Name="RowBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{DynamicResource Ovl.Look.Row.Attached.Radius}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RowBorder" Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></Trigger>
+                    </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="Ovl.ListRow.Attached.Stub" TargetType="Button" BasedOn="{StaticResource Ovl.ListRow.Attached}">
+        <Setter Property="Template" Value="{StaticResource Ovl.ListRow.Attached.StubTemplate}" />
+    </Style>
+</ResourceDictionary>

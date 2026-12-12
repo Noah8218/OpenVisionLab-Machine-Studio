@@ -1,0 +1,80 @@
+<!-- 밀도 층(L3) "Normal": 크기 · 안쪽 여백 · 간격 · 이름 있는 글자 크기 단계(TC-1, 2026-12-05). 손으로 쓰는 파일이다.
+     값 근거: 기준 시안(단추 28 · 입력 28 · 속성 줄 32, 세그먼트 26, 메뉴 항목 30, 표 머리 24 · 줄 28)과 화면에서 가장 많이 쓰는 값(높이 24 · 28 · 32, 글자 12 · 11 · 12.5).
+     사용자 결정(2026-12-05): 글자 11/12/12.5/14/16 단계, 높이 24/28/32, 목록 줄 40(두 줄 항목 행 포함), 표 줄 28 · 머리 24. C 시안의 13/11.5/44는 쓰지 않는다.
+     반경은 룩마다 달라 룩 파일(Looks\OpenVisionLab.Look.<이름>.xaml)이 소유한다(층 구조 설계 2026-12-05, 예전에는 이 파일에 있었다).
+     이 파일은 OvlTokenComposer가 읽어 적용 사전(OvlTokenDictionary)에 넣는다. 스타일은 이 값을 DynamicResource로 읽는다.
+     촘촘한 밀도가 필요하면 같은 키 집합으로 OpenVisionLab.Density.Compact.xaml을 만든다(지금은 없음). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- 높이 -->
+    <sys:Double x:Key="Ovl.Size.Control.Small">24</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Control.Medium">28</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Control.Large">32</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Segment">26</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Row">32</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Row.Item">40</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Toolbar">40</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Badge">18</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Icon">14</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Icon.Large">16</sys:Double>
+    <sys:Double x:Key="Ovl.Size.IconBox">26</sys:Double>
+    <sys:Double x:Key="Ovl.Size.UnitColumn">34</sys:Double>
+    <!-- 설계 4절 목록 밖에서 더한 값: 메뉴 항목(시안 .menu>div 30), 표 머리 · 줄(시안 th 24 · td 28), 스크롤 막대 두께(Ovl.ScrollBar.Thin과 같은 11). -->
+    <sys:Double x:Key="Ovl.Size.MenuItem">30</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Table.Header">24</sys:Double>
+    <sys:Double x:Key="Ovl.Size.Table.Row">28</sys:Double>
+    <sys:Double x:Key="Ovl.Size.ScrollBar">11</sys:Double>
+    <!-- 상태 점(OvlBadge Kind=Status · Ovl.StatusDot)의 지름. -->
+    <sys:Double x:Key="Ovl.Size.StatusDot">7</sys:Double>
+
+    <!-- 안쪽 여백 -->
+    <Thickness x:Key="Ovl.Pad.Control">11,0</Thickness>
+    <Thickness x:Key="Ovl.Pad.Control.Small">8,0</Thickness>
+    <Thickness x:Key="Ovl.Pad.Control.Large">14,0</Thickness>
+    <Thickness x:Key="Ovl.Pad.Field">8,0</Thickness>
+    <Thickness x:Key="Ovl.Pad.Cell">8,2</Thickness>
+    <!-- 두 줄 항목 행(OvlItemRow) 안쪽 여백: 좌우만 둔다. 줄 높이는 Ovl.Size.Row.Item(40, 사용자 결정 2026-12-05)이 정하고 내용은 가운데 맞춤이다.
+         예전 Pad.Cell(위아래 2)은 이름 19 + 보조 줄 18인 행(검증 조건 목록)을 41로 늘렸다. -->
+    <Thickness x:Key="Ovl.Pad.ItemRow">8,0</Thickness>
+    <!-- 가장자리 · 구분선 두께(2026-12-06, 화면 리터럴 정리 T7). 한쪽 1px 선은 Top · Bottom · Left · Right, 둘레 1px은 All.
+         Marked = 강조 막대가 있는 고른 항목(왼쪽 4 + 둘레 1, Ovl.NavItem), Callout = 안내 상자 왼쪽 막대 3(Ovl.Callout.Info),
+         FocusMark = 목록 행의 키보드 포커스 왼쪽 선 2(Ovl.ListRow.Attached), Strong = 고른 카드 둘레 2.
+         DockTab = 아래 도크 탭 틀(EventJournalView 탭 · 접힌 도크 띠, 좌우 0.75 · 위 1.5), DockTab.Vertical = 오른쪽 도크 세로 탭(위 1.5 · 아래 0.75). -->
+    <Thickness x:Key="Ovl.Edge.All">1</Thickness>
+    <Thickness x:Key="Ovl.Edge.Top">0,1,0,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.Bottom">0,0,0,1</Thickness>
+    <Thickness x:Key="Ovl.Edge.Left">1,0,0,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.Right">0,0,1,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.Marked">4,1,1,1</Thickness>
+    <Thickness x:Key="Ovl.Edge.Callout">3,0,0,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.FocusMark">2,0,0,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.Strong">2</Thickness>
+    <Thickness x:Key="Ovl.Edge.DockTab">0.75,1.5,0.75,0</Thickness>
+    <Thickness x:Key="Ovl.Edge.DockTab.Vertical">0,1.5,0,0.75</Thickness>
+    <Thickness x:Key="Ovl.Pad.Card">12</Thickness>
+    <Thickness x:Key="Ovl.Pad.MenuItem">10,0</Thickness>
+    <Thickness x:Key="Ovl.Pad.ToolTip">8,5</Thickness>
+    <!-- 정보 타일(Ovl.Tile.Info) 안쪽 여백. -->
+    <Thickness x:Key="Ovl.Pad.Tile">7,4</Thickness>
+    <!-- 떠 있는 틀(메뉴 · 펼침 목록 · 도움말)의 그림자가 그려질 자리. 팝업 안에서 틀 둘레에 비워 둔다(2026-12-05: 예전 0,0,12,16은 왼쪽 · 위가 0이라 그림자가 팝업 경계에서 직선으로 잘렸다).
+         값 = 기본 룩 Ovl.Shadow.float(흐림 16, 아래 8)가 퍼지는 거리: 왼쪽 · 오른쪽 16, 위 16 - 8, 아래 16 + 8.
+         틀이 예전 자리에 오도록 각 팝업은 위치를 왼쪽 16 · 위 8만큼 당긴다(ToolTip · ContextMenu 양식의 HorizontalOffset · VerticalOffset, 펼침 목록 · 메뉴 Popup의 Offset). -->
+    <Thickness x:Key="Ovl.Pad.PopupShadow">16,8,16,24</Thickness>
+
+    <!-- 간격: Metrics의 Ovl.sp-1…5(4 · 8 · 12 · 16 · 24)와 같은 값을 Thickness로 낸다. -->
+    <Thickness x:Key="Ovl.Gap.1">4</Thickness>
+    <Thickness x:Key="Ovl.Gap.2">8</Thickness>
+    <Thickness x:Key="Ovl.Gap.3">12</Thickness>
+    <Thickness x:Key="Ovl.Gap.4">16</Thickness>
+    <Thickness x:Key="Ovl.Gap.5">24</Thickness>
+
+    <!-- 글자 크기 단계(Typography의 Ovl.FontSize.11 · 12 · 12.5 · 14 · 16과 같은 값). 이름이 있는 단계만 스타일이 읽는다. -->
+    <sys:Double x:Key="Ovl.FontSize.Caption">11</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Label">12</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Body">12.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Section">12.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Emphasis">14</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Title">16</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.Mono">12</sys:Double>
+</ResourceDictionary>

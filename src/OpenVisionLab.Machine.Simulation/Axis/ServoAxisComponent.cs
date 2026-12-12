@@ -13,6 +13,8 @@ public sealed class ServoAxisComponent
     private bool _followingErrorInjected;
     private bool _driveAlarmActive;
     private bool _motionBlocked;
+    private bool _servoOff;
+    private double? _forcedPosition;
     private TimeSpan _profileStartTime;
     private TimeSpan _currentTime;
 
@@ -27,24 +29,40 @@ public sealed class ServoAxisComponent
     public string Name => _config.Name;
     public AxisState State => _state;
     public double Position => _position;
+    public double WorkOriginOffset { get; internal set; }
+    public double WorkPosition => _position - WorkOriginOffset;
     public double Velocity => _velocity;
     public double HomePosition => _config.HomePosition;
     public double MinimumPosition => _config.MinimumPosition;
     public double MaximumPosition => _config.MaximumPosition;
     public double MaximumVelocity => _config.MaximumVelocity;
     public double CommandPosition => _commandPosition;
+    internal double? AcceptedMotionTarget { get; private set; }
+    internal long AcceptedMotionOrdinal { get; private set; }
     public double FollowingError => _followingError;
     public double FollowingErrorLimit => _config.FollowingErrorLimit;
     public bool DriveAlarmActive => _driveAlarmActive;
+    public AxisDriveSignalConfiguration? DriveSignals => _config.DriveSignals;
+    public bool IsServoOn => !_servoOff;
+    public bool IsMotionBlocked => _motionBlocked;
 
     public AxisCommandResult ValidateAbsoluteMove(double targetPosition) =>
-        ValidateMoveTo(targetPosition, MaximumVelocity);
+        ValidateMachineAbsoluteMove(targetPosition + WorkOriginOffset);
+
+    internal AxisCommandResult ValidateMachineAbsoluteMove(double targetPosition) => ValidateMoveTo(targetPosition, MaximumVelocity);
 
     public AxisCommandResult MoveAbsolute(double targetPosition) =>
-        MoveTo(targetPosition, MaximumVelocity, stopsAtLimit: false);
+        MoveMachineAbsolute(targetPosition + WorkOriginOffset);
+
+    /// <summary>지정 속도로 이동한다(라인스캔 등). 최대속도 초과는 기존 MoveTo 검증(InvalidVelocity)이 거부한다.</summary>
+    public AxisCommandResult MoveAbsolute(double targetPosition, double velocity) =>
+        MoveMachineAbsolute(targetPosition + WorkOriginOffset, velocity);
+
+    internal AxisCommandResult MoveMachineAbsolute(double targetPosition, double? velocity = null) =>
+        MoveTo(targetPosition, velocity ?? MaximumVelocity, stopsAtLimit: false);
 
     public AxisCommandResult MoveRelative(double distance) =>
-        MoveAbsolute(_position + distance);
+        MoveMachineAbsolute(_position + distance);
 
     public AxisCommandResult MoveVelocity(double velocity) =>
         MoveTo(
@@ -70,6 +88,8 @@ public sealed class ServoAxisComponent
         }
 
         _profile = new TrapezoidalMotionProfile(_position, targetPosition, maximumVelocity, _config.Acceleration, _config.Deceleration);
+        AcceptedMotionTarget = targetPosition;
+        AcceptedMotionOrdinal++;
         _profileStartTime = _currentTime;
         _stopsAtLimit = stopsAtLimit;
         _state = AxisState.Moving;
@@ -81,6 +101,11 @@ public sealed class ServoAxisComponent
         if (_state == AxisState.Error)
         {
             return AxisCommandResult.Rejected(AxisCommandErrorCode.AxisInterlocked, targetPosition);
+        }
+
+        if (_servoOff)
+        {
+            return AxisCommandResult.Rejected(AxisCommandErrorCode.ServoOff, targetPosition);
         }
 
         if (!double.IsFinite(targetPosition))
@@ -126,6 +151,15 @@ public sealed class ServoAxisComponent
         _state = AxisState.Stopped;
     }
 
+    public void SetServoOn(bool isOn)
+    {
+        _servoOff = !isOn;
+        if (_servoOff)
+        {
+            Stop();
+        }
+    }
+
     public void SetMotionBlocked(bool isBlocked)
     {
         _motionBlocked = isBlocked;
@@ -164,20 +198,73 @@ public sealed class ServoAxisComponent
 
     public void Reset()
     {
+        WorkOriginOffset = 0;
         _position = _config.HomePosition;
         _commandPosition = _config.HomePosition;
         _followingError = 0;
         _velocity = 0;
         _state = AxisState.Idle;
         _profile = null;
+        AcceptedMotionTarget = null;
+        AcceptedMotionOrdinal = 0;
         _stopsAtLimit = false;
         _followingErrorInjected = false;
         _driveAlarmActive = false;
         _motionBlocked = false;
+        _servoOff = false;
+        _forcedPosition = null;
         _currentTime = TimeSpan.Zero;
     }
 
+    /// <summary>강제 위치(mm). null이면 강제 없음. 해제해도 위치는 마지막 강제 값에 남는다.</summary>
+    public double? ForcedPosition => _forcedPosition;
+
+    public void SetPositionForce(double? positionMm)
+    {
+        _forcedPosition = positionMm;
+        ApplyPositionForce();
+    }
+
+    private void ApplyPositionForce()
+    {
+        if (_forcedPosition is not { } forced)
+        {
+            return;
+        }
+
+        _position = forced;
+        _commandPosition = forced;
+        _velocity = 0;
+        _followingError = 0;
+        _profile = null;
+        _stopsAtLimit = false;
+        if (_state == AxisState.Moving)
+        {
+            _state = AxisState.Idle;
+        }
+    }
+
+    // 강제값을 물리 계산 전후에 다시 덮어쓴다(spec5 2019~2020).
+    internal void DelayCurrentMotion(TimeSpan delay)
+    {
+        if (_profile is null || delay <= TimeSpan.Zero) return;
+        _profileStartTime += delay;
+        _velocity = 0;
+    }
+
+    internal void ReleaseMotionDelay()
+    {
+        if (_profileStartTime > _currentTime) _profileStartTime = _currentTime;
+    }
+
     public void Tick(TimeSpan deltaTime)
+    {
+        ApplyPositionForce();
+        TickCore(deltaTime);
+        ApplyPositionForce();
+    }
+
+    private void TickCore(TimeSpan deltaTime)
     {
         _currentTime += deltaTime;
 
@@ -188,6 +275,7 @@ public sealed class ServoAxisComponent
         }
 
         var elapsed = _currentTime - _profileStartTime;
+        if (elapsed < TimeSpan.Zero) return;
         var (position, velocity) = _profile.Evaluate(elapsed.TotalSeconds);
 
         _commandPosition = position;

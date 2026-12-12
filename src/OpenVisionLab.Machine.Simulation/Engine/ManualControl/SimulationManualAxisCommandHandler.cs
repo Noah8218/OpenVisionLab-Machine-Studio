@@ -22,6 +22,7 @@ internal sealed class SimulationManualAxisCommandHandler
             JogAxisCommand jog => ApplyManualJog(command, jog, context),
             StopAxisCommand stop => ApplyManualStop(command, stop, context),
             StopAxesCommand stop => ApplyManualGroupStop(command, stop, context),
+            SetAxisPositionForceCommand force => ApplyPositionForce(command, force, context),
             _ => SimulationManualControlCommandHandler.Reject(
                 command,
                 context,
@@ -245,7 +246,7 @@ internal sealed class SimulationManualAxisCommandHandler
                 $"Axis '{home.AxisId}' was not found.");
         }
 
-        var homeResult = axis.MoveAbsolute(axis.HomePosition);
+        var homeResult = axis.MoveMachineAbsolute(axis.HomePosition);
         if (!homeResult.IsAccepted)
         {
             return SimulationManualControlCommandHandler.Reject(
@@ -393,6 +394,55 @@ internal sealed class SimulationManualAxisCommandHandler
                 $"Stopped: {positions}."));
     }
 
+    private static SimulationManualControlOutcome ApplyPositionForce(
+        SimulationCommand command,
+        SetAxisPositionForceCommand force,
+        SimulationManualControlContext context)
+    {
+        // 강제는 실행 중·대기 모두, 소유자 무관하게 받는다(BOOL 강제와 같은 규칙).
+        var axis = context.Axes.FirstOrDefault(candidate =>
+            string.Equals(candidate.Id, force.AxisId, StringComparison.Ordinal));
+        if (axis is null)
+        {
+            return SimulationManualControlCommandHandler.Reject(
+                command,
+                context,
+                SimulationCommandErrorCode.AxisNotFound,
+                $"Axis '{force.AxisId}' was not found.");
+        }
+
+        if (force.ForcedPositionMm is { } value && !double.IsFinite(value))
+        {
+            return SimulationManualControlCommandHandler.Reject(
+                command,
+                context,
+                SimulationCommandErrorCode.AxisTargetInvalid,
+                $"Axis '{force.AxisId}' forced position must be finite.");
+        }
+
+        axis.SetPositionForce(force.ForcedPositionMm);
+        if (force.ForcedPositionMm is not { } forced)
+        {
+            return SimulationManualControlCommandHandler.Accept(
+                command,
+                context,
+                $"Axis '{force.AxisId}' position force cleared.",
+                new SimulationManualControlEvent(
+                    "Motion",
+                    "AxisPositionForceCleared",
+                    $"{force.AxisId}.pos FORCE 해제"));
+        }
+
+        return SimulationManualControlCommandHandler.Accept(
+            command,
+            context,
+            $"Axis '{force.AxisId}' position forced.",
+            new SimulationManualControlEvent(
+                "Motion",
+                "AxisPositionForceAccepted",
+                FormattableString.Invariant($"FORCED {force.AxisId}.pos {forced:0.###} mm")));
+    }
+
     private static bool TryResolveDistinctAxes(
         IEnumerable<string> axisIds,
         IReadOnlyList<ServoAxisComponent> availableAxes,
@@ -450,6 +500,7 @@ internal sealed class SimulationManualAxisCommandHandler
             AxisCommandErrorCode.VelocityOutOfRange => SimulationCommandErrorCode.AxisVelocityOutOfRange,
             AxisCommandErrorCode.AxisBusy => SimulationCommandErrorCode.AxisBusy,
             AxisCommandErrorCode.AxisInterlocked => SimulationCommandErrorCode.AxisInterlocked,
+            AxisCommandErrorCode.ServoOff => SimulationCommandErrorCode.AxisServoOff,
             _ => SimulationCommandErrorCode.AxisTargetInvalid
         };
 }

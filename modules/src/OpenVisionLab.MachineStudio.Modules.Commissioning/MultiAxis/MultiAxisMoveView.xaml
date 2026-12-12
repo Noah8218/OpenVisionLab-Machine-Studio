@@ -1,0 +1,112 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.MultiAxis.MultiAxisMoveView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ext="clr-namespace:OpenVisionLab.MachineStudio.Extensibility;assembly=OpenVisionLab.MachineStudio.Extensibility"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning">
+    <!-- 장비 배치 "전체 장비" 속성의 다축 이동: 축별 목표 · 현재 위치, 이동 · 정지, 반복 검증(1-c4). DataContext는 MultiAxisCommissioningSession이다.
+         축이 2개보다 적고 저장된 목표도 없으면 칸을 두지 않는다. 자세한 기록은 결과 작업면의 다축 검증 기록 탭에 있다. -->
+    <UserControl.Resources>
+        <loc:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="ColumnName" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="ext:StudioFieldLabel.IsName" Value="True" />
+        </Style>
+        <Style x:Key="ErrorText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+            <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel x:Name="MultiAxisMovePanel" Margin="0,0,0,12" Visibility="{Binding Recipe.IsAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
+        <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource Ovl.Text.Section}" Text="{loc:Loc Key=Axis.MultiAxisRecipe}" />
+            <Button x:Name="AddMultiAxisTargetButton" Grid.Column="1" Style="{StaticResource Ovl.Button.Text}" Command="{Binding Recipe.AddTargetCommand}" IsEnabled="{Binding CanEditTargets}"
+                    Content="{loc:Loc Key=Axis.AddRecipeTarget}" AutomationProperties.Name="{loc:Loc Key=Axis.AddRecipeTarget}"
+                    Visibility="{Binding Recipe.IsConfigured, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <Menu Grid.Column="2" VerticalAlignment="Center" Padding="0" Background="Transparent" IsMainMenu="False" IsEnabled="{Binding CanEditTargets}"
+                  Visibility="{Binding Recipe.IsConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <MenuItem Header="⋯" Padding="9,0" AutomationProperties.Name="{loc:Loc Key=MultiAxis.Menu}" ToolTip="{loc:Loc Key=MultiAxis.Menu}" Style="{StaticResource MachineTopMenuItemStyle}">
+                    <MenuItem Header="{loc:Loc Key=Axis.DeleteRecipe}" Command="{Binding Recipe.DeleteRecipeCommand}" Foreground="{DynamicResource Ovl.bad}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                </MenuItem>
+            </Menu>
+        </Grid>
+        <Button x:Name="CreateMultiAxisRecipeButton" HorizontalAlignment="Left" Style="{StaticResource Ovl.Button}" Command="{Binding Recipe.CreateRecipeCommand}" IsEnabled="{Binding CanEditTargets}"
+                Content="{loc:Loc Key=Axis.CreateRecipe}" AutomationProperties.Name="{loc:Loc Key=Axis.CreateRecipe}"
+                Visibility="{Binding Recipe.IsConfigured, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
+        <StackPanel Visibility="{Binding Recipe.IsConfigured, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Grid Margin="0,0,0,2">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="104" /><ColumnDefinition Width="56" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource ColumnName}" Text="{loc:Loc Key=MultiAxis.Axis}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource ColumnName}" Text="{loc:Loc Key=MultiAxis.Target}" />
+                <TextBlock Grid.Column="3" HorizontalAlignment="Right" Style="{StaticResource ColumnName}" Text="{loc:Loc Key=MultiAxis.Current}" />
+            </Grid>
+            <ItemsControl x:Name="MultiAxisTargets" Focusable="False" ItemsSource="{Binding Recipe.Targets}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="104" /><ColumnDefinition Width="56" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
+                                <ComboBox ItemsSource="{Binding AxisChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AxisId, Mode=TwoWay}" ToolTip="{Binding AxisName}"
+                                          AutomationProperties.Name="{loc:Loc Key=MultiAxis.Axis}" IsEnabled="{Binding DataContext.CanEditTargets, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                <ovl:OvlNumericBox Grid.Column="2" Minimum="-1000000" Maximum="1000000" Step="1" Unit="{Binding Unit}" Value="{Binding TargetPosition, Mode=TwoWay}" AutomationProperties.Name="{Binding AxisName}" AutomationProperties.HelpText="{Binding TargetError}"
+                                                   IsEnabled="{Binding DataContext.CanEditTargets, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <ovl:OvlNumericBox.Style><Style TargetType="ovl:OvlNumericBox" BasedOn="{StaticResource {x:Type ovl:OvlNumericBox}}"><Style.Triggers><DataTrigger Binding="{Binding HasTargetError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /></DataTrigger></Style.Triggers></Style></ovl:OvlNumericBox.Style>
+                                </ovl:OvlNumericBox>
+                                <TextBlock Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" ToolTip="{Binding CurrentPositionText}" Text="{Binding CurrentValueText}" />
+                                <Menu Grid.Column="4" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="0" Background="Transparent" IsMainMenu="False"
+                                      IsEnabled="{Binding DataContext.CanEditTargets, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                    <MenuItem Header="⋯" Padding="9,0" AutomationProperties.Name="{loc:Loc Key=MultiAxis.RowMenu}" ToolTip="{loc:Loc Key=MultiAxis.RowMenu}" Style="{StaticResource MachineTopMenuItemStyle}">
+                                        <MenuItem Header="{loc:Loc Key=Axis.MoveTargetUp}" Command="{Binding MoveUpCommand}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                        <MenuItem Header="{loc:Loc Key=Axis.MoveTargetDown}" Command="{Binding MoveDownCommand}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                        <MenuItem Header="{loc:Loc Key=Axis.RemoveTarget}" Command="{Binding RemoveCommand}" Style="{StaticResource MachineSubmenuItemStyle}" />
+                                    </MenuItem>
+                                </Menu>
+                            </Grid>
+                            <TextBlock Margin="0,3,0,0" Style="{StaticResource ErrorText}" Text="{Binding TargetError}" Visibility="{Binding HasTargetError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="72" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Button x:Name="RunMultiAxisRecipeButton" HorizontalAlignment="Left" Style="{StaticResource Ovl.Button.Primary}" Command="{Binding RunCommand}"
+                        Content="{loc:Loc Key=Axis.RunRecipe}" AutomationProperties.Name="{loc:Loc Key=Axis.RunRecipe}"
+                        Visibility="{Binding IsMoving, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
+                <Button x:Name="StopMultiAxisRecipeButton" HorizontalAlignment="Left" Style="{StaticResource Ovl.Button.Danger}" Command="{Binding StopCommand}"
+                        Content="{loc:Loc Key=Axis.StopRecipe}" AutomationProperties.Name="{loc:Loc Key=Axis.StopRecipe}"
+                        Visibility="{Binding IsMoving, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <ovl:OvlNumericBox x:Name="CommissioningValidationRepetitionsTextBox" Grid.Column="1" Minimum="0" Maximum="1000" Step="1" Decimals="0" Unit="{loc:Loc Key=MultiAxis.RepetitionUnit}"
+                                   Value="{Binding Recipe.ValidationRepetitions, Mode=TwoWay}" IsEnabled="{Binding CanEditTargets}" AutomationProperties.Name="{loc:Loc Key=Axis.RecipeValidationRepetitions}" />
+                <Button x:Name="ValidateMultiAxisRecipeButton" Grid.Column="2" Margin="8,0,0,0" Style="{StaticResource Ovl.Button}" Command="{Binding Validation.ValidateCommand}"
+                        Content="{loc:Loc Key=Axis.RunRecipeValidation}" AutomationProperties.Name="{loc:Loc Key=Axis.RunRecipeValidation}" ToolTip="{loc:Loc Key=MultiAxis.CheckTip}" />
+            </Grid>
+            <TextBlock x:Name="MultiAxisRecipeError" Margin="0,6,0,0" Style="{StaticResource ErrorText}" Text="{Binding Recipe.ValidationMessage}" />
+            <WrapPanel Margin="0,2,0,0" Visibility="{Binding HasStatus, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock x:Name="MultiAxisStatusText" Margin="0,0,10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}"
+                           Text="{Binding StatusText}" AutomationProperties.LiveSetting="Polite" />
+                <Button Style="{StaticResource Ovl.Button.Link}" Command="{Binding RecordsCommand}" Content="{loc:Loc Key=MultiAxis.Records}" AutomationProperties.Name="{loc:Loc Key=MultiAxis.Records}"
+                        Visibility="{Binding ShowRecords, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </WrapPanel>
+            <Button x:Name="ReturnFromMultiAxisMoveButton" Margin="0,4,0,0" HorizontalAlignment="Left" Style="{StaticResource Ovl.Button}" Command="{Binding ReturnToEditingCommand}"
+                    Content="{loc:Loc Key=MultiAxis.ReturnToEditing}" AutomationProperties.Name="{loc:Loc Key=MultiAxis.ReturnToEditing}"
+                    Visibility="{Binding CanReturnToEditing, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <!-- 결과가 다르면 어느 축이 언제부터 다른지와 확인할 값을 그 자리에 보인다. -->
+            <Border x:Name="MultiAxisDifferenceCard" Margin="0,4,0,0" Padding="10" Style="{StaticResource Ovl.Card.Outline}" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line}"
+                    CornerRadius="{DynamicResource Ovl.Radius.Field}" Visibility="{Binding ShowDifference, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Text="{Binding Validation.DifferenceTitle}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Margin="0,3,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding Validation.DifferenceDetail}" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Margin="0,0,6,0" Style="{StaticResource Ovl.Button}" Command="{Binding Validation.NavigateToMismatchCommand}" Content="{loc:Loc Key=Axis.RecipeGoToMismatch}" AutomationProperties.Name="{loc:Loc Key=Axis.RecipeGoToMismatch}" />
+                        <Button Style="{StaticResource Ovl.Button}" Command="{Binding RecordsCommand}" Content="{loc:Loc Key=MultiAxis.Records}" AutomationProperties.Name="{loc:Loc Key=MultiAxis.Records}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

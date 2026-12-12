@@ -4,11 +4,11 @@ using System.Threading.Channels;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.IO.Channels;
 using OpenVisionLab.Machine.Sequence.Runtime;
+using OpenVisionLab.Machine.Simulation.Analysis;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Commands;
 using OpenVisionLab.Machine.Simulation.Events;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Scenarios;
 using OpenVisionLab.Machine.Simulation.Sequences;
@@ -16,10 +16,13 @@ using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.Machine.Simulation.History;
 using OpenVisionLab.Machine.Core.History;
+using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Sequence.Compilation;
+using OpenVisionLab.Machine.Simulation.Engine.Features;
 
 namespace OpenVisionLab.Machine.Simulation.Engine;
 
-public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEventJournalSource, ISimulationRunRecordSource
+public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimulationEventJournalSource, ISimulationRunRecordSource
 {
     private readonly SimulationSettings _settings;
     private readonly Channel<SimulationCommand> _commandChannel;
@@ -27,34 +30,44 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     private readonly LatestSnapshotStore _snapshotStore;
     private readonly SimulationEngineLifecycle _lifecycle;
     private readonly SimulationPhysicalRuntimeTick _physicalRuntimeTick;
+    private readonly IHardwareLineScanRuntime? _hardwareLineScan;
     private readonly SimulationRuntimeState _runtimeState;
     private readonly DeterministicSimulationCommandTraceStore _commandTraceStore;
     private readonly SimulationManualControlCommandHandler _manualControlCommandHandler = new();
-    private readonly SimulationFaultCommandHandler _faultCommandHandler = new();
-    private readonly SimulationConditionScheduledFaultRecoveryHandler _conditionScheduledFaultRecoveryHandler = new();
-    private readonly SimulationConditionScheduledFaultInjectionHandler _conditionScheduledFaultInjectionHandler = new();
-    private readonly SimulationConditionScenarioStopHandler _conditionScenarioStopHandler = new();
-    private readonly SimulationConditionScenarioCommandHandler _conditionScenarioCommandHandler = new();
+    // 조건 실행 처리기(C4): 실행 조건 모듈이 만든다. 없으면(공개판) null이고 시작 · 정지 명령을 거절하므로 예약 처리기도 불리지 않는다.
+    private readonly ConditionScenarioHandlers? _conditionScenarioHandlers = ExecutionConditionProviders.Factory?.CreateConditionScenarioHandlers();
     private readonly SimulationAutomaticRunCommandHandler _automaticRunCommandHandler = new();
     private readonly SimulationAutomaticRunCycleHandler _automaticRunCycleHandler = new();
     private readonly SimulationSequenceCommandHandler _sequenceCommandHandler = new();
     private readonly SimulationRunControlCommandHandler _runControlCommandHandler = new();
-    private readonly SimulationRunRecorder _runRecorder = new();
+    private readonly SimulationRunRecorder _runRecorder;
+    private (RunCylinderStopRecord Record, PneumaticCylinderRuntimeConfiguration Cylinder, string? RunId)? _cylinderStop;
+    private readonly ISimulationTimingTraceRecorder? _timingTrace = RunHistoryProviders.Current?.CreateTrace();
+    private string? _timingTraceRunId;
+    private SimulationTimingTrace? _lastTimingTrace;
     private readonly Action<SimulationEngineFaultPoint>? _faultInjector;
     private SimulationCommand? _currentCommand;
     private string? _operationContext;
+    private SequenceCaptureContext? _sequenceCapture;
+    private SimulationRuntimeConfiguration? _executionConditionConfiguration;
+    private IExecutionConditionPort? _executionConditions;
+    private ICameraExecutionConditionPort? _cameraExecutionConditions;
+    private long _executionConditionTick;
+    private TimeSpan _executionConditionTime;
+    private (string ProjectSchema, IReadOnlyList<OwnedHeightInspectionRoute> Routes)? _ownedHeightInspection;
     private bool _disposed;
+    private readonly SimulationFeaturePipeline _features;
 
     private SimulationClock Clock => _runtimeState.Clock;
     private List<ServoAxisComponent> Axes => _runtimeState.Axes;
     private List<DeterministicVirtualCamera> Cameras => _runtimeState.Cameras;
     private SimulationSequenceRuntime SequenceRuntime => _runtimeState.SequenceRuntime;
-    private SimulationConditionScenarioRuntime ConditionScenarioRuntime => _runtimeState.ConditionScenarioRuntime;
+    private IConditionScenarioState ConditionScenarioRuntime => _runtimeState.ConditionScenarioRuntime;
     private SimulationAutomaticRunRuntime AutomaticRunRuntime => _runtimeState.AutomaticRunRuntime;
-    private SimulationFaultRuntime FaultRuntime => _runtimeState.FaultRuntime;
+    private IFaultRuntimePort FaultRuntime => _runtimeState.FaultRuntime;
     private DeterministicSignalHub SignalHub => _runtimeState.SignalHub;
     private DeterministicMachineLayout? MachineLayout => _runtimeState.MachineLayout;
-    private DeterministicPickPlaceWorkpiece? PickPlaceWorkpiece => _runtimeState.PickPlaceWorkpiece;
+    private IPickPlaceRuntime? PickPlaceWorkpiece => _runtimeState.PickPlaceWorkpiece;
     private double _timeScale
     {
         get => _runtimeState.TimeScale;
@@ -135,6 +148,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
         _commandTraceStore = new(settings.CommandTraceEntryCapacity);
         _runtimeState = new SimulationRuntimeState(settings.FixedStep, settings.TimeScale);
+        _runRecorder = new();
         _commandChannel = Channel.CreateBounded<SimulationCommand>(
             new BoundedChannelOptions(settings.CommandQueueCapacity)
             {
@@ -146,7 +160,14 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             settings.EventBufferCapacity,
             settings.CanonicalEventJournalCapacity ?? settings.EventBufferCapacity);
         _snapshotStore = new LatestSnapshotStore(CreateSnapshot());
-        _physicalRuntimeTick = new SimulationPhysicalRuntimeTick(EmitPhysicalRuntimeEvent, _runRecorder.RecordCapture);
+        _hardwareLineScan = AcquisitionRuntime.Provider?.CreateLineScan(() => _sequenceCapture, CreateSnapshot, EmitPhysicalRuntimeEvent,
+            (unit, product) => MachineLayout?.IsUnitProductSlipping(unit, product) == true);
+        _physicalRuntimeTick = new SimulationPhysicalRuntimeTick(EmitPhysicalRuntimeEvent, _runRecorder.RecordCapture, _hardwareLineScan,
+            (code, camera, tick, time) =>
+            {
+                if (_runRecorder.ActiveRunId is not null)
+                    _runRecorder.RecordCaptureScene(code, camera, tick, time, CreateSnapshot());
+            });
         _lifecycle = new SimulationEngineLifecycle(
             _commandChannel,
             _eventPublisher,
@@ -158,6 +179,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 _operationContext),
             () => CurrentSnapshot,
             commandAdmissionObserver);
+        _features = new SimulationFeaturePipeline(CreateBuiltInFeatures()
+            .Concat(SimulationFeatures.Factories.Select(factory => factory.Create(new FeatureHost(this)))));
     }
 
     public SimulationSnapshot CurrentSnapshot => _snapshotStore.Current;
@@ -165,7 +188,17 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     public ChannelReader<SimulationSnapshot> SnapshotReader => _snapshotStore.Reader;
     public ChannelReader<SimulationEvent> EventReader => _eventPublisher.Reader;
     public ChannelReader<MachineRunRecord> RunRecordReader => _runRecorder.Reader;
+
+    /// <summary>Enables optional reset observations for future archived cylinder stops.</summary>
+    public Func<RunCylinderStopRecord, Task<CylinderStopSignals?>?> ObserveCylinderResets() => _runRecorder.ObserveCylinderResets();
     public string? ActiveRunId => _runRecorder.ActiveRunId;
+    public ActiveRunCaptureSnapshot? ActiveCaptures => _runRecorder.ActiveCaptures;
+
+    public bool TrySetLiveCaptureMailbox(LiveCaptureMailbox? mailbox) => _runRecorder.TrySetLiveCaptureMailbox(mailbox);
+    public SimulationRunTerminal? LastTerminalRun => _runRecorder.LastTerminalRun;
+    public SimulationTimingTrace? LastTimingTrace => Volatile.Read(ref _lastTimingTrace);
+    // 실행 중에만 값이 있다(끝나면 LastTimingTrace가 이어받는다). UI 스레드에서 불러도 되도록 기록기가 잠금을 쓴다.
+    public SimulationTimingTrace? LiveTimingTrace => Volatile.Read(ref _timingTraceRunId) is null ? null : _timingTrace?.ToTrace();
     public SimulationEventJournalSnapshot EventJournal => _eventPublisher.JournalSnapshot;
     public Task<SimulationEngineTerminationResult> Termination => _lifecycle.Termination;
 
@@ -267,7 +300,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     _operationContext = null;
                 }
 
-                if (!_runtimeState.IsAutomaticExternalInspectionWaiting)
+                PauseForImageGenerationIfNeeded(TickIndex, Clock.Time);
+                if (!_runtimeState.IsAutomaticExternalInspectionWaiting && !_runtimeState.IsImageGenerationWaiting)
                 {
                     automaticExternalWaitStartedAt = null;
                 }
@@ -293,33 +327,38 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     _operationContext = null;
                     timing.Reset(stopwatch.Elapsed);
                     _operationContext = "CommandWait";
-                    if (_runtimeState.IsAutomaticExternalInspectionWaiting)
+                    if (_runtimeState.IsAutomaticExternalInspectionWaiting || _runtimeState.IsImageGenerationWaiting)
                     {
                         automaticExternalWaitStartedAt ??= stopwatch.Elapsed;
+                        var generationWaiting = _runtimeState.IsImageGenerationWaiting;
+                        var wallTimeout = ResolveAutomaticExternalInspectionWallTimeout(
+                            _settings.AutomaticExternalInspectionWallTimeout,
+                            generationWaiting
+                                ? TimeSpan.FromSeconds(_runtimeState.ImageGenerationTimeoutSeconds)
+                                : _runtimeState.AutomaticExternalInspectionSimulationTimeout);
                         var wake = await WaitForAutomaticExternalInspectionAsync(
                                 stopwatch,
                                 automaticExternalWaitStartedAt.Value,
+                                wallTimeout,
                                 cancellationToken)
                             .ConfigureAwait(false);
-                        if (wake == AutomaticExternalInspectionWaitWake.WallTimeout)
+                        if (wake == AutomaticExternalInspectionWaitWake.WallTimeout && generationWaiting)
+                        {
+                            FailImageGenerationTimeout(stopwatch.Elapsed - automaticExternalWaitStartedAt.Value, wallTimeout);
+                            PublishSnapshotAfterWait();
+                        }
+                        else if (wake == AutomaticExternalInspectionWaitWake.WallTimeout)
                         {
                             FailAutomaticExternalInspectionTimeout(
                                 AutomaticExternalInspectionClosureReason.WallTimeout,
-                                _settings.AutomaticExternalInspectionWallTimeout);
+                                wallTimeout,
+                                stopwatch.Elapsed - automaticExternalWaitStartedAt.Value);
                             PublishSnapshotAfterWait();
                         }
-                        else if (wake == AutomaticExternalInspectionWaitWake.LogicalTick)
+                        else if (wake == AutomaticExternalInspectionWaitWake.LogicalTick && !generationWaiting)
                         {
-                            var logicalTimeout = _runtimeState.AdvanceAutomaticExternalInspectionWait(
-                                _settings.FixedStep);
-                            if (logicalTimeout)
-                            {
-                                FailAutomaticExternalInspectionTimeout(
-                                    AutomaticExternalInspectionClosureReason.SimulationTimeout,
-                                    _runtimeState.AutomaticExternalInspectionSimulationTimeout
-                                        ?? _settings.FixedStep);
-                            }
-
+                            // The step timeout closes only in real time above; the logical wait just records elapsed time so two limits never race on one value.
+                            _runtimeState.AdvanceAutomaticExternalInspectionWait(_settings.FixedStep);
                             PublishSnapshotAfterWait();
                         }
                     }
@@ -429,6 +468,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         }
         finally
         {
+            _features.OnRunClosed();
+            if (_hardwareLineScan?.Cancel(SignalHub, CommandBoundaryTick, CommandBoundaryTime, "engine terminated") == true) PublishSnapshot();
             _runRecorder.Complete(termination?.Outcome == SimulationEngineTerminationOutcome.Faulted);
             _lifecycle.FinalizeRun(
                 termination ?? CreateTerminationResult(
@@ -443,9 +484,9 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     private async Task<AutomaticExternalInspectionWaitWake> WaitForAutomaticExternalInspectionAsync(
         System.Diagnostics.Stopwatch stopwatch,
         TimeSpan waitStartedAt,
+        TimeSpan wallTimeout,
         CancellationToken cancellationToken)
     {
-        var wallTimeout = _settings.AutomaticExternalInspectionWallTimeout;
         var wallElapsed = stopwatch.Elapsed - waitStartedAt;
         if (wallElapsed >= wallTimeout)
         {
@@ -493,14 +534,28 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private void FailAutomaticExternalInspectionTimeout(
         AutomaticExternalInspectionClosureReason reason,
-        TimeSpan timeout)
+        TimeSpan timeout,
+        TimeSpan elapsed)
     {
+        if (_runtimeState.PendingOwnedHeightInspections.Count > 0)
+        {
+            string detail = string.Join(", ", _runtimeState.PendingOwnedHeightInspections.Values
+                .Select(pending => $"{pending.Acquisition.Route.CameraId}/{pending.Acquisition.AcquisitionId}"));
+            Emit("Vision", "AutomaticExternalInspectionTimedOut",
+                $"Automatic external height inspection timed out: timeoutKind=WallClock; pending={detail}; " +
+                $"elapsedMs={FormatMilliseconds(elapsed)}; limitMs={FormatMilliseconds(timeout)}.",
+                tickIndex: TickIndex, simulationTime: Clock.Time);
+            CloseOwnedHeightRun(detail);
+            return;
+        }
+
         var camera = Cameras.FirstOrDefault(candidate =>
             candidate.State == VirtualCameraState.AwaitingExternalResult);
         var cameraSnapshot = camera?.CaptureSnapshot();
         var sequenceId = _activeSequenceId ?? string.Empty;
         var stepId = CurrentSequenceStepId() ?? string.Empty;
-        var waitElapsed = _runtimeState.AutomaticExternalInspectionWaitElapsed;
+        // The step timeout is measured in real time, so the message reports the real elapsed wait, not the logical accumulation.
+        var waitElapsed = elapsed;
         if (cameraSnapshot is not null
             && !string.IsNullOrWhiteSpace(sequenceId)
             && !string.IsNullOrWhiteSpace(stepId)
@@ -524,22 +579,12 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             camera.Fault();
         }
 
-        if (!string.IsNullOrWhiteSpace(sequenceId)
-            && SequenceRuntime.SequenceExecutors.TryGetValue(sequenceId, out var executor)
-            && executor.CaptureSnapshot().Status == SequenceExecutionStatus.Running)
+        AbortSequenceAndPauseAfterClosure(sequenceId);
+        if (SequenceRuntime.UnitRunActive)
         {
-            var aborted = executor.Abort();
-            SequenceRuntime.DebugState.ClearPendingSemanticStep();
-            SequenceRuntime.DebugState.SetPause(
-                SequenceDebugPauseReason.SequenceAborted,
-                aborted.CurrentStepId);
+            SequenceRuntime.AbortUnitRun();
+            _runtimeState.UnitMaterialFlow?.CancelTransfers();
         }
-
-        AutomaticRunRuntime.MarkFaulted();
-        _runMode = SimulationRunMode.Paused;
-        _pendingSteps = 0;
-        _controlOwner = SimulationControlOwner.Definition;
-        _runtimeState.ClearAutomaticExternalInspection(clearSources: true);
 
         var timeoutKind = reason == AutomaticExternalInspectionClosureReason.WallTimeout
             ? "WallClock"
@@ -567,6 +612,180 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             $"Automatic sequence '{sequenceId}' was aborted after the external inspection timeout.",
             tickIndex: TickIndex,
             simulationTime: Clock.Time);
+    }
+
+    private void AbortSequenceAndPauseAfterClosure(string sequenceId)
+    {
+        if (!string.IsNullOrWhiteSpace(sequenceId)
+            && SequenceRuntime.SequenceExecutors.TryGetValue(sequenceId, out var executor)
+            && executor.CaptureSnapshot().Status == SequenceExecutionStatus.Running)
+        {
+            var aborted = executor.Abort();
+            SequenceRuntime.DebugState.ClearPendingSemanticStep();
+            SequenceRuntime.DebugState.SetPause(
+                SequenceDebugPauseReason.SequenceAborted,
+                aborted.CurrentStepId);
+        }
+
+        AutomaticRunRuntime.MarkFaulted();
+        _features.OnRunClosed();
+        _runMode = SimulationRunMode.Paused;
+        _pendingSteps = 0;
+        _controlOwner = SimulationControlOwner.Definition;
+        _runtimeState.ClearAutomaticExternalInspection(clearSources: true);
+    }
+
+    // 생성 기다림 닫힘: 카메라 고장 + 실행 중단 + 늦은 응답 격리 기록. commandId가 있으면 명령 경계 이벤트로 낸다.
+    private void CloseImageGeneration(string eventCode, string message, string? commandId)
+    {
+        var camera = Cameras.FirstOrDefault(candidate =>
+            string.Equals(candidate.Id, _runtimeState.ImageGenerationCameraId, StringComparison.Ordinal));
+        if (_runtimeState.ImageGenerationCameraId is { } cameraId && _runtimeState.ImageGenerationAcquisitionId is { } acquisitionId)
+        {
+            _runtimeState.RecordImageGenerationClosure(cameraId, acquisitionId);
+        }
+
+        camera?.Fault();
+        _runtimeState.EndImageGenerationWait();
+        var sequenceId = _activeSequenceId ?? string.Empty;
+        AbortSequenceAndPauseAfterClosure(sequenceId);
+        var abortMessage = $"Automatic sequence '{sequenceId}' was aborted after the image generation closed.";
+        if (commandId is null)
+        {
+            Emit("Vision", eventCode, message, tickIndex: TickIndex, simulationTime: Clock.Time);
+            Emit("AutomaticRun", "AutomaticRunAborted", abortMessage, tickIndex: TickIndex, simulationTime: Clock.Time);
+        }
+        else
+        {
+            EmitAtCommandBoundary("Vision", eventCode, message, commandId);
+            EmitAtCommandBoundary("AutomaticRun", "AutomaticRunAborted", abortMessage, commandId);
+        }
+    }
+
+    private void CloseImageGenerationAfterAbort()
+    {
+        if (_runtimeState.ImageGenerationCameraId is { } cameraId && _runtimeState.ImageGenerationAcquisitionId is { } acquisitionId)
+        {
+            _runtimeState.RecordImageGenerationClosure(cameraId, acquisitionId);
+            Cameras.FirstOrDefault(candidate => string.Equals(candidate.Id, cameraId, StringComparison.Ordinal))?.Fault();
+        }
+
+        _runtimeState.EndImageGenerationWait();
+    }
+
+    private void FailImageGenerationTimeout(TimeSpan elapsed, TimeSpan timeout) =>
+        CloseImageGeneration(
+            "ImageGenerationTimedOut",
+            $"Image generation timed out: timeoutKind=WallClock; camera={_runtimeState.ImageGenerationCameraId}; " +
+            $"acquisition={_runtimeState.ImageGenerationAcquisitionId}; " +
+            $"elapsedMs={FormatMilliseconds(elapsed)}; limitMs={FormatMilliseconds(timeout)}.",
+            commandId: null);
+
+    private bool PauseForImageGenerationIfNeeded(long eventTick, TimeSpan eventTime)
+    {
+        if (_runtimeState.IsImageGenerationWaiting)
+        {
+            return false;
+        }
+
+        var camera = Cameras.FirstOrDefault(candidate => candidate.AwaitingGeneratedImage);
+        if (camera is null || camera.ImageGeneratorTimeoutSeconds is not { } timeoutSeconds)
+        {
+            return false;
+        }
+
+        var snapshot = camera.CaptureSnapshot();
+        // 실시간으로 달리던 실행만 응답 뒤 자동으로 이어 간다. 단계 실행 · 사용자 멈춤은 멈춘 채로 둔다.
+        _runtimeState.BeginImageGenerationWait(camera.Id, snapshot.CurrentAcquisitionId!, timeoutSeconds, _runMode == SimulationRunMode.RealTime);
+        _runMode = SimulationRunMode.Paused;
+        Emit(
+            "Vision",
+            "ImageGenerationRequestReady",
+            $"Image generation is waiting for camera {camera.Id} acquisition {snapshot.CurrentAcquisitionId}; " +
+            $"ordinal={snapshot.AcquisitionOrdinal}; workpiece={camera.CurrentWorkpieceInstanceId ?? "<none>"}; " +
+            $"timeoutMs={timeoutSeconds * 1000}.",
+            tickIndex: eventTick,
+            simulationTime: eventTime);
+        return true;
+    }
+
+    private SimulationCommandResult ApplyGeneratedImage(ApplyGeneratedImageCommand command)
+    {
+        if (_runtimeState.IsImageGenerationClosed(command.CameraId, command.AcquisitionId))
+        {
+            var closedDetail =
+                $"Late generated image was quarantined: camera={command.CameraId}; acquisition={command.AcquisitionId}; " +
+                "no runtime mutation was performed.";
+            EmitAtCommandBoundary("Vision", "ImageGenerationLateResultQuarantined", closedDetail, command.CommandId);
+            return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, closedDetail);
+        }
+
+        var camera = Cameras.FirstOrDefault(candidate =>
+            string.Equals(candidate.Id, command.CameraId, StringComparison.Ordinal));
+        if (camera is null)
+        {
+            return Reject(command, SimulationCommandErrorCode.CameraNotFound, $"Virtual camera '{command.CameraId}' was not found.");
+        }
+
+        if (!string.Equals(camera.CaptureSnapshot().CurrentAcquisitionId, command.AcquisitionId, StringComparison.Ordinal))
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.ExternalInspectionAcquisitionMismatch,
+                $"Virtual camera '{command.CameraId}' is not working on acquisition '{command.AcquisitionId}'.");
+        }
+
+        if (!_runtimeState.IsImageGenerationWaiting
+            || !camera.AwaitingGeneratedImage
+            || !string.Equals(_runtimeState.ImageGenerationAcquisitionId, command.AcquisitionId, StringComparison.Ordinal))
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.ExternalInspectionNotPending,
+                $"Virtual camera '{command.CameraId}' is not waiting for a generated image.");
+        }
+
+        if (command.Frame is null)
+        {
+            var failureDetail =
+                $"Image generation failed: camera={command.CameraId}; acquisition={command.AcquisitionId}; message={command.FailureMessage}";
+            CloseImageGeneration("ImageGenerationFailed", failureDetail, command.CommandId);
+            return Accept(command, failureDetail);
+        }
+
+        var admission = camera.ApplyGeneratedImage(command.Frame);
+        if (!admission.IsApplied)
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.ExternalInspectionAcquisitionMismatch,
+                $"Virtual camera '{command.CameraId}' rejected the generated image: {admission.ErrorCode}.");
+        }
+
+        var resumeRealTime = _runtimeState.ImageGenerationResumeRealTime;
+        _runtimeState.EndImageGenerationWait();
+        var detail = $"Generated image applied to camera {command.CameraId} acquisition {command.AcquisitionId}.";
+        EmitAtCommandBoundary("Vision", "ImageGenerationApplied", detail, command.CommandId);
+        var userPaused = SequenceRuntime.DebugState.CreateSnapshot().PauseReason == SequenceDebugPauseReason.User;
+        if (resumeRealTime && !userPaused)
+        {
+            _runMode = SimulationRunMode.RealTime;
+            EmitAtCommandBoundary("AutomaticRun", "ImageGenerationResumed", "The Simulation resumed after the generated image was applied.", command.CommandId);
+        }
+
+        return Accept(command, detail);
+    }
+
+    private void CloseOwnedHeightRun(string detail)
+    {
+        foreach (var camera in Cameras.Where(camera => _runtimeState.OwnedHeightBindings.ContainsKey(camera.Id)
+            && camera.CaptureSnapshot().WaitingForExternalResult))
+            camera.Fault();
+        SequenceRuntime.AbortUnitRun();
+        _runtimeState.UnitMaterialFlow?.CancelTransfers();
+        AbortSequenceAndPauseAfterClosure(_activeSequenceId ?? string.Empty);
+        Emit("AutomaticRun", "AutomaticExternalInspectionFailedClosed", detail);
+        Emit("AutomaticRun", "AutomaticRunAborted", detail);
     }
 
     private void CloseAutomaticExternalInspectionAfterAbort()
@@ -636,6 +855,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         }
 
         AutomaticRunRuntime.MarkFaulted();
+        _features.OnRunClosed();
         _runMode = SimulationRunMode.Paused;
         _pendingSteps = 0;
         _controlOwner = SimulationControlOwner.Definition;
@@ -658,6 +878,10 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     private static string FormatMilliseconds(TimeSpan value) =>
         value.TotalMilliseconds.ToString("0.###", CultureInfo.InvariantCulture);
 
+    // The step timeoutMs is measured in real time; the engine setting is only a safety cap. Line E (E6) reuses this for image-generation waits.
+    internal static TimeSpan ResolveAutomaticExternalInspectionWallTimeout(TimeSpan cap, TimeSpan? stepTimeout) =>
+        stepTimeout is { } step && step > TimeSpan.Zero && step < cap ? step : cap;
+
     internal static AutomaticExternalInspectionWaitWake ResolveAutomaticExternalInspectionWaitWake(
         bool wallTimedOut,
         bool commandTaskCompleted,
@@ -677,9 +901,14 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     private SimulationCommandResult ApplyCommand(SimulationCommand command)
     {
         _runtimeState.SetCommandBoundary();
+        if (_executionConditions is not null) SetExecutionConditionBoundary(CommandBoundaryTick, CommandBoundaryTime);
         SimulationCommandResult result;
         switch (command)
         {
+            case var _ when _features.RejectCommand(command) is { } featureRejection:
+                result = Reject(command, SimulationCommandErrorCode.InvalidRunMode, featureRejection);
+                break;
+
             // Check owned state at application time, before any handler mutates it.
             // CurrentSnapshot may still describe the previous configuration here.
             case { ExpectedRuntime: { } expected } when !_runtimeState.Matches(expected):
@@ -694,6 +923,22 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 result = Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "A unit sequence run is already active.");
                 break;
 
+            case StartAutomaticRunCommand when _runtimeState.MissingModuleReason is { } automaticRequirement:
+                result = Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, automaticRequirement);
+                break;
+            case StartAutomaticRunCommand { NgSampleOverride: true } when !MaterialFlowRuntimeProviders.IsAvailable:
+                result = Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "NG sampling requires the Material Handling module.");
+                break;
+            case StartSequenceCommand when _runtimeState.MissingModuleReason is { } sequenceRequirement:
+                result = Reject(command, SimulationCommandErrorCode.SequenceStartRejected, sequenceRequirement);
+                break;
+            case RetrySequenceCommand when _runtimeState.MissingModuleReason is { } retryRequirement:
+                result = Reject(command, SimulationCommandErrorCode.SequenceRetryRejected, retryRequirement);
+                break;
+            case StepSequenceCommand when _runtimeState.MissingModuleReason is { } stepRequirement:
+                result = Reject(command, SimulationCommandErrorCode.SequenceStepRejected, stepRequirement);
+                break;
+
             case SetSimulationTimeScaleCommand:
             case PlayCommand:
             case PauseCommand:
@@ -704,19 +949,27 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 result = ApplyRunControlCommand(command);
                 break;
 
-            case ResetCommand:
-                _runRecorder.Stop();
+            case ResetCommand reset:
+                if (_features.RejectReset(reset) is { } resetRejection)
+                {
+                    result = Reject(command, SimulationCommandErrorCode.InvalidRunMode, resetRejection);
+                    break;
+                }
+                if (reset.EndFaultRetryForEditingSequenceId is { } retryId)
+                {
+                    if (!CanEndFaultRetryForEditing(reset, retryId))
+                    {
+                        result = Reject(command, SimulationCommandErrorCode.InvalidRunMode,
+                            "The requested editing return no longer matches the ready post-reset retry state.");
+                        break;
+                    }
+
+                    _runtimeState.ClearResetRetrySequence();
+                }
                 ResetRuntime();
                 result = Accept(command, "Runtime state reset to authored initial values.");
-                if (ConditionScenarioRuntime.Profile is not null)
-                {
-                    EmitAtCommandBoundary(
-                        "Condition",
-                        "ConditionScenarioReset",
-                        $"Condition scenario '{ConditionScenarioRuntime.Profile.ScenarioId}' reset to " +
-                        $"{ConditionScenarioRuntime.Profile.InitialState} and stopped.",
-                        command.CommandId);
-                }
+                if (ConditionScenarioRuntime.ResetMessage is { } scenarioResetDetail)
+                    EmitAtCommandBoundary("Condition", "ConditionScenarioReset", scenarioResetDetail, command.CommandId);
                 EmitAtCommandBoundary(
                     "Runtime",
                     "RuntimeReset",
@@ -730,19 +983,6 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
             case ConfigureAxesCommand configureAxes:
                 result = ApplyAxisConfiguration(command, configureAxes.Axes);
-                break;
-
-            case InjectSimulationFaultCommand:
-            case ClearSimulationFaultCommand:
-                result = ApplyFaultCommand(command);
-                break;
-
-            case StartConditionScenarioCommand:
-                result = ApplyConditionScenarioCommand(command);
-                break;
-
-            case StopConditionScenarioCommand:
-                result = ApplyStopConditionScenario(command);
                 break;
 
             case StartSequenceCommand:
@@ -759,6 +999,10 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 result = ApplyArmAutomaticExternalInspection(armAutomaticExternalInspection);
                 break;
 
+            case ApplyGeneratedImageCommand generatedImage:
+                result = ApplyGeneratedImage(generatedImage);
+                break;
+
             case ApplyExternalInspectionResultCommand externalInspectionResult:
                 result = ApplyExternalInspectionResult(externalInspectionResult);
                 break;
@@ -773,6 +1017,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             case JogAxisCommand:
             case StopAxisCommand:
             case StopAxesCommand:
+            case SetAxisPositionForceCommand:
             case SetCylinderCommand:
             case SetConveyorCommand:
             case SetManualOutputCommand:
@@ -783,7 +1028,12 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 result = ApplyManualControlCommand(command);
                 break;
 
+            case SetVisionResponseConditionsCommand visionConditions:
+                result = ApplyVisionResponseConditions(visionConditions);
+                break;
+
             default:
+                if (_features.TryApplyCommand(command, out result)) break;
                 result = Reject(
                     command,
                     SimulationCommandErrorCode.UnsupportedCommand,
@@ -794,17 +1044,28 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         if (result.IsAccepted
             && (command is StartSequenceCommand or StartAutomaticRunCommand or RetrySequenceCommand))
         {
+            if (_activeSequenceId is { } guardedRoot) _features.OnSequenceRunStarted(guardedRoot);
             _runtimeState.EnsureWorkpieceRunStarted();
             if (_activeSequenceId is { } rootId && SequenceRuntime.CompiledSequences[rootId].UnitId is not null)
             {
                 _runtimeState.BeginUnitRun();
                 SequenceRuntime.BeginUnitRun(rootId);
             }
+            if (command is StartAutomaticRunCommand && _executionConditions is not null)
+                PublishSnapshot();
         }
         if (result.IsAccepted && command is AbortSequenceCommand)
         {
+            _features.OnRunClosed();
             SequenceRuntime.AbortUnitRun();
             _runtimeState.UnitMaterialFlow?.CancelTransfers();
+            _hardwareLineScan?.Cancel(SignalHub, CommandBoundaryTick, CommandBoundaryTime, "sequence aborted");
+        }
+
+        if (result.IsAccepted && _features.RequestRuntimeReset(command) is { } resetMessage)
+        {
+            ResetRuntime();
+            EmitAtCommandBoundary("Runtime", "RuntimeReset", resetMessage, command.CommandId);
         }
 
         EmitAtCommandBoundary(
@@ -827,6 +1088,11 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplyRunControlCommand(SimulationCommand command)
     {
+        if (_runtimeState.IsImageGenerationWaiting && command is PlayCommand or FastForwardCommand or StepCommand or StepSequenceCommand)
+        {
+            return Reject(command, SimulationCommandErrorCode.InvalidRunMode, "Image generation is waiting for a generated image; apply the image or abort the Sequence first.");
+        }
+
         if (_runtimeState.AutomaticExternalInspectionEnabled
             && _runtimeState.AutomaticExternalRequestPublished
             && command is PlayCommand or FastForwardCommand or StepCommand or StepSequenceCommand)
@@ -963,7 +1229,9 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplyStopConditionScenario(SimulationCommand command)
     {
-        var outcome = _conditionScenarioStopHandler.Apply(
+        if (_conditionScenarioHandlers is null)
+            return Reject(command, SimulationCommandErrorCode.UnsupportedCommand, "Condition scenarios need the execution-condition module.");
+        var outcome = _conditionScenarioHandlers.Stop.Apply(
             command,
             new SimulationConditionScenarioStopContext(
                 ConditionScenarioRuntime.IsActive,
@@ -972,7 +1240,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 CreateConditionScheduledFaultRecoveryContext(
                     restartSequence: false,
                     command.CommandId),
-                _conditionScheduledFaultRecoveryHandler));
+                _conditionScenarioHandlers.Recover));
         if (outcome.State is { } state)
         {
             ConditionScenarioRuntime.ApplyStopState(state);
@@ -1000,6 +1268,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         ConfigureRuntimeCommand configureRuntime)
     {
         var configuration = configureRuntime.Configuration;
+        var previousHub = SignalHub;
         if (!_runtimeState.TryApplyRuntimeConfiguration(
                 configuration,
                 configureRuntime.ProjectId,
@@ -1008,11 +1277,19 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             return Reject(command, SimulationCommandErrorCode.RuntimeConfigurationInvalid, configurationError);
         }
 
+        _hardwareLineScan?.Cancel(previousHub, CommandBoundaryTick, CommandBoundaryTime, "runtime replaced");
+        _features.OnRunClosed();
+        _executionConditionConfiguration = configuration;
+        _cylinderStop = null;
+        _features.OnRuntimeReset();
         var configurationSummary =
             $"Configured {Axes.Count} axis/axes, {configuration.Channels.Count} signal(s), " +
             $"{Cameras.Count} camera(s), {SequenceRuntime.SequenceExecutors.Count} sequence(s), and " +
             $"{configuration.Layout?.Components.Count ?? 0} layout component(s).";
-        _runRecorder.Configure(configuration.RunRecording);
+        _runRecorder.Configure(configuration.RunRecording, configuration.SequenceSignalConnections,
+            configuration.Sequences.ToDictionary(sequence => sequence.Id, sequence => sequence.UnitId, StringComparer.Ordinal), configuration);
+        _sequenceCapture = configuration.SequenceCapture;
+        _ownedHeightInspection = configuration.OwnedHeightInspection;
         if (PickPlaceWorkpiece is not null)
         {
             configurationSummary += " Configured 1 Pick-and-Place workpiece.";
@@ -1030,11 +1307,15 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         SimulationCommand command,
         IReadOnlyList<AxisConfiguration> configurations)
     {
+        var previousHub = SignalHub;
         if (!_runtimeState.TryApplyAxisConfiguration(configurations, out var error))
         {
             return Reject(command, SimulationCommandErrorCode.RuntimeConfigurationInvalid, error);
         }
 
+        _hardwareLineScan?.Cancel(previousHub, CommandBoundaryTick, CommandBoundaryTime, "axis runtime replaced");
+        _features.OnRunClosed();
+        _executionConditionConfiguration = null;
         EmitAtCommandBoundary(
             "Runtime",
             "AxesConfigured",
@@ -1082,14 +1363,24 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 operationEvent.Message,
                 command.CommandId);
         }
+        if (command is SetVirtualInputForceCommand { ForcedValue: bool forcedValue } forceCommand
+            && outcome.Result.IsAccepted
+            && _timingTraceRunId is not null)
+        {
+            // 입력 강제 시점을 타이밍 기록에 남긴다(spec5 A절).
+            _timingTrace?.RecordForce(CommandBoundaryTick, CommandBoundaryTime, forceCommand.ChannelId, forcedValue);
+        }
 
         return outcome.Result;
     }
 
     private SimulationCommandResult ApplyExternalInspectionResult(
-        ApplyExternalInspectionResultCommand command)
+        ApplyExternalInspectionResultCommand command, bool localResponse = false)
     {
-        if (_runMode != SimulationRunMode.Paused)
+        if (!localResponse && _cameraExecutionConditions?.UsesLocalExternalResponder == true)
+            return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The active run accepts only its local simulation replies.");
+
+        if (!localResponse && _runMode != SimulationRunMode.Paused)
         {
             return Reject(
                 command,
@@ -1098,7 +1389,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         }
 
         var expected = command.ExpectedCorrelation;
-        if (!command.AcknowledgementAccepted
+        if (command.ExpectedRuntime != new SimulationRuntimeIdentity(ProjectId, RuntimeGeneration)
+            || !command.AcknowledgementAccepted
             || !command.MessageChain.IsExactlyCorrelated
             || expected != command.ResultCorrelation
             || expected.ConsumerBuild != command.AcknowledgementProducer
@@ -1151,6 +1443,35 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 $"Virtual camera '{expected.CameraId}' was not found.");
         }
 
+        if (localResponse && (_cameraExecutionConditions?.RejectionReason(command, camera) ??
+            (_cameraExecutionConditions is null ? "RunClosed" : null)) is { } reason)
+        {
+            EmitAtCommandBoundary("Vision", "LocalInspectionReplyIgnored",
+                $"request={command.MessageChain.HandoffMessageId:N};acquisition={expected.AcquisitionId};reason={reason}", command.CommandId);
+            return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, reason);
+        }
+
+        var registeredHeight = camera.CaptureSnapshot().NumericalInput?.IsRegisteredExternalHeight == true;
+        if (registeredHeight && _runtimeState.PendingOwnedHeightInspections.Values
+            .FirstOrDefault(item => System.Diagnostics.Stopwatch.GetElapsedTime(item.StartedAt) >= item.Timeout) is { } elapsed)
+        {
+            FailAutomaticExternalInspectionTimeout(AutomaticExternalInspectionClosureReason.WallTimeout, elapsed.Timeout,
+                System.Diagnostics.Stopwatch.GetElapsedTime(elapsed.StartedAt));
+        }
+        if (registeredHeight || command.OwnedHeightAcquisition is not null)
+        {
+            if (!_runtimeState.PendingOwnedHeightInspections.TryGetValue(camera.Id, out var pending))
+                return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The owned height acquisition is closed.");
+            var route = pending.Binding.Route;
+            if (command.OwnedHeightAcquisition != pending.Acquisition
+                || expected.ProjectSchema != pending.Binding.ProjectSchema || expected.SequenceId != route.SequenceId
+                || expected.StepId != route.TriggerStepId || expected.AcquisitionId != pending.Acquisition.AcquisitionId
+                || expected.FrameId != pending.Acquisition.FrameId || expected.InputSha256 != pending.Acquisition.InputSha256
+                || expected.RecipeSha256 != pending.Binding.RecipeSha256 || expected.ConsumerBuild != pending.Binding.Consumer
+                || expected.Unit != "mm" || expected.Modality != "ThreeD" || expected.InputKind != "HeightMap")
+                return Reject(command, SimulationCommandErrorCode.ExternalInspectionCorrelationMismatch, "The result does not match its armed owned height acquisition.");
+        }
+
         var decision = command.Status == ExternalInspectionResultStatus.Completed
             ? command.Outcome switch
             {
@@ -1193,6 +1514,13 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             : admission.IsTerminalFailure
                 ? $"External Result {command.MessageChain.ResultMessageId:D} entered fail-closed camera state; Reset is required."
                 : $"External Result {command.MessageChain.ResultMessageId:D} applied to acquisition '{expected.AcquisitionId}'.";
+        if (!admission.IsIdempotent && !admission.IsTerminalFailure && decision is not null)
+            _runRecorder.Timing?.AcceptResponse(camera.Id, expected.AcquisitionId, camera.CurrentWorkpieceInstanceId,
+                command.MessageChain.HandoffMessageId.ToString("N"),
+                localResponse ? _runtimeState.NextTickIndex : CommandBoundaryTick,
+                localResponse ? _runtimeState.NextSimulationTime : CommandBoundaryTime);
+        if (localResponse)
+            detail += $" request={command.MessageChain.HandoffMessageId:N}; frame={expected.FrameId}; product={camera.CurrentWorkpieceInstanceId}";
         EmitAtCommandBoundary(
             "Vision",
             admission.IsIdempotent
@@ -1202,12 +1530,18 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     : "ExternalVisionResultApplied",
             detail,
             command.CommandId);
-        if (!admission.IsIdempotent
+        if (!localResponse && !admission.IsIdempotent
             && _runtimeState.AutomaticExternalInspectionEnabled
             && AutomaticRunRuntime.IsActive
             && !admission.IsTerminalFailure)
         {
-            _runtimeState.ClearAutomaticExternalRequestPublished();
+            if (registeredHeight)
+            {
+                _runtimeState.CompleteOwnedHeightInspection(camera.Id);
+                if (_runtimeState.IsAutomaticExternalInspectionWaiting) return Accept(command, detail);
+            }
+            else
+                _runtimeState.ClearAutomaticExternalRequestPublished();
             var userPaused = SequenceRuntime.DebugState.CreateSnapshot().PauseReason
                 == SequenceDebugPauseReason.User;
             _runMode = _runtimeState.AutomaticExternalResumeRealTime && !userPaused
@@ -1223,11 +1557,17 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     : "The external Result was applied; the automatic Sequence remains paused.",
                 command.CommandId);
         }
-        else if (!admission.IsIdempotent
+        else if (!localResponse && !admission.IsIdempotent
             && admission.IsTerminalFailure
             && _runtimeState.AutomaticExternalInspectionEnabled
             && AutomaticRunRuntime.IsActive)
         {
+            if (registeredHeight)
+            {
+                CloseOwnedHeightRun(detail);
+                return Accept(command, detail);
+            }
+
             if (command.Status == ExternalInspectionResultStatus.Failed
                 && command.Outcome == ExternalInspectionOutcome.ExecutionError)
             {
@@ -1274,10 +1614,22 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 $"Automatic sequence '{command.SequenceId}' is not configured.");
         }
 
+        var authored = _ownedHeightInspection?.Routes ?? [];
+        var bindings = command.OwnedHeightBindings.ToArray();
+        if (authored.Count != bindings.Length || (authored.Count > 0 &&
+            (command.SequenceId != AutomaticRunRuntime.Configuration?.SequenceId
+                || command.Sources.Count != 0 || command.NumericalCameraIds.Count != authored.Count
+                || authored.Any(route => bindings.Count(binding => binding.Route == route) != 1
+                    || !command.NumericalCameraIds.Contains(route.CameraId))
+                || bindings.Any(binding => binding.ProjectSchema != _ownedHeightInspection?.ProjectSchema
+                    || binding.RecipeSha256.Length != 64 || !binding.RecipeSha256.All(Uri.IsHexDigit)))))
+            return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "Owned height inspection requires all current lane bindings.");
+
         if (!_runtimeState.TryArmAutomaticExternalInspection(
             command.SequenceId,
             command.Sources,
             command.NumericalCameraIds,
+            command.SingleStaticSourceTimeout,
             out var error))
         {
             return Reject(
@@ -1285,6 +1637,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 SimulationCommandErrorCode.AutomaticRunStartRejected,
                 error);
         }
+
+        _runtimeState.OwnedHeightBindings = bindings.ToDictionary(binding => binding.Route.CameraId, StringComparer.Ordinal);
 
         if (isAutomaticExternalInspectionRearm)
         {
@@ -1303,15 +1657,14 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplyFaultCommand(SimulationCommand command)
     {
-        var outcome = _faultCommandHandler.Apply(
+        var outcome = FaultRuntime.Apply(
             command,
             new SimulationFaultCommandContext(
                 Axes,
                 SignalHub,
                 MachineLayout,
-                FaultRuntime,
                 CommandBoundaryTick,
-                CommandBoundaryTime));
+                CommandBoundaryTime, signalId => _executionConditions?.OwnsAnalog(signalId) == true));
         foreach (var operationEvent in outcome.Events ?? Array.Empty<SimulationFaultCommandEvent>())
         {
             EmitAtCommandBoundary(
@@ -1326,13 +1679,14 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplyConditionScenarioCommand(SimulationCommand command)
     {
-        var outcome = _conditionScenarioCommandHandler.Apply(
+        if (_conditionScenarioHandlers is null)
+            return Reject(command, SimulationCommandErrorCode.UnsupportedCommand, "Condition scenarios need the execution-condition module.");
+        var outcome = _conditionScenarioHandlers.Start.Apply(
             command,
             new SimulationConditionScenarioCommandContext(
                 ConditionScenarioRuntime.IsActive,
                 CreateSnapshot(),
                 SequenceRuntime.SequenceExecutors,
-                FaultRuntime,
                 CommandBoundaryTick,
                 CommandBoundaryTime));
         if (outcome.State is { } state)
@@ -1354,6 +1708,16 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplySequenceCommand(SimulationCommand command)
     {
+        if (command is StartSequenceCommand or RetrySequenceCommand && _executionConditionConfiguration is { } configuration
+            && LocalInspectionRoute.RequiresLocalExternalResponder(configuration))
+            return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "Start this recipe as an automatic run with the local inspection responder.");
+        if (command is AbortSequenceCommand abort && _runtimeState.AutomaticExternalInspectionEnabled
+            && _runtimeState.OwnedHeightBindings.Values.Any(binding => binding.Route.SequenceId == abort.SequenceId))
+        {
+            CloseOwnedHeightRun("The owned height inspection run was stopped.");
+            return Accept(command, "The owned height inspection run was stopped.");
+        }
+
         var outcome = _sequenceCommandHandler.Apply(
             command,
             new SimulationSequenceCommandContext(
@@ -1396,6 +1760,10 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     _runtimeState.MarkAutomaticExternalInspectionRearmRequired();
                 }
             }
+            if (command is AbortSequenceCommand && _runtimeState.IsImageGenerationWaiting)
+            {
+                CloseImageGenerationAfterAbort();
+            }
             if (command is AbortSequenceCommand
                 && _runtimeState.AutomaticExternalInspectionEnabled)
             {
@@ -1417,6 +1785,20 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private SimulationCommandResult ApplyAutomaticRunCommand(SimulationCommand command)
     {
+        Action? activateExecutionConditions = null;
+        if (command is StartAutomaticRunCommand runStart)
+        {
+            var start = _features.OnRunStarting(runStart);
+            if (start.RejectionMessage is { } rejection)
+                return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, rejection);
+            activateExecutionConditions = start.Activate;
+        }
+        bool localRequested = command is StartAutomaticRunCommand localStart
+            && ExecutionConditionProviders.Factory?.DescribeOptions(localStart.ExecutionOptions)?.RequestsLocalResponder == true;
+        if (command is StartAutomaticRunCommand { WaitForExternalResult: false }
+            && _ownedHeightInspection is not null && !localRequested)
+            return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "Owned height inspection requires armed external results.");
+
         if (command is StartAutomaticRunCommand startCommand
             && startCommand.WaitForExternalResult
             && !_runtimeState.HasArmedAutomaticExternalInspection(
@@ -1426,6 +1808,45 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 command,
                 SimulationCommandErrorCode.AutomaticRunStartRejected,
                 "Automatic external inspection must be armed with preflighted frame sources before the run starts.");
+        }
+
+        if (command is StartAutomaticRunCommand { FeedCountOverride: < 1 or > 100 })
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.AutomaticRunStartRejected,
+                "Feed count override must be from 1 to 100.");
+        }
+
+        if (command is StartAutomaticRunCommand { CaptureCondition: { } capture }
+            && (!double.IsFinite(capture.WpDx) || !double.IsFinite(capture.WpDz)))
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.AutomaticRunStartRejected,
+                "Capture condition workpiece offsets must be finite.");
+        }
+
+        if (command is StartAutomaticRunCommand { NgSampleOverride: false, NgSampleCameraId: not null })
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.AutomaticRunStartRejected,
+                "NG sample camera requires the NG sample override.");
+        }
+
+        if (command is StartAutomaticRunCommand { ReplaceResetRetrySequenceId: { } retryId } recovery
+            && (recovery.ExpectedRuntime is null
+                || !string.Equals(_runtimeState.ResetRetrySequenceId, retryId, StringComparison.Ordinal)
+                || !string.Equals(AutomaticRunRuntime.Configuration?.SequenceId, retryId, StringComparison.Ordinal)
+                || recovery.WaitForExternalResult || recovery.FeedCountOverride != 1 || recovery.RepeatOverride != false
+                || !recovery.BeginRealTime
+                || _controlOwner != SimulationControlOwner.Definition || _runRecorder.ActiveRunId is not null
+                || FaultRuntime.HasActiveFaults || _runtimeState.IsAutomaticExternalInspectionWaiting
+                || _runtimeState.IsImageGenerationWaiting || _runtimeState.AutomaticExternalInspectionRearmRequired))
+        {
+            return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected,
+                "The explicit new cycle no longer matches the ready post-reset retry state.");
         }
 
         var outcome = _automaticRunCommandHandler.Apply(
@@ -1440,7 +1861,12 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 SignalHub,
                 SequenceRuntime.SequenceExecutors,
                 CommandBoundaryTick,
-                CommandBoundaryTime));
+                CommandBoundaryTime,
+                activateExecutionConditions));
+        if (!outcome.Result.IsAccepted && !AutomaticRunRuntime.IsActive)
+        {
+            _features.OnRunStartFailed();
+        }
         if (outcome.State is { } state)
         {
             _runMode = state.RunMode;
@@ -1448,6 +1874,17 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             _pendingSteps = state.PendingSteps;
             _activeSequenceId = state.ActiveSequenceId;
             AutomaticRunRuntime.ApplyCommandState(state);
+            if (command is StartAutomaticRunCommand overrideCommand && outcome.Result.IsAccepted)
+            {
+                if (overrideCommand.ReplaceResetRetrySequenceId is not null)
+                    _runtimeState.ClearResetRetrySequence();
+                _features.OnRunStarted(overrideCommand);
+                AutomaticRunRuntime.SetRepeatOverride(overrideCommand.RepeatOverride);
+                _runtimeState.UnitMaterialFlow?.SetFeedCountOverride(overrideCommand.FeedCountOverride);
+                _runtimeState.UnitMaterialFlow?.SetNgSampleOverride(overrideCommand.NgSampleOverride, overrideCommand.NgSampleCameraId);
+                _runtimeState.UnitMaterialFlow?.SetCaptureCondition(overrideCommand.CaptureCondition);
+            }
+
             if (command is StartAutomaticRunCommand acceptedStartCommand
                 && acceptedStartCommand.WaitForExternalResult
                 && outcome.Result.IsAccepted)
@@ -1476,15 +1913,27 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     {
         var eventTick = _runtimeState.NextTickIndex;
         var eventTime = _runtimeState.NextSimulationTime;
+        var tickPoint = new SimulationTickPoint(eventTick, eventTime);
 
-        AdvanceConditionScenario(eventTick, eventTime);
+        _features.BeforePhysicalTick(tickPoint);
 
-        IReadOnlySet<string>? blockedCylinderIds = MachineLayout is null
-            ? null
-            : FaultRuntime.Values
-                    .Where(fault => fault.Kind == SimulationFaultKind.CylinderTravelBlocked)
-                .Select(fault => fault.TargetId)
-                .ToHashSet(StringComparer.Ordinal);
+        if (_features.TryInterrupt(tickPoint) is { } interruption)
+        {
+            foreach (var axis in Axes) axis.Stop();
+            interruption.StopRunningSequences?.Invoke();
+            _runtimeState.UnitMaterialFlow?.CancelTransfers();
+            _hardwareLineScan?.Cancel(SignalHub, eventTick, eventTime, interruption.CancelReason);
+            TurnOffStrobeLights(eventTick, eventTime);
+            FaultAutomaticRun(eventTick, eventTime, interruption.Message);
+            _runMode = SimulationRunMode.Paused;
+            _pendingSteps = 0;
+            Emit("Sequence", "SequenceFaulted", interruption.Message, tickIndex: eventTick, simulationTime: eventTime);
+            _runtimeState.AdvanceTick();
+            PublishSnapshot();
+            return;
+        }
+
+        var cylinderEffects = MachineLayout is null ? default : FaultRuntime.GetCylinderEffects();
         _physicalRuntimeTick.Advance(
             new SimulationPhysicalRuntimeTickContext(
                 _settings.FixedStep,
@@ -1492,8 +1941,16 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 eventTime,
                 Axes,
                 MachineLayout,
-                blockedCylinderIds,
-                Cameras));
+                cylinderEffects.TravelBlocked,
+                Cameras,
+                UnitCarrierInstanceIds: _runtimeState.UnitMaterialFlow?.CaptureSlots()
+                    .Where(slot => slot.State == "Occupied" && slot.InstanceId is not null)
+                    .ToDictionary(slot => slot.UnitId, slot => slot.InstanceId!, StringComparer.Ordinal),
+                SignalHub: _runtimeState.SignalHub,
+                LostExtendedSensorCylinderIds: cylinderEffects.ExtendedSensorLost,
+                ExecutionConditions: _executionConditions));
+
+        _features.AfterPhysicalTick(tickPoint);
 
         var pausedForAutomaticExternalInspection =
             PauseForAutomaticExternalInspectionIfNeeded(eventTick, eventTime);
@@ -1503,8 +1960,17 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         foreach (string tickSequenceId in pausedForAutomaticExternalInspection ? Array.Empty<string>() : SequenceRuntime.TickSequenceIds(_activeSequenceId))
         {
             if (SequenceRuntime.SequenceExecutors.TryGetValue(tickSequenceId, out var executor)
-                && executor.CaptureSnapshot().Status == SequenceExecutionStatus.Running)
+                && executor.CaptureSnapshot() is { Status: SequenceExecutionStatus.Running } sequenceSnapshot)
             {
+                var unitId = SequenceRuntime.CompiledSequences[tickSequenceId].UnitId;
+                var materialFlow = _runtimeState.UnitMaterialFlow;
+                var pendingBefore = unitId is null ? null : materialFlow?.PendingHandoffProduct(unitId, sequenceSnapshot.CurrentStepId);
+                var productBefore = unitId is null ? null : pendingBefore ?? materialFlow?.InstanceId(unitId);
+                string activeProgramId = sequenceSnapshot.ActiveSequenceId ?? tickSequenceId;
+                var location = new StepLocation(activeProgramId, sequenceSnapshot.CurrentStepId);
+                var stepTick = new SimulationSequenceStepTick(tickPoint, tickSequenceId, activeProgramId,
+                    SequenceRuntime.CompiledSequences.GetValueOrDefault(activeProgramId), unitId, sequenceSnapshot, productBefore);
+                _features.BeforeSequenceStep(stepTick);
                 var context = new DeterministicSequenceRuntimeContext(
                     SignalHub,
                     Axes,
@@ -1519,9 +1985,39 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     workpieceFeedHandler: _runtimeState.FeedWorkpiece,
                     workpieceEjectHandler: _runtimeState.EjectWorkpiece,
                     unitMaterialFlow: _runtimeState.UnitMaterialFlow,
-                    unitId: SequenceRuntime.CompiledSequences[tickSequenceId].UnitId,
-                    numericalCameraIds: _runtimeState.AutomaticNumericalCameraIds);
+                    unitId: unitId,
+                    numericalCameraIds: _runtimeState.AutomaticNumericalCameraIds,
+                    captureInputProvider: _sequenceCapture is { } capture ? (cameraId => capture.CameraIds.Contains(cameraId)
+                        && CameraCaptureInputResolver.Resolve(capture.Project, _runtimeState.CreateSnapshot(), cameraId, VirtualCameraCaptureMode.Scene) is { Error: CameraCaptureInputError.None, Input: { } input } ? input : null) : null,
+                    captureWaitProvider: _sequenceCapture is { } waitCapture ? (cameraId => waitCapture.CameraIds.Contains(cameraId)
+                        && AcquisitionRuntime.Provider?.ShouldWait(waitCapture.Project, _runtimeState.CreateSnapshot(), cameraId) == true) : null,
+                    responseSignalProvider: _sequenceCapture is { } responseCapture ? ((signalId, on) =>
+                        responseCapture.Project.Devices.Select(device => device.Cylinder)
+                            .FirstOrDefault(cylinder => cylinder?.ExtendCommandChannelId == signalId) is { } cylinder
+                            ? (on ? cylinder.ExtendedSensorChannelId : cylinder.RetractedSensorChannelId) is { Length: > 0 } sensor ? sensor : null : null) : null,
+                    hardwareLineScan: _hardwareLineScan,
+                    ownedCaptureInputProvider: _sequenceCapture is { } ownedCapture
+                        ? ((cameraId, unitId, componentId, instanceId, useUnitSlot) =>
+                            ownedCapture.CameraIds.Contains(cameraId) && ownedCapture.Project.Devices.Any(device =>
+                                device.Id == cameraId && CameraCaptureInputResolver.RequestsOwnedScene(device))
+                                ? CameraCaptureInputResolver.ResolveOwnedSequence(ownedCapture.Project, _runtimeState.CreateSnapshot(),
+                                    cameraId, unitId, componentId, instanceId, useUnitSlot)
+                                : null)
+                        : null,
+                    recordAcceptedCapture: _runRecorder.RecordAcceptedSequenceCapture,
+                    cycleOffset: AutomaticRunRuntime.IsActive && _activeSequenceId == tickSequenceId
+                        ? AutomaticRunRuntime.CompletedCycleCount * sequenceSnapshot.RepeatCount : 0,
+                    signalSourceFaultProvider: signalId => _runtimeState.MachineLayout?.IndexTableFault(signalId),
+                    executionConditions: _executionConditions,
+                    location: location,
+                    cameraConditions: _cameraExecutionConditions,
+                    timing: _runRecorder.Timing,
+                    recordAnalogComparison: _runRecorder.RecordAnalogComparison);
                 var execution = executor.Tick(_settings.FixedStep, context);
+                var productAfter = unitId is null ? null : materialFlow?.PendingHandoffProduct(unitId, sequenceSnapshot.CurrentStepId)
+                    ?? pendingBefore ?? materialFlow?.InstanceId(unitId);
+                _features.AfterSequenceTick(stepTick, execution, productAfter);
+                bool stoppedOnFault = false;
                 if (execution.Transitioned)
                 {
                     var previousSequenceId = execution.PreviousSequenceId ?? tickSequenceId;
@@ -1545,7 +2041,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 if (execution.Snapshot.Status == SequenceExecutionStatus.Completed && !SequenceRuntime.UnitRunActive)
                 {
                     if (_runtimeState.UnitMaterialFlow is { Enabled: true, Supply.TargetCount: not null } material
-                        && (material.HasInFlight || material.Supply.FedCount != material.Supply.TargetCount))
+                        && (material.Supply.FedCount != material.Supply.TargetCount || material.HasInFlight &&
+                            !material.CanCompleteAtNamedFeedLimit(SequenceRuntime.CompiledSequences[tickSequenceId].UnitId, execution.PreviousStepId)))
                     {
                         var rejected = executor.RejectMaterialCompletion("Supply sequences ended before the requested quantity was fed and every product exited.");
                         Emit("Sequence", "SequenceFaulted", rejected.Error!.Message, tickIndex: eventTick, simulationTime: eventTime);
@@ -1569,8 +2066,11 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 }
                 else if (execution.Snapshot.Status == SequenceExecutionStatus.Faulted)
                 {
+                    bool wasExecuting = AutomaticRunRuntime.IsActive || SequenceRuntime.UnitRunActive;
                     SequenceRuntime.AbortUnitRun();
                     _runtimeState.UnitMaterialFlow?.CancelTransfers();
+                    _hardwareLineScan?.Cancel(SignalHub, eventTick, eventTime, "sequence faulted");
+                    TurnOffStrobeLights(eventTick, eventTime); // spec5 551: 알람이면 스트로브 조명 OFF(상시 조명은 그대로)
                     Emit(
                         "Sequence",
                         "SequenceFaulted",
@@ -1578,16 +2078,21 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                         tickIndex: eventTick,
                         simulationTime: eventTime);
                     FaultAutomaticRun(eventTick, eventTime);
+                    stoppedOnFault = wasExecuting && !AutomaticRunRuntime.IsActive && !SequenceRuntime.UnitRunActive;
+                    if (stoppedOnFault || !wasExecuting && sequenceSnapshot.Status == SequenceExecutionStatus.Running)
+                        CaptureCylinderStop(execution.Error, eventTick, eventTime);
                     PauseCompletedSemanticStep(
                         SequenceDebugPauseReason.SequenceFaulted,
                         execution.Snapshot.CurrentStepId,
                         eventTick,
                         eventTime);
                 }
+                _runRecorder.RecordConditionStep(sequenceSnapshot, execution, productBefore, productAfter, eventTime, _settings.FixedStep, stoppedOnFault, _runtimeState.Axes);
             }
 
         }
         AdvancePickPlaceWorkpiece(eventTick, eventTime);
+        PauseForImageGenerationIfNeeded(eventTick, eventTime);
 
         _runtimeState.AdvanceTick();
         PublishSnapshot();
@@ -1604,6 +2109,9 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         {
             return false;
         }
+
+        if (_runtimeState.OwnedHeightBindings.Count > 0)
+            return PauseForOwnedHeightInspection(eventTick, eventTime);
 
         var camera = Cameras.FirstOrDefault(candidate =>
             candidate.State == VirtualCameraState.AwaitingExternalResult);
@@ -1627,15 +2135,52 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             return true;
         }
 
-        _runtimeState.MarkAutomaticExternalRequestPublished(simulationTimeout);
+        // 카메라별 검사 설정이 있으면 그 응답 타임아웃이 스텝 타임아웃보다 우선한다.
+        if (camera.ExternalResultTimeoutSeconds is { } cameraTimeoutSeconds) simulationTimeout = TimeSpan.FromSeconds(cameraTimeoutSeconds);
+        _runtimeState.MarkAutomaticExternalRequestPublished(_runtimeState.SingleStaticSourceInspectionTimeout ?? simulationTimeout);
         Emit(
             "Vision",
             "AutomaticExternalInspectionRequestReady",
             $"Automatic external inspection is waiting for {camera.Id} frame " +
             $"{camera.CaptureSnapshot().CurrentAcquisitionId}; sequence={sequenceId}; " +
-            $"step={stepId}; simulationTimeoutMs={FormatMilliseconds(simulationTimeout)}.",
+            $"step={stepId}; simulationTimeoutMs={FormatMilliseconds(_runtimeState.SingleStaticSourceInspectionTimeout ?? simulationTimeout)}.",
             tickIndex: eventTick,
             simulationTime: eventTime);
+        return true;
+    }
+
+    private bool PauseForOwnedHeightInspection(long eventTick, TimeSpan eventTime)
+    {
+        long startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var camera in Cameras.Where(camera => camera.State == VirtualCameraState.AwaitingExternalResult))
+        {
+            var frame = camera.CaptureSnapshot();
+            if (!_runtimeState.OwnedHeightBindings.TryGetValue(camera.Id, out var binding)
+                || !SequenceRuntime.TryGetCurrentVisionWaitTimeout(binding.Route.SequenceId, out var sequenceId, out var waitId, out var timeout)
+                || sequenceId != binding.Route.SequenceId || waitId != binding.Route.WaitStepId
+                || frame.NumericalInput?.RegisteredExternalPayloadSha256 is not { } hash
+                || frame.FrameEvidence is not { } evidence || frame.CurrentAcquisitionId != evidence.FrameId
+                || frame.WorkpieceId is not { } productId
+                || _runtimeState.UnitMaterialFlow?.CaptureSlots().Any(slot =>
+                    slot.UnitId == binding.Route.UnitId && slot.InstanceId == productId) != true)
+            {
+                CloseOwnedHeightRun($"The registered height acquisition for '{camera.Id}' did not match its armed lane.");
+                return true;
+            }
+
+            if (camera.ExternalResultTimeoutSeconds is { } seconds) timeout = TimeSpan.FromSeconds(seconds);
+            _runtimeState.PendingOwnedHeightInspections.Add(camera.Id, new(binding,
+                new(binding.Route, productId, evidence.FrameId, evidence.FrameId, hash),
+                ResolveAutomaticExternalInspectionWallTimeout(_settings.AutomaticExternalInspectionWallTimeout, timeout), startedAt));
+        }
+
+        var pending = _runtimeState.PendingOwnedHeightInspections.Values;
+        if (pending.Count == 0) return false;
+        _runMode = SimulationRunMode.Paused;
+        _runtimeState.MarkAutomaticExternalRequestPublished(pending.Min(item => item.Timeout));
+        Emit("Vision", "AutomaticExternalInspectionRequestReady",
+            $"Automatic external height inspection waiting for {string.Join(", ", pending.Select(item => item.Acquisition.Route.CameraId))}.",
+            tickIndex: eventTick, simulationTime: eventTime);
         return true;
     }
 
@@ -1664,16 +2209,16 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         long eventTick,
         TimeSpan eventTime)
     {
-        var schedule = ConditionScenarioRuntime.Profile?.FaultRecovery;
+        var schedule = ConditionScenarioRuntime.Schedule;
         if (schedule is null)
         {
             return;
         }
 
-        if (scenarioTick == schedule.InjectTick)
+        if (scenarioTick == ConditionScenarioRuntime.ScheduledInjectionTick)
         {
             _runtimeState.SetCommandBoundary(eventTick, eventTime);
-            var outcome = _conditionScheduledFaultInjectionHandler.Apply(
+            var outcome = _conditionScenarioHandlers!.Inject.Apply(
                 new SimulationConditionScheduledFaultInjectionContext(
                     schedule,
                     scenarioTick,
@@ -1681,7 +2226,6 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                     SignalHub,
                     MachineLayout,
                     FaultRuntime,
-                    _faultCommandHandler,
                     CommandBoundaryTick,
                     CommandBoundaryTime));
             ConditionScenarioRuntime.ApplyScheduledFaultInjectionOutcome(outcome);
@@ -1700,7 +2244,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         }
 
         if (ConditionScenarioRuntime.ScheduledFaultActive
-            && scenarioTick == schedule.InjectTick + schedule.HoldTicks)
+            && scenarioTick == ConditionScenarioRuntime.ScheduledRecoveryTick)
         {
             ClearConditionScheduledFault(eventTick, eventTime, restartSequence: true);
         }
@@ -1712,14 +2256,14 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         bool restartSequence,
         string? commandId = null)
     {
-        var schedule = ConditionScenarioRuntime.Profile?.FaultRecovery;
+        var schedule = ConditionScenarioRuntime.Schedule;
         if (!ConditionScenarioRuntime.ScheduledFaultActive || schedule is null)
         {
             return;
         }
 
         _runtimeState.SetCommandBoundary(eventTick, eventTime);
-        var outcome = _conditionScheduledFaultRecoveryHandler.Apply(
+        var outcome = _conditionScenarioHandlers!.Recover.Apply(
             CreateConditionScheduledFaultRecoveryContext(restartSequence, commandId));
         if (outcome.State is { } state)
         {
@@ -1747,7 +2291,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         bool restartSequence,
         string? commandId) =>
         new(
-            ConditionScenarioRuntime.Profile?.FaultRecovery,
+            ConditionScenarioRuntime.Schedule,
             restartSequence,
             commandId,
             new SimulationConditionScheduledFaultRecoveryState(
@@ -1761,9 +2305,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             Axes,
             SignalHub,
             MachineLayout,
-            FaultRuntime,
             SequenceRuntime.SequenceExecutors,
-            _faultCommandHandler,
+            FaultRuntime,
             CommandBoundaryTick,
             CommandBoundaryTime);
 
@@ -1773,7 +2316,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         ApplyAutomaticRunCycleOutcome(outcome, eventTick, eventTime);
         if (outcome.Events?.Any(operationEvent => operationEvent.Code == "AutomaticRunCycleRestarted") == true)
         {
-            if (_activeSequenceId is { } sequenceId && SequenceRuntime.CompiledSequences.GetValueOrDefault(sequenceId)?.UnitId is not null) _runtimeState.BeginUnitRun();
+            if (_activeSequenceId is { } sequenceId && SequenceRuntime.CompiledSequences.GetValueOrDefault(sequenceId)?.UnitId is not null) _runtimeState.BeginUnitRun(continueSampling: true);
             SequenceRuntime.BeginUnitRun(_activeSequenceId);
         }
         if (outcome.FaultDetail is not null)
@@ -1802,6 +2345,7 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
             AutomaticRunRuntime.ApplyCycleState(state);
             if (!state.AutomaticRunActive)
             {
+                _features.OnRunClosed();
                 _runtimeState.ClearAutomaticExternalInspection(clearSources: true);
             }
         }
@@ -1812,6 +2356,42 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
                 operationEvent.Category,
                 operationEvent.Code,
                 operationEvent.Message,
+                tickIndex: eventTick,
+                simulationTime: eventTime);
+        }
+    }
+
+    private void TurnOffStrobeLights(long eventTick, TimeSpan eventTime)
+    {
+        foreach (var lightId in Cameras.Select(camera => camera.StrobeLightChannelId).OfType<string>().Distinct(StringComparer.Ordinal))
+        {
+            var write = SignalHub.SetDigitalOutput(lightId, false, SignalWriteOwner.EmbeddedSequence);
+            if (write.IsAccepted && write.StateChanged) Emit("I/O", "DigitalOutputChanged", $"{lightId} = OFF.", tickIndex: eventTick, simulationTime: eventTime);
+        }
+    }
+
+    // The automatic run stops as a whole here, so conveyors it left running would keep carrying products
+    // after the alarm. Only Run outputs written by the sequence are turned OFF: a user-forced value still wins,
+    // and vacuum, cylinders, always-on lights, positions and time stay as they are. An error branch that keeps
+    // the recipe running never reaches this method. The physical step of this tick has already run, so the
+    // conveyor state is re-read without moving anything to keep the command and the display in one snapshot.
+    private void StopConveyorsForAutomaticRunFault(long eventTick, TimeSpan eventTime)
+    {
+        if (MachineLayout is not { } layout) return;
+        foreach (var runId in layout.ConveyorRunCommandChannelIds)
+        {
+            var write = SignalHub.SetDigitalOutput(runId, false, SignalWriteOwner.EmbeddedSequence);
+            if (write.IsAccepted && write.StateChanged) Emit("I/O", "DigitalOutputChanged", $"{runId} = OFF.", tickIndex: eventTick, simulationTime: eventTime);
+        }
+
+        foreach (var transition in layout.SyncConveyorCommands())
+        {
+            Emit(
+                "Conveyor",
+                "ConveyorStateChanged",
+                $"{transition.ComponentId}: {(transition.PreviousRunning ? "RUNNING" : "STOPPED")} {transition.PreviousDirection} -> "
+                + $"{(transition.CurrentRunning ? "RUNNING" : "STOPPED")} {transition.CurrentDirection} "
+                + $"at {transition.SpeedUnitsPerSecond:F3} units/s.",
                 tickIndex: eventTick,
                 simulationTime: eventTime);
         }
@@ -1830,6 +2410,8 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         ConditionScenarioRuntime.CaptureAutomaticRunInterruption(_activeSequenceId);
 
         AutomaticRunRuntime.MarkFaulted();
+        _features.OnRunClosed();
+        StopConveyorsForAutomaticRunFault(eventTick, eventTime);
         _runtimeState.ClearAutomaticExternalInspection(clearSources: true);
         Emit(
             "AutomaticRun",
@@ -1841,10 +2423,210 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private void ResetRuntime()
     {
+        _features.OnRunClosed();
+        _runRecorder.Stop();
+        if (MachineLayout is { } layout) layout.MaterialPlacement = null;
+        _hardwareLineScan?.Cancel(SignalHub, CommandBoundaryTick, CommandBoundaryTime, "runtime reset");
         _runtimeState.Reset();
+        _features.OnRuntimeReset();
+        if (_cylinderStop is { Record.AfterReset: null } stop && CaptureCylinderSignals(stop.Cylinder) is { } reset)
+        {
+            _cylinderStop = (stop.Record with { AfterReset = reset }, stop.Cylinder, stop.RunId);
+            if (stop.RunId is { } runId)
+                _runRecorder.RecordCylinderReset(runId, reset);
+        }
     }
 
-    private SimulationSnapshot CreateSnapshot() => _runtimeState.CreateSnapshot();
+    private void CaptureCylinderStop(SequenceExecutionError? error, long tick, TimeSpan time)
+    {
+        _cylinderStop = null;
+        _runRecorder.RecordCylinderStop(null);
+        if (error is not { Code: SequenceExecutionErrorCode.StepTimedOut, StepId: { } stepId }
+            || !SequenceRuntime.CompiledSequences.TryGetValue(error.SequenceId, out var sequence)
+            || !sequence.TryGetStep(stepId, out var step)
+            || step is not WaitSignalStep { ExpectedValue: true, Condition: null } wait)
+            return;
+        var cylinders = _executionConditionConfiguration?.Layout?.Components.OfType<PneumaticCylinderRuntimeConfiguration>()
+            .Where(cylinder => cylinder.ExtendedSensorChannelId == wait.SignalId || cylinder.RetractedSensorChannelId == wait.SignalId)
+            .Take(2).ToArray();
+        if (cylinders is not [var cylinder] || CaptureCylinderSignals(cylinder) is not { } signals) return;
+        // The waited-on input must actually be missing at the stop boundary.
+        if (wait.SignalId == cylinder.ExtendedSensorChannelId ? signals.ExtendedInput : signals.RetractedInput) return;
+        var record = new RunCylinderStopRecord(error.SequenceId, stepId, cylinder.Id, tick, time.TotalSeconds, signals);
+        _cylinderStop = (record, cylinder, _runRecorder.ActiveRunId);
+        _runRecorder.RecordCylinderStop(record);
+    }
+
+    private CylinderStopSignals? CaptureCylinderSignals(PneumaticCylinderRuntimeConfiguration cylinder)
+    {
+        var signals = SignalHub.CaptureSnapshot().Signals;
+        var command = signals.FirstOrDefault(signal => signal.Id == cylinder.ExtendCommandChannelId);
+        var advanced = signals.FirstOrDefault(signal => signal.Id == cylinder.ExtendedSensorChannelId);
+        var retracted = signals.FirstOrDefault(signal => signal.Id == cylinder.RetractedSensorChannelId);
+        return command is not null && advanced is not null && retracted is not null
+            ? new(command.Value, advanced.Value, retracted.Value) : null;
+    }
+
+    private void SetExecutionConditionBoundary(long tick, TimeSpan time)
+    {
+        (_executionConditionTick, _executionConditionTime) = (tick, time);
+        _executionConditions?.SetBoundary(tick, time);
+    }
+
+    // 0-d: 실행 조건 기능의 실행 시작 처리. ApplyAutomaticRunCommand에 있던 코드를 그대로 옮겼다.
+    // 거절이면 사유를, 받아들이면 자동 실행이 실제로 시작될 때 부를 활성화 처리를 돌려준다.
+    private SimulationRunStart PrepareExecutionConditions(StartAutomaticRunCommand command)
+    {
+        var conditionFactory = ExecutionConditionProviders.Factory;
+        var options = conditionFactory?.DescribeOptions(command.ExecutionOptions);
+        if (command.ExecutionOptions is not null && (conditionFactory is null || options is null))
+            return SimulationRunStart.Rejected("Execution conditions need the execution-condition module.");
+        bool localRequested = options?.RequestsLocalResponder == true;
+        if (!localRequested && _executionConditionConfiguration is { } configuration
+            && LocalInspectionRoute.RequiresLocalExternalResponder(configuration))
+            return SimulationRunStart.Rejected("This recipe requires the local inspection responder.");
+        if (command.ExecutionOptions is { } conditions && conditionFactory is not null && options is not null && (options.HasRules || localRequested))
+        {
+            if (_executionConditionConfiguration is null)
+                return SimulationRunStart.Rejected("Execution conditions require a configured recipe runtime.");
+            if (localRequested && (string.IsNullOrWhiteSpace(ProjectId) || command.WaitForExternalResult
+                || _runtimeState.HasArmedAutomaticExternalInspection(AutomaticRunRuntime.Configuration?.SequenceId ?? string.Empty)
+                || !conditionFactory.CanUseLocalResponder(_executionConditionConfiguration, conditions)))
+                return SimulationRunStart.Rejected("The local inspection responder needs a supported virtual recipe and a run without an armed external inspection.");
+            var errors = conditionFactory.ValidateOptions(_executionConditionConfiguration, conditions);
+            if (errors.Count != 0)
+                return SimulationRunStart.Rejected(string.Join(" ", errors));
+            foreach (var force in options.ForcedInputs)
+                if (SignalHub.CaptureSnapshot().TryGetSignal(force.TargetId, out var signal) && signal?.OverrideValue is not null)
+                    return SimulationRunStart.Rejected($"Execution condition '{force.Id}' conflicts with an active force on '{force.TargetId}'.");
+            return SimulationRunStart.Activating(() =>
+            {
+                ClearExecutionConditions();
+                _runRecorder.ArmExecutionOptions(options.Recording);
+                var runtime = conditionFactory.CreatePort(conditions, _settings.FixedStep, new ExecutionConditionPortContext(SignalHub,
+                    signalId => FindConditionSignalSteps(conditionFactory, signalId),
+                    ApplyExecutionConditionForce, RecordExecutionCondition, _executionConditionConfiguration!.Layout,
+                    signalId => MachineLayout?.RobotMoveProduct(signalId), ApplyExecutionConditionEquipmentFault,
+                    FaultRuntime.ControlsAnalogInput,
+                    signalId => MachineLayout?.PublishPressureReadiness(signalId), NoteDelayedPusherCommand));
+                _executionConditions = runtime;
+                if (localRequested || options.UsesCamera)
+                    _cameraExecutionConditions = conditionFactory.CreateCameraPort(runtime, conditions, _executionConditionConfiguration!);
+                if (MachineLayout is { } layout && options.UsesConveyorSlip)
+                {
+                    var slipSteps = conditionFactory.GetConveyorSlipTargets(_executionConditionConfiguration!)
+                        .ToDictionary(target => target.TargetId, target => target.Steps, StringComparer.Ordinal);
+                    layout.ConveyorMaterialSlip = travel => runtime.SelectConveyorSlip(travel,
+                        targetId => FindConditionConveyorSteps(slipSteps[targetId]));
+                    layout.ConveyorMaterialSlipObserved = runtime.ObserveConveyorSlip;
+                }
+                if (_runtimeState.UnitMaterialFlow is { } material && options.OmitsHandoff)
+                    material.OmitHandoffAcknowledgement = OmitExecutionConditionHandoffAcknowledgement;
+                SetExecutionConditionBoundary(CommandBoundaryTick, CommandBoundaryTime);
+            });
+        }
+        return SimulationRunStart.None;
+    }
+
+    private void ClearExecutionConditions()
+    {
+        if (_executionConditions is null) return;
+        _cameraExecutionConditions?.Clear();
+        _cameraExecutionConditions = null;
+        _executionConditions.Clear();
+        _executionConditions = null;
+        FaultRuntime.ReleaseConditionOwnership();
+        if (MachineLayout is { } layout)
+        {
+            layout.ConveyorMaterialSlip = null;
+            layout.ConveyorMaterialSlipObserved = null;
+        }
+        if (_runtimeState.UnitMaterialFlow is { } material) material.OmitHandoffAcknowledgement = null;
+    }
+
+    private bool OmitExecutionConditionHandoffAcknowledgement(UnitOperationStep step, string instanceId)
+    {
+        var owner = SequenceRuntime.CompiledSequences.Values.FirstOrDefault(sequence => sequence.Steps.Any(item => ReferenceEquals(item, step)));
+        return _executionConditions?.OmitHandoffAcknowledgement(step.UnitId, instanceId, new(owner?.Id, step.Id)) == true;
+    }
+
+    private IReadOnlyList<StepLocation> FindConditionConveyorSteps(IReadOnlySet<StepLocation> supported)
+    {
+        var steps = new List<StepLocation>();
+        foreach (var executor in SequenceRuntime.SequenceExecutors.Values)
+        {
+            if (!executor.IsRunning) continue;
+            var current = executor.CaptureSnapshot();
+            string sequenceId = current.ActiveSequenceId ?? current.SequenceId;
+            if (current.CurrentStepId is { } stepId && supported.Contains(new(sequenceId, stepId)))
+                steps.Add(new(sequenceId, stepId));
+        }
+        return steps;
+    }
+
+    private bool ApplyExecutionConditionForce(string signalId, bool? value) =>
+        FaultRuntime.ApplyConditionInputForce(signalId, value, CreateExecutionConditionFaultContext());
+
+    private bool ApplyExecutionConditionEquipmentFault(object kind, string id, bool activate) =>
+        FaultRuntime.ApplyConditionEquipmentFault(kind, id, activate, CreateExecutionConditionFaultContext());
+
+    private SimulationFaultCommandContext CreateExecutionConditionFaultContext() =>
+        new(Axes, SignalHub, MachineLayout, _executionConditionTick, _executionConditionTime);
+
+    private void NoteDelayedPusherCommand(string signalId, StepLocation location)
+    {
+        if (location.SequenceId is { } sequenceId && SequenceRuntime.CompiledSequences.TryGetValue(sequenceId, out var sequence)
+            && sequence.UnitId is { } unitId) _runtimeState.UnitMaterialFlow?.NotePusherExtend(unitId, signalId);
+    }
+
+    private IReadOnlyList<StepLocation> FindConditionSignalSteps(IExecutionConditionFactory conditionFactory, string signalId)
+    {
+        var readers = new List<StepLocation>();
+        foreach (var executor in SequenceRuntime.SequenceExecutors.Values)
+        {
+            if (!executor.IsRunning) continue;
+            var current = executor.CaptureSnapshot();
+            string sequenceId = current.ActiveSequenceId ?? current.SequenceId;
+            if (current.CurrentStepId is { } stepId
+                && SequenceRuntime.CompiledSequences.TryGetValue(sequenceId, out var sequence)
+                && sequence.TryGetStep(stepId, out var step) && conditionFactory.ReadsInput(step, signalId))
+                readers.Add(new(sequenceId, stepId));
+        }
+        if (readers.Count == 0 && !AutomaticRunRuntime.IsActive && AutomaticRunRuntime.Configuration is { } automatic
+            && SequenceRuntime.CompiledSequences.TryGetValue(automatic.SequenceId, out var root)
+            && conditionFactory.ReadsInput(root.Steps[0], signalId))
+            readers.Add(new(root.Id, root.EntryStepId));
+        return readers;
+    }
+
+    private void RecordExecutionCondition(long tick, TimeSpan time, string code, string detail, object extension)
+    {
+        _eventPublisher.TryPublish(tick, time, "ExecutionCondition", code, detail, _currentCommand?.CommandId, extension);
+        _runRecorder.RecordExecutionOptionEvent(extension);
+    }
+
+    private SequenceSignalReadResult ReadOperatorInput(string id)
+    {
+        var read = SignalHub.ReadDigitalSignal(id);
+        return read.IsAccepted ? SequenceSignalReadResult.Success(read.Value == true)
+            : SequenceSignalReadResult.Failure(SequenceContextErrorCode.Unavailable, "Virtual operator input is unavailable.");
+    }
+
+    private bool CanEndFaultRetryForEditing(ResetCommand command, string retryId)
+    {
+        if (command.ExpectedRuntime is null || _runtimeState.ResetRetrySequenceId != retryId ||
+            AutomaticRunRuntime.Configuration?.SequenceId != retryId || AutomaticRunRuntime.IsActive ||
+            _controlOwner != SimulationControlOwner.Definition || _runMode != SimulationRunMode.Paused ||
+            _runRecorder.ActiveRunId is not null || FaultRuntime.HasActiveFaults ||
+            SequenceRuntime.UnitRunActive || _runtimeState.IsAutomaticExternalInspectionWaiting ||
+            _runtimeState.IsImageGenerationWaiting) return false;
+
+        var state = CreateSnapshot();
+        return state.Sequences.All(sequence => sequence.Status == SequenceExecutionStatus.Ready) &&
+            state.Signals.All(signal => signal.OverrideValue is null);
+    }
+
+    private SimulationSnapshot CreateSnapshot() => _runtimeState.CreateSnapshot(_features, _executionConditions);
 
     private void AdvancePickPlaceWorkpiece(long eventTick, TimeSpan eventTime)
     {
@@ -1870,7 +2652,24 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
     private void PublishSnapshot()
     {
         var snapshot = CreateSnapshot();
+        if (_cylinderStop is { Record.AfterReset: not null }
+            && (snapshot.AutomaticRun.IsActive || snapshot.Sequences.Any(sequence => sequence.Status == SequenceExecutionStatus.Running)))
+            _cylinderStop = null;
+        if (_cylinderStop is { Record.AfterReset: null } && (snapshot.AutomaticRun.IsActive
+            || snapshot.Sequences.Any(sequence => sequence.Status == SequenceExecutionStatus.Running)
+            || snapshot.Sequences.Count(sequence => sequence.LastError is not null && sequence.Status == SequenceExecutionStatus.Faulted) != 1))
+        {
+            _cylinderStop = null;
+            _runRecorder.RecordCylinderStop(null);
+        }
+        snapshot.CylinderStop = _cylinderStop?.Record;
         _runRecorder.Observe(snapshot);
+        snapshot.ObservedSequenceConnections = _runRecorder.ObservedSequenceConnections;
+        // The run recorder opens and closes runs; the timing trace follows the same run id and is published once the run ends.
+        var runId = _runRecorder.ActiveRunId;
+        if (runId is not null && runId != _timingTraceRunId) { _timingTrace?.Reset(); _timingTraceRunId = runId; }
+        if (runId is not null) _timingTrace?.Observe(snapshot);
+        else if (_timingTraceRunId is not null) { Volatile.Write(ref _lastTimingTrace, _timingTrace?.ToTrace()); _timingTraceRunId = null; }
         _snapshotStore.Publish(snapshot);
     }
 
@@ -1901,15 +2700,22 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
         var previousOperation = _operationContext;
         _operationContext = "EventPublication";
         InjectFault(SimulationEngineFaultPoint.BeforeEventPublication);
-        _eventPublisher.TryPublish(
+        var published = _eventPublisher.TryPublish(
             tickIndex ?? TickIndex,
             simulationTime ?? Clock.Time,
             category,
             code,
             message,
             commandId);
+        if (published && _runRecorder.ActiveRunId is not null && IsArchivedSceneAlarm(category, code))
+            _runRecorder.RecordAlarmScene(code, message, tickIndex ?? TickIndex, simulationTime ?? Clock.Time, CreateSnapshot());
         _operationContext = previousOperation;
     }
+
+    private static bool IsArchivedSceneAlarm(string category, string code) =>
+        category is "Alarm" or "Error" ||
+        code is "FaultInjected" or "SequenceFaulted" or "AutomaticRunFaulted" or "AxisDriveAlarmActivated" or
+            "AutomaticExternalInspectionTimedOut" or "AutomaticExternalInspectionFailedClosed" or "ImageGenerationTimedOut" or "ImageGenerationFailed";
 
     private void EmitAtCommandBoundary(
         string category,
@@ -1941,6 +2747,29 @@ public sealed class FixedStepSimulationEngine : ISimulationEngine, ISimulationEv
 
     private void InjectFault(SimulationEngineFaultPoint faultPoint) =>
         _faultInjector?.Invoke(faultPoint);
+
+    // 실행 중이든 대기 중이든 받는다. 지연은 FixedStep 틱으로 올림하며 노출 + 전송 최소 2틱이다.
+    private SimulationCommandResult ApplyVisionResponseConditions(SetVisionResponseConditionsCommand command)
+    {
+        var conditions = command.Conditions;
+        if (conditions is null
+            || !Enum.IsDefined(conditions.Mode)
+            || conditions.DelaySeconds is { } invalid && (!double.IsFinite(invalid) || invalid < 0 || invalid > 30))
+        {
+            return Reject(
+                command,
+                SimulationCommandErrorCode.FaultParameterInvalid,
+                "Vision response conditions require a defined mode and a delay between 0 and 30 seconds.");
+        }
+
+        int? delayTicks = conditions.DelaySeconds is { } seconds
+            ? Math.Max(2, (int)Math.Ceiling(seconds / FixedStep.TotalSeconds))
+            : null;
+        _runtimeState.ApplyVisionResponseConditions(conditions, delayTicks);
+        return Accept(command, conditions.IsDefault
+            ? "Vision response conditions cleared."
+            : $"Vision response conditions applied: {conditions.Mode}, delay {conditions.DelaySeconds?.ToString(CultureInfo.InvariantCulture) ?? "recipe"}, reject {conditions.RejectRequest}.");
+    }
 
     private SimulationCommandResult Accept(SimulationCommand command, string detail) =>
         SimulationCommandResult.Accepted(command, CommandBoundaryTick, CommandBoundaryTime, detail);

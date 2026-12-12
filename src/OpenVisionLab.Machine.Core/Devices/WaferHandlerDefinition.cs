@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class WaferHandlerDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("horizontalAxisId")]
     public string HorizontalAxisId { get; set; } = string.Empty;
 

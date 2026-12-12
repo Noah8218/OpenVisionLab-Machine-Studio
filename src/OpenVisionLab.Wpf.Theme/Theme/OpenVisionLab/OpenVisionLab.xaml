@@ -1,0 +1,21 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme">
+    <!-- 묶음은 실행 중에 바뀌지 않는다(층 구조 설계 2026-12-05). 모드 · 룩 · 밀도 · 팔레트 토큰은 OvlTokenDictionary 한 벌이다:
+         맨 앞의 <ovl:OvlTokenDictionary />는 기본값 한 벌(Light · 기본 룩 · Normal 밀도 · 기본 팔레트)이라 OvlTheme.Apply를 부르지 않는 호스트 · 시험도 토큰을 찾는다.
+         OvlTheme.Apply · ApplyLook · ApplyPalette는 새 OvlTokenDictionary를 Application.Resources 병합 목록 맨 끝에 바꿔 끼운다(이 묶음 안은 건드리지 않는다).
+         Metrics는 테마와 무관한 값(길이 · 시간 · 가감속)이고 Motion · Buttons · Inputs가 StaticResource로 쓰려고 직접 병합한다.
+         Controls.Implicit은 끝에 두어 OpenVisionMachineTheme.xaml(이 묶음보다 먼저 병합)의 옛 암시적 양식보다 우선한다. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ovl:OvlTokenDictionary />
+        <ResourceDictionary Source="OpenVisionLab.Metrics.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Typography.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Icons.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Motion.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Buttons.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Inputs.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Text.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Containers.xaml" />
+        <ResourceDictionary Source="OpenVisionLab.Controls.Implicit.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

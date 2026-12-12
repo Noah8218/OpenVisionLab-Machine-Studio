@@ -1,0 +1,48 @@
+﻿<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.CameraJudgeRuleDialogView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        FocusManager.FocusedElement="{Binding ElementName=AreaTextBox}"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{loc:Loc Key=R234.Title}">
+    <Window.Resources>
+        <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Dialog}"><Setter Property="Padding" Value="14,0" /></Style>
+        <Style x:Key="PrimaryDialogButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}"><Setter Property="Padding" Value="14,0" /></Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.FieldLabel}" />
+        <Style x:Key="ErrorText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /><Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers><DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+        </Style>
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn" Width="420" Style="{StaticResource Ovl.Dialog.Card.Themed}">
+            <Border.Effect><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.25" /></Border.Effect>
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock x:Name="TitleTextBlock" Text="{loc:Loc Key=R234.Title}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
+                </Border>
+
+                <StackPanel Grid.Row="1" Margin="16,14,16,16">
+                    <TextBlock x:Name="AreaLabelTextBlock" Text="{loc:Loc Key=R234.AreaLabel}" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="AreaTextBox" Style="{StaticResource Ovl.TextBox.Interactive}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalContentAlignment="Center" Padding="6,0"
+                             Text="{Binding PreviewAreaText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{loc:Loc Key=R234.AreaTooltip}"
+                             AutomationProperties.Name="{loc:Loc Key=R234.AreaLabel}" AutomationProperties.HelpText="{loc:Loc Key=R234.AreaTooltip}" />
+                    <TextBlock x:Name="ErrorTextBlock" Text="{Binding ErrorText}" Style="{StaticResource ErrorText}" AutomationProperties.Name="{Binding ErrorText}" />
+                </StackPanel>
+
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}" Background="{DynamicResource Ovl.chrome}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CancelButton" Content="{loc:Loc Key=R234.Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" AutomationProperties.Name="{loc:Loc Key=R234.Cancel}" />
+                        <Button x:Name="ApplyButton" Content="{loc:Loc Key=R234.ApplyPreview}" Style="{StaticResource PrimaryDialogButton}" IsDefault="True" Margin="8,0,0,0" Command="{Binding ApplyPreviewCommand}" AutomationProperties.Name="{loc:Loc Key=R234.ApplyPreview}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

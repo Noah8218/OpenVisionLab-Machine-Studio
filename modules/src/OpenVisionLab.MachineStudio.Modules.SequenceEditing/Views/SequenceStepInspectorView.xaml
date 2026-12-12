@@ -1,0 +1,569 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceStepInspectorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
+             xmlns:conv="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:seq="clr-namespace:OpenVisionLab.Machine.Core.Sequences;assembly=OpenVisionLab.Machine.Core"
+             xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
+             xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
+             UseLayoutRounding="False" Foreground="{DynamicResource Ovl.text}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}">
+    <!-- TC-5b(2026-12-05): 색 · 글자 · 반경은 테마 토큰과 테마 스타일(Ovl.Button · Ovl.TextBox · Ovl.ComboBox · OvlBadge · Ovl.Text.*)이 정한다.
+         이 화면은 배치 · 간격과 펼침(IsInline)일 때의 작은 크기(Size=Small)만 고른다. 줄 높이는 테마 TextBlock 변환을 따른다. -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="StepAccentBrush" Color="{DynamicResource Ovl.Color.cta-bg}" />
+        <loc:LocalizedSequenceActionConverter x:Key="StepActionConverter" />
+        <conv:InspectorSelectionValueConverter x:Key="StepSelectionValueConverter" />
+        <conv:KoreanWordWrappingConverter x:Key="TeachingNameWrapping" />
+        <Style x:Key="StepTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Section}" />
+        <Style x:Key="StepLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,9,0,3" /><Setter Property="FontWeight" Value="Medium" />
+            <Style.Triggers>
+                <!-- 시안 20-E: 펼침의 라벨은 17px 높이, 입력 칸과 2px 간격(앱 DIP = 시안 ÷ 1.15). -->
+                <DataTrigger Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="LineHeight" Value="14.8" /><Setter Property="Margin" Value="0,7,0,2" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 인라인 펼침(시안 20-E): 신호 설정 · 신호 대기 스텝은 라벨을 "대상 신호"로 통일하고 설명 글을 보인다. StepTargetCaption(ViewModel)은 그대로 두고 이 TextBlock에서만 덮어쓴다. -->
+        <Style x:Key="StepTargetCaptionStyle" TargetType="TextBlock" BasedOn="{StaticResource StepLabelStyle}">
+            <Setter Property="Text" Value="{Binding StepTargetCaption}" />
+            <Style.Triggers>
+                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.SetSignal}" /></MultiDataTrigger.Conditions><Setter Property="Text" Value="{loc:Tr 대상 신호}" /></MultiDataTrigger>
+                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}" /></MultiDataTrigger.Conditions><Setter Property="Text" Value="{loc:Tr 대상 신호}" /></MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StepTargetHintStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.faint}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <!-- 팝업 QA P2-17: 어절 단위로만 줄을 바꾼다. -->
+            <Setter Property="ovl:OvlText.PhraseWrap" Value="True" />
+            <Setter Property="Text" Value="{loc:Loc Key=StepInspector.SignalHint}" />
+            <Style.Triggers>
+                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.SetSignal}" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+                <MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="StepTargetTemplate">
+            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+        </DataTemplate>
+        <Style x:Key="NonAxisStepFieldsStyle" TargetType="StackPanel">
+            <Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+        </Style>
+        <Style x:Key="AxisStepFieldEndStyle" TargetType="FrameworkElement">
+            <Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True"><Setter Property="Margin" Value="0,0,0,3" /></DataTrigger></Style.Triggers>
+        </Style>
+        <!-- 입력 · 고르기 칸: 테마 채운 칸(결정 2). 높이는 보통 28, 펼침 24(토큰). 꺼짐 · 포커스 · 오류 모양은 테마 템플릿이 그린다. -->
+        <Style x:Key="StepComboStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+            <Setter Property="Height" Value="Auto" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Small}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="StepChoiceTemplate">
+            <TextBlock Text="{Binding Value}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Setter Property="TextWrapping" Value="Wrap" /><Setter Property="TextTrimming" Value="None" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TemplatedParent.Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="choiceSelection">
+                                <Setter Property="TextWrapping" Value="NoWrap" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+        <DataTemplate x:Key="StepSignalChoiceTemplate">
+            <TextBlock>
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Setter Property="Text" Value="{Binding}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="true"><Setter Property="Text" Value="ON" /></DataTrigger>
+                            <DataTrigger Binding="{Binding}" Value="false"><Setter Property="Text" Value="OFF" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+        <Style x:Key="StepTextStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+            <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Medium}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Small}" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 단추: 모양 · 상태 색 · 높이 · 여백 · 글자는 테마 Ovl.Button(보통 28, 펼침은 Size=Small 24)이 정한다. 단추 글자는 한 줄. -->
+        <Style x:Key="StepButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Height" Value="Auto" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="ovl:OvlControl.Size" Value="Small" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- 강조 단추([스텝 적용]): 상태 색(마우스 오버 · 누름 · 사용 안 함)과 크기는 테마 Ovl.Button.Primary가 정한다.
+             2026-12-03 단추 대비 검사(ButtonStateContrastTests): 지역 템플릿(StepButtonStyle)의 오버 배경 Surface.Hover 위에 흰 글자(1.12:1)였다. -->
+        <Style x:Key="StepApplyButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+            <Setter Property="Height" Value="Auto" /><Setter Property="MinWidth" Value="0" /><Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Border x:Name="StepIdentityHeader" ovl:OvlMotion.Enter="r47-header-in" Padding="12,9" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" Visibility="{Binding HasSelectedStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <!-- 번호 · 동작 표시: 테마 배지(OvlBadge, 네모 18, 반경 4). 알약 모양을 쓰지 않는다. -->
+                    <ovl:OvlBadge Tone="Accent" Margin="0,0,8,0" Content="{Binding SelectedStep.Order}" />
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="StepIdentityName" Style="{StaticResource StepTitleStyle}" Text="{Binding SelectedStep.DisplayName}" ToolTip="{Binding SelectedStep.Id}" TextWrapping="Wrap"
+                                   Focusable="True" KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{StaticResource Ovl.FocusVisual}" />
+                        <!-- 스텝 ID는 내부 키라 화면에 쓰지 않는다(2026-12-03 사용자 지시). 지원용으로 이름의 도움말에만 둔다. -->
+                        <TextBlock x:Name="StepIdentityId" Visibility="Collapsed" Text="{Binding SelectedStep.Id}" />
+                    </WrapPanel>
+                    <ovl:OvlBadge Grid.Column="2" Height="Auto" MinHeight="{DynamicResource Ovl.Size.Badge}" Margin="8,0,0,0">
+                        <TextBlock x:Name="StepIdentityAction" MaxWidth="144" TextWrapping="Wrap" VerticalAlignment="Center">
+                            <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers><DataTrigger Binding="{Binding SelectedStep.Action}" Value="WaitSignal"><Setter Property="ToolTip" Value="{loc:Loc Key=Tip.R5ZD7.WaitSignal}" /><Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Key=Tip.R5ZD7.WaitSignal}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                            <TextBlock.Text><Binding Path="SelectedStep.StepListActionText" /></TextBlock.Text>
+                        </TextBlock>
+                    </ovl:OvlBadge>
+                </Grid>
+                <TextBlock x:Name="GeneratedCaptureGroupExplanation" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding GeneratedCaptureGroupExplanation, TargetNullValue=''}">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="StepRoleDescription" Margin="0,6,0,0" TextWrapping="Wrap">
+                    <TextBlock.Text><MultiBinding Converter="{StaticResource StepActionConverter}" ConverterParameter="description"><Binding Path="SelectedStep.Action" /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /><Binding Path="SelectedStep.WaitForAxisCompletion" /><Binding Path="SelectedStep.Parameter" /></MultiBinding></TextBlock.Text>
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </Border>
+        <ScrollViewer Grid.Row="1" x:Name="StepInspectorScrollViewer" Padding="0,4,0,8" ClipToBounds="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <b:Interaction.Behaviors><behavior:KeepFocusedRowVisibleBehavior /></b:Interaction.Behaviors>
+            <StackPanel x:Name="StepInspectorContent" Margin="12">
+                <Border x:Name="StepRunLockNotice" Margin="0,0,0,8" Padding="9,6" Background="{DynamicResource Ovl.raised}"
+                        BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MainContext.HasActiveSimulationRun, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding MainContext.IsRunStopEndingAlarm, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding HasSelectedStep}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsStepDraftEditable}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                <DataTrigger Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+                                    <Setter Property="Text" Value="{loc:Loc Key=Seq.StepEditActiveRun}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MainContext.IsRunStopEndingAlarm, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Seq.StepEditStoppedRun}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button x:Name="EndStoppedRunFromStepButton" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="EndStoppedRunFromStepButton"
+                                Style="{DynamicResource Ovl.Button}" Content="{loc:Loc Key=Alarm.EndStoppedRun}"
+                                ToolTip="{loc:Loc Key=Alarm.EndStoppedRunTip}" Click="OnEndStoppedRunClick"
+                                Command="{Binding MainContext.AbortSequenceCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}"
+                                Visibility="{Binding MainContext.IsRunStopEndingAlarm, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                </Border>
+                <Border x:Name="SelectedDeviceCard" Padding="9,6" Margin="0,0,0,8" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line}" Background="{DynamicResource Ovl.raised}" CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                    <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding MainContext.HasSelectedDeviceCard, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True" /><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger></Style.Triggers></Style></Border.Style>
+                    <StackPanel>
+                        <TextBlock x:Name="SelectedDeviceCardTitle" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding MainContext.SelectedDeviceCardText, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" />
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="DeviceCardInsertStepButton" Margin="0,0,6,0" Content="{loc:Loc Key=Seq.InsertStepEllipsis}" Command="{x:Static module:SequenceEditingModule.ShowStepTemplateCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" IsEnabled="{Binding CanChooseStepTemplate}" Style="{StaticResource StepButtonStyle}" />
+                            <Button x:Name="DeviceCardAddDeviceButton" Content="{loc:Loc Key=Seq.AddDeviceEllipsis}" Command="{Binding MainContext.AddDeviceFromSequenceCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Style="{StaticResource StepButtonStyle}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="EmptyUnitCard" Padding="9,6" Margin="0,0,0,8" Background="{DynamicResource Ovl.warn-tint}" CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                    <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding MainContext.HasEmptyUnitCard, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="True" /><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Visible" /></MultiDataTrigger></Style.Triggers></Style></Border.Style>
+                    <StackPanel>
+                        <TextBlock x:Name="EmptyUnitCardTitle" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding MainContext.EmptyUnitCardText, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" />
+                        <Button x:Name="EmptyUnitGenerateSequenceButton" Margin="0,6,0,0" HorizontalAlignment="Left" Content="{loc:Loc Key=Seq.AutoGenerateSequence}" Command="{Binding MainContext.GenerateUnitSequenceCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Style="{StaticResource StepButtonStyle}" />
+                        <Button x:Name="EmptyUnitAddDeviceButton" Margin="6,6,0,0" HorizontalAlignment="Left" Content="{loc:Loc Key=Seq.AddDevice}" Command="{Binding MainContext.AddDeviceFromSequenceCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Style="{StaticResource StepButtonStyle}" />
+                    </StackPanel>
+                </Border>
+
+
+
+                <TextBlock Text="{loc:Loc Key=Sequence.SelectStepSettingsHint}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers><DataTrigger Binding="{Binding HasSelectedStep}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <StackPanel x:Name="StepDraftFields" IsEnabled="{Binding IsStepDraftEditable}" IsEnabledChanged="OnStepDraftFieldsEnabledChanged"
+                            Visibility="{Binding HasSelectedStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock x:Name="StepBasicHeading" FontWeight="SemiBold" Margin="0,0,0,6" Text="{loc:Loc Key=R24.Inspector.Basic}" />
+                    <!-- 일반 모드: 세 칸을 모두 가로질러 세로로 쌓는다. 인라인은 OnIsInlineChanged에서 "스텝 이름" 라벨 + 입력 칸을 한 줄(106,6,*)로 옮긴다. -->
+                    <Grid x:Name="StepNameFields" Style="{StaticResource AxisStepFieldEndStyle}">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition x:Name="StepNameLabelColumn" Width="0" /><ColumnDefinition x:Name="StepNameGapColumn" Width="0" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StepNameCaption" Grid.ColumnSpan="3" Style="{StaticResource StepLabelStyle}" Margin="0,0,0,3" Text="{loc:Loc Key=Sequence.Name}" />
+                        <TextBox x:Name="StepDraftName" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource StepTextStyle}" Text="{Binding SelectedStepDraft.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.Name}" />
+                        <Grid x:Name="StepNameModeRow" Grid.Row="2" Grid.ColumnSpan="3" Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="StepNameModeText" Text="{Binding SelectedStepDraft.NameModeText}" Foreground="{DynamicResource Ovl.faint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <Button x:Name="UseAutoNameButton" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.NameMode.UseAuto}" Command="{Binding UseAutoNameCommand}" AutomationProperties.Name="{loc:Loc Key=Seq.NameMode.UseAuto}" />
+                        </Grid>
+                    </Grid>
+                    <StackPanel x:Name="StepTargetFields">
+                        <StackPanel.Style><Style TargetType="StackPanel" BasedOn="{StaticResource AxisStepFieldEndStyle}"><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.UsesWorkpieceAsTarget}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.Delay}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                        <TextBlock x:Name="StepTargetCaptionText" Style="{StaticResource StepTargetCaptionStyle}" />
+                        <ComboBox x:Name="StepDraftTarget" ItemTemplate="{StaticResource StepTargetTemplate}" ItemsSource="{Binding StepDraftTargets}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.TargetId, Mode=TwoWay, Converter={StaticResource StepSelectionValueConverter}}"  AutomationProperties.Name="{Binding StepTargetCaption}">
+                            <ComboBox.Style>
+                                <Style TargetType="ComboBox" BasedOn="{StaticResource StepComboStyle}" />
+                            </ComboBox.Style>
+                        </ComboBox>
+                        <TextBlock x:Name="StepTargetHint" Style="{StaticResource StepTargetHintStyle}" />
+                        <!-- 시안 v24(10차) 편집 칸의 대상 장치 줄. 편집 칸(IsEditCard)은 머리 아이콘을 쓰므로 여기서는 늘 숨김이고 속성 열에서도 보이지 않는다. -->
+                        <Button x:Name="StepTargetShowInEquipmentButton" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,4,0,0" Style="{StaticResource StepButtonStyle}"
+                                Content="{loc:Loc Key=Seq.EditCard.ShowInEquipment}" ToolTip="{loc:Loc Key=Seq.EditCard.ShowInEquipmentTip}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.ShowInEquipment}"
+                                Command="{Binding MainContext.ShowStepTargetInEquipmentCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasMaterialPosition, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.MaterialPosition}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.MaterialPositionOptions}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.MaterialPositionId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.MaterialPosition}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasExtendedInputs, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.AdditionalSignal}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.DigitalInputOptions}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.ExtendedInputs.AdditionalSignalId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.AdditionalSignal}" />
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.InterlockSignal}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.DigitalInputOptions}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.ExtendedInputs.InterlockSignalId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.InterlockSignal}" />
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.ResetSignal}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.DigitalInputOptions}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.ExtendedInputs.ResetSignalId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.ResetSignal}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasMarkText, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.MarkText}" />
+                        <TextBox Text="{Binding SelectedStepDraft.MarkText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxLength="24" AutomationProperties.Name="{loc:Loc Key=Sequence.MarkText}" />
+                        <TextBlock Text="{loc:Loc Key=Sequence.MarkAlphabet}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasPoseCorrection, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.CorrectionCapture}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.CorrectionCaptureOptions}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.CorrectionCaptureStepId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.CorrectionCapture}" />
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.MaxCorrections}" />
+                        <TextBox Text="{Binding SelectedStepDraft.MaxCorrections, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True}" AutomationProperties.Name="{loc:Loc Key=Sequence.MaxCorrections}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasAnalogRange, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.AnalogRange}" />
+                        <TextBlock Foreground="{DynamicResource Ovl.muted}" Text="{Binding SelectedStepDraft.AnalogRangeUnit}" TextWrapping="Wrap" />
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.AnalogMinimum}" />
+                                <TextBox x:Name="AnalogRangeMinimum" Style="{StaticResource Ovl.TextBox}" Text="{Binding SelectedStepDraft.AnalogMinimum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogMinimum}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.AnalogMaximum}" />
+                                <TextBox x:Name="AnalogRangeMaximum" Style="{StaticResource Ovl.TextBox}" Text="{Binding SelectedStepDraft.AnalogMaximum, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogMaximum}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Foreground="{DynamicResource Ovl.bad}" Text="{Binding SelectedStepDraft.AnalogRangeError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                    <Grid x:Name="StepValueTimeoutFields">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition><ColumnDefinition.Style><Style TargetType="ColumnDefinition"><Setter Property="Width" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}"><Setter Property="Width" Value="9" /></DataTrigger></Style.Triggers></Style></ColumnDefinition.Style></ColumnDefinition>
+                            <ColumnDefinition><ColumnDefinition.Style><Style TargetType="ColumnDefinition"><Setter Property="Width" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}"><Setter Property="Width" Value="*" /></DataTrigger></Style.Triggers></Style></ColumnDefinition.Style></ColumnDefinition>
+                        </Grid.ColumnDefinitions>
+                    <Grid x:Name="StepParameterTeachingFields">
+                        <Grid.Style><Style TargetType="Grid" BasedOn="{StaticResource AxisStepFieldEndStyle}"><Setter Property="Visibility" Value="{Binding SelectedStepDraft.HasInspectorParameter, Converter={StaticResource BooleanToVisibilityConverter}}" /><Setter Property="Grid.ColumnSpan" Value="3" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}"><Setter Property="Grid.ColumnSpan" Value="1" /></DataTrigger><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.SetSignal}" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition><ColumnDefinition.Style><Style TargetType="ColumnDefinition"><Setter Property="Width" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True"><Setter Property="Width" Value="9" /></DataTrigger></Style.Triggers></Style></ColumnDefinition.Style></ColumnDefinition>
+                            <ColumnDefinition><ColumnDefinition.Style><Style TargetType="ColumnDefinition"><Setter Property="Width" Value="0" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True"><Setter Property="Width" Value="*" /></DataTrigger></Style.Triggers></Style></ColumnDefinition.Style></ColumnDefinition>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock x:Name="StepParameterCaption" Style="{StaticResource StepLabelStyle}" AutomationProperties.Name="{Binding StepParameterLabel}"><Run Text="{Binding StepParameterCaption, Mode=OneWay}" /><Run Text="{Binding StepParameterUnitText, Mode=OneWay}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /></TextBlock>
+                            <Grid>
+                                <!-- 숫자 값 틀: 테마 채운 칸과 같은 바탕 · 반경. 잘못된 값이면 bad-tint 바탕 + bad 테두리(원인 문구는 아래 StepParameterError). -->
+                                <Border x:Name="StepParameterFrame" CornerRadius="{DynamicResource Ovl.Radius.Field}" BorderThickness="1" IsHitTestVisible="False" Opacity="{Binding Opacity, ElementName=StepDraftParameter}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource Ovl.field-bg}" /><Setter Property="BorderBrush" Value="Transparent" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsStepParameterInvalid}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedStepDraft.UsesParameterChoices}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <TextBox x:Name="StepDraftParameter" Text="{Binding SelectedStepDraft.Parameter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectedStepDraft.IsParameterEditable}" AutomationProperties.Name="{Binding StepParameterLabel}" ToolTip="{Binding StepValueSourceTip}">
+                                    <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource StepTextStyle}"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="Transparent" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.UsesParameterChoices}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBox.Style>
+                                </TextBox>
+                                <ComboBox x:Name="StepSignalChoice" ItemTemplate="{StaticResource StepSignalChoiceTemplate}" ItemsSource="{Binding SelectedStepDraft.InspectorParameterOptions}" SelectedItem="{Binding SelectedStepDraft.ParameterChoice, Mode=TwoWay}" AutomationProperties.Name="{Binding StepParameterLabel}">
+                                    <ComboBox.Style><Style TargetType="ComboBox" BasedOn="{StaticResource StepComboStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.UsesParameterChoices}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></ComboBox.Style>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock x:Name="StepParameterError" Text="{loc:Loc Key=R24.InvalidNumber}" Style="{StaticResource Ovl.Text.Error}" Visibility="{Binding IsStepParameterInvalid, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <StackPanel x:Name="StepValueHint" Margin="0,3,0,0" Visibility="{Binding HasStepValueHint, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock x:Name="StepValueHintText" Text="{Binding StepValueHintText}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StepValueHintText}">
+                                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Foreground" Value="{DynamicResource Ovl.faint}" /><Style.Triggers><DataTrigger Binding="{Binding IsStepValueHintOutOfRange}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                                <Button x:Name="ApplyStepValueHintButton" Style="{StaticResource StepButtonStyle}" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{Binding StepValueHintButtonText}" Command="{Binding ApplyStepValueHintCommand}" AutomationProperties.Name="{Binding StepValueHintButtonText}" Visibility="{Binding CanApplyStepValueHint, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock x:Name="StepTeachingCaption" Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R24.StepTeachingUse}" />
+                            <ComboBox x:Name="StepDraftTeaching" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepTeachingOptions}" SelectedValuePath="Key" SelectedValue="{Binding StepTeachingName, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=R24.StepTeachingUse}">
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                    <!-- 일반 모드: 네 칸을 모두 가로질러 세로로 쌓는다. 인라인은 OnIsInlineChanged에서 라벨 + 고정 설명(왼쪽 106) / 입력 칸(오른쪽)으로 옮긴다. -->
+                    <Grid x:Name="StepTimeoutFields">
+                        <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" /><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.ColumnSpan" Value="3" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}"><Setter Property="Grid.Row" Value="0" /><Setter Property="Grid.Column" Value="2" /><Setter Property="Grid.ColumnSpan" Value="1" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition x:Name="StepTimeoutLabelColumn" Width="0" /><ColumnDefinition x:Name="StepTimeoutGapColumn" Width="0" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StepTimeoutCaption" Grid.ColumnSpan="3" Style="{StaticResource StepLabelStyle}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}"><Run Text="{loc:Loc Key=Sequence.StepTimeout}" /><Run Text=" (s)" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /></TextBlock>
+                        <TextBlock x:Name="StepTimeoutFixedHint" Grid.Row="1" Visibility="Collapsed" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" Text="{loc:Loc Key=StepInspector.MaxWaitHint}" />
+                        <TextBox x:Name="StepDraftTimeout" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource StepTextStyle}" Text="{Binding StepTimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectedStepDraft.IsTimeoutEditable}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}" />
+                        <TextBlock x:Name="StepTimeoutHint" Grid.Row="2" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHint}" Visibility="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock x:Name="StepTimeoutExternalHint" Grid.Row="3" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHintText}" Visibility="{Binding HasStepTimeoutHint, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </Grid>
+                    </Grid>
+                    <StackPanel x:Name="StepAxisSettingsEntry" Margin="0,8,0,0" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Button x:Name="OpenStepAxisSettingsButton" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=R40.TeachingOpenAxisSettings}" Command="{Binding MainContext.OpenStepAxisSettingsCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" AutomationProperties.Name="{loc:Loc Key=R40.TeachingOpenAxisSettings}" />
+                        <TextBlock x:Name="StepAxisSettingsHint" Text="{loc:Loc Key=R40.TeachingAxisSettingsHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                    <Expander x:Name="TeachingPositionLookup" Header="{loc:Loc Key=R40.TeachingLookup}" IsExpanded="False" Margin="0,10,0,0" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <StackPanel Margin="0,4,0,6">
+                            <TextBlock x:Name="TeachingAxisContext" Text="{Binding TeachingAxisText, Converter={StaticResource TeachingNameWrapping}}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R40.TeachingSearch}" />
+                            <TextBox x:Name="TeachingPositionSearch" Style="{StaticResource StepTextStyle}" Text="{Binding TeachingSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=R40.TeachingSearch}" />
+                            <TextBlock x:Name="TeachingPositionCount" Text="{Binding TeachingPositionCountText}" Foreground="{DynamicResource Ovl.muted}" Margin="0,5,0,4" />
+                            <ListBox x:Name="TeachingPositionList" ItemsSource="{Binding TeachingPositions}" SelectedValuePath="Key" SelectedValue="{Binding TeachingPreviewName, Mode=TwoWay}" MinHeight="68" MaxHeight="164" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line2}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:Loc Key=R40.TeachingLookup}">
+                                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4,3">
+                                    <TextBlock Text="{Binding Key, Converter={StaticResource TeachingNameWrapping}}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Value}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                                </StackPanel></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R40.TeachingSelected}" />
+                            <TextBlock x:Name="TeachingPreviewName" Text="{Binding TeachingPreviewName, Converter={StaticResource TeachingNameWrapping}}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="TeachingPreviewValue" Text="{Binding TeachingPreviewValue}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="TeachingLookupHint" Text="{loc:Loc Key=R40.TeachingLookupHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Margin="0,6,0,7" />
+                            <Button x:Name="CopyTeachingPreviewButton" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=R40.TeachingCopyDraft}" Command="{Binding CopyTeachingPreviewCommand}" AutomationProperties.Name="{loc:Loc Key=R40.TeachingCopyDraft}" />
+                        </StackPanel>
+                    </Expander>
+                    <TextBlock x:Name="StepNextCaption" Style="{StaticResource StepLabelStyle}" Text="{Binding StepNextCaption}" />
+                    <ComboBox x:Name="StepDraftNext" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepNextStepOptions}" SelectedValuePath="Key" SelectedItem="{Binding StepNextStepOption, Mode=TwoWay}" AutomationProperties.Name="{Binding StepNextCaption}" />
+                    <StackPanel x:Name="StepFailureFields" Visibility="{Binding SelectedStepDraft.HasFailureField, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock x:Name="StepLoopHint" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding StepLoopHintText}" Visibility="{Binding SelectedStepDraft.HasLoopRoute, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock x:Name="StepFailureCaption" Style="{StaticResource StepLabelStyle}" Text="{Binding StepFailureCaption}" />
+                        <ComboBox x:Name="StepDraftFailure" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepFailureOptions}" SelectedValuePath="Key" SelectedItem="{Binding StepFailureOption, Mode=TwoWay}" AutomationProperties.Name="{Binding StepFailureCaption}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasWorkpieceTargetOptions, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.WorkpieceTarget}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepTargetTemplate}" ItemsSource="{Binding SelectedStepDraft.InspectorWorkpieceTargets}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.WorkpieceComponentId, Mode=TwoWay, Converter={StaticResource StepSelectionValueConverter}}" AutomationProperties.Name="{loc:Loc Key=Sequence.WorkpieceTarget}" />
+                    </StackPanel>
+                    <StackPanel x:Name="StepAxisWaitFields" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <CheckBox Margin="0,10,0,0" Content="{loc:Loc Key=Sequence.WaitForAxisCompletion}" IsChecked="{Binding SelectedStepDraft.WaitForAxisCompletion, Mode=TwoWay}" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasEjectionDelay, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.EjectionDelay}" />
+                        <TextBox Style="{StaticResource StepTextStyle}" Text="{Binding StepEjectionDelayText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.EjectionDelay}" />
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding SelectedStepDraft.HasDestinationUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.DestinationUnit}" />
+                        <ComboBox Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepTargetTemplate}" ItemsSource="{Binding SelectedStepDraft.InspectorDestinationUnits}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.DestinationUnitId, Mode=TwoWay, Converter={StaticResource StepSelectionValueConverter}}" AutomationProperties.Name="{loc:Loc Key=Sequence.DestinationUnit}" />
+                        <CheckBox x:Name="StepDraftWaitForHandoff" Margin="0,8,0,0"
+                                  Content="{loc:Loc Key=Sequence.WaitForHandoffAcknowledgement}"
+                                  IsChecked="{Binding SelectedStepDraft.WaitForHandoffAcknowledgement, Mode=TwoWay}" />
+                        <TextBlock Text="{loc:Loc Key=Sequence.WaitForHandoffHint}" Margin="0,3,0,0"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" />
+                    </StackPanel>
+                    <Expander x:Name="StepAdditionalSettings" Margin="0,12,0,0" IsExpanded="{Binding IsStepAdditionalExpanded, Mode=TwoWay}">
+                        <Expander.Header><WrapPanel><TextBlock FontWeight="SemiBold" Text="{loc:Loc Key=R24.Inspector.Additional}" /><ovl:OvlBadge Margin="8,0,0,0"><TextBlock x:Name="StepAdditionalBadge" Text="{Binding StepAdditionalStatus}" /></ovl:OvlBadge></WrapPanel></Expander.Header>
+                        <StackPanel Margin="0,6,0,0">
+                    <StackPanel x:Name="StepActionFields">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.Action}" />
+                        <ComboBox x:Name="StepDraftAction" Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.AvailableActions}" SelectedItem="{Binding SelectedStepDraft.Action, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock TextWrapping="Wrap">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource StepActionConverter}">
+                                                <Binding />
+                                                <Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" />
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel x:Name="StepRouteFailureFields">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R24.Inspector.AlarmRoute}" />
+                        <ComboBox x:Name="StepDraftAlarm" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepAlarmOptions}" SelectedValuePath="Key" SelectedItem="{Binding StepAlarmOption, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=R24.Inspector.AlarmRoute}" />
+                        <TextBlock Margin="0,3,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{loc:Loc Key=R24.Inspector.AlarmHint}" />
+                        <StackPanel Visibility="{Binding SelectedStepDraft.HasInvalidFailureRoute, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R24.Inspector.LegacyFailure}" />
+                            <TextBox x:Name="StepLegacyFailure" Style="{StaticResource StepTextStyle}" Text="{Binding SelectedStepDraft.FailureStepId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=R24.Inspector.LegacyFailure}" />
+                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{loc:Loc Key=R24.Inspector.LegacyFailureHint}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel x:Name="StepCheckpointFields">
+                        <CheckBox x:Name="StepExpectedCheck" Margin="0,10,0,0" Content="{loc:Loc Key=R24.Inspector.EndStateCheck}" IsChecked="{Binding SelectedStepDraft.HasExpectedState, Mode=TwoWay}" IsEnabled="{Binding SelectedStepDraft.CanEditExpectedState}" />
+                        <TextBlock Margin="0,4,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=R24.Inspector.DryRunHint}" />
+                        <StackPanel x:Name="StepExpectedInputs" Visibility="{Binding SelectedStepDraft.HasExpectedState, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R24.Inspector.CheckTarget}" />
+                        <ComboBox x:Name="StepExpectedTarget" Margin="0,4,0,0" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepTargetTemplate}" ItemsSource="{Binding SelectedStepDraft.InspectorExpectedTargets}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStepDraft.ExpectedTargetId, Mode=TwoWay, Converter={StaticResource StepSelectionValueConverter}}" IsEnabled="{Binding SelectedStepDraft.HasExpectedState}" AutomationProperties.Name="{loc:Loc Key=Sequence.ExpectedCheckpoint}" />
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.ExpectedState}" />
+                        <ComboBox x:Name="StepExpectedState" Style="{StaticResource StepComboStyle}" ItemsSource="{Binding SelectedStepDraft.InspectorExpectedStates}" SelectedItem="{Binding SelectedStepDraft.ExpectedState, Mode=TwoWay, Converter={StaticResource StepSelectionValueConverter}}" IsEnabled="{Binding SelectedStepDraft.HasExpectedState}" AutomationProperties.Name="{loc:Loc Key=Sequence.ExpectedState}" />
+                        </StackPanel>
+                    </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+                <TextBlock x:Name="StepDraftError" Margin="0,8,0,0" Text="{Binding StepDraftErrorText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Error}">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                <DataTrigger Binding="{Binding SelectedStepDraft.HasAnalogRange}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="StepValidationState" Text="{Binding SelectedStepDraft.ValidationText}">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource StepLabelStyle}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding StepDraftErrorText}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True" /><Condition Binding="{Binding SelectedStepDraft.HasExpectedState}" Value="False" /><Condition Binding="{Binding StepDraftErrorText}" Value="" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger><DataTrigger Binding="{Binding SelectedStepDraft.HasAnalogRange}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="StepEstimateText" Margin="0,8,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding SelectedStepEstimateText}" ToolTip="{loc:Loc Key=Seq.StepEstimateTip}">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <ToggleButton x:Name="AnalogStepActionsExpander" Content="{loc:Loc Key=Seq.CardQuick.Bar}"
+                              Template="{StaticResource Ovl.Expander.HeaderToggle}" Cursor="Hand" HorizontalAlignment="Left"
+                              FocusVisualStyle="{StaticResource Ovl.FocusVisual.Input}" Foreground="{DynamicResource Ovl.text}"
+                              FontWeight="{DynamicResource Ovl.FontWeight.Title}" FontSize="{DynamicResource Ovl.FontSize.Section}" Padding="0,0,4,0">
+                    <ToggleButton.Style>
+                        <Style TargetType="ToggleButton">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding SelectedStepDraft.HasAnalogRange}" Value="True" />
+                                        <Condition Binding="{Binding IsInline, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ToggleButton.Style>
+                </ToggleButton>
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Margin" Value="0,12,0,0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=AnalogStepActionsExpander}" Value="Visible">
+                                    <Setter Property="Margin" Value="0,4,0,0" />
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsChecked, ElementName=AnalogStepActionsExpander}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <StackPanel x:Name="StepButtonBar">
+                    <!-- 인라인은 위 구분선 아래 UniformGrid(4칸)에 위로 · 아래로 · 복제 · 삭제만 옮겨 담는다(OnIsInlineChanged). 일반 모드는 이 WrapPanel 그대로. -->
+                    <Border x:Name="StepInlineButtonBar" Visibility="Collapsed" Margin="0,9,0,0" Padding="0,6,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Ovl.n3}"><UniformGrid x:Name="StepInlineButtonGrid" Columns="4" /></Border>
+                    <WrapPanel x:Name="StepButtonWrap">
+                        <Button x:Name="MoveStepUpButton" Margin="0,0,6,6" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=R24.StepUp}" Command="{Binding MoveStepUpCommand}" />
+                        <Button x:Name="DuplicateStepButton" Margin="0,0,6,6" Visibility="Collapsed" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.StepDuplicate}" Command="{Binding DuplicateStepCommand}" />
+                        <Button x:Name="CopyStepButton" Margin="0,0,6,6" Visibility="Collapsed" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.StepCopy}" Command="{Binding CopyStepCommand}" />
+                        <Button x:Name="PasteStepButton" Margin="0,0,6,6" Visibility="Collapsed" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.StepPaste}" Command="{Binding PasteStepCommand}" />
+                        <Button x:Name="MoveStepDownButton" Margin="0,0,6,6" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=R24.StepDown}" Command="{Binding MoveStepDownCommand}" />
+                        <Button x:Name="DeleteStepButton" Margin="0,0,6,6" Style="{StaticResource StepButtonStyle}" Foreground="{DynamicResource Ovl.bad}" Content="{loc:Loc Key=R24.DeleteStep}" Command="{Binding DeleteStepCommand}" />
+                    </WrapPanel>
+                    <Button HorizontalAlignment="Left" x:Name="TestSelectedStepButton" Margin="0,0,0,6" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Sequence.TestSelectedStep}" Command="{Binding TestSelectedStepCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.TestSelectedStep}" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock x:Name="StepTestStatus" Margin="0,6,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{Binding StepTestStatusText}" TextWrapping="Wrap" Visibility="{Binding HasStepTestStatus, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <TextBlock x:Name="StepTestEvidence" Text="{Binding StepTestEvidenceText}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" />
+                <Image x:Name="StepTestAcquisitionImage" Source="{Binding StepTestImage}" Width="160" MaxHeight="160" HorizontalAlignment="Left" Stretch="Uniform" AutomationProperties.Name="{loc:Loc Key=Seq.StepTest.Image}">
+                    <Image.Style><Style TargetType="Image"><Style.Triggers><DataTrigger Binding="{Binding StepTestImage}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Image.Style>
+                </Image>
+                <!-- 시안 134 스텝 선택 인스펙터에는 "유효 · 스텝 N개" 문구가 어느 상태에도 없다(추출본 근거). 오류 목록은 아래에 그대로 둔다. -->
+                <TextBlock x:Name="StepValidationSummary" Text="{Binding ValidationSummary}" TextWrapping="Wrap" Visibility="Collapsed">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource StepLabelStyle}"><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding SelectedStepDraft.HasAxisCompletionOption}" Value="True" /><Condition Binding="{Binding ValidationIssues.Count}" Value="0" /></MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <ItemsControl ItemsSource="{Binding ValidationIssues}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Foreground="{DynamicResource Ovl.bad}" Text="{Binding DisplayText}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <Expander x:Name="SequenceUnitSettings" Header="{loc:Loc Key=Sequence.UnitSettings}" Margin="0,12,0,0" IsExpanded="False" Visibility="{Binding HasSequences, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <StackPanel Margin="0,6,0,10">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="IsEnabled" Value="{Binding IsEditable}" />
+                                <Style.Triggers><DataTrigger Binding="{Binding IsStepTestBusy}" Value="True"><Setter Property="IsEnabled" Value="False" /></DataTrigger></Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.OwnerUnit}" />
+                        <ComboBox x:Name="SequenceOwnerUnit" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepTargetTemplate}" ItemsSource="{Binding AvailableUnits}" SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.OwnerUnit}" />
+                        <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Sequence.UnitSettingsScope}" TextWrapping="Wrap" />
+                        <StackPanel Visibility="{Binding HasSequenceUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.UnitRepeatRange}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="60" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBox x:Name="InspectorUnitRepeatCount" Style="{StaticResource StepTextStyle}" MaxLength="3" Text="{Binding UnitRepeatCount, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitRepeatRange}" />
+                                <Button x:Name="InspectorApplyUnitRepeat" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Sequence.ApplyUnitRepeat}" Command="{Binding ApplyUnitRepeatCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.ApplyUnitRepeat}" />
+                            </Grid>
+                        </StackPanel>
+                        <Button x:Name="InspectorAddUnitSequence" Margin="0,10,0,0" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Sequence.AddUnitSequence}" Command="{Binding AddUnitSequenceCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.AddUnitSequence}" />
+                        <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Sequence.AddUnitSequenceHint}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+        <Border x:Name="StepInspectorFooter" Grid.Row="2" Padding="12,8" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Ovl.line}" Background="{DynamicResource Ovl.n1}">
+            <Grid ovl:OvlMotion.PlayName="r41-draft-bar" ovl:OvlMotion.PlayWhen="{Binding HasPendingStepDraft, Mode=OneWay}">
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="AnalogDraftValidationStatus" Grid.ColumnSpan="3" Margin="0,0,0,5"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           Visibility="{Binding SelectedStepDraft.HasAnalogRange, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Error}">
+                            <Setter Property="Text" Value="{Binding StepDraftErrorText}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StepDraftErrorText}" Value="">
+                                    <Setter Property="Text" Value="{Binding SelectedStepDraft.ValidationText}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Grid.Row="1" VerticalAlignment="Center" TextWrapping="Wrap">
+                    <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Text" Value="{loc:Loc Key=R24.NoChanges}" /><Style.Triggers><DataTrigger Binding="{Binding HasPendingStepDraft}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=R24.UnappliedDraft}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                </TextBlock>
+                <Button x:Name="DiscardStepDraftButton" Grid.Row="1" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.EditCard.Discard}" Command="{Binding DiscardStepDraftCommand}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.Discard}" />
+                <Button x:Name="ApplyStepDraftButton" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource StepApplyButtonStyle}" Content="{loc:Loc Key=Sequence.ApplyStep}" Command="{Binding ApplyStepDraftCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.ApplyStep}" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

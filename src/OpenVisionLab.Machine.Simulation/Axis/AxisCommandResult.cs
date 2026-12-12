@@ -8,7 +8,8 @@ public enum AxisCommandErrorCode
     InvalidVelocity,
     VelocityOutOfRange,
     AxisBusy,
-    AxisInterlocked
+    AxisInterlocked,
+    ServoOff
 }
 
 public sealed record AxisCommandResult(

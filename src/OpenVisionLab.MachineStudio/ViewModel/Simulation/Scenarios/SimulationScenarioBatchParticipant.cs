@@ -1,3 +1,4 @@
+using OpenVisionLab.MachineStudio.Extensibility;
 using OpenVisionLab.Machine.Simulation.Scenarios;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
@@ -13,7 +14,8 @@ internal enum SimulationScenarioBatchParticipantOutcome
 
 internal sealed record SimulationScenarioBatchParticipantResult(
     SimulationScenarioBatchParticipantOutcome Outcome,
-    DeterministicSimulationBatchResultPackage? Batch = null,
+    // 일괄 실행 결과 묶음(검증 모듈 형식). 셸은 내용을 읽지 않고 전달만 한다.
+    object? Batch = null,
     Exception? Exception = null)
 {
     internal bool IsTimedOut => Outcome == SimulationScenarioBatchParticipantOutcome.TimedOut;

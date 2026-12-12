@@ -43,7 +43,10 @@ internal sealed class MachineProjectRuntimeAxisCompiler
                 Acceleration = definition.MaxAcceleration,
                 Deceleration = definition.MaxDeceleration ?? definition.MaxAcceleration,
                 FollowingErrorLimit = definition.FollowingErrorLimit ??
-                    VirtualAxisDefinition.DefaultFollowingErrorLimit
+                    VirtualAxisDefinition.DefaultFollowingErrorLimit,
+                DriveSignals = definition.DriveSignals is { } signals
+                    ? new AxisDriveSignalConfiguration(signals.ServoOnChannelId, signals.InPositionChannelId, signals.AlarmChannelId, signals.HomedChannelId)
+                    : null
             };
 
             if (!IsValidAxis(axis))

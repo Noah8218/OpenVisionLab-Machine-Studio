@@ -17,6 +17,8 @@ public sealed record RuntimeTimelineItem(
     public string? CommandId { get; init; }
     public double? TimeSeconds { get; init; }
     public string SourceText { get; init; } = string.Empty;
+    /// <summary>도움말: 엔진 원문(내부 ID가 들어 있음). 화면 글(Message)과 같으면 null.</summary>
+    public string? MessageTip { get; init; }
     public SimulationLogSeverity Severity { get; init; }
     public string SecondsText => TimeSeconds is { } seconds ? seconds.ToString("F2", CultureInfo.InvariantCulture) + " s" : TimeText;
 
@@ -25,13 +27,8 @@ public sealed record RuntimeTimelineItem(
             "Debugger.TimelineNoCommand",
             "명령 없음",
             "No command")
-        : string.Format(
-            CultureInfo.CurrentCulture,
-            OpenVisionLanguageService.T(
-                "Debugger.TimelineCommandId",
-                "명령 ID · {0}",
-                "Command ID · {0}"),
-            CommandId);
+        // 명령 ID는 32자리 GUID라 화면 글에 쓰지 않고 도움말(CommandIdTooltip)에만 둔다(사용자 지시 2026-12-03).
+        : OpenVisionLanguageService.T("Debugger.TimelineFromCommand");
 
     public string CommandIdTooltip => CommandId ?? OpenVisionLanguageService.T(
         "Debugger.TimelineNoCommand",
@@ -70,14 +67,17 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
     private const int RetentionLimit = 200;
     private readonly List<SimulationEvent> _events = [];
     private readonly Func<SimulationEvent, string> _sourceText;
+    private readonly Func<SimulationEvent, string, string> _messageText;
     private string _selectedCategory = string.Empty;
     private SimulationLogSeverity? _selectedSeverity;
     private IReadOnlyList<RuntimeTimelineFilterItem> _filterOptions = [];
     private IReadOnlyList<RuntimeTimelineFilterItem> _severityFilterOptions = [];
 
-    internal RuntimeTimelineViewModel(Func<SimulationEvent, string>? sourceText = null)
+    /// <param name="messageText">현지화한 메시지에서 내부 ID를 화면 이름으로 바꾼다(RuntimeDebuggerViewModel이 레시피로 연결). 없으면 그대로.</param>
+    internal RuntimeTimelineViewModel(Func<SimulationEvent, string>? sourceText = null, Func<SimulationEvent, string, string>? messageText = null)
     {
         _sourceText = sourceText ?? (_ => string.Empty);
+        _messageText = messageText ?? ((_, message) => message);
         RebuildFilterOptions();
         RebuildSeverityFilterOptions();
     }
@@ -154,10 +154,14 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
         _events.Insert(0, runtimeEvent);
         if (_events.Count > RetentionLimit)
         {
+            var removed = _events[^1];
             _events.RemoveRange(RetentionLimit, _events.Count - RetentionLimit);
+            if (MatchesFilter(removed)) Items.RemoveAt(Items.Count - 1);
         }
 
-        Rebuild();
+        RebuildFilterOptions();
+        if (MatchesFilter(runtimeEvent)) Items.Insert(0, CreateItem(runtimeEvent));
+        NotifyPresentationChanged();
     }
 
     internal void Clear()
@@ -178,31 +182,39 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
         RebuildFilterOptions();
         RebuildSeverityFilterOptions();
         Items.Clear();
-        foreach (SimulationEvent item in _events.Where(item =>
-            string.IsNullOrEmpty(_selectedCategory)
-            || string.Equals(item.Category, _selectedCategory, StringComparison.Ordinal))
-            .Where(item => _selectedSeverity is null
-                || GetSeverity(item) == _selectedSeverity))
+        foreach (SimulationEvent item in _events.Where(MatchesFilter))
         {
-            Items.Add(new RuntimeTimelineItem(
-                item.EventIndex,
-                item.TickIndex,
-                item.SimulationTime.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture),
-                OpenVisionLanguageService.T($"Runtime.Category.{item.Category}", item.Category, item.Category),
-                item.Code,
-                SimulationLogEntry.LocalizeMessage(item.Message))
-            {
-                CommandId = item.CommandId,
-                TimeSeconds = item.SimulationTime.TotalSeconds,
-                SourceText = _sourceText(item),
-                Severity = GetSeverity(item)
-            });
+            Items.Add(CreateItem(item));
         }
         NotifyPresentationChanged();
     }
 
+    private bool MatchesFilter(SimulationEvent item) =>
+        (string.IsNullOrEmpty(_selectedCategory) || string.Equals(item.Category, _selectedCategory, StringComparison.Ordinal))
+        && (_selectedSeverity is null || GetSeverity(item) == _selectedSeverity);
+
+    private RuntimeTimelineItem CreateItem(SimulationEvent item)
+    {
+        // 메시지 본문의 시퀀스 · 스텝 · 장치 ID는 화면 이름으로 바꾸고(사용자 지시 2026-12-03), 엔진 원문은 도움말에 둔다.
+        var message = _messageText(item, SimulationLogEntry.LocalizeMessage(item.Message));
+        return new RuntimeTimelineItem(
+            item.EventIndex,
+            item.TickIndex,
+            item.SimulationTime.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture),
+            OpenVisionLanguageService.T($"Runtime.Category.{item.Category}", item.Category, item.Category),
+            item.Code,
+            message)
+        {
+            MessageTip = message == item.Message ? null : item.Message,
+            CommandId = item.CommandId,
+            TimeSeconds = item.SimulationTime.TotalSeconds,
+            SourceText = _sourceText(item),
+            Severity = GetSeverity(item)
+        };
+    }
+
     private static SimulationLogSeverity GetSeverity(SimulationEvent item) => item.Code == "SequenceFaulted" || item.Category == "Alarm"
-        ? SimulationLogSeverity.Alarm : RuntimeObservabilityJournal.SeverityForCategory(item.Category);
+        ? SimulationLogSeverity.Alarm : RuntimeObservabilityJournal.SeverityForEvent(item.Code, item.Category);
 
     private void RebuildFilterOptions()
     {

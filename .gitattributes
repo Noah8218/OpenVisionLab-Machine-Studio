@@ -1,4 +1,4 @@
-﻿# Auto detect text files and perform LF normalization
+# Auto detect text files and perform LF normalization
 * text=auto
 
 # Explicitly declare text files
@@ -11,6 +11,7 @@
 *.md text
 *.props text
 *.targets text
+*.sh text eol=lf
 
 # Denote binary files
 *.png binary
@@ -19,3 +20,5 @@
 *.ico binary
 *.dll binary
 *.exe binary
+*.glb binary
+*.surface binary

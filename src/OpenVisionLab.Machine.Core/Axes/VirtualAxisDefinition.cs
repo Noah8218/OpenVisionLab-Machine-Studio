@@ -48,4 +48,27 @@ public sealed class VirtualAxisDefinition
 
     [JsonPropertyName("followingErrorLimit")]
     public double? FollowingErrorLimit { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("driveSignals")]
+    public AxisDriveSignalsDefinition? DriveSignals { get; set; }
+}
+
+public sealed class AxisDriveSignalsDefinition
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("servoOnChannelId")]
+    public string? ServoOnChannelId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("inPositionChannelId")]
+    public string? InPositionChannelId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("alarmChannelId")]
+    public string? AlarmChannelId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("homedChannelId")]
+    public string? HomedChannelId { get; set; }
 }

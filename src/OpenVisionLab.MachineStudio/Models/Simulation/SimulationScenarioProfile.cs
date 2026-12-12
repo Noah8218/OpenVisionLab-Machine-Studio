@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using OpenVisionLab.Machine.Simulation.Scenarios;
 
 namespace OpenVisionLab.MachineStudio.Models.Simulation;
 
@@ -15,9 +14,17 @@ public enum SimulationScenarioMode
     Congested
 }
 
+public enum SimulationScenarioInitialState
+{
+    Normal,
+    Degraded,
+    Fault,
+    Recovering
+}
+
 /// <summary>
 /// Authored condition-scenario settings whose tuning fields map directly to
-/// <see cref="DeterministicConditionScenarioProfile"/>.
+/// the simulation condition profile.
 /// </summary>
 public sealed record SimulationScenarioProfile
 {
@@ -38,8 +45,8 @@ public sealed record SimulationScenarioProfile
         "Stable deterministic condition phases with no transition jitter.";
     public SimulationScenarioMode Mode { get; init; } = SimulationScenarioMode.Normal;
     public int Seed { get; init; } = 1001;
-    public DeterministicConditionState InitialState { get; init; } =
-        DeterministicConditionState.Normal;
+    public SimulationScenarioInitialState InitialState { get; init; } =
+        SimulationScenarioInitialState.Normal;
     public int MinimumStateTicks { get; init; } = 20;
     public int JitterTicks { get; init; }
 
@@ -52,7 +59,7 @@ public sealed record SimulationScenarioProfile
             Description = "Stable deterministic condition phases with no transition jitter.",
             Mode = SimulationScenarioMode.Normal,
             Seed = 1001,
-            InitialState = DeterministicConditionState.Normal,
+            InitialState = SimulationScenarioInitialState.Normal,
             MinimumStateTicks = 20,
             JitterTicks = 0
         },
@@ -63,7 +70,7 @@ public sealed record SimulationScenarioProfile
             Description = "Starts degraded and advances through deterministic condition phases with short jitter.",
             Mode = SimulationScenarioMode.Fault,
             Seed = 2002,
-            InitialState = DeterministicConditionState.Degraded,
+            InitialState = SimulationScenarioInitialState.Degraded,
             MinimumStateTicks = 8,
             JitterTicks = 3
         },
@@ -74,7 +81,7 @@ public sealed record SimulationScenarioProfile
             Description = "Starts faulted and exercises deterministic recovery and return-to-normal phases.",
             Mode = SimulationScenarioMode.Recovery,
             Seed = 3003,
-            InitialState = DeterministicConditionState.Fault,
+            InitialState = SimulationScenarioInitialState.Fault,
             MinimumStateTicks = 8,
             JitterTicks = 2
         },
@@ -85,7 +92,7 @@ public sealed record SimulationScenarioProfile
             Description = "Starts degraded with longer deterministic phases and bounded transition jitter.",
             Mode = SimulationScenarioMode.Congested,
             Seed = 4004,
-            InitialState = DeterministicConditionState.Degraded,
+            InitialState = SimulationScenarioInitialState.Degraded,
             MinimumStateTicks = 12,
             JitterTicks = 4
         }

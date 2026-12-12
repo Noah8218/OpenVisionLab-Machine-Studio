@@ -1,0 +1,201 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Commissioning.Devices.ManualDeviceSectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Commissioning">
+    <!-- 수동 조작 탭의 센서 · 실린더 · 컨베이어 칸(1-c2, 셸 RightToolRegionView에서 옮김). DataContext는 같은 셸의 DeviceManualViewModel이다. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="TelemetryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Mono}" />
+    </UserControl.Resources>
+    <StackPanel>
+        <StackPanel x:Name="SensorCommissioningPanel"
+                    Margin="0,10,0,0"
+                   >
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasSelectedDigitalSensor}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Foreground="{DynamicResource Ovl.muted}"
+                           Text="{loc:Loc Key=Sensor.ForceState}" />
+                <TextBlock x:Name="SensorForceStatusText"
+                           Grid.Column="1"
+                           Margin="8,0,0,0"
+                           HorizontalAlignment="Right"
+                           Text="{Binding CurrentSensorForceText}"
+                           TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource TelemetryTextStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCurrentSensorManuallyForced}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsCurrentSensorFaulted}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ForceSensorOnButton"
+                        Command="{Binding ForceSensorOnCommand}"
+                        IsEnabled="{Binding CanForceSensorOn}"
+                        Content="{loc:Loc Key=Sensor.ForceOn}"
+                        ToolTip="{loc:Loc Key=Sensor.ForceOnTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Sensor.ForceOn}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ForceSensorOffButton"
+                        Grid.Column="2"
+                        Command="{Binding ForceSensorOffCommand}"
+                        IsEnabled="{Binding CanForceSensorOff}"
+                        Content="{loc:Loc Key=Sensor.ForceOff}"
+                        ToolTip="{loc:Loc Key=Sensor.ForceOffTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Sensor.ForceOff}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ClearSensorForceButton"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="3"
+                        Margin="3,6,3,0"
+                        Command="{Binding ClearSensorForceCommand}"
+                        IsEnabled="{Binding CanClearSensorForce}"
+                        Content="{loc:Loc Key=Sensor.ClearForce}"
+                        ToolTip="{loc:Loc Key=Sensor.ClearForceTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Sensor.ClearForce}" />
+            </Grid>
+            <TextBlock Margin="2,7,2,0"
+                       FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                       Foreground="{DynamicResource Ovl.muted}"
+                       Text="{Binding SensorCommissioningHintText}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel x:Name="CylinderCommissioningPanel"
+                    Margin="0,10,0,0"
+                   >
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasSelectedPneumaticCylinder}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Foreground="{DynamicResource Ovl.muted}"
+                           Text="{loc:Loc Key=Cylinder.TravelInterlock}" />
+                <TextBlock x:Name="CylinderInterlockStatusText"
+                           Grid.Column="1"
+                           Margin="8,0,0,0"
+                           HorizontalAlignment="Right"
+                           Text="{Binding CurrentCylinderInterlockText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource TelemetryTextStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCurrentCylinderInterlocked}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Ovl.Button}" x:Name="RetractCylinderButton"
+                        Command="{Binding RetractCylinderCommand}"
+                        IsEnabled="{Binding CanRetractCylinder}"
+                        Content="{loc:Loc Key=Cylinder.Retract}"
+                        ToolTip="{loc:Loc Key=Cylinder.RetractTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Cylinder.Retract}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="ExtendCylinderButton"
+                        Grid.Column="2"
+                        Command="{Binding ExtendCylinderCommand}"
+                        IsEnabled="{Binding CanExtendCylinder}"
+                        Content="{loc:Loc Key=Cylinder.Extend}"
+                        ToolTip="{loc:Loc Key=Cylinder.ExtendTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Cylinder.Extend}" />
+            </Grid>
+            <TextBlock Margin="2,7,2,0"
+                       FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                       Foreground="{DynamicResource Ovl.muted}"
+                       Text="{Binding CylinderCommissioningHintText}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel x:Name="ConveyorCommissioningPanel"
+                    Margin="0,10,0,0"
+                   >
+            <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasSelectedConveyor}" Value="True">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </StackPanel.Style>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Ovl.Button}" x:Name="RunConveyorForwardButton"
+                        Command="{Binding RunConveyorForwardCommand}"
+                        IsEnabled="{Binding CanRunConveyorForward}"
+                        Content="{loc:Loc Key=Conveyor.Forward}"
+                        ToolTip="{loc:Loc Key=Conveyor.ForwardTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Conveyor.Forward}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="StopConveyorButton"
+                        Grid.Column="2"
+                        Command="{Binding StopConveyorCommand}"
+                        IsEnabled="{Binding CanStopConveyor}"
+                        Content="{loc:Loc Key=Conveyor.Stop}"
+                        ToolTip="{loc:Loc Key=Conveyor.StopTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Conveyor.Stop}" />
+                <Button Style="{StaticResource Ovl.Button}" x:Name="RunConveyorReverseButton"
+                        Grid.Column="4"
+                        Command="{Binding RunConveyorReverseCommand}"
+                        IsEnabled="{Binding CanRunConveyorReverse}"
+                        Content="{loc:Loc Key=Conveyor.Reverse}"
+                        ToolTip="{loc:Loc Key=Conveyor.ReverseTooltip}"
+                        AutomationProperties.Name="{loc:Loc Key=Conveyor.Reverse}" />
+            </Grid>
+            <TextBlock Margin="2,7,2,0"
+                       FontSize="{DynamicResource Ovl.FontSize.Caption}"
+                       Foreground="{DynamicResource Ovl.muted}"
+                       Text="{Binding ConveyorCommissioningHintText}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

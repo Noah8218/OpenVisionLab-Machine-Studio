@@ -1,0 +1,81 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.Modules.Learning.Lessons.TutorialPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Learning"
+             x:Name="Root" Width="300"
+             FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="12" Foreground="{DynamicResource Ovl.text}"
+             AutomationProperties.AutomationId="TutorialPanel" AutomationProperties.Name="{loc:Loc Key=Tutorial.FollowAlong}" AutomationProperties.LiveSetting="Polite">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="TutorialBoolVisibility" />
+        <!-- 머리 단추: Ovl.Button.Tiny(MinHeight 22) + 여백 7,1 · 글자 muted -->
+        <Style x:Key="HeadButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Tiny}">
+            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+        </Style>
+        <!-- 아래 단추: Ovl.Button + MinHeight 24 · 여백 9,2 · 사이 5 -->
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="9,2" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+        </Style>
+        <Style x:Key="MutedHead" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ShowWhenExpanded" TargetType="StackPanel">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCollapsed, ElementName=Root}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ShowWhenCollapsed" TargetType="Button" BasedOn="{StaticResource HeadButton}">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCollapsed, ElementName=Root}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="HideWhenCollapsed" TargetType="Button" BasedOn="{StaticResource HeadButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCollapsed, ElementName=Root}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource MutedHead}" TextWrapping="Wrap" Text="{Binding HeaderText, ElementName=Root}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource MutedHead}" Margin="8,0,8,0" Text="{Binding TaskProgressText, ElementName=Root}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button x:Name="CollapseButton" Style="{StaticResource HideWhenCollapsed}" Click="OnCollapseClick" Content="{loc:Loc Key=Tutorial.LevelOneCollapse}"
+                            AutomationProperties.AutomationId="TutorialPanelCollapseButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.LevelOneCollapse}" />
+                    <Button x:Name="ExpandButton" Style="{StaticResource ShowWhenCollapsed}" Click="OnCollapseClick" Content="{loc:Loc Key=Tutorial.LevelOneExpand}"
+                            AutomationProperties.AutomationId="TutorialPanelExpandButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.LevelOneExpand}" />
+                    <Button x:Name="FinishButton" Style="{StaticResource HeadButton}" Margin="8,0,0,0" Command="{Binding EndCommand}" Click="OnFinishClick" Content="{loc:Loc Key=Tutorial.End}"
+                            AutomationProperties.AutomationId="TutorialPanelFinishButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.End}" />
+                </StackPanel>
+            </Grid>
+            <StackPanel Style="{StaticResource ShowWhenExpanded}">
+                <TextBlock FontSize="13" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding InstructionText, ElementName=Root}"
+                           AutomationProperties.AutomationId="TutorialPanelInstruction" />
+                <TextBlock FontSize="{DynamicResource Ovl.FontSize.11.5}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,2,0,0" Text="{Binding CheckText, ElementName=Root}"
+                           AutomationProperties.AutomationId="TutorialPanelCheck" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="SkipButton" Style="{StaticResource ActionButton}" Visibility="{Binding HasTask, Converter={StaticResource TutorialBoolVisibility}}" Command="{Binding SkipCommand}" Click="OnSkipClick" Content="{loc:Loc Key=Tutorial.Skip}"
+                            AutomationProperties.AutomationId="TutorialPanelSkipButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.Skip}" />
+                    <Button x:Name="RestartTaskButton" Style="{StaticResource ActionButton}" Visibility="{Binding HasTask, Converter={StaticResource TutorialBoolVisibility}}" Command="{Binding RetryCommand}" Click="OnRestartTaskClick" Content="{loc:Loc Key=Tutorial.RedoTask}"
+                            AutomationProperties.AutomationId="TutorialPanelRestartTaskButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.RedoTask}" />
+                    <Button x:Name="ShowAllButton" Style="{StaticResource ActionButton}" Command="{Binding ShowTasksCommand}" Click="OnShowAllClick" Content="{loc:Loc Key=Tutorial.LevelOneAllTasks}"
+                            AutomationProperties.AutomationId="TutorialPanelShowAllButton" AutomationProperties.Name="{loc:Loc Key=Tutorial.LevelOneAllTasks}" />
+                </WrapPanel>
+                <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding TaskTexts}" Visibility="{Binding ShowTasks, Converter={StaticResource TutorialBoolVisibility}}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><TextBlock Margin="0,0,0,4" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

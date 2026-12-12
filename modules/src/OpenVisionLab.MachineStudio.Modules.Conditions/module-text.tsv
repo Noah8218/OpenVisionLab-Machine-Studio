@@ -1,0 +1,180 @@
+Module.Conditions.Name	설비 이상 · 실행 조건	Equipment faults and run conditions
+Inspector.FaultManager	장애 관리자	Fault manager
+Inspector.ActiveFaults	활성 장애	Active faults
+Inspector.FaultRecoveryHint	입력을 강제하거나 액추에이터를 차단해 복구 동작을 테스트합니다.	Test recovery by forcing an input or blocking an actuator.
+Inspector.FaultType	고장 유형	Fault type
+Inspector.RuntimeTargetTooltip	최신 시뮬레이션 스냅샷에서 대상을 가져옵니다.	Targets are derived from the latest simulation snapshot
+Inspector.ForcedValue	강제 값	Forced value
+Inspector.InjectFault	고장 주입	Inject fault
+Inspector.ClearSelected	선택 항목 해제	Clear selected
+Inspector.NoActiveFaults	현재 스냅샷에 활성 고장이 없습니다.	No active faults in the current snapshot.
+Simulation.RuntimeTarget	런타임 대상	Runtime target
+Simulation.RepetitionCount	반복 횟수	Repetitions
+Shell.FaultSessionHint	레시피에 저장되지 않습니다. 초기화하거나 앱을 닫으면 해제됩니다.	Not saved in the recipe. Reset or close the app to clear faults.
+Shell.CloseFaultSimulation	고장 시뮬레이션 닫기	Close fault simulation
+Shell.FaultSessionBadge	레시피에 저장 안 됨 · 앱을 닫으면 해제	Not saved in recipe · cleared when app closes
+SimObservation.History	실행 기록 보기	View run history
+Experiment.CaptureData	촬영 데이터	Capture data
+Experiment.CurrentDataHint	현재 실행의 최신 촬영 입력입니다. 이미지를 선택해 확인하고 촬영·검사에서 이어서 볼 수 있습니다.	Latest inputs from the current run. Select an input to preview it or continue in Capture and inspection.
+Experiment.OpenCapture	촬영·검사에서 보기	View in Capture and inspection
+Experiment.VisionCommHint	비전 검사기 응답을 의도적으로 어긋나게 합니다. 실행 중에도 바꿀 수 있습니다.	Deliberately make the vision inspector response go wrong. You can change this while running.
+Experiment.VisionCommDelay	응답 지연(초, 0~30)	Response delay (s, 0-30)
+Experiment.VisionCommReject	요청 거부(ACK 거부)	Reject request (reject ACK)
+Experiment.VisionCommReset	비전 통신 이상 모두 해제	Clear all vision comms faults
+Experiment.VisionCommConsumer	검사 실행 방식	Inspection run mode
+Experiment.VisionCommConsumerManual	요청마다 수동 실행 (현재 규격)	Manual per request (current spec)
+Experiment.VisionCommConsumerAuto	자동 검사 모드 · 내장 자동 응답이 요청마다 대신 답함	Auto inspection mode · the built-in auto response answers every request
+R40.Experiment.AppliedSettings	적용된 카메라 설정	Applied camera settings
+R40.Experiment.CameraScope	카메라마다 따로 적용합니다.	Settings apply to each camera separately.
+R40.Experiment.AppliedSource	적용된 이미지 소스	Applied image source
+R40.Experiment.FullDraftApply	촬영 초안 전체를 적용합니다.	Apply updates the entire capture draft.
+R40.Experiment.ScenarioConfiguration	시나리오 설정	Scenario configuration
+R40.Experiment.ScenarioScope	카메라 편차 설정과 별개입니다.	Separate from camera deviation settings.
+R40.Experiment.CurrentValidation	현재 검증 상태	Current validation state
+R40.Experiment.Summary	설정 요약	Settings summary
+R40.Fault.CommandPending	명령 처리 중	Command in progress
+Verify.FaultOnCount	켜짐 {0}	On {0}
+Shell.FaultChipCount	이상 조건 테스트 {0}개	Fault tests: {0}
+Verify.FaultTabDescription	센서 응답을 바꿔 공정의 대기·알람·복귀를 확인합니다.	Change sensor responses to check the process waiting, alarm and recovery.
+Verify.FaultTabOrder	이상 조건 선택 → 실행 → 대기·알람 확인 → 이상 해제 → 기준 조건으로 재실행	Select a fault condition → Run → Check waiting and alarms → Clear the fault → Re-run under the baseline condition
+Verify.FaultNoTargets	센서 또는 실린더가 없습니다	No sensors or cylinders
+Verify.FaultTabEquipment	설비 이상	Equipment faults
+Verify.FaultClearAll	모두 해제	Clear all
+Verify.FaultResetCapture	검사 조건 기본값으로 되돌리기	Restore inspection condition defaults
+Verify.FaultResetCaptureTip	변경된 검사 조건이 없습니다	No inspection conditions changed
+Verify.Collapse	접기	Collapse
+Verify.Expand	펼치기	Expand
+Verify.SegNormal	정상	Normal
+Verify.FaultCylinderNoSenseFormat	{0} 미감지	{0} not sensed
+Verify.FaultTableNoSenseFormat	{0} 위치 도달 미감지	{0} position not sensed
+Verify.FaultRobotNoSenseFormat	{0} 그리퍼 미감지	{0} gripper not sensed
+Verify.FaultAnalogInputTip	숫자를 입력하고 적용합니다. 기본값으로 되돌리려면 입력칸을 비우고 적용합니다.	Enter a number and apply it. Clear the field and apply to restore the default.
+Verify.FaultAnalogApply	적용	Apply
+Verify.FaultAnalogInvalid	유효한 숫자를 입력하세요.	Enter a valid number.
+Verify.FaultServoAlarmFormat	{0} 서보 알람	{0} servo alarm
+Verify.VisionResponse	비전 응답	Vision response
+Verify.VisionDelay	지연(s)	Delay (s)
+Sim.Conditions.Run	조건으로 실행	Run with conditions
+Sim.Conditions.Baseline	적용한 조건 없이 실행	Run without applied conditions
+Sim.Conditions.Device	장치 선택	Select device
+Sim.Conditions.DeviceSearch	이름 · 태그 검색	Search name or tag
+Sim.Conditions.DeviceCategory	장치 유형	Device type
+Sim.Conditions.NoTargets	실행 조건을 적용할 유닛이나 장치를 선택하세요.	Select a unit or device that supports run conditions.
+Sim.Conditions.Applied	적용한 조건	Applied conditions
+Sim.Conditions.Add	조건 추가	Add condition
+Sim.Conditions.Edit	편집	Edit
+Sim.Conditions.Remove	제거	Remove
+Sim.Conditions.Effect	조건과 대상	Condition and target
+Sim.Conditions.Step	스텝	Step
+Sim.Conditions.Occurrence	적용 시점	When to apply
+Sim.Conditions.EventNumber	이벤트 순번	Event number
+Sim.Conditions.Probability	확률 (%)	Probability (%)
+Sim.Conditions.Delay	지연 (ms)	Delay (ms)
+Sim.Conditions.Duration	유지 시간 (ms)	Hold time (ms)
+Sim.Conditions.ForceOn	입력 ON으로 고정	Hold input ON
+Sim.Conditions.PlacementHint	끝 값을 비우면 첫 값으로 고정합니다. 범위를 쓰려면 최솟값과 최댓값을 입력하세요.	Leave the second box empty for a fixed value. For a range, enter the minimum and maximum.
+Sim.Conditions.PlacementX	X (mm)	X (mm)
+Sim.Conditions.PlacementY	Y (mm)	Y (mm)
+Sim.Conditions.PlacementAngle	회전 (°)	Rotation (°)
+Sim.Conditions.PlacementXMax	X 최댓값 (mm)	Maximum X (mm)
+Sim.Conditions.PlacementYMax	Y 최댓값 (mm)	Maximum Y (mm)
+Sim.Conditions.PlacementAngleMax	회전 최댓값 (°)	Maximum rotation (°)
+Sim.Conditions.Shake	촬영 위치 흔들림 (mm)	Capture position shake (mm)
+Sim.Conditions.ShakeHint	합성 2D 촬영마다 입력값 범위 안에서 X·Y 위치가 달라집니다.	Each synthetic 2D capture shifts the X and Y positions within the specified range.
+Sim.Conditions.Seed	난수 시드	Random seed
+Sim.Conditions.Apply	적용	Apply
+Sim.Conditions.MissingTarget	선택한 조건의 대상이 현재 레시피에 없습니다. 조건을 제거하고 현재 장치로 추가하세요.	The selected condition's target is missing from this recipe. Remove it and add a condition for a current device.
+Sim.Conditions.InvalidNumber	선택한 스텝과 입력한 숫자를 확인하세요.	Check the selected step and the numbers entered for this condition.
+Sim.Conditions.InvalidCondition	조건을 적용할 수 없습니다. 대상, 스텝, 수치 범위 및 이미 적용한 조건을 확인하세요.	Check the target, step, value ranges, and existing conditions before applying.
+Sim.Conditions.RecipeUnavailable	현재 레시피로 실행 대상을 만들 수 없습니다.	The current recipe could not provide any runtime targets.
+Sim.Conditions.AnyStep	모든 스텝	Any step
+Sim.Conditions.SequenceNumber	시퀀스 {0}	Sequence {0}
+Sim.Conditions.Occurrence.Every	매번	Every event
+Sim.Conditions.Occurrence.EventNumber	지정 순번	Event number
+Sim.Conditions.Occurrence.Probability	확률	Probability
+Sim.Conditions.DelayMaximum	최대 지연 (ms, 선택)	Maximum delay (ms, optional)
+Sim.Conditions.DelayRangeHint	최대 지연을 비우면 위 지연값을 고정합니다. 값을 입력하면 두 지연값 사이에서 시드에 따라 정합니다.	Leave the maximum blank for a fixed delay. Enter a maximum to draw a seeded delay between the two values.
+Sim.Conditions.AnalogValue	이탈 시 입력값 ({0})	Excursion value ({0})
+Sim.Conditions.AnalogDelta	종료 시 총 변화량 ({0})	Total change at the end ({0})
+Sim.Conditions.AnalogInstantHint	유지 시간에 0 ms를 넣으면 한 틱만 적용합니다.	Enter a hold time of 0 ms to apply the excursion for one tick.
+Sim.Conditions.LocalResponderHint	조건 실행은 이 레시피의 가상 카메라 입력에 로컬 시험 응답을 사용합니다. 응답 지연을 카메라별로 달리하면 도착 순서를 바꿀 수 있습니다.	The condition run uses local test responses for this recipe’s virtual camera inputs. Set different delays per camera to vary response order.
+Sim.Conditions.LocalBaseline	가상 정상 응답으로 실행	Run with normal local responses
+Sim.Conditions.AxisOffset	원점 오프셋 (mm)	Origin offset (mm)
+Sim.Conditions.AxisOffsetHint	이동 명령의 절대 좌표에 오프셋을 더합니다. 다음 이동에도 같은 오프셋을 적용합니다.	Adds the offset to absolute move targets. The offset also applies to subsequent moves.
+Sim.Conditions.CarryDelay	운반 스텝 시작 후 (ms)	Time after move starts (ms)
+Sim.Conditions.SlipRangeHint	제품이 벨트에 안착한 곳부터 엔코더 거리를 잽니다. 0 이상의 시작 거리와 그보다 큰 끝 거리를 입력하세요. 슬립은 0~100%입니다.	Encoder distance starts where each product seats on the belt. Enter a start of 0 or more and an end greater than the start. Slip ranges from 0% to 100%.
+Sim.Conditions.SlipStart	시작 거리 (mm)	Start distance (mm)
+Sim.Conditions.SlipEnd	끝 거리 (mm)	End distance (mm)
+Sim.Conditions.SlipPercent	슬립 (%)	Slip (%)
+Sim.Conditions.HandoffSetupNotice	이 유닛에서 인수 완료 통지 유실을 시험하려면, 연결된 제품 보내기·받기 스텝을 확인한 뒤 보내기 스텝에서 [인수 완료까지 대기]를 켜세요.	To test a lost acknowledgement, check the paired send and receive steps. In the send step, turn on Wait for receipt confirmation.
+Sim.Conditions.Enable	조건 켜기	Enable condition
+Sim.Conditions.Disable	조건 끄기	Disable condition
+Sim.Conditions.Bundles	조건 묶음	Condition sets
+Sim.Conditions.BundleName	묶음 이름	Set name
+Sim.Conditions.BundleSelect	저장한 조건 묶음	Saved condition set
+Sim.Conditions.BundleSave	묶음 저장	Save set
+Sim.Conditions.BundleLoad	불러오기	Load set
+Sim.Conditions.BundleSaved	조건 묶음을 저장했습니다.	Condition set saved.
+Sim.Conditions.BundleLoaded	조건 묶음을 불러왔습니다.	Condition set loaded.
+Sim.Conditions.BundleNameRequired	묶음 이름을 입력하세요.	Enter a name for this set.
+Sim.Conditions.StoreFailed	조건을 이 PC에 저장하지 못했습니다.	Couldn't save the conditions on this PC.
+Verify.FaultClearAllDone	설비 이상을 모두 해제했습니다. 실행은 시작하지 않았습니다.	All equipment faults cleared. No run was started.
+Verify.FaultPausedNotice	일시정지 중에는 이상 조건을 바꾸지 않습니다. 먼저 정지하세요.	Do not change fault conditions while paused. Stop first.
+Verify.FaultDrawerClearAll	이상 시뮬레이션 모두 해제	Clear all fault simulation
+Verify.FaultDrawerTitle	검증 도구	Verification tools
+Verify.FaultTabClearAll	설비 이상 모두 해제	Clear all equipment faults
+Verify.FaultResetCaptureReadyTip	비전 응답 조건을 기본값으로 되돌립니다	Restore the vision response conditions to their defaults
+Verify.VisionResetToast	검사 조건을 기본값으로 복원했습니다 · {0}	Restored inspection condition defaults · {0}
+Verify.VisionResetChanged	{0}: {1} → {2}	{0}: {1} → {2}
+Verify.VisionResetSame	{0}: 그대로	{0}: unchanged
+SimView.RunStateLabel	실행 상태	Run state
+SimView.ResultLabel	결과	Result
+CaptureCond.Section	조건 목록	Condition list
+CaptureCond.List	촬영 조건 목록	Capture condition list
+CaptureCond.Add	+ 촬영 조건 추가	+ Add capture condition
+CaptureCond.Duplicate	복제	Duplicate
+CaptureCond.Delete	삭제	Delete
+CaptureCond.NameLabel	촬영 조건 이름	Capture condition name
+CaptureCond.ModeLabel	촬영마다 적용	Applied per capture
+CaptureCond.OnlyChanged	기준과 다른 항목만	Only items that differ from the baseline
+CaptureCond.ColItem	항목 / 단위	Item / unit
+CaptureCond.ColScope	반영 범위	Scope
+CaptureCond.NotApplied	설정만 가능 · 영상 미반영	Setting only · not applied to the image
+CaptureCond.Apply	촬영 조건 적용	Apply capture conditions
+CaptureCond.Note	2D는 수직 촬영·기울기 근사·평균 흐림입니다. … 반사·입체 가림·렌즈 왜곡·접촉 물리·실제 AI 엔진은 포함하지 않습니다.	2D uses perpendicular capture, a tilt approximation and mean blur. … Reflection, 3D occlusion, lens distortion, contact physics and a real AI engine are not included.
+Verify.FaultRunLockedTip	실행 중에는 바꿀 수 없습니다	Cannot be changed while running
+Verify.FaultSessionOnlyNote	현재 앱 세션에만 적용되며 레시피에는 저장되지 않습니다. 켜진 항목은 실행 시작 시 이력에 기록됩니다.	Applies to the current app session only and is not saved to the recipe. Items turned on are recorded in the history when a run starts.
+Verify.VisionSessionOnlyNote	현재 앱 세션에만 적용되며 레시피에는 저장되지 않습니다.	Applies to the current app session only and is not saved to the recipe.
+Verify.FaultSummary	이상 조건: {0}	Fault conditions: {0}
+Verify.FaultSummary.StuckOn	{0} 상시 ON	{0} always ON
+Verify.FaultSummary.StuckOff	{0} 상시 OFF	{0} always OFF
+Verify.FaultSummary.None	없음	none
+V26Ver.FaultNone	없음	None
+V26Ver.AddCondition	조건 추가	Add condition
+V26Ver.AddConditionTip	켤 이상 조건을 골라 이 띠에 넣습니다. 켠 조건만 띠에 보입니다.	Pick a fault condition to place on this strip. Only conditions in use are shown.
+V26Ver.AddVisionResponse	비전 응답 · 연결 끊김 · 지연	Vision response · disconnect · delay
+V26Ver.NothingToAdd	더 넣을 조건이 없습니다	No more conditions to add
+CaptureCond.ChipNext	다음 실행 조건	Next run condition
+CaptureCond.ChipEditing	편집 중인 조건	Condition being edited
+CaptureCond.ModeEach	범위에서 매 촬영 추출	Draw from range for every capture
+CaptureCond.ColFixed	고정값	Fixed value
+CaptureCond.ColMin	최솟값	Minimum
+CaptureCond.ColMax	최댓값	Maximum
+CaptureCond.Scope.Geometry	기하 변환	Geometric transform
+CaptureCond.Scope.Approx	근사	Approximation
+CaptureCond.Scope.Statistical	통계 근사	Statistical approximation
+CaptureCond.Applied	촬영 조건을 적용했습니다.	Capture conditions applied.
+CaptureCond.NewName	촬영 조건 {0}	Capture condition {0}
+CaptureCond.CopyName	{0} 복사	{0} copy
+CaptureCond.Err.Name	촬영 조건 이름을 입력하세요.	Enter a capture condition name.
+CaptureCond.Err.Seed	재현 번호(시드)는 0~2147483647 사이의 정수여야 합니다.	The seed must be an integer from 0 to 2147483647.
+CaptureCond.Err.NotNumber	{0}의 고정값 · 최솟값 · 최댓값은 숫자여야 합니다(범위는 최솟값과 최댓값을 함께 입력).	The fixed value, minimum and maximum of {0} must be numbers (enter both minimum and maximum for a range).
+CaptureCond.Err.OutOfRange	{0}은(는) {1}~{2} {3} 범위여야 합니다.	{0} must be within {1} to {2} {3}.
+CaptureCond.Err.MinMax	{0}의 최솟값이 최댓값보다 큽니다.	The minimum of {0} is greater than the maximum.
+CaptureCond.Err.Integer	{0}은(는) 정수여야 합니다.	{0} must be an integer.
+CaptureCond.RoleKept	보관 조건	Stored condition
+CaptureCond.SummaryFixed	값 고정(촬영마다 같은 값)	fixed value (same for every capture)
+CaptureCond.SummaryEach	매 촬영 범위 추출	drawn from the range for every capture
+CaptureCond.SummaryBaseRange	기준값 범위	baseline range
+CaptureCond.SummarySeed	기본 재현 번호 {0}	default seed {0}
+CaptureCond.SummaryPoint	(고정)	(fixed)

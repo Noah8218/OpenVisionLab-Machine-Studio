@@ -1,0 +1,89 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.SequenceSensorCommandDraftDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.Name="{Binding Title}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="WireDraftLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="WireDraftNote" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.12}" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+    </Window.Resources>
+    <Border x:Name="ScaleRoot" Margin="14">
+        <!-- 시안 폭: 고르기 창 약 736, 초안 창(wide) 약 1036. 공용 카드 폭(640)은 이 창에서만 덮어쓴다. -->
+        <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn">
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Ovl.Dialog.Card}">
+                    <Setter Property="Width" Value="736" />
+                    <Style.Triggers><DataTrigger Binding="{Binding IsDraftStage}" Value="True"><Setter Property="Width" Value="1036" /></DataTrigger></Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock x:Name="DialogTitle" Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding Title}" />
+                </Border>
+                <StackPanel Grid.Row="1" Margin="16">
+                    <!-- 시안 r43WireSelect "직접 연결 · 키보드 선택": 입력 시작 장치와 명령 대상을 고른다. -->
+                    <StackPanel x:Name="SelectStage" Visibility="{Binding IsSelectStage, Converter={StaticResource BoolToVis}}">
+                        <TextBlock Style="{StaticResource WireDraftLabel}" Text="{loc:Tr 입력 시작 장치}" />
+                        <ComboBox x:Name="SourceBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Sources}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedSource}" AutomationProperties.Name="{loc:Tr 입력 시작 장치}" />
+                        <TextBlock Style="{StaticResource WireDraftLabel}" Margin="0,16,0,4" Text="{loc:Tr 명령 대상}" />
+                        <ComboBox x:Name="TargetBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Targets}" DisplayMemberPath="Display" SelectedItem="{Binding SelectedTarget}" AutomationProperties.Name="{loc:Tr 명령 대상}" />
+                    </StackPanel>
+                    <!-- 시안 r43WireDraft "센서 → 명령 · 시퀀스 초안": 대기 스텝 + 명령 스텝 초안. [입력 적용] 전에는 레시피를 바꾸지 않는다. -->
+                    <StackPanel x:Name="DraftStage" Visibility="{Binding IsDraftStage, Converter={StaticResource BoolToVis}}">
+                        <TextBlock x:Name="WireHeader" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Text="{Binding HeaderText}" />
+                        <TextBlock Style="{StaticResource WireDraftNote}" Margin="0,8,0,0" Foreground="{DynamicResource Ovl.text}"
+                                   Text="{loc:Tr Text='입력 ON/OFF를 기다린 뒤 명령을 보냅니다. 실제 안전 인터록·배선 검증은 아닙니다. 검토 전 레시피는 바뀌지 않습니다.'}" />
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="12" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Grid.Column="0">
+                                <TextBlock Style="{StaticResource WireDraftLabel}" Text="{loc:Tr 대기 상태}" />
+                                <ComboBox x:Name="WaitStateBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding WaitStates}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedWaitState}" AutomationProperties.Name="{loc:Tr 대기 상태}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2">
+                                <TextBlock Style="{StaticResource WireDraftLabel}" Text="{loc:Tr 타임아웃 (s)}" />
+                                <TextBox x:Name="TimeoutBox" Style="{StaticResource Ovl.TextBox}" Text="{Binding TimeoutText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Tr 타임아웃 (s)}" />
+                                <TextBlock Style="{StaticResource WireDraftNote}" Margin="0,4,0,0" Text="{loc:Loc Key=Seq.TimeoutHint}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="0">
+                                <TextBlock Style="{StaticResource WireDraftLabel}" Text="{loc:Tr 명령}" />
+                                <ComboBox x:Name="CommandBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Commands}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedCommand}" AutomationProperties.Name="{loc:Tr 명령}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="2">
+                                <TextBlock Style="{StaticResource WireDraftLabel}" Text="{loc:Tr 삽입 위치}" />
+                                <ComboBox x:Name="AnchorBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Positions}" DisplayMemberPath="Label" SelectedItem="{Binding SelectedPosition}" AutomationProperties.Name="{loc:Tr 삽입 위치}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="WirePreview" Style="{StaticResource WireDraftNote}" Margin="0,12,0,0"
+                                   Text="{loc:Tr Text='대기 스텝 + 명령 스텝, 한 번의 Undo로 복구됩니다. 분기 뒤 삽입은 경로를 지정하세요.'}" />
+                        <TextBlock Style="{StaticResource WireDraftLabel}" Margin="0,12,0,4" Text="{loc:Tr 분기 경로}" />
+                        <ComboBox x:Name="RouteBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Routes}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedRoute}" AutomationProperties.Name="{loc:Tr 분기 경로}" />
+                    </StackPanel>
+
+                    <TextBlock x:Name="WireError" Margin="0,8,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.x-danger-bg}" TextWrapping="Wrap" Text="{Binding ErrorText}"
+                               AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CancelButton" Content="{loc:Tr 취소}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True" Click="OnCancelClick" />
+                        <Button x:Name="PrimaryButton" Content="{Binding PrimaryText}" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True" Command="{Binding PrimaryCommand}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

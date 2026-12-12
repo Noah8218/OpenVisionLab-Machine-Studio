@@ -1,0 +1,50 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:converters="clr-namespace:OpenVisionLab.MachineStudio.Converter">
+    <converters:PathSummaryConverter x:Key="PathSummaryConverter" />
+    <!-- Content is the original TextBox; Header is its existing browse button. -->
+    <ControlTemplate x:Key="PathInputTemplate" TargetType="HeaderedContentControl">
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <ContentPresenter ContentSource="Content" />
+            <Border x:Name="PathSummaryOverlay" Margin="1" IsHitTestVisible="False"
+                    Padding="{Binding Content.Padding, RelativeSource={RelativeSource TemplatedParent}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <!-- TC-4: 덮개 바탕은 아래 입력 칸(테마 채운 TextBox) 바탕과 같아야 글만 바뀌어 보인다. -->
+                        <Setter Property="Background" Value="{DynamicResource Ovl.field-bg}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Content.IsEnabled, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
+                                <Setter Property="Background" Value="{DynamicResource Ovl.dis-bg}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock x:Name="PathSummaryText" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                           Text="{Binding Content.Text, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource PathSummaryConverter}}"
+                           FontFamily="{Binding Content.FontFamily, RelativeSource={RelativeSource TemplatedParent}}"
+                           FontSize="{Binding Content.FontSize, RelativeSource={RelativeSource TemplatedParent}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Setter Property="Foreground" Value="{Binding Content.Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Content.IsEnabled, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
+                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Border>
+            <ContentPresenter Grid.Column="1" ContentSource="Header" Margin="6,0,0,0" VerticalAlignment="Center" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding Content.IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter TargetName="PathSummaryOverlay" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Content.Text, RelativeSource={RelativeSource Self}}" Value="">
+                <Setter TargetName="PathSummaryOverlay" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+</ResourceDictionary>

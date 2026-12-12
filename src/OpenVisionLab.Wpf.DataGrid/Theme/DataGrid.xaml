@@ -1,0 +1,152 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- TC-1(2026-12-05): 색을 옛 팔레트(Surface.* · Text.* · Border.* · Accent.*)에서 Ovl 토큰으로 바꿨다(OvlTheme 옛 이름 대응표와 같은 짝, 고른 줄 · 칸은 설계 3절의 sel).
+         테마 다듬기(2026-12-05, 시안 .tbl): 선은 머리 아래 1px line과 줄 아래 선(두께 = 룩 토큰 Ovl.Look.Table.RowDivider, C 룩 0)만 둔다(세로 칸 선 · 머리 칸 사이 선 · 격자선 없음, 번갈아 칠한 줄 없음).
+         머리는 바탕 없이 11 muted(Ovl.FontSize.Caption, 굵기 Ovl.FontWeight.TableHeader), 본문은 12(Ovl.FontSize.Label), 본문 글은 머리 글과 같은 x(8)에서 시작한다. 올림 hover · 고름 sel은 그대로다.
+         크기(사용자 결정 2026-12-05): 줄 28 · 머리 24(시안 td 28 · th 24, Density의 Ovl.Size.Table.Row · Ovl.Size.Table.Header와 같은 값). 예전 줄 26 · 머리 28에서 바꿨다.
+         이 사전은 테마 사전보다 먼저 쓰일 수 있어 값을 숫자로 적는다(StaticResource 키 Density.DataGridRowHeight는 시퀀스 편집 표도 쓴다). -->
+    <sys:Double x:Key="Density.DataGridRowHeight">28</sys:Double>
+
+    <Style x:Key="MachineDataGridColumnHeaderStyle" TargetType="DataGridColumnHeader">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        <!-- 굵기는 룩의 표 머리 역할 키다(C 룩 Regular, 테마 층 설계 2026-12-05). -->
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.TableHeader}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.hover}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.sel}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="MachineDataGridCellStyle" TargetType="DataGridCell">
+        <!-- 글 시작 = 칸 테두리 1 + 여백 5 + DataGridTextColumn 글 상자 기본 여백 2 = 8로 머리 글(안쪽 8)과 맞춘다(시안 th · td 모두 좌우 8). 위아래 2는 Ovl.Pad.Cell과 같다. -->
+        <Setter Property="Padding" Value="5,2" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <!-- 칸 테두리는 두께 1을 투명으로 두어 키보드 포커스(cta-bg 1px)로 바뀔 때 글이 움직이지 않게 한다. -->
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!-- WPF 기본 칸 템플릿은 Padding을 쓰지 않아 글이 칸 왼쪽 끝에 붙고 머리 글(안쪽 8)과 어긋난다. 기본 템플릿과 같은 구조에 Padding만 더했다. -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.sel}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            </Trigger>
+            <!-- 줄 전체가 골라졌으면 줄(MachineDataGridRowStyle)이 sel을 칠한다. 칸까지 칠하면 반투명 sel이 두 겹이 되어 고른 줄이 두 배로 짙어진다.
+                 칸만 고르는 표(SelectionUnit=Cell)에서는 줄이 골라지지 않으므로 위 트리거대로 칸이 sel이다. -->
+            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                <Setter Property="Background" Value="Transparent" />
+            </DataTrigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- C 룩 표 규칙(2026-12-05): 줄 사이 선 두께는 룩 토큰(Ovl.Look.Table.RowDivider, C 0)이다. 고른 줄은 sel 채움 + 왼쪽 짧은 막대
+         (목록 고른 줄과 같은 Ovl.Look.Row.Selected.Bar.* · Ovl.sel-bar, 막대 폭 0인 룩에서는 보이지 않는다).
+         템플릿은 WPF 기본 DataGridRow 템플릿 구조 그대로이고 막대(SelBar)만 더했다. 막대는 가로 스크롤에도 왼쪽에 남는다(SelectiveScrollingOrientation Vertical). -->
+    <Style x:Key="MachineDataGridRowStyle" TargetType="DataGridRow">
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource Ovl.Look.Table.RowDivider}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridRow">
+                    <Border x:Name="DGR_Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+                        <SelectiveScrollingGrid>
+                            <SelectiveScrollingGrid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </SelectiveScrollingGrid.ColumnDefinitions>
+                            <SelectiveScrollingGrid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </SelectiveScrollingGrid.RowDefinitions>
+                            <DataGridCellsPresenter Grid.Column="1" ItemsPanel="{TemplateBinding ItemsPanel}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                            <DataGridDetailsPresenter Grid.Column="1" Grid.Row="1" Visibility="{TemplateBinding DetailsVisibility}"
+                                                      SelectiveScrollingGrid.SelectiveScrollingOrientation="{Binding AreRowDetailsFrozen, ConverterParameter={x:Static SelectiveScrollingOrientation.Vertical}, Converter={x:Static DataGrid.RowDetailsScrollingConverter}, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                            <DataGridRowHeader Grid.RowSpan="2" SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical"
+                                               Visibility="{Binding HeadersVisibility, ConverterParameter={x:Static DataGridHeadersVisibility.Row}, Converter={x:Static DataGrid.HeadersVisibilityConverter}, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                            <Border x:Name="SelBar" Grid.Column="1" HorizontalAlignment="Left" IsHitTestVisible="False" Visibility="Collapsed"
+                                    SelectiveScrollingGrid.SelectiveScrollingOrientation="Vertical" Background="{DynamicResource Ovl.sel-bar}"
+                                    Width="{DynamicResource Ovl.Look.Row.Selected.Bar.Width}" Height="{DynamicResource Ovl.Look.Row.Selected.Bar.Height}"
+                                    VerticalAlignment="{DynamicResource Ovl.Look.Row.Selected.Bar.Alignment}" CornerRadius="{DynamicResource Ovl.Look.Row.Selected.Bar.Radius}" />
+                        </SelectiveScrollingGrid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.hover}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Ovl.sel}" />
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style TargetType="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        <!-- 줄 아래 선은 MachineDataGridRowStyle의 아래 테두리 1px가 그린다. 격자선까지 켜면 줄마다 선이 두 겹이 된다. -->
+        <Setter Property="GridLinesVisibility" Value="None" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Ovl.line}" />
+        <Setter Property="RowBackground" Value="Transparent" />
+        <Setter Property="AlternatingRowBackground" Value="Transparent" />
+        <Setter Property="RowHeight" Value="{StaticResource Density.DataGridRowHeight}" />
+        <Setter Property="ColumnHeaderStyle" Value="{StaticResource MachineDataGridColumnHeaderStyle}" />
+        <Setter Property="CellStyle" Value="{StaticResource MachineDataGridCellStyle}" />
+        <Setter Property="RowStyle" Value="{StaticResource MachineDataGridRowStyle}" />
+    </Style>
+
+    <Style x:Key="MachineReadOnlyDataGridStyle" TargetType="DataGrid"
+           BasedOn="{StaticResource {x:Type DataGrid}}">
+        <Setter Property="AutoGenerateColumns" Value="False" />
+        <Setter Property="CanUserAddRows" Value="False" />
+        <Setter Property="IsReadOnly" Value="True" />
+    </Style>
+</ResourceDictionary>

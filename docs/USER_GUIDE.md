@@ -2,107 +2,90 @@
 
 [English README](../README.md) · [한국어 README](../README.ko.md)
 
-Use the six workspaces to configure a machine, check its behavior and inspect recorded runs.
+## Start with an example
+
+1. Choose **File → Example library (5)… → Automotive · Wheel bearings**. Pick a location for your copy.
+2. In **File → Follow along**, select **Table return**. Leave the NG sample off and choose **Run 1 cycle**.
+3. Let the table stop. Choose **View results**. With the default input, expect **1 OK, 0 NG** and a pass in **Table return**.
+
+**Apply changes** updates the working recipe. **Save** writes it to disk.
+
+**Second run, shown below.** Save the [AI-generated bearing PNG](images/bearing-input.png). In **Vision Setup**, select the bearing camera. Choose **Vision · Link → Import image set… → Select files…**, select the PNG and save the recipe. Run one cycle again with the same inspection limits.
+
+## Virtual inspection in motion
+
+![The virtual rotary table carries a wheel bearing to the camera and the exit, then finishes one turn](images/simulation-cycle.gif)
+
+The table moves the part to the camera at 90°, unloads it at 180° and stops at 360°. All 16 steps finish, yet the imported image gives **1 NG**. Open the run record to see why.
+
+*Virtual equipment in Machine Studio Community. Selected steps with motion at approximately 1.5× speed.*
 
 ## Equipment setup
 
-![Equipment setup with the equipment hierarchy, scene and configuration panel](images/equipment-setup.png)
+![Wheel bearing station in Device Layout](images/equipment-setup.png)
 
-Create stations and units, add devices, and configure their placement and
-connections. The equipment tree and scene share the same selection. Top and
-oblique views show the same layout; the oblique view is a schematic equipment
-view rather than a CAD or contact-physics model.
+Find the rotary axis and the camera in **Device Layout**. Locate the load, inspection and discharge positions before running the sequence.
 
 ## Process and actions
 
-![Process and actions with the sequence overview and step settings](images/process-and-actions.png)
+![Sequence for a single turn of the bearing table](images/process-and-actions.png)
 
-Review sequences as a step table or flow overview, including branches and
-connections between units. Add an individual axis, camera, DI/DO, subsequence,
-unit, transfer or workpiece feed/eject step by explicitly selecting its target.
-Names and IDs remain visible so identically named devices can be distinguished.
-
-Step settings use an explicit **Apply** action. Position teaching and step
-targets are separate: reviewing a teaching position does not move the axis;
-copying its numerical value changes the step draft until it is applied. Adding,
-deleting and reordering steps currently requires a supported linear sequence.
+In **Sequence Edit**, find the four 90° moves. Check where the camera fires and where the bearing leaves. The last two moves return the empty fixture.
 
 ## Capture and inspection
 
-![Capture and inspection with the main image and camera settings](images/capture-and-inspection.png)
+![Bearing camera and the image acquired during the run](images/capture-and-inspection.png)
 
-Select a virtual camera, configure its image source and acquisition settings,
-then acquire an image explicitly. The main image remains separate from the
-scrolling settings. Preparation details distinguish the selected recipe from
-the recipe, image ID and result used by the current acquisition.
-
-Supported paths include project image files and numerical 2D/height data.
-External inspection requires a compatible inspection application and connection
-settings. Built-in deterministic judgments support control-flow testing;
-they do not establish inspection accuracy or provide a production AI model.
+After the cycle, open **Vision Setup** and select the bearing camera. Check the image the camera received at the inspection position.
 
 ## Simulation
 
-![Simulation with the equipment scene and runtime diagnostics](images/simulation.png)
+![The rotary table during one simulated cycle](images/simulation.png)
 
-Start the authored machine, pause and resume it, advance a tick or sequence
-step, and reset it to inspect a control problem. Read axis, signal, device and
-sequence state beside the equipment scene. The simulation uses a fixed 5 ms
-tick; this is simulation time, not a hard real-time scheduling guarantee.
-
-End the run before changing equipment settings. Pausing retains the current
-run; it does not apply edited definitions to that run.
+Compare **Completed normally** with the verdict at the top. The axis returned to its start position, but **Table return** also requires an OK product. The exercise reports an unexpected verdict.
 
 ## Experiments and data
 
-![Experiments and data with camera variation settings and the applied configuration summary](images/experiments-and-data.png)
+![Camera variation settings in Run conditions](images/experiments-and-data.png)
 
-Edit the selected camera's variation parameters and review its applied image
-source. Apply acquisition settings explicitly. Scenario configuration and
-repeat validation are separate from camera variation settings: choose the
-scenario and repetition count, run the validation, and inspect its status.
-
-The equipment-fault tab supports forced digital inputs, blocked cylinder
-travel, blocked axes and axis following errors. Select the fault and actual
-runtime target, then activate or clear it explicitly. Active faults show their
-target IDs and command status. Faults belong to the current simulation session;
-they are not saved as recipe settings.
+Check the camera source under **Run conditions**. Brightness and noise controls are disabled for an imported image set. Compare the original run with the imported image while keeping the sequence and inspection limits fixed.
 
 ## Result analysis
 
-![Result analysis with recorded acquisitions and comparison controls](images/result-analysis.png)
+![Recorded inspection of one wheel bearing](images/result-analysis.png)
 
-Open a recorded run, inspect its acquisitions and results, or select two
-records from the same recipe for comparison. Choose the acquisitions to compare
-explicitly. A recorded camera can open its current settings and return to the
-selected record; missing step identity is not guessed from its name or order.
+Open **View results → Products** and select the rejected bearing. The explanation below the row shows **1,344.75 mm²** against a **2 mm²** limit. Switch to **Captured images** to review the input. The simulated rule counted dark pixels in the new image. These values cannot establish the size of a physical defect.
 
-Saved run records and current-session events serve different purposes. Opening
-a record or restoring settings does not start a run, acquire an image, or apply
-an inspection result.
+## Practice with the Community edition
 
-Screenshots show the actual WPF views with example data, rendered in process at
-native 100% scaling in an FHD display's working area. They illustrate the
-interface; they do not qualify every desktop input state, theme or DPI setting.
+Open **File → Example library (5)…** and save a working copy. Select **File → Follow along** to open the exercise for the active recipe. Follow the prompts in order. The exercises use the active recipe and simulation results. A satisfied condition advances the exercise. Read the feedback and retry the current step if the condition is unmet.
 
-## Start with an example
+| Example | What to inspect |
+|---|---|
+| Parcel dispatch | Force the parcel sensor off, observe the wait alarm, release the fault and restore a normal delivery. |
+| Board sorting | Compare the final exit for a normal board and a board with a simulated defect. |
+| IC packages | Observe the mark and lead cameras separately. Inject a defect at the lead camera only. |
+| Terminal height | Inspect a numeric height map and compare the normal and faulty exit decisions. |
+| Wheel bearings | Follow the rotary table through the camera and discharge stations. |
 
-1. Open **Automatic Transfer Cell** from the start screen, or open an
-   `.ovmachine` project. Save a copy before changing an example.
-2. In **Equipment setup**, check the units, device connections and DI/DO.
-3. In **Process and actions**, review the sequence targets and waiting conditions.
-4. Configure **Capture and inspection** if the process needs vision. Keep the
-   selected recipe, applied settings and current acquisition distinct.
-5. Start **Simulation**, inspect the result, then end the run before editing.
-   Use **Experiments and data** for scenario validation and **Result analysis**
-   for recorded runs.
+A virtual test defect changes the camera input. Each inspection still applies its configured limits. Images and relative height maps in these exercises are simulation data.
 
-**Apply** updates the relevant settings or step in the working project.
-**Save** writes the project file. Starting a run is a separate action. Loading
-a project, selecting a device or browsing results does not run the machine.
+### Sequence and signals
 
-The repository also includes a wafer EFEM example, an inspection-flow example,
-a large-layout navigation example, and
-[ten semiconductor equipment recipes](../samples/SemiconductorRecipes/README.md).
-These model equipment control and inspection handoffs, not semiconductor
-process physics. Basic local simulation requires no cloud account.
+Use the sequence editor to inspect the order and branches. In simulation, expand the step list and watch the current step. Open the timing chart after a recorded cycle to compare transitions. In Live I/O, inspect the state of a virtual input before forcing it, then release the override. A forced signal can prevent the cycle from finishing. Stop the virtual run before editing equipment.
+
+### Local images and replay
+
+Save the recipe before importing images. Import a folder or files in PNG, JPEG, BMP or PGM format. Select a local set, review its image order and labels, and apply it to the camera. A label records expected behavior. The camera determines the result. Clearing a camera assignment leaves its set available for reuse.
+
+The industrial specimen selector accepts a single specimen or random selection by industry. Use a compatible local pack and reconnect its folder on each PC. Cameras assigned the same industry share a specimen for a product. A recorded-order rerun requests those specimens in order using the current camera settings. A changed path or camera assignment can prevent the rerun. Use saved images when exact archived pixels are needed.
+
+### Moving a recipe
+
+Choose **File → Save recipe file or share package…** and select **Share package**. The `.ovmachinepack` file includes the recipe, its revision history and the project images and height maps they reference. Open it with **File → Open recipe file or share package…** and choose a parent folder. Machine Studio verifies the files and opens an editable copy in a new subfolder. Reconnect external sample folders and install any required inspection programs and modules separately.
+
+The recipe and up to 4,095 referenced files may total 1 GiB before compression. The recipe including its revision history is limited to 32 MiB. The separate file manifest is limited to 2 MiB. Keep the original until you have checked the destination. Integrity checks detect altered files but do not prove who created a package.
+
+### Extending the application
+
+Start with the [inspection SDK walkthrough](../examples/InspectionSdk/README.md). It uses a local process and a four-byte image. The demonstration does not connect to a production controller or an external service.

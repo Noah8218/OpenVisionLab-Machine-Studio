@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>OpenVisionLab.MachineStudio.Modules.Learning</RootNamespace>
+    <AssemblyName>OpenVisionLab.MachineStudio.Modules.Learning</AssemblyName>
+    <ModuleFolderName>Learning</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenVisionLab.Machine.Conditions.Contracts\OpenVisionLab.Machine.Conditions.Contracts.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Simulation\OpenVisionLab.Machine.Simulation.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Persistence\OpenVisionLab.Machine.Persistence.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.MachineStudio.Extensibility\OpenVisionLab.MachineStudio.Extensibility.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Localization\OpenVisionLab.Localization.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Wpf.Theme\OpenVisionLab.Wpf.Theme.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MachineStudioCommunity)' != 'true'">
+    <Compile Remove="CommunityHelp\**\*.cs" />
+    <EmbeddedResource Include="Resources\Help\*.md" LogicalName="Help.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Help\*.json" LogicalName="Help.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources\Help\help-text.tsv" LogicalName="Help.help-text.tsv" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MachineStudioCommunity)' == 'true'">
+    <Compile Remove="Help\**\*.cs" />
+    <Compile Include="Help\HelpDocumentRenderer.cs" />
+    <Page Remove="Help\HelpSpecView.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <LearningExample Include="Examples\*.ovmachine;Examples\example-cards.json;Examples\example-list.tsv" />
+    <None Update="@(LearningExample)" CopyToOutputDirectory="PreserveNewest" TargetPath="Modules\Learning\Examples\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="..\..\build\Module.Deploy.targets" />
+  <Target Name="DeployLearningExamples" AfterTargets="DeployModule" Condition="'$(ModulesDeployRoot)' != ''">
+    <Copy SourceFiles="@(LearningExample)" DestinationFolder="$(ModulesDeployRoot)\$(ModuleFolderName)\Examples" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

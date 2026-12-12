@@ -1,0 +1,60 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Sequence.SequenceStepDetailDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        Title="{Binding Title}" Width="520" SizeToContent="Height" MaxHeight="700"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="DetailText" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Dialog.Text}" />
+        <Style x:Key="DetailHeading" TargetType="TextBlock" BasedOn="{StaticResource DetailText}">
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" /><Setter Property="Margin" Value="0,10,0,4" />
+        </Style>
+        <!-- TC-5b: 단추 모양 · 크기는 테마 Ovl.Button. 이 창은 단추 사이 간격만 정한다. -->
+        <Style x:Key="DetailButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Margin" Value="8,0,0,0" />
+        </Style>
+    </Window.Resources>
+    <Border Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Surface}">
+        <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <Border Padding="18,13" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
+                <TextBlock x:Name="DetailTitle" Style="{StaticResource Ovl.Text.Title}" Text="{Binding Title}" />
+            </Border>
+            <ScrollViewer Grid.Row="1" Padding="18,6,18,14" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource DetailHeading}" Text="{loc:Loc Key=Seq.Detail.Settings}" />
+                    <ItemsControl x:Name="DetailSettings" ItemsSource="{Binding Settings}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Grid Margin="0,1"><Grid.ColumnDefinitions><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource DetailText}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Label}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource DetailText}" Text="{Binding Value}" />
+                            </Grid>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="DetailNote" Style="{StaticResource DetailText}" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Note}" Visibility="{Binding HasNote, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource DetailHeading}" Text="{loc:Loc Key=Seq.Detail.Limit}" />
+                    <TextBlock x:Name="DetailLimit" Style="{StaticResource DetailText}" Text="{Binding LimitText}" />
+                    <TextBlock x:Name="DetailTimingNote" Style="{StaticResource DetailText}" Text="{Binding TimingNote}" TextWrapping="Wrap"
+                               Visibility="{Binding HasTimingNote, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <TextBlock Style="{StaticResource DetailHeading}" Text="{loc:Loc Key=Seq.Detail.Links}" />
+                    <ItemsControl x:Name="DetailLinks" ItemsSource="{Binding Links}">
+                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DetailText}" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Visibility="{Binding HasIssues, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <TextBlock Style="{StaticResource DetailHeading}" Text="{loc:Loc Key=Seq.Detail.Issues}" />
+                        <ItemsControl x:Name="DetailIssues" ItemsSource="{Binding Issues}">
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DetailText}" Foreground="{DynamicResource Ovl.bad}" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,0,18,14">
+                <Button x:Name="ShowPropertiesButton" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=Seq.Detail.ShowProperties}" Command="{Binding ShowPropertiesCommand}" Click="CloseDialog" />
+                <Button x:Name="CloseButton" IsCancel="True" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

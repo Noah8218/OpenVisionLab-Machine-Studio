@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>OpenVisionLab.Machine.Modules.Analysis</RootNamespace>
+    <AssemblyName>OpenVisionLab.Machine.Modules.Analysis</AssemblyName>
+    <ModuleFolderName>Analysis</ModuleFolderName>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OpenVisionLab.Machine.Conditions.Contracts\OpenVisionLab.Machine.Conditions.Contracts.csproj" Private="false" />
+    <ProjectReference Include="..\..\..\src\OpenVisionLab.Machine.Extensibility\OpenVisionLab.Machine.Extensibility.csproj" Private="false" />
+  </ItemGroup>
+  <Import Project="..\..\build\Module.Deploy.targets" />
+</Project>

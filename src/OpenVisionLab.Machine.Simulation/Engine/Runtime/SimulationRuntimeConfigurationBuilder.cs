@@ -16,7 +16,7 @@ internal sealed record SimulationRuntimeConfigurationBuildResult(
     IReadOnlyDictionary<string, CompiledSequence> CompiledSequences,
     IReadOnlyDictionary<string, DeterministicSequenceExecutor> SequenceExecutors,
     DeterministicMachineLayout? MachineLayout,
-    DeterministicPickPlaceWorkpiece? PickPlaceWorkpiece,
+    IPickPlaceRuntime? PickPlaceWorkpiece,
     int AutomaticRunRepeatDelayTicks);
 
 internal sealed class SimulationRuntimeConfigurationBuilder
@@ -263,7 +263,7 @@ internal sealed class SimulationRuntimeConfigurationBuilder
         PickPlaceWorkpieceRuntimeConfiguration? configuration,
         IReadOnlyList<ServoAxisComponent> axes,
         DeterministicSignalHub signalHub,
-        out DeterministicPickPlaceWorkpiece? workpiece,
+        out IPickPlaceRuntime? workpiece,
         out string error)
     {
         workpiece = null;
@@ -273,31 +273,7 @@ internal sealed class SimulationRuntimeConfigurationBuilder
             return true;
         }
 
-        ServoAxisComponent? xAxis = axes.FirstOrDefault(axis =>
-            string.Equals(axis.Id, configuration.XAxisId, StringComparison.Ordinal));
-        ServoAxisComponent? yAxis = axes.FirstOrDefault(axis =>
-            string.Equals(axis.Id, configuration.YAxisId, StringComparison.Ordinal));
-        SignalReadResult gripper = signalHub.ReadDigitalSignal(configuration.GripperSignalId);
-        if (string.IsNullOrWhiteSpace(configuration.Id) ||
-            string.IsNullOrWhiteSpace(configuration.Name) ||
-            xAxis is null ||
-            yAxis is null ||
-            ReferenceEquals(xAxis, yAxis) ||
-            !gripper.IsAccepted ||
-            gripper.Kind != ChannelKind.DigitalOutput ||
-            !double.IsFinite(configuration.PickX) ||
-            !double.IsFinite(configuration.PickY) ||
-            configuration.PickX < xAxis.MinimumPosition ||
-            configuration.PickX > xAxis.MaximumPosition ||
-            configuration.PickY < yAxis.MinimumPosition ||
-            configuration.PickY > yAxis.MaximumPosition)
-        {
-            error = "Pick-and-Place workpiece configuration is invalid.";
-            return false;
-        }
-
-        workpiece = new DeterministicPickPlaceWorkpiece(configuration);
-        return true;
+        return DeviceRuntimes.Equipment?.TryCreatePickPlaceWorkpiece(configuration, axes, signalHub, out workpiece, out error) ?? true;
     }
 
     private bool TryValidateAutomaticRun(
@@ -384,6 +360,7 @@ internal sealed class SimulationRuntimeConfigurationBuilder
         out string error)
     {
         var candidates = new List<DeterministicVirtualCamera>();
+        var draws = new Dictionary<IndustrialSampleDraw, IndustrialSampleDraw>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var configuration in configurations)
         {
@@ -401,7 +378,13 @@ internal sealed class SimulationRuntimeConfigurationBuilder
                 return false;
             }
 
-            candidates.Add(new DeterministicVirtualCamera(configuration));
+            IndustrialSampleDraw? runtimeDraw = null;
+            if (configuration.IndustrialDraw is { } plan && !draws.TryGetValue(plan, out runtimeDraw))
+            {
+                runtimeDraw = plan.NewRun();
+                draws.Add(plan, runtimeDraw);
+            }
+            candidates.Add(new DeterministicVirtualCamera(configuration, runtimeDraw));
         }
 
         cameras = candidates;
@@ -420,6 +403,7 @@ internal sealed class SimulationRuntimeConfigurationBuilder
             MaximumVelocity = source.MaximumVelocity,
             Acceleration = source.Acceleration,
             Deceleration = source.Deceleration,
-            FollowingErrorLimit = source.FollowingErrorLimit
+            FollowingErrorLimit = source.FollowingErrorLimit,
+            DriveSignals = source.DriveSignals
         };
 }

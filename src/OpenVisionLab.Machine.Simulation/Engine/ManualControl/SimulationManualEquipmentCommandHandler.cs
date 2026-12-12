@@ -1,6 +1,5 @@
 using OpenVisionLab.Machine.IO.Channels;
 using OpenVisionLab.Machine.Simulation.Commands;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Layout;
 
 namespace OpenVisionLab.Machine.Simulation.Engine;
@@ -75,16 +74,8 @@ internal sealed class SimulationManualEquipmentCommandHandler
                 $"Cylinder '{setCylinder.CylinderId}' was not found.");
         }
 
-        if (context.ActiveFaults.Values.Any(fault =>
-                fault.Kind == SimulationFaultKind.CylinderTravelBlocked
-                && string.Equals(fault.TargetId, setCylinder.CylinderId, StringComparison.Ordinal)))
-        {
-            return SimulationManualControlCommandHandler.Reject(
-                command,
-                context,
-                SimulationCommandErrorCode.CylinderInterlocked,
-                $"Cylinder '{setCylinder.CylinderId}' travel is blocked by an active fault.");
-        }
+        if (context.FaultEffects.RejectCylinderTravel(setCylinder.CylinderId) is { } rejection)
+            return SimulationManualControlCommandHandler.Reject(command, context, rejection.Code, rejection.Detail);
 
         SignalWriteResult write = context.SignalHub.SetDigitalOutput(
             outputChannelId,

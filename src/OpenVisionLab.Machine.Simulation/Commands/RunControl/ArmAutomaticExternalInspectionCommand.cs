@@ -15,6 +15,16 @@ public sealed class ArmAutomaticExternalInspectionCommand : SimulationCommand
         string sequenceId,
         IReadOnlyDictionary<string, VirtualCameraExternalSource> sources,
         IReadOnlyCollection<string>? numericalCameraIds = null)
+        : this(expectedRuntime, sequenceId, sources, numericalCameraIds, null)
+    {
+    }
+
+    public ArmAutomaticExternalInspectionCommand(
+        SimulationRuntimeIdentity expectedRuntime,
+        string sequenceId,
+        IReadOnlyDictionary<string, VirtualCameraExternalSource> sources,
+        IReadOnlyCollection<string>? numericalCameraIds,
+        TimeSpan? singleStaticSourceTimeout)
     {
         if (string.IsNullOrWhiteSpace(expectedRuntime.ProjectId))
         {
@@ -44,15 +54,22 @@ public sealed class ArmAutomaticExternalInspectionCommand : SimulationCommand
             || generatedIds.Any(copied.ContainsKey))
             throw new ArgumentException("Numerical camera ids must be unique and separate from static sources.", nameof(numericalCameraIds));
 
+        if (singleStaticSourceTimeout is { } limit && (limit <= TimeSpan.Zero || copied.Count != 1 || generatedIds.Length != 0))
+            throw new ArgumentException("A scoped timeout requires one static source.", nameof(singleStaticSourceTimeout));
+
+        SingleStaticSourceTimeout = singleStaticSourceTimeout;
         NumericalCameraIds = Array.AsReadOnly(generatedIds);
         ExpectedRuntime = expectedRuntime;
         SequenceId = sequenceId;
         Sources = new ReadOnlyDictionary<string, VirtualCameraExternalSource>(copied);
     }
 
+    public IReadOnlyList<OwnedHeightInspectionArm> OwnedHeightBindings { get; init; } = [];
+
     public IReadOnlyCollection<string> NumericalCameraIds { get; }
 
     public string SequenceId { get; }
+    public TimeSpan? SingleStaticSourceTimeout { get; }
 
     public IReadOnlyDictionary<string, VirtualCameraExternalSource> Sources { get; }
 }

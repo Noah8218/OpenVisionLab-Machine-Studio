@@ -1,0 +1,60 @@
+﻿<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.TableNgSlotDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        Title="{Binding Title}" SizeToContent="WidthAndHeight" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" UseLayoutRounding="False"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        Foreground="{DynamicResource Ovl.text}"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}"
+        AutomationProperties.Name="{Binding Title}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </Window.Resources>
+    <!-- 팝업 QA P2-30: 운영체제 제목 줄 대신 테마 대화상자 틀을 쓴다. 제목 줄의 닫기 단추 대신 아래 띠에 [닫기](Esc)를 둔다. -->
+    <Border x:Name="ScaleRoot" Margin="14">
+        <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" Width="554" ovl:OvlMotion.Enter="r85DlgIn">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding Title}" />
+                </Border>
+                <StackPanel Grid.Row="1" Width="520" Margin="16">
+                    <TextBlock x:Name="BodyTextBlock" Text="{Binding Body}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" FontSize="{DynamicResource Ovl.FontSize.Body}" />
+                    <ItemsControl x:Name="SlotList" ItemsSource="{Binding Slots}" Margin="0,16,0,0" IsTabStop="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button x:Name="SlotButton" Style="{StaticResource Ovl.Button}" MinHeight="32" Padding="14,5" Margin="0,0,8,8"
+                                        Command="{Binding DataContext.PickCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Index}"
+                                        Content="{Binding Text}" AutomationProperties.Name="{Binding Text}" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsRecommended}" Value="True">
+                                        <Setter TargetName="SlotButton" Property="Style" Value="{StaticResource Ovl.Button.Primary}" />
+                                        <Setter TargetName="SlotButton" Property="IsDefault" Value="True" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <Button x:Name="NoPathButton" Style="{StaticResource Ovl.Button}" MinHeight="32" Padding="14,5" Margin="0,0,8,0"
+                                Visibility="{Binding ShowNoPath, Converter={StaticResource BoolToVisibility}}" Command="{Binding NoPathCommand}"
+                                Content="{Binding NoPathText}" AutomationProperties.Name="{Binding NoPathText}" />
+                        <Button x:Name="DoubleButton" Style="{StaticResource Ovl.Button}" MinHeight="32" Padding="14,5"
+                                Visibility="{Binding ShowDouble, Converter={StaticResource BoolToVisibility}}" Command="{Binding DoubleCommand}"
+                                Content="{Binding DoubleText}" AutomationProperties.Name="{Binding DoubleText}" />
+                    </StackPanel>
+                </StackPanel>
+                <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CloseButton" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True" Content="{loc:Tr 닫기}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

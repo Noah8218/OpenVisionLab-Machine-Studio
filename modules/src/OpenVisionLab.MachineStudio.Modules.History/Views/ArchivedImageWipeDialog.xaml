@@ -1,0 +1,54 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.ArchivedImageWipeDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+        SizeToContent="WidthAndHeight" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Title="{loc:Loc Key=RunHistory.Wipe.Open}" AutomationProperties.Name="{loc:Loc Key=RunHistory.Wipe.Open}">
+    <Border x:Name="ScaleRoot" Margin="14" KeyboardNavigation.TabNavigation="Cycle">
+        <Border Width="734" Style="{StaticResource Ovl.Dialog.Card}">
+            <StackPanel>
+                <Border Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Loc Key=RunHistory.Wipe.Open}" />
+                </Border>
+                <Border Style="{StaticResource Ovl.Dialog.Body}">
+                    <StackPanel Width="700">
+                        <TextBlock Text="{loc:Loc Key=RunHistory.Wipe.Guide}" Style="{StaticResource Ovl.Text.Muted.Wrap}" />
+                        <Grid Margin="0,8">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{loc:Loc Key=RunHistory.Wipe.Baseline}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                            <TextBlock Grid.Column="1" Text="{loc:Loc Key=RunHistory.Wipe.Selected}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                        </Grid>
+                        <Grid Height="360" Background="{DynamicResource Ovl.bg}">
+                            <Viewbox Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                <Grid x:Name="Frame" ClipToBounds="True">
+                                    <Image x:Name="SelectedImage" Stretch="Fill" />
+                                    <Image x:Name="BaselineImage" Stretch="Fill" />
+                                    <Canvas IsHitTestVisible="False">
+                                        <Border x:Name="SplitLine" Width="1" Background="{DynamicResource Ovl.accent}" />
+                                    </Canvas>
+                                </Grid>
+                            </Viewbox>
+                        </Grid>
+                        <TextBlock x:Name="BoundaryValue" Margin="0,8,0,0" />
+                        <Slider x:Name="Boundary" Value="50" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10"
+                                TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                                FocusVisualStyle="{StaticResource Ovl.FocusVisual}" ValueChanged="OnBoundaryChanged"
+                                AutomationProperties.Name="{loc:Loc Key=RunHistory.Wipe.Boundary}" />
+                        <ScrollViewer MaxHeight="75" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="BaselineEvidence" TextWrapping="Wrap" Margin="0,0,8,0" />
+                                <TextBlock x:Name="SelectedEvidence" Grid.Column="1" TextWrapping="Wrap" />
+                            </Grid>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Ovl.Dialog.Footer}">
+                    <Button IsCancel="True" HorizontalAlignment="Right" Style="{StaticResource Ovl.Button.Primary}"
+                            Height="28" MinHeight="28" Padding="11,0" Content="{loc:Loc Key=R24.Close}" />
+                </Border>
+            </StackPanel>
+        </Border>
+    </Border>
+</Window>

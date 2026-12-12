@@ -42,7 +42,9 @@ public static class OpenVisionLanguageService
             ["Simulation.TestWorkspaceRunHint"] = [("조건을 설정한 뒤 상단에서 운전 모드로 전환하여 시험을 실행하세요.", "Configure the conditions, then switch to Run mode above to execute the test.")],
             ["Simulation.RequireNoActiveFaults"] = [("마지막에 활성 장애 없음", "No active faults at finish")],
             ["Simulation.RunBatch"] = [("반복 실행", "Run batch")],
+            ["Simulation.BatchArtifactRestored"] = [("저장된 결과와 기준선을 복원했습니다.", "Saved result and baseline restored.")],
             ["Camera.InputKind"] = [("입력 종류", "Input kind")],
+            ["Camera.VariationSliderHint"] = [("밝기에 곱하는 배율 · 영상 잡음 크기(gray) · 평균 필터 흐림 반경(px)", "Brightness multiplier · image noise size (gray) · mean-filter blur radius (px)")],
             ["Connections.AddSensorTooltip"] = [("선택한 스테이지 또는 워크피스를 감지하는 DI 센서를 추가합니다.", "Add a DI sensor that detects the selected stage or workpiece.")],
             ["Connections.AddWorkpiece"] = [("워크피스", "Workpiece")],
             ["Connections.AddWorkpieceTooltip"] = [("프로젝트의 컨베이어에 연결된 워크피스를 추가합니다.", "Add a workpiece connected to a project conveyor.")],
@@ -72,7 +74,7 @@ public static class OpenVisionLanguageService
             ["Connections.ReadinessComparisonChanged"] = [("준비 확인 결과가 변경되었습니다.", "Readiness result changed.")],
             ["Connections.ReadinessComparisonRerunRequired"] = [("편집 후 준비 확인을 다시 실행해야 합니다.", "Run readiness again after editing.")],
             ["Camera.CaptureStation"] = [("촬영부", "Capture station")],
-            ["Camera.RunInputs"] = [("운전 입력 보기", "View run inputs")],
+            ["Camera.RunInputs"] = [("실행 입력 보기", "View run inputs")],
             ["Camera.EquipmentLocation"] = [("장비 위치", "Equipment location")],
             ["Camera.Variation"] = [("편차", "Variation")],
             ["Camera.Generation"] = [("생성", "Generation")],
@@ -218,14 +220,14 @@ public static class OpenVisionLanguageService
             ["Properties.RetractedSensorDelay"] = [("후퇴 센서 지연", "Retracted sensor delay")],
             ["Properties.ExtendedSensor"] = [("전진 센서", "Extended sensor")],
             ["Properties.ExtendedSensorDelay"] = [("전진 센서 지연", "Extended sensor delay")],
-            ["Equipment.ManualHint.CameraReady"] = [("수동 제어가 준비됐습니다. 선택 촬영부의 촬영 명령을 실행하세요. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run."), ("수동 제어가 준비됐습니다. 선택 촬영부의 촬영 명령을 실행하세요. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run.")],
+            ["Equipment.ManualHint.CameraReady"] = [("수동 제어가 준비됐습니다. 선택 촬영부의 촬영 명령을 실행하세요. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run."), ("수동 제어가 준비됐습니다. 선택 촬영부의 촬영 명령을 실행하세요. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run."), ("수동 제어가 준비됐습니다. 선택 카메라의 촬영 명령을 실행하세요. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is ready. Trigger the selected camera. Returning to editing ends and resets the run.")],
             ["Equipment.ManualHint.Interlock"] = [("선택 부품의 오류 또는 인터록을 해제한 뒤 다시 시도하세요.", "Clear the selected component fault or interlock before trying again.")],
             ["Equipment.ManualHint.ManualPauseRejected"] = [("수동 제어는 시작됐지만 일시정지가 거부됐습니다. 운전을 일시정지한 뒤 현재 부품을 확인하세요.", "Manual control started, but pause was rejected. Pause the run and check the current component.")],
             ["Equipment.ManualHint.MissingTarget"] = [("부품의 구동 연결과 장비 설정을 확인하고 적용한 뒤 다시 시도하세요.", "Check and apply the component drive connection and equipment settings before trying again.")],
             ["Equipment.ManualHint.Paused"] = [("수동 운전이 일시정지됐습니다. 수동 시운전 시작으로 재개하세요. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is paused. Start manual commissioning to resume. Returning to editing ends and resets the run.")],
             ["Equipment.ManualHint.Ready"] = [("수동 시운전을 시작한 뒤 선택 부품의 명령을 실행하세요. 자동 운전·시퀀스는 시작하지 않습니다.", "Start manual commissioning, then use the selected component commands. No automatic run or sequence will start.")],
             ["Equipment.ManualHint.Rejected"] = [("수동 제어 요청이 거부됐습니다. 현재 운전 상태와 부품 연결을 확인한 뒤 다시 시도하세요.", "Manual control was rejected. Check the run state and component connection before trying again.")],
-            ["Equipment.ManualHint.Running"] = [("수동 운전 중입니다. 선택 부품의 명령을 실행할 수 있습니다. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is running. Use the selected component commands. Returning to editing ends and resets the run.")],
+            ["Equipment.ManualHint.Running"] = [("수동 운전 중입니다. 선택 부품의 명령을 실행할 수 있습니다. 편집 복귀 시 실행을 종료·초기화합니다.", "Manual control is running. Use the selected component commands. Returning to editing ends and resets the run."), ("수동 운전 중입니다. 선택 장치의 명령을 실행할 수 있습니다. 편집 복귀 시 운전을 종료·초기화합니다.", "Manual control is running. Use the selected component commands. Returning to editing ends and resets the run.")],
             ["Equipment.ManualHint.Selection"] = [("장비 화면에서 부품 하나를 선택하고 현재 편집을 마친 뒤 수동 시운전을 시작하세요.", "Select one component in Equipment and finish the current edit before starting manual commissioning.")],
             ["Equipment.ManualHint.SelectionChanged"] = [("선택이 바뀌어 수동 운전을 일시정지했습니다. 현재 부품을 확인한 뒤 다시 시작하거나 편집으로 돌아가세요.", "Manual control was paused because selection changed. Check the current component, then restart or return to editing.")],
             ["Equipment.CoordinateX"] = [("X (LU)", "X (LU)")],
@@ -253,23 +255,6 @@ public static class OpenVisionLanguageService
             ["Integration.TransactionHistoryFilterPublished"] = [("결과 게시됨", "Result published")],
             ["Integration.MmiApplyInspectionResult"] = [("검사 결과 적용", "Apply inspection result")],
             ["Integration.MmiApplyInspectionResultTooltip"] = [("현재 프로세스가 만든 Handoff와 일치하는 검증된 Result만 일시정지된 시뮬레이션에 적용합니다.", "Apply only a validated Result matching a Handoff created by this process to the paused Simulation.")],
-            ["Gallery.EquipmentFocus"] = [("고유 장비", "Distinctive equipment")],
-            ["Gallery.ProjectSchema"] = [("프로젝트 스키마", "Project schema")],
-            ["Gallery.ValidationPending"] = [("대기", "Pending")],
-            ["Gallery.Open"] = [("반도체 레시피 갤러리...", "Semiconductor recipe gallery...")],
-            ["Gallery.Title"] = [("반도체 레시피 갤러리", "Semiconductor recipe gallery")],
-            ["Gallery.Subtitle"] = [("장비 구성을 한눈에 비교하고 복사본을 만들어 편집하십시오.", "Compare equipment configurations at a glance, then create an editable copy.")],
-            ["Gallery.CopyHint"] = [("원본 템플릿은 변경되지 않습니다.", "The original template remains unchanged.")],
-            ["Gallery.SafePreview"] = [("레시피를 선택해도 시뮬레이션은 시작되지 않습니다. 복사본은 설계 모드로 열립니다.", "Selecting a recipe does not start simulation. The copy opens in Design mode.")],
-            ["Gallery.ValidateAll"] = [("10개 모두 검증", "Validate all 10")],
-            ["Gallery.ValidateAllTooltip"] = [("내장 레시피 10개를 순서대로 컴파일하고 격리 드라이런합니다.", "Compile and isolated-dry-run all 10 bundled recipes in order.")],
-            ["Gallery.SaveCompatibilityReport"] = [("호환성 보고서 저장", "Save compatibility report")],
-            ["Gallery.ValidationFailedSummaryFormat"] = [("{0}개 실패 · 첫 실패: {1} · 단계 {2} · {3}", "{0} failed · First failure: {1} · Step {2} · {3}")],
-            ["Gallery.ValidationSequenceMissing"] = [("자동 실행 시퀀스가 구성되지 않았습니다.", "No automatic-run sequence is configured.")],
-            ["Gallery.SaveCompatibilityReportTooltip"] = [("각 레시피의 스키마, 검증 결과, 실행 빌드와 커밋을 JSON으로 저장합니다.", "Save each recipe schema, validation result, executable build, and commit as JSON.")],
-            ["Gallery.Comparison.SafeHint"] = [("보고서 비교는 프로젝트를 열거나 레시피를 실행·저장하지 않습니다.", "Comparing reports does not open a project or run or save a recipe.")],
-            ["Gallery.TopologySummaryCompact"] = [("축 {0} · 센서 {1} · 실린더 {2} · 컨베이어 {3} · 워크 {4}", "Axes {0} · Sensors {1} · Cyl {2} · Conv {3} · Wafers {4}")],
-            ["Gallery.Steps"] = [("시퀀스 단계", "Sequence steps")],
             ["Shell.New"] = [("새 프로젝트", "New")],
             ["Shell.NewTooltip"] = [("새 프로젝트를 만듭니다. (Ctrl+N)", "Create a new project (Ctrl+N)")],
             ["Shell.OpenTooltip"] = [("프로젝트를 엽니다. (Ctrl+O)", "Open a project (Ctrl+O)")],
@@ -299,6 +284,9 @@ public static class OpenVisionLanguageService
             ["Shell.RunTarget"] = [("전체 장비 실행: {0} / {1}", "Whole-machine run: {0} / {1}")],
             ["Shell.Running"] = [("실행 중", "RUNNING")],
             ["Shell.FixedStep"] = [("고정 5 ms", "Fixed 5 ms")],
+            // 사용자 지시 2026-12-03(화면에 내부 식별자 금지): 실행 기록 ID 대신 "실행 #N", 기록 카메라 ID 꼬리 제거. 옛 기본값을 저장한 설정 카탈로그도 새 문구로 바꾼다.
+            ["R24.Bottom.Run"] = [("운전 {0} · {1}", "Run {0} · {1}")],
+            ["RunHistory.CurrentCameraTarget"] = [("기록 카메라: {0} / 현재 카메라: {1} ({0})", "Recorded camera: {0} / current camera: {1} ({0})")],
             ["Debugger.NextSequenceStep"] = [("다음 시퀀스 단계", "Next sequence step")],
             ["RecipeEntry.Title"] = [("레시피로 시작하기", "Start with a recipe")],
             ["RecipeEntry.New"] = [("새 레시피 만들기", "Create a new recipe")],
@@ -313,7 +301,7 @@ public static class OpenVisionLanguageService
             ["Workspace.SaveSettings"] = [("설정 저장", "Save settings")],
             ["Equipment.FooterStatus"] = [("설정 r{0} / {1}개 선택", "Settings r{0} / {1} selected")],
             ["Equipment.SimulationOnly"] = [("모의 동작 / 실제 장비 제어 없음", "Simulation only / no physical device control")],
-            ["Workspace.SessionRecordsHint"] = [("최근 실행 이벤트를 확인하고 오류 위치로 이동하세요. 현재 세션의 최대 200개 이벤트를 표시하며 재시작 후 복원하지 않습니다.", "Review recent runtime events and navigate to their error location. Shows up to 200 events from the current session; they are not restored after restart.")],
+            ["Workspace.SessionRecordsHint"] = [("최근 실행 이벤트를 확인하고 오류 위치로 이동하세요. 현재 세션의 최대 200개 이벤트를 표시하며 재시작 후 복원하지 않습니다.", "Review recent runtime events and navigate to their error location. Shows up to 200 events from the current session; they are not restored after restart."), ("최근 운전 이벤트를 확인하고 알람 위치로 이동하세요. 현재 세션의 최대 200개 이벤트를 표시하며 재시작 후 복원하지 않습니다.", "Review recent runtime events and navigate to their error location. Shows up to 200 events from the current session; they are not restored after restart.")],
             ["Workspace.NavigateRuntimeError"] = [("오류 위치로 이동", "Go to error location")],
             ["Debugger.NextSequenceStepTooltip"] = [("일시정지된 실행을 정확히 다음 시퀀스 전이 경계까지 진행합니다.", "Advance a paused run to exactly the next sequence transition boundary.")],
             ["Diagnostics.Toggle"] = [("실행 기록 펼치기 또는 접기", "Expand or collapse run records")],
@@ -325,7 +313,7 @@ public static class OpenVisionLanguageService
             ["Camera.SourceHeight"] = [("높이 (px)", "Height (px)")],
             ["Camera.ApplySource"] = [("설정 적용", "Apply settings")],
             ["Camera.ApplySourceTooltip"] = [("검증된 설정을 프로젝트에 적용합니다. 획득은 자동으로 시작하지 않습니다.", "Apply validated settings to the project without starting acquisition.")],
-            ["Camera.SourceDraftReady"] = [("유효한 변경입니다. 설정 적용을 선택하세요.", "Valid changes. Select Apply settings.")],
+            ["Camera.SourceDraftReady"] = [("유효한 변경입니다. 설정 적용을 선택하세요.", "Valid changes. Select Apply settings."), ("유효한 변경입니다. 이미지 소스 적용을 선택하세요.", "Valid changes. Select Apply settings.")],
             ["Camera.WorkpieceAssociation"] = [("연결 작업물 ID", "Associated workpiece ID")],
             ["Camera.WorkpieceInstanceId"] = [("실행 작업물 ID", "Workpiece instance ID")],
             ["Integration.Hint"] = [("교환 설정을 저장한 뒤 Handoff 게시, Result 새로고침, 시뮬레이션 적용을 각각 명시적으로 실행합니다.", "Save the exchange setup, then explicitly publish the Handoff, refresh Result, and apply it to Simulation.")],
@@ -349,10 +337,63 @@ public static class OpenVisionLanguageService
             ["Camera.Capture.AppliedNeedsSave"] = [("촬영 설정 적용 완료 · 프로젝트 저장 필요 · 실행은 별도 버튼입니다.", "Capture settings applied · save the project · start acquisition separately.")],
             ["Camera.Capture.AppliedSaved"] = [("적용한 촬영 설정을 프로젝트에 저장했습니다. 실행은 별도 버튼입니다.", "Capture settings saved to the project. Start acquisition separately.")],
             ["Shell.ProjectRevision"] = [("설정 r{0}", "Settings r{0}")],
+            ["Process.Overview"] = [("공정 개요", "Process overview")],
+            ["Sequence.FindNext"] = [("다음 찾기", "Find next")],
+            ["Connections.LoadLockSetupHint"] = [("저장된 설정을 불러왔습니다. 적용 전에는 프로젝트가 바뀌지 않으며 적용은 실행 또는 파일 저장을 시작하지 않습니다.", "Saved values are restored here. Nothing changes before Apply, and Apply does not run or save the project file.")],
+            ["Connections.LoadLockSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하면 현재 프로젝트에 유지됩니다.", "Values are valid. Apply, then use the normal Save command to retain them in this project.")],
+            ["Connections.SemanticSetupHint"] = [("적용 전에는 프로젝트가 변경되지 않으며 실행이나 저장을 시작하지 않습니다.", "Nothing changes before Apply; Apply does not run or save the project.")],
+            ["Connections.WaferHandlerSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하십시오.", "Values are valid. Apply, then use the normal Save command.")],
+            ["Connections.PrealignerSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하십시오.", "Values are valid. Apply, then use the normal Save command.")],
+            ["Connections.InspectionHandoffSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하십시오.", "Values are valid. Apply, then use the normal Save command.")],
+            ["Connections.InspectionSortSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하십시오.", "Values are valid. Apply, then use the normal Save command.")],
+            ["Connections.OhtSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하십시오.", "Values are valid. Apply, then use the normal Save command.")],
+            ["Connections.StationSetupHint"] = [("한 화면에서 설정값과 연결 역할을 확인하십시오. 적용 전에는 프로젝트가 바뀌지 않으며 실행 또는 저장도 시작하지 않습니다.", "Review setup values and connected roles in one place. Nothing changes before Apply, and Apply does not run or save the project.")],
+            ["Connections.StationSetupValidationReady"] = [("값이 유효합니다. 적용 후 일반 저장을 사용하면 현재 프로젝트에 유지됩니다.", "Values are valid. Apply, then use the normal Save command to retain them in this project.")],
+            ["Connections.ProcessBlockTimeoutHint"] = [("값을 입력하고 변경 미리보기를 확인한 뒤 적용하십시오. 0은 타임아웃을 사용하지 않습니다.", "Enter a value and review the changes before applying. Zero disables the timeout.")],
+            ["Connections.ProcessBlockTimeoutReady"] = [("모든 대상이 확인되었습니다. 적용 전까지 프로젝트는 변경되지 않습니다.", "Every target is validated. The project remains unchanged until Apply.")],
+            ["Connections.CheckpointTemplateHint"] = [("기존 검증점은 변경하지 않습니다. 아래 후보를 확인한 뒤 추가할 항목만 한 번에 적용하십시오.", "Existing checks are not changed. Review the candidates, then apply only the additions in one action.")],
+            ["Camera.SourceModeManualReady"] = [("수동 이미지 소스 준비됨", "Manual image source ready")],
+            ["Camera.SourceConfigured"] = [("프로젝트에 저장된 이미지 소스 설정입니다.", "Image-source settings restored from the project.")],
+            ["Integration.TransactionDiagnosticsFilterHint"] = [("상태를 선택해 거래 저장 진단을 좁혀 봅니다. 새로고침은 읽기만 수행합니다.", "Select a state to narrow transaction storage diagnostics. Refresh only reads the exchange folder.")],
+            ["Integration.InspectionRecipeManagerHint"] = [("Machine Studio에서 사용할 2D 레시피를 등록합니다. 검사 단계는 2D Studio에서 편집합니다.", "Register the 2D recipes used by Machine Studio. Edit inspection steps in 2D Studio.")],
+            ["Integration.MmiVirtualCameraImageEmpty"] = [("가상 촬영 후 프로젝트 이미지가 여기에 표시됩니다.", "Acquire a virtual frame to show the project image here.")],
+            ["Inspector.IoCommissioningHint"] = [("불변 엔진 스냅샷의 신호를 확인하고 선택한 DI만 명시적으로 Force 합니다.", "Inspect immutable engine-snapshot signals and explicitly force only the selected DI.")],
+            ["Simulation.SelectedEquipmentEmpty"] = [("장비를 선택하면 상세 텔레메트리를 확인할 수 있습니다.", "Select an equipment item to see detailed telemetry.")],
+            ["Simulation.ResultReportHint"] = [("현재 반복 검증 결과를 사람이 읽는 결정적 Markdown 보고서로 저장합니다.", "Save the current repeat-validation result as a human-readable deterministic Markdown report.")],
+            ["Equipment.LargeOverviewHint"] = [("구성요소가 많은 장비입니다. 작업할 유닛을 선택하세요.", "This machine has many components. Select a unit to work on.")],
+            ["Properties.EmptyMessage"] = [("항목을 선택하면 속성을 확인할 수 있습니다.", "Select an item to view properties.")],
+            ["RunHistory.Empty"] = [("저장된 운전이 없습니다. 운전이 종료되면 당시 설정과 실제 제품·촬영·검사 정보를 기록합니다.", "No saved runs. When a run ends, its applied settings and observed products, captures and inspections are recorded.")],
+            ["RunHistory.DraftApplied"] = [("당시 설정을 적용했습니다. 설정을 확인하고 운전 시작을 누르세요. 원 기록은 유지됩니다.", "Historical settings applied. Review the settings, then select Start run. The original record is retained.")],
+            ["R40.SelectionToolHint"] = [("장치를 선택해 설정을 확인하세요. 배치를 옮기려면 이동 도구를 선택하세요.", "Select a device to inspect its settings. Choose Move to change its placement.")],
+            ["R24.Bottom.GenerationEmpty"] = [("AI 생성 작업이 없습니다. AI 생성 이미지 세트나 \"촬영 시마다 생성\" 소스를 쓰면 여기에 표시됩니다.", "No AI generation jobs. Jobs appear here when using an AI-generated image set or a \"generate on every capture\" source.")],
+            ["R24.SequenceSceneHint"] = [("장면을 보면서 아래 스텝 목록을 편집합니다. 선택한 스텝의 대상이 강조됩니다.", "Edit the step list below while viewing the scene. The selected step's target is highlighted.")],
+            ["Shell.RunSettings.IntroFeed"] = [("앱 막대 실행 단추 — [설정대로 실행]: 이 설정(투입 {0}개).", "App bar run button — [Run as configured]: this setting ({0} fed).")],
+            ["Shell.RunSettings.NgNone"] = [("NG 샘플 투입 안 함", "No NG samples")],
+            ["CommandPalette.Search"] = [("명령 검색…", "Search commands…")],
         };
     private static readonly object SyncRoot = new();
     private static readonly Dictionary<string, OpenVisionLocalizationEntry> Entries = new(StringComparer.OrdinalIgnoreCase);
+    // 확장 모듈이 실은 문구. 코어 카탈로그(Entries)에 같은 키가 있으면 코어 문구를 쓴다. 사용자 카탈로그 파일에는 쓰지 않는다.
+    private static readonly Dictionary<string, OpenVisionLocalizationEntry> ModuleEntries = new(StringComparer.OrdinalIgnoreCase);
     private static bool loaded;
+
+    /// <summary>
+    /// 확장 모듈의 문구 표(TSV: 머리 줄 + Key · Korean · English)를 더한다. 이미 있는 모듈 키는 바꾸지 않는다. 더한 키 수를 돌려준다.
+    /// 코어 카탈로그와 겹치는 키는 더해도 쓰이지 않는다(코어 문구 우선).
+    /// </summary>
+    public static int AddModuleEntries(string tsv)
+    {
+        if (string.IsNullOrWhiteSpace(tsv)) return 0;
+        var added = 0;
+        lock (SyncRoot)
+        {
+            foreach (var entry in ParseCatalog(tsv))
+            {
+                if (ModuleEntries.TryAdd(entry.Key, entry)) added++;
+            }
+        }
+        return added;
+    }
 
     public static event EventHandler? LanguageChanged;
 
@@ -401,6 +442,14 @@ public static class OpenVisionLanguageService
 
     public static string T(string key) => T(key, key, key);
 
+    // 한국어 문구가 곧 키: 한국어 모드는 원문, 영어 모드는 시안 사전 번역(없으면 시안처럼 한국어 유지).
+    public static string Tr(string korean)
+    {
+        ArgumentNullException.ThrowIfNull(korean);
+        EnsureLoaded();
+        return CurrentLanguage == OpenVisionLanguage.English ? PixelDockTranslator.ToEnglish(korean) ?? korean : korean;
+    }
+
     public static string T(string key, string korean, string english)
     {
         if (string.IsNullOrWhiteSpace(key))
@@ -411,7 +460,7 @@ public static class OpenVisionLanguageService
         EnsureLoaded();
         lock (SyncRoot)
         {
-            if (Entries.TryGetValue(key, out var entry))
+            if (Entries.TryGetValue(key, out var entry) || ModuleEntries.TryGetValue(key, out entry))
             {
                 var localized = CurrentLanguage == OpenVisionLanguage.English
                     ? entry.English
@@ -473,8 +522,10 @@ public static class OpenVisionLanguageService
         {
             if (current.TryGetValue(entry.Key, out var existing))
             {
-                if (LegacyWorkspaceDefaults.TryGetValue(entry.Key, out var previousDefaults)
-                    && previousDefaults.Any(previous => existing.Korean == previous.Korean && existing.English == previous.English))
+                if ((LegacyWorkspaceDefaults.TryGetValue(entry.Key, out var previousDefaults)
+                        && previousDefaults.Any(previous => existing.Korean == previous.Korean && existing.English == previous.English))
+                    || LegacyCatalogDefaults.Value.TryGetValue(entry.Key, out var shippedBefore)
+                        && existing.Korean == shippedBefore.Korean && existing.English == shippedBefore.English)
                 {
                     current[entry.Key] = entry;
                     changed = true;
@@ -537,6 +588,26 @@ public static class OpenVisionLanguageService
                 parts.Length > 1 ? parts[1].Trim() : string.Empty,
                 parts.Length > 2 ? parts[2].Trim() : string.Empty);
         }
+    }
+
+    // 예전에 배포한 기본 문구(LegacyCatalogDefaults.tsv). CONFIG에 캐시된 카탈로그는 사용자가 고친 값을 지키려고 그대로 두는데,
+    // 캐시 값이 이 표의 옛 기본값과 같으면 사용자가 고친 것이 아니므로 새 기본값으로 바꾼다.
+    // 2026-12-03: '운전' 낱말 금지로 바뀐 201개 키의 옛 문구를 담았다. 다음에 기본 문구를 바꿀 때도 옛 값을 이 표에 더한다.
+    private static readonly Lazy<Dictionary<string, OpenVisionLocalizationEntry>> LegacyCatalogDefaults = new(() =>
+        ParseCatalog(ReadEmbeddedText("LegacyCatalogDefaults.tsv") ?? string.Empty)
+            .GroupBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase));
+
+    private static string? ReadEmbeddedText(string fileName)
+    {
+        var resourceName = typeof(OpenVisionLanguageService).Assembly
+            .GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith(fileName, StringComparison.OrdinalIgnoreCase));
+        if (resourceName is null) return null;
+        using var stream = typeof(OpenVisionLanguageService).Assembly.GetManifestResourceStream(resourceName);
+        if (stream is null) return null;
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     private static string ReadEmbeddedCatalog()

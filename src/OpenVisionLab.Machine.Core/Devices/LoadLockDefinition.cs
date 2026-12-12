@@ -4,6 +4,9 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class LoadLockDefinition
 {
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? ExtensionData { get; set; }
+
     [JsonPropertyName("outerDoorComponentId")]
     public string OuterDoorComponentId { get; set; } = string.Empty;
 

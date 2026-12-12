@@ -1,0 +1,8 @@
+{
+  "id": "example.mean-inspection",
+  "displayNameKey": "Example.MeanInspection.Name",
+  "version": "1.0.0",
+  "contract": "2.12",
+  "assembly": "MeanInspection.dll",
+  "localization": "strings.tsv"
+}

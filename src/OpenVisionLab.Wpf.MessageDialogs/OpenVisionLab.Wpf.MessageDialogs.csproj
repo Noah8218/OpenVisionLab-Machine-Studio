@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OpenVisionLab.Localization\OpenVisionLab.Localization.csproj" />
+    <!-- 메시지 창은 앱 테마(Ovl.* 단추 · 대화상자 틀 · 팔레트 토큰)를 쓴다. 앱 자원에 테마가 없을 때만 창이 같은 사전을 직접 병합한다(TC-6d). -->
+    <ProjectReference Include="..\OpenVisionLab.Wpf.Theme\OpenVisionLab.Wpf.Theme.csproj" />
   </ItemGroup>
 
 </Project>

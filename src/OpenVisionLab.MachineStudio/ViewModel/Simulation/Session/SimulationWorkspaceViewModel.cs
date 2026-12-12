@@ -6,14 +6,13 @@ using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Projects;
-using OpenVisionLab.Machine.Simulation.Faults;
 using OpenVisionLab.Machine.Simulation.Scenarios;
 using OpenVisionLab.MachineStudio.Models.Simulation;
 
 namespace OpenVisionLab.MachineStudio.ViewModel.Simulation;
 
 public sealed record SimulationScenarioTargetOption(string Id, string Name);
-public sealed record SimulationScenarioFaultKindOption(SimulationFaultKind Kind, string Name);
+public sealed record SimulationScenarioFaultKindOption(TestScenarioFaultKind Kind, string Name);
 
 /// <summary>
 /// Stores Test Scenario configuration only. Runtime state belongs to the
@@ -35,7 +34,7 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
     private int scenarioDurationCycles = 200;
     private int batchRepetitionCount = 3;
     private bool isScheduledFaultEnabled;
-    private SimulationFaultKind scheduledFaultKind = SimulationFaultKind.AxisMotionBlocked;
+    private TestScenarioFaultKind scheduledFaultKind = TestScenarioFaultKind.AxisMotionBlocked;
     private string? scheduledFaultTargetId;
     private bool scheduledFaultForcedValue;
     private int scheduledFaultInjectTick = 50;
@@ -300,11 +299,11 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
 
     public IReadOnlyList<SimulationScenarioFaultKindOption> AvailableScheduledFaultKinds =>
     [
-        new(SimulationFaultKind.StuckDigitalInput,
+        new(TestScenarioFaultKind.StuckDigitalInput,
             OpenVisionLanguageService.T("Fault.StuckDigitalInput")),
-        new(SimulationFaultKind.CylinderTravelBlocked,
+        new(TestScenarioFaultKind.CylinderTravelBlocked,
             OpenVisionLanguageService.T("Fault.CylinderTravelBlocked")),
-        new(SimulationFaultKind.AxisMotionBlocked,
+        new(TestScenarioFaultKind.AxisMotionBlocked,
             OpenVisionLanguageService.T("Fault.AxisMotionBlocked"))
     ];
 
@@ -323,7 +322,7 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
         }
     }
 
-    public SimulationFaultKind ScheduledFaultKind
+    public TestScenarioFaultKind ScheduledFaultKind
     {
         get => scheduledFaultKind;
         set
@@ -373,7 +372,7 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
     }
 
     public bool RequiresScheduledFaultValue =>
-        ScheduledFaultKind == SimulationFaultKind.StuckDigitalInput;
+        ScheduledFaultKind == TestScenarioFaultKind.StuckDigitalInput;
 
     public int ScheduledFaultInjectTick
     {
@@ -502,9 +501,6 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
 
     public string ResetScenarioTooltip => OpenVisionLanguageService.T("Simulation.ResetScenarioHint");
 
-    public DeterministicConditionScenarioProfile BuildEngineProfile(string targetId) =>
-        scenarioProjectMapper.BuildEngineProfile(CreateProjectSnapshot(), targetId);
-
     public void EnsureScenarioTarget(IEnumerable<string> targetIds)
     {
         ArgumentNullException.ThrowIfNull(targetIds);
@@ -609,6 +605,13 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
         persistedProjectSnapshot = snapshot;
     }
 
+    internal string ComputeRunInput(string producer, string projectJson)
+    {
+        var document = new ProjectDocumentStore().Load(projectJson);
+        scenarioProjectMapper.Save(document.Simulation, CreateProjectSnapshot());
+        return ProjectRunInput.Compute(producer, document);
+    }
+
     internal void AcceptRuntimeProjectionDefaults() => persistedProjectSnapshot = CreateProjectSnapshot();
 
     public void Dispose()
@@ -676,7 +679,7 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
         scenarioSeed = normal.Seed;
         scenarioDurationCycles = 200;
         isScheduledFaultEnabled = false;
-        scheduledFaultKind = SimulationFaultKind.AxisMotionBlocked;
+        scheduledFaultKind = TestScenarioFaultKind.AxisMotionBlocked;
         scheduledFaultForcedValue = false;
         scheduledFaultInjectTick = 50;
         scheduledFaultHoldTicks = 3;
@@ -748,7 +751,7 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
         OnPropertyChanged(nameof(AssertionSummary));
     }
 
-    private SimulationScenarioProjectSnapshot CreateProjectSnapshot() =>
+    internal SimulationScenarioProjectSnapshot CreateProjectSnapshot() =>
         new(
             SelectedScenarioProfile,
             scenarioSeed,
@@ -799,11 +802,11 @@ public sealed class SimulationWorkspaceViewModel : INotifyPropertyChanged, IDisp
         recoverySequenceId = snapshot.RecoverySequenceId;
     }
 
-    private static string FaultKindDisplayName(SimulationFaultKind kind) => kind switch
+    private static string FaultKindDisplayName(TestScenarioFaultKind kind) => kind switch
     {
-        SimulationFaultKind.StuckDigitalInput => OpenVisionLanguageService.T("Fault.StuckDigitalInput"),
-        SimulationFaultKind.CylinderTravelBlocked => OpenVisionLanguageService.T("Fault.CylinderTravelBlocked"),
-        SimulationFaultKind.AxisMotionBlocked => OpenVisionLanguageService.T("Fault.AxisMotionBlocked"),
+        TestScenarioFaultKind.StuckDigitalInput => OpenVisionLanguageService.T("Fault.StuckDigitalInput"),
+        TestScenarioFaultKind.CylinderTravelBlocked => OpenVisionLanguageService.T("Fault.CylinderTravelBlocked"),
+        TestScenarioFaultKind.AxisMotionBlocked => OpenVisionLanguageService.T("Fault.AxisMotionBlocked"),
         _ => kind.ToString()
     };
 

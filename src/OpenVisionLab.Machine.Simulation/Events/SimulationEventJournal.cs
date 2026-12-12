@@ -67,7 +67,8 @@ internal sealed class SimulationEventJournal : IDisposable
         string category,
         string code,
         string message,
-        string? commandId = null)
+        string? commandId = null,
+        object? extension = null)
     {
         lock (_gate)
         {
@@ -83,7 +84,7 @@ internal sealed class SimulationEventJournal : IDisposable
                 category,
                 code,
                 message,
-                commandId);
+                commandId) { ExecutionCondition = extension };
             _firstEventIndex = _firstEventIndex == 0
                 ? runtimeEvent.EventIndex
                 : _firstEventIndex;

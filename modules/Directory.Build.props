@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)..\Directory.Build.props" />
+  <PropertyGroup>
+    <MachineStudioCommunity>true</MachineStudioCommunity>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <ModulesDeployRoot Condition="'$(ModulesDeployRoot)' == '' and '$(ArtifactsPath)' == ''">$(MSBuildThisFileDirectory)..\src\OpenVisionLab.MachineStudio\bin\$(Configuration)\net8.0-windows\Modules</ModulesDeployRoot>
+    <ModulesDeployRoot Condition="'$(ModulesDeployRoot)' == ''">$(ArtifactsPath)\bin\OpenVisionLab.MachineStudio\$(Configuration)\Modules</ModulesDeployRoot>
+  </PropertyGroup>
+</Project>

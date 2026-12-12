@@ -1,0 +1,61 @@
+<!-- 글 양식(TC-1, 2026-12-05). 글자 크기는 Density의 단계(Ovl.FontSize.Caption 11 · Label 12 · Body 12.5 · Section 12.5 · Emphasis 14 · Title 16 · Mono 12)를 읽는다.
+     기존 키(Ovl.Text.Label · Value · CardTitle · Muted · Hint · FieldLabel …)는 Buttons · Common 사전에 그대로 있고 여기서 다시 정의하지 않는다.
+     TextBlock 암시적 양식(글꼴만)은 OpenVisionMachineTheme.xaml에 있다. 크기를 넣으면 화면에 직접 적은 TextBlock 전부의 상속 크기가 바뀌므로 이번에는 넣지 않는다(화면 옮기기 단계에서 키로 고른다). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style x:Key="Ovl.Text.Body" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Title" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Title}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Emphasis" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Emphasis}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Section}" />
+        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Title}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Caption" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Caption}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+    </Style>
+    <Style x:Key="Ovl.Text.Mono" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.MonoDisplay}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Mono}" />
+    </Style>
+    <!-- 오류 문구: 입력 칸 아래 bad 글. 원인과 고칠 방법을 담으므로 줄바꿈한다(숨기지 않는다). 시안 .msg 11.5 → 단계 12. -->
+    <Style x:Key="Ovl.Text.Error" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Body}">
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,3,0,0" />
+    </Style>
+
+    <!-- Label: 본문 글(12.5, text). 안쪽 여백은 WPF 기본(5)을 그대로 두어 기존 배치를 바꾸지 않는다. -->
+    <Style TargetType="Label">
+        <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
+        <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Label">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

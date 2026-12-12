@@ -1,0 +1,274 @@
+Key	Korean	English
+Connections.LoadLockSetupHint	적용 전에는 프로젝트가 바뀌지 않습니다. 적용은 운전·파일 저장을 시작하지 않습니다.	The project changes only after Apply. Apply does not run or save the file.
+Connections.SemanticSetupHint	적용 전에는 프로젝트가 바뀌지 않습니다. 적용은 운전·파일 저장을 시작하지 않습니다.	The project changes only after Apply. Apply does not run or save the file.
+Connections.StationSetupHint	적용 전에는 프로젝트가 바뀌지 않습니다. 적용은 운전·파일 저장을 시작하지 않습니다.	The project changes only after Apply. Apply does not run or save the file.
+Connections.CheckReadiness	운전 조건 점검	Check run conditions
+Connections.ReadinessNotCheckedDetail	운전 전에 운전 조건 점검을 실행하세요.	Check run conditions before Run.
+Connections.ReadinessStaleDetail	점검 후 레시피가 변경되었습니다. 운전 조건을 다시 점검하세요.	The recipe changed after the check. Check run conditions again.
+Connections.ReadinessPassedStatus	운전 조건 점검을 통과했습니다. 시뮬레이션은 시작되지 않았습니다.	Simulation readiness passed. Simulation was not started.
+Connections.ReadinessFailedStatus	운전 조건 점검에서 오류가 발견되었습니다.	Simulation readiness found an error.
+Connections.ReadinessComparisonRerunRequired	설정이 바뀌었습니다. 운전 조건을 다시 점검하세요.	Settings changed. Check run conditions again.
+UserText.sequence.auto-transfer-cycle.step.conveyor-run-forward.name	컨베이어 정방향 운전	Run Conveyor Forward
+UserText.sequence.auto-transfer-cycle.step.conveyor-run-reverse.name	컨베이어 역방향 운전	Run Conveyor Reverse
+Shell.Run	운전	Run
+Shell.SimulationOn	운전 시작	Simulation ON
+Shell.SimulationOnTooltip	적용된 장비 구성으로 자동 운전을 시작합니다. (F5)	Build the authored machine and start automatic simulation (F5)
+Shell.ContinueRun	운전 재개	Continue run
+Shell.ContinueRunTooltip	현재 운전을 이어서 진행합니다. 수동 운전을 일시정지했다면 F6으로도 재개할 수 있습니다.	Resume the current run. F6 also resumes a manually paused manual run.
+Shell.Run.PauseShortcutTooltip	현재 운전을 일시정지합니다 (F6).	Pause the current run (F6).
+Shell.AbortSequenceTooltip	활성 시퀀스를 정지합니다. 초기화 후 다시 시작할 수 있습니다. 전체 운전 정지와 구분합니다.	Abort the active sequence. Reset is required before starting again.
+Shell.RunSummary	운전 요약	Run Summary
+Layout.ConveyorSnap.ApplyHint	위치와 장착을 편집합니다. 실제 축 이동이나 운전을 시작하려면 별도 명령을 사용하세요.	Applies placement and mounting changes. Use separate commands to move the axis or start a run.
+Layout.Library.Conveyor.Description	운전 및 방향 출력에 따라 연결된 제품을 일정 속도로 이송합니다.	Run and direction outputs move bound workpieces at fixed speed
+Shell.Runtime	운전 상태	Runtime
+Shell.ControlOwnerAutomatic	운전 시작 시 자동 시퀀스를 시작하고 반복합니다.	Simulation ON starts and repeats the authored automatic sequence.
+Shell.ControlOwnerSequence	운전 모드에서 내장 시퀀스가 모션과 출력을 제어합니다.	The embedded sequence owns motion and outputs in Run mode.
+Shell.ControlOwnerManual	수동 모션 명령은 운전 모드에서만 사용할 수 있습니다.	Manual motion commands are enabled only in Run mode.
+Shell.AutomaticRunRunning	자동 사이클 운전 중	Automatic cycle running
+Shell.RunTarget	전체 운전: {0} / {1}	Whole-machine run: {0} / {1}
+Shell.ManualRunTarget	수동 시운전	Manual commissioning
+Shell.Running	운전 중	RUNNING
+Inspector.OperatingState	운전 상태	Operating state
+Camera.StartManualControl	수동 운전 시작	Start manual
+Camera.StartManualShort	수동 운전 시작	Start manual
+Camera.StartManualControlTooltip	자동 또는 시퀀스 운전과 분리된 카메라 수동 획득 제어를 시작합니다.	Start manual camera acquisition control separately from automatic or sequence operation.
+Camera.StartManualHint	수동 운전을 시작한 뒤 일시정지하고 트리거하세요.	Start manual control, pause, then trigger acquisition.
+Camera.ResetForManualHint	자동 또는 시퀀스 운전 중입니다. 초기화한 뒤 수동 운전을 시작하세요.	Automatic or sequence operation is active. Reset before starting manual control.
+Camera.ActionStartManual	카메라 수동 운전 시작	Start camera manual control
+Io.StartManualControl	수동 운전 시작	Start manual control
+Io.StartManualControlTooltip	일시정지 상태에서 로컬 I/O 수동 운전을 명시적으로 시작합니다.	Explicitly start local I/O manual control while paused.
+Io.PauseForManualHint	일시정지한 뒤 수동 운전을 시작하면 DI Force를 사용할 수 있습니다.	Pause, then start manual control to use DI forcing.
+Io.StartManualHint	수동 운전을 시작하면 선택한 DI를 Force할 수 있습니다.	Start manual control to force the selected DI.
+Io.ActionStartManual	I/O 수동 운전 시작	Start I/O manual control
+Simulation.ScenarioDescription.normal	장시간 처리량과 안정적인 알람을 위한 균형 잡힌 정상 운전입니다.	Normal operation with balanced behavior for long-run throughput and stable alarms.
+Simulation.TestWorkspaceRunHint	조건 설정 후 이 창을 닫고 운전 모드로 전환하세요. 보기 메뉴에서 다시 열어 시나리오를 시작할 수 있습니다.	After configuring conditions, close this dialog and switch to Run mode. Reopen it from View to start the scenario.
+Simulation.RunBatch	반복 운전	Run batch
+Equipment.State.Running	운전 중	RUNNING
+Properties.RunCommand	운전 명령	Run command
+Debugger.NextSequenceStepTooltip	일시정지된 운전을 다음 스텝 경계까지 진행합니다.	Advance a paused run to exactly the next sequence transition boundary.
+Axis.MoveVelocity	속도 운전	Run velocity
+Axis.MoveVelocityTooltip	부호로 방향을 정하고 입력한 속도로 선택 축을 소프트 리밋까지 운전합니다.	Run the selected axis toward a soft limit at the signed velocity.
+Axis.StartManualControl	수동 운전 시작	Start manual control
+Axis.StartManualControlTooltip	자동 또는 시퀀스 운전과 분리된 수동 축 제어를 시작합니다.	Start manual axis control separately from automatic or sequence operation.
+Axis.StartManualHint	수동 시운전을 시작한 뒤 원점 위치 이동 또는 JOG 명령을 사용하세요.	Start manual control, then use Home or Jog.
+Axis.MoveStartManualHint	수동 시운전을 시작한 뒤 목표 위치로 이동, 원점 위치 이동 또는 JOG 명령을 사용하세요.	Start manual control, then use Move, Home, or Jog.
+Axis.RelativeMoveStartManualHint	수동 시운전을 시작한 뒤 절대·상대 이동, 원점 위치 이동 또는 JOG 명령을 사용하세요.	Start manual control, then use absolute or relative Move, Home, or Jog.
+Axis.VelocityMoveStartManualHint	수동 시운전을 시작한 뒤 절대·상대·속도 운전, 원점 위치 이동 또는 JOG 명령을 사용하세요.	Start manual control, then use absolute, relative, or velocity motion, Home, or Jog.
+Axis.ManualVelocityMoveHint	절대·상대·속도 운전을 명령하거나 JOG 버튼을 누르는 동안 이동하세요.	Use absolute, relative, or velocity motion, or hold a Jog button to move.
+Axis.ResetForManualHint	자동 또는 시퀀스 운전 중입니다. 초기화 후 수동 운전을 시작하세요.	Automatic or sequence operation is active. Reset before starting manual control.
+Axis.ActionStartManual	수동 운전 시작	Start manual control
+Axis.ActionMoveVelocity	속도 운전	Run by velocity
+Axis.ClearInterlockHint	축 이동 차단 고장을 해제하거나 초기화한 뒤 수동 운전을 시작하세요.	Clear the blocked-axis fault or Reset before starting manual control.
+Axis.ClearDriveAlarmHint	Fault Manager에서 축 추종 오차를 해제하거나 초기화한 뒤 수동 운전을 시작하세요.	Clear the axis following-error fault in Fault Manager or Reset before starting manual control.
+Cylinder.StartManualControl	수동 운전 시작	Start manual control
+Cylinder.StartManualControlTooltip	자동 또는 시퀀스 운전과 분리된 수동 실린더 제어를 시작합니다.	Start manual cylinder control separately from automatic or sequence operation.
+Cylinder.StartManualHint	수동 시운전을 시작한 뒤 전진 또는 후진 명령을 사용하세요.	Start manual control, then use Extend or Retract.
+Cylinder.ResetForManualHint	자동 또는 시퀀스 운전 중입니다. 초기화 후 수동 운전을 시작하세요.	Automatic or sequence operation is active. Reset before starting manual control.
+Cylinder.ActionStartManual	수동 운전 시작	Start manual control
+Conveyor.StartManualControl	수동 운전 시작	Start manual control
+Conveyor.StartManualControlTooltip	자동 또는 시퀀스 운전과 분리된 수동 컨베이어 제어를 시작합니다.	Start manual conveyor control separately from automatic or sequence operation.
+Conveyor.ForwardTooltip	선택한 컨베이어를 작성된 속도로 정방향 운전합니다.	Run the selected conveyor forward at its authored speed.
+Conveyor.ReverseTooltip	선택한 컨베이어를 작성된 속도로 역방향 운전합니다.	Run the selected conveyor in reverse at its authored speed.
+Conveyor.StartManualHint	수동 운전을 시작한 뒤 정방향 또는 역방향을 선택하세요.	Start manual control, then choose Forward or Reverse.
+Conveyor.ResetForManualHint	자동 또는 시퀀스 운전 중입니다. 초기화 후 수동 운전을 시작하세요.	Automatic or sequence operation is active. Reset before starting manual control.
+Conveyor.ActionStartManual	수동 운전 시작	Start manual control
+Sensor.StartManualControl	수동 운전 시작	Start manual control
+Sensor.StartManualControlTooltip	자동 또는 시퀀스 운전과 분리된 수동 센서 입력 제어를 시작합니다.	Start manual sensor input control separately from automatic or sequence operation.
+Sensor.StartManualHint	수동 운전을 시작한 뒤 Force ON 또는 Force OFF를 선택하세요.	Start manual control, then choose Force ON or Force OFF.
+Sensor.ResetForManualHint	자동 또는 시퀀스 운전 중입니다. 초기화한 뒤 수동 운전을 시작하세요.	Automatic or sequence operation is active. Reset before starting manual control.
+Sensor.ActionStartManual	수동 운전 시작	Start manual control
+Equipment.StartManualControl	수동 시운전 시작	Start manual control
+Equipment.StartManualControlTooltip	선택 장비를 자동 또는 시퀀스 운전과 분리된 수동 제어로 전환합니다.	Switch the selected equipment to manual control separately from automatic or sequence operation.
+Workspace.Teaching	시퀀스·시운전	Simulation
+Workspace.Results	운전 이력	Run records
+RecipeEntry.LargeHint	탐색용 예제입니다. 이 규모의 운전 성능은 검증되지 않았습니다.	Exploration only. Runtime performance at this scale has not been verified.
+Workspace.EndAndEditHint	운전을 정지하고 초기 상태로 되돌린 뒤 편집합니다. 일시정지 후 운전 재개와 구분합니다.	End and reset the run before editing. This is different from pause and resume.
+Equipment.EnterManualCommissioning	수동 시운전 시작	Start manual commissioning
+Equipment.ManualControlScopeHint	선택한 장치의 수동 명령을 사용합니다. 자동 운전·시퀀스·파일 저장은 시작하지 않습니다.	Use the selected device’s manual commands. This does not start an automatic run or sequence, or save the file.
+Equipment.ManualHint.Automatic	자동 운전 또는 시퀀스를 종료·초기화한 뒤 수동 시운전을 시작하세요.	End and reset the automatic run or sequence before starting manual commissioning.
+Equipment.ManualHint.CameraReady	편집으로 돌아가면 운전을 종료·초기화합니다.	Returning to editing ends and resets the run.
+Equipment.ManualHint.Closing	종료 중에는 수동 시운전을 시작할 수 없습니다.	Manual commissioning cannot start while closing.
+Equipment.ManualHint.ManualPauseRejected	수동 제어는 시작됐지만 일시정지가 거부됐습니다. 운전을 일시정지한 뒤 현재 장치을 확인하세요.	Manual control started, but pause was rejected. Pause the run and check the current component.
+Equipment.ManualHint.NotPrepared	수동 시운전을 시작하지 않았습니다. 초안·장비 설정과 상태 안내를 확인한 뒤 다시 시도하세요.	Manual commissioning was not started. Check the draft, equipment settings and status before trying again.
+Equipment.ManualHint.Pause	진행 중인 운전을 일시정지한 뒤 수동 시운전을 시작하세요.	Pause the current run before starting manual commissioning.
+Equipment.ManualHint.Paused	수동 운전이 일시정지됐습니다. 수동 시운전 시작으로 재개하세요. 편집 복귀 시 운전을 종료·초기화합니다.	Manual control is paused. Start manual commissioning to resume. Returning to editing ends and resets the run.
+Equipment.ManualHint.Prepare	수동 시운전 시작 시 적용된 장비 구성을 준비합니다. 자동 운전·시퀀스는 시작하지 않습니다.	Starting manual commissioning prepares the applied equipment definition. It does not start an automatic run or sequence.
+Equipment.ManualHint.Ready	수동 시운전을 시작한 뒤 선택 장치의 명령을 실행하세요. 자동 운전·시퀀스는 시작하지 않습니다.	Start manual commissioning, then use the selected component commands. No automatic run or sequence will start.
+Equipment.ManualHint.Rejected	수동 제어 요청이 거부됐습니다. 현재 운전 상태와 장치 연결을 확인한 뒤 다시 시도하세요.	Manual control was rejected. Check the run state and component connection before trying again.
+Equipment.ManualHint.RunMode	운전 모드로 전환한 뒤 수동 시운전을 시작하세요.	Switch to Run mode before starting manual commissioning.
+Equipment.ManualHint.Running	수동 운전 중 · 편집으로 돌아가면 종료·초기화합니다.	Manual control running · returning to editing ends and resets the run.
+Equipment.ManualHint.Selection	장비 구성에서 장치 하나를 선택하고 현재 편집을 마친 뒤 수동 시운전을 시작하세요.	Select one component in Equipment and finish the current edit before starting manual commissioning.
+Equipment.ManualHint.SelectionChanged	선택이 바뀌어 수동 운전을 일시정지했습니다. 현재 장치을 확인한 뒤 다시 시작하거나 편집으로 돌아가세요.	Manual control was paused because selection changed. Check the current component, then restart or return to editing.
+Equipment.ManualHint.Transition	현재 운전 명령과 모드 전환이 끝난 뒤 다시 시도하세요.	Try again after the current run command and mode transition finish.
+Equipment.ManualHint.Validation	검증이 끝난 뒤 수동 시운전을 시작하세요.	Start manual commissioning after validation finishes.
+Camera.CurrentInputs	운전 촬영 이미지	Current inputs
+Camera.VariationScopeHint	선택한 카메라의 촬영 편차입니다. 촬영 설정 적용 후 레시피를 저장하세요. 촬영과 운전은 별도로 시작합니다. 기본값은 전체 촬영 설정의 초안을 초기화합니다.	Edit capture deviations for the selected camera. Apply settings, then save the recipe. Start capture and operation separately. Defaults resets the entire capture draft.
+MaterialFlow.UseTotalSupply	운전 전체의 신규 투입 수량 지정	Set the total new supply for this run
+LayoutValidation.ConveyorChannelIdRequired	컨베이어 운전·역방향 명령에는 디지털 출력 채널을 선택하세요.	Select digital-output channels for conveyor run and reverse commands.
+LayoutValidation.ConveyorChannelIdsMustBeDistinct	컨베이어 운전과 역방향 명령에는 서로 다른 채널을 선택하세요.	Use distinct conveyor run and reverse command channels.
+Sequence.StepTestScope	적용된 스텝만 격리해 테스트합니다. 현재 운전·장면·운전 이력은 바꾸지 않습니다.	Tests only the applied step in isolation. The current run, scene and run history stay unchanged.
+History.SelectRecord	왼쪽에서 시운전 검증 기록을 선택하세요.	Select a commissioning validation record on the left.
+History.SelectedRecord	선택한 시운전 기록	Selected commissioning record
+History.ReferenceUnavailable	이 기록에는 당시 장비·시운전 레시피의 참조가 없습니다.	This record has no captured machine or commissioning recipe reference.
+History.RecipeId	시운전 레시피 ID	Commissioning recipe ID
+History.RecipeHash	시운전 설정 해시	Commissioning settings hash
+Shell.FaultRunModeHint	운전 모드에서 고장을 적용할 수 있습니다. 운전 시작 또는 수동 조작으로 장비를 준비하세요.	Apply faults in Run mode. Prepare the equipment by starting a run or entering manual control.
+Shell.RunOptions	운전 방식 선택	Run options
+Shell.RunTargetDetails	운전 대상 자세히 보기	Run target details
+RunHistory.Title	저장된 운전	Saved runs
+RunHistory.Empty	저장된 운전 없음	No saved runs
+RunHistory.SelectRun	조회할 운전을 선택하세요.	Select a run to inspect.
+RunHistory.Saved	운전 기록을 저장했습니다.	Run record saved.
+RunHistory.SaveFailed	운전 기록 저장 실패. 기존 파일은 보존됩니다. 이 창에서 저장을 재시도하세요.	Run record could not be saved. Existing files are preserved. Retry saving in this window.
+RunHistory.ReadFailed	일부 운전 기록을 읽지 못했습니다. 정상 기록은 유지됩니다.	Some run records could not be read. Valid records are retained.
+RunHistory.OperationFailed	운전 이력 작업 실패:	Run history operation failed:
+RunHistory.Deleted	선택한 운전 기록을 삭제했습니다.	Selected run record deleted.
+RunHistory.DraftHint	당시 설정의 초안을 현재 레시피에 적용할까요? 적용 후 설정을 확인하고 운전 시작을 누르세요. 원 기록은 유지됩니다.	Apply the historical settings draft to this recipe? Review the settings after applying, then select Start run. The original record is retained.
+RunHistory.DeleteHint	선택한 운전과 보관된 촬영·검사 기록을 삭제할까요? 삭제 후 이 기록은 복구할 수 없습니다. 레시피와 다른 기록은 유지됩니다.	Delete this run and its stored captures and inspections? This record cannot be recovered after deletion. The recipe and other records are retained.
+RunHistory.RuntimeSettings	운전 시작 시 적용 상태	Applied runtime state at start
+Inspector.EquipmentRunConditions	운전 조건	Run conditions
+Inspector.EquipmentCheckConditions	운전 조건 점검	Check run conditions
+Inspector.EquipmentWorkflow	장비 구성 → 시퀀스·시운전 → 비전 검사 → 운전 → 운전 이력·비교	Equipment → Sequence and commissioning → Vision → Run → Run history and comparison
+Inspector.EquipmentApplySaveHint	각 화면의 설정은 "적용"으로 레시피에 반영하고, "저장"으로 저장소에 남깁니다. 운전은 적용된 설정의 사본으로 초기 상태에서 시작합니다.	Apply each screen’s settings to the recipe, then Save them to storage. A run starts from the initial state using a copy of the applied settings.
+R24.SettingsHint.Conveyor	운전 출력이 ON이면 컨베이어 위 제품이 +X 방향으로 이송됩니다.	When the run output is ON, products move in the +X direction.
+R24.RunOutput	운전 출력	Run output
+R24.ManualNote	초기 상태에서 이 장치만 조작합니다. 운전을 시작하면 초기화 후 시작합니다.	Operate only this device in its initial state. A run resets the equipment before starting.
+R24.ManualScope	수동 조작은 이 장치만 움직입니다. 운전·저장을 시작하지 않습니다.	Manual operation moves only this device. It does not start a run or save.
+R24.RunOn	운전 ON	Run ON
+R24.RunOff	운전 OFF	Run OFF
+R24.ConveyorManualHint	샘플 제품을 놓고 운전하면 센서가 실제로 감지하는지 확인할 수 있습니다.	Place a sample product and run the conveyor to check sensor detection.
+R24.ProductDescription	장비 장치와 검사 대상(제품)을 구분합니다. 운전 중 투입된 제품마다 새 ID가 붙습니다.	Equipment devices and inspected products are distinct. Each product introduced during a run receives a new ID.
+R24.Description.Conveyor	운전 출력이 ON이면 위에 놓인 제품을 이송합니다.	Transports products on the conveyor while the run output is ON.
+R24.Flow.Sequence	시퀀스·시운전	Sequence and commissioning
+R24.Flow.Run	운전	Run
+R24.Flow.History	운전 이력·비교	Run history and comparison
+R24.RunningLockNote	운전 중에는 설정을 변경할 수 없습니다(조회·선택 가능). 변경하려면 ■ 정지하세요.	Settings are read-only during a run. Stop to edit.
+R24.ManualRunScope	수동 운전	Manual operation
+R24.Bottom.NoRun	운전 없음	No run
+R24.Bottom.RequestsEmpty	외부 검사 요청이 없습니다. 내장 간이 판정 결과는 이벤트와 운전 이력에서 확인합니다.	No external inspection requests. Built-in inspection results appear in events and run history.
+R24.Readiness	운전 조건 점검	Run readiness
+RunHistory.SavedRuns	보관된 운전	Stored runs
+RunHistory.DraftSteps	초안 열기 → 초안 적용 → 운전 화면에서 운전 시작	Open draft → Apply draft → Start run from the run view
+RunHistory.ViewTitle	운전 이력	Run history
+SimObservation.PendingDefinition	장비 설정을 변경했습니다. 운전을 시작하면 변경한 설정으로 진단을 갱신합니다.	Equipment settings changed. Start a run to refresh diagnostics with the new settings.
+SimObservation.Playback	저장한 재생 화면에서는 현재 운전의 공정별 진단을 표시하지 않습니다.	Current run diagnostics are hidden while viewing a saved playback.
+RunHistory.AnalysisRun	분석할 운전	Run to analyze
+RunHistory.Compare	운전 비교	Compare runs
+RunHistory.ComparisonRun	비교 운전	Comparison run
+RunHistory.Wipe.Baseline	A · 비교 운전	A · Comparison run
+RunHistory.Wipe.Selected	B · 선택 운전	B · Selected run
+RunHistory.SelectedRun	선택 운전	Selected run
+RunHistory.ComparisonHint	보관된 값의 차이입니다. 수치 차이는 비교 운전 − 선택 운전이며, 검사 합격 여부를 뜻하지 않습니다.	These are stored-value differences. Numeric differences are comparison minus selected; they do not indicate inspection acceptance.
+RunHistory.ComparisonNeedsTwo	같은 레시피의 다른 운전 기록이 있어야 비교할 수 있습니다.	Another stored run of the same recipe is required for comparison.
+RunHistory.SelectComparison	비교할 운전을 선택하세요. 조회로 현재 설정이나 보관 기록은 바뀌지 않습니다.	Select a run to compare. Viewing does not change current settings or stored records.
+RunHistory.Scope	운전 범위	Run scope
+RunHistory.Duration	시뮬레이션 운전 시간 (s)	Simulation run duration (s)
+RunHistory.RunOutcome	운전 결과	Run outcome
+RunHistory.ManualComparison	촬영을 직접 맞추려면 각 운전에서 이미지를 선택하세요.	To match captures manually, select an image from each run.
+RunHistory.ComparisonSummary	운전 요약 비교	Compare run summaries
+R40.UnitStepHint	종류를 고른 뒤 스텝 추가를 누르세요. 추가해도 운전은 시작하지 않습니다.	Choose an action, then select Add step. Adding a step does not start a run.
+R40.SubsequenceStepHint	시퀀스를 고른 뒤 스텝 추가를 누르세요. 추가해도 운전은 시작하지 않습니다.	Choose a sequence, then select Add step. Adding a step does not start a run.
+R40.SignalStepHint	채널과 종류를 고른 뒤 스텝 추가를 누르세요. 스텝을 추가해도 운전은 시작하지 않습니다.	Choose a channel and action, then select Add step. Adding a step does not start a run.
+R40.RunStartCompact	운전 시작	Run
+R40.ResultsEmptyTitle	아직 운전 이력이 없습니다.	No run history yet.
+Camera.LegacyCaptureRunHint	적용·저장 후 시퀀스를 운전하면 촬영합니다.	Apply and save the settings, then run the sequence to capture.
+Equipment.Observation.Scope	별도 모델 · 운전 및 검사 기록에 저장하지 않음	Separate model · No run or inspection records saved
+Vision.Packet.BranchDuringRun	운전 중 결과로 분기	Routing during a run
+Vision.Packet.ApplicationPending	운전 반영 확인 대기	Waiting for application
+Vision.Packet.NotApplied	운전에 미반영	Not applied to the run
+R5B2.NotLinked	{0}은 시퀀스에 연결되지 않았습니다 ({1})	{0} is not linked to the sequence ({1})
+R5B2.NotLinkedReason	{0}은 시퀀스에 연결되지 않았습니다 ({1}) — {2} 경로는 {3} 쪽으로 갑니다	{0} is not linked to the sequence ({1}) — the {2} route goes to {3}
+R5J1.Item	{0} ({1}) — {2}	{0} ({1}) — {2}
+Runtime.AlarmMessage.ImageGenerationTimedOut	카메라 {0} 이미지 생성 실패 — 타임아웃 {1} s 안에 응답이 없습니다	Camera {0} image generation failed — no response within the {1} s timeout
+Runtime.AlarmMessage.ImageGenerationFailed	카메라 {0} 이미지 생성 실패 — 생성 프로그램 오류: {1}	Camera {0} image generation failed — generator error: {1}
+Camera.InputAcquisition	촬영 ID: {0} · 촬영 번호 {1}	Acquisition: {0} · trigger ordinal {1}
+R5C1.NgExitAdded2	{0} NG 놓기 자리를 티칭 점 P3 자리에 만들었습니다	Created the NG place spot {0} at the teaching point P3 position
+R6A6.OkExitAdded2	{0} OK 배출구를 {1}({2}) 끝에 함께 만들었습니다 — 양품이 {1} 위로 가 끝 OK 배출구로 나갑니다 (Ctrl+Z로 되돌림)	Also created OK exit {0} at the end of {1} ({2}) — good products go onto {1} and leave through the end OK exit (Ctrl+Z to undo)
+R5Y1.OkPlaceAdded2	{0} OK 놓기 자리를 티칭 점 P2 자리에 만들었습니다	Created the OK place spot {0} at the teaching point P2 position
+R6A0.CameraMoved	{0} ({1}) 기둥이 로봇 팔 경로와 겹쳐 카메라 Y {2} → {3} mm로 놓았습니다 (시야 중심은 그대로)	{0} ({1}): pillar overlapped the robot arm path, camera Y set {2} → {3} mm (field-of-view center unchanged)
+RunHistory.Retry.InspectHint	장비를 움직이지 않고 {0}를 검사합니다. 기존 실행 판정은 바꾸지 않습니다.	Inspects {0} without moving the machine. The existing run verdict is not changed.
+RunCheck.Unit.UnusedExit	{0} ({1})은(는) 시퀀스에 쓰이지 않습니다. 제품은 이 위치로 배출되지 않습니다.	{0} ({1}) is unused in the sequence. Products will not be ejected here.
+Seq.GenManualTransitionConflict	{0} 시퀀스를 다시 만들 수 없습니다. 스텝 {1}의 {2} 연결이 사라진 대상 {3}을(를) 가리킵니다. 연결을 고친 후 다시 생성하세요.	Cannot regenerate {0}. Step {1} has an unresolved {2} transition to {3}. Update the target and generate again.
+R5ZR2.PusherMoved	NG 경로 푸셔 {0}를 NG 배출 위치 {3} 앞({1}, {2})으로 정했습니다 · 푸셔 앞쪽(+Y) 제품만 밀고 X가 같아야 닿습니다	NG-path pusher {0} is set in front of NG exit position {3} ({1}, {2}) · it only pushes products ahead of it (+Y) and X must match
+Shell.Problems.Count	문제 {0}건	{0} problems
+SimView.StepHeightButton	목록 높이…	List height…
+R234.Title	판정 규칙 편집	판정 규칙 편집
+R234.AreaLabel	NG 기준: 결함 면적 (mm²)	NG 기준: 결함 면적 (mm²)
+R234.AreaTooltip	결함 면적 ≥ N mm² → NG	결함 면적 ≥ N mm² → NG
+R234.NotNumber	NG 면적 기준은 숫자로 입력하세요.	NG 면적 기준은 숫자로 입력하세요.
+R234.OutOfRange	면적 기준 {0} mm²는 레시피 범위 0.1~500 mm² 밖입니다	면적 기준 {0} mm²는 레시피 범위 0.1~500 mm² 밖입니다
+R234.StatusSynced	레시피 기준과 동기화됨	레시피 기준과 동기화됨
+R234.StatusPending	미리보기 변경됨 (미적용)	미리보기 변경됨 (미적용)
+R234.SameCriteria	이미 같은 내장 판정 기준입니다.	이미 같은 내장 판정 기준입니다.
+R234.ClampMax	500으로 맞추기	500으로 맞추기
+R234.ClampMin	0.1로 맞추기	0.1로 맞추기
+R234.ApplyPreview	미리보기에 적용	미리보기에 적용
+R234.Cancel	취소	취소
+R234.ApplyRecipe	레시피에 적용	레시피에 적용
+R234.Restore	기준 복원	기준 복원
+R234.EditName	{0} 내장 판정 기준 명시 반영	{0} 내장 판정 기준 명시 반영
+StepInsertPos.Title	{0} ({1}) 스텝 삽입	Insert step at {0} ({1})
+StepInsertPos.Heading	삽입 위치	Insert position
+StepInsertPos.Insert	삽입	Insert
+ProjectState.RecoveryNote	복구 파일에는 적용한 설정·설정 폼의 입력 초안·이미지·세트·실행 이력을 담습니다. 파일을 열어도 실행·촬영·검사는 시작하지 않습니다.	A recovery file holds the applied settings, draft input from settings forms, images, sets, and run history. Opening the file does not start a run, capture, or inspection.
+SimObservation.Timing	스텝 {0} s · 제한 {1}	Step {0} s · limit {1}
+S1W.HeightSim.SourcePlane	기준 평면 (10 mm)	Reference plane (10 mm)
+Camera.SourceModeAutomatic	자동 Sequence · placeholder	Automatic Sequence · placeholder
+Camera.SourceModeAutomaticOnly	자동 Sequence · placeholder만 사용	Automatic Sequence · placeholder only
+V26Ver.TruthSummary	정답 대조 — 정답 있는 제품 {0}개: 맞음 {1} · 과검 {2} · 미검 {3}	Truth comparison — {0} products with truth: correct {1} · overkill {2} · escape {3}
+V26Ver.TruthSummaryFixed	정답 대조 — 정답 있는 이미지 {0}장: 맞음 {1} · 과검 {2} · 미검 {3}	Truth comparison — {0} images with truth: correct {1} · overkill {2} · escape {3}
+V26Ver.TruthTermsTip	과검 = OK 제품을 NG로 판정 · 미검 = NG 제품을 OK로 놓침 · 고정 지그 제품은 촬영마다 이미지 1장씩 판정해 이미지마다 셉니다	Overkill = an OK product judged NG · escape = an NG product missed as OK · fixed-jig products are judged one image per capture and counted per image
+RunCheck.Generator.Unused.NotGenerated	{0}: 자동 생성 규칙이 쓰지 않는 장치입니다	{0}: The generation rules do not use this device
+RunCheck.UnusedWhy.matrix	자동 생성 규칙이 이 장치를 쓸 자리를 찾지 못했습니다	The auto-generation rules found no place to use this device
+Sequence.Template.move-axis-home	축 이동 명령	Move axis to home
+SequenceGeneration.Step.trigger-wait	{0} 트리거 입력 대기	Wait for {0} trigger input
+Seq.SignalLabel.Run	실행	Run
+R24.SensorTargetHelp	Machine Studio 엔진의 DigitalSensorDefinition.TargetComponentId와 같은 의미입니다.	Same meaning as DigitalSensorDefinition.TargetComponentId in the Machine Studio engine.
+RunCheck.Alarm.ScanConveyorStopped	라인스캔 카메라 {0}: 이송이 꺼진 채 촬영했습니다 ({1})	Line-scan camera {0}: captured while the conveyor was off ({1})
+RunCheck.Camera.ScanNoConveyorUnderView	라인스캔 카메라 {0}: 시야 아래에 컨베이어가 없습니다	Line-scan camera {0}: no conveyor under its field of view
+RunCheck.Camera.ScanAxisMounted	라인스캔 카메라 {0}: 축에 달린 카메라의 스캔은 아직 지원하지 않습니다	Line-scan camera {0}: scanning from an axis-mounted camera is not supported yet
+RunCheck.Camera.ScanConveyorSpeedInvalid	라인스캔 카메라 {0}: 시야 아래 컨베이어 {1}의 속도가 0 이하입니다	Line-scan camera {0}: conveyor {1} under its field of view has a speed of 0 or less
+RunCheck.Alarm.ScanNoConveyorUnderView	라인스캔 카메라 {0}: 시야 아래에 컨베이어가 없어 촬영하지 못했습니다	Line-scan camera {0}: could not capture because no conveyor is under its field of view
+RunCheck.Alarm.ScanAxisMounted	라인스캔 카메라 {0}: 축에 달린 카메라라 스캔 촬영을 하지 못했습니다	Line-scan camera {0}: could not capture because scanning from an axis-mounted camera is not supported yet
+RunCheck.Alarm.ScanConveyorSpeedInvalid	라인스캔 카메라 {0}: 시야 아래 컨베이어 {1}의 속도가 0 이하라 촬영하지 못했습니다	Line-scan camera {0}: could not capture because conveyor {1} under its field of view has a speed of 0 or less
+Seq.Insert.Note	고른 동작만 스텝으로 넣습니다. 고른 위치 뒤에 이어 붙이며 현재 선택 장치에 제한하지 않고 실행하지 않습니다.	Only the chosen action is added as a step. It is appended after the chosen position, is not limited to the selected device and is not run.
+Camera.FixedRun.StatusFixed	실행 입력 {0} · 고정 픽셀 · 검사 {1} · 규칙 유지	Run input {0} · fixed pixels · inspection {1} · rules kept
+Verify.SearchHint	ID·장치 검색 (예: status:실패)	Search ID / device (e.g. status:실패)
+Layout.Library.C3Regenerated	{0} 추가 · 시퀀스를 자동 생성 결과로 다시 만들었습니다 (스텝 {1}개)	{0} 추가 · 시퀀스를 자동 생성 결과로 다시 만들었습니다 (스텝 {1}개)
+Layout.Library.StepInserted	{0} 스텝 삽입 완료 ({1})	{0} 스텝 삽입 완료 ({1})
+Vision.ChipErrorPast	오류 없음 · 지난 오류 {0}(해결됨 · 실행 결과 창에서 확인)	오류 없음 · 지난 오류 {0}(해결됨 · 실행 결과 창에서 확인)
+SimView.PastAlarmStops	지난 실행의 알람 정지 {0}건은 실행 결과 창에서 봅니다.	지난 실행의 알람 정지 {0}건은 실행 결과 창에서 봅니다.
+SimView.ActiveFaultConditions	켜진 이상 조건	켜진 이상 조건
+R24.RangeRequiredNamed	{0}{1} {2} 범위로 입력하세요 (입력값: {3}).	{0}{1} {2} 범위로 입력하세요 (입력값: {3}).
+Alarm.BandFixDoneToast	{0} · 다시 실행하세요 (Ctrl+Z로 되돌림)	{0} · 다시 실행하세요 (Ctrl+Z로 되돌림)
+Alarm.BandFixFailed	고치지 못했습니다 · 지금은 값을 바꿀 수 없습니다	고치지 못했습니다 · 지금은 값을 바꿀 수 없습니다
+Alarm.BandDetails	자세히	자세히
+Alarm.BandCollapse	접기	접기
+Alarm.BandFixDoneToastValue	{0} {1} → {2} {3} · 다시 실행하세요 (Ctrl+Z로 되돌림)	{0} {1} → {2} {3} · 다시 실행하세요 (Ctrl+Z로 되돌림)
+RunCheck.Unit.NoDevices	{0}: 장치가 없습니다 — 장비 배치에서 라인 형태를 고르거나 장치를 넣으세요	{0}: 장치가 없습니다 — 장비 배치에서 라인 형태를 고르거나 장치를 넣으세요
+RunCheck.UnusedWhy.robotJigOff	고정 지그 꺼짐	고정 지그 꺼짐
+RunCheck.Generator.Unused.RobotNotUsedAxis	{0}: 축 · 회전 테이블 유닛은 로봇 스텝을 자동으로 넣지 않습니다 — 스텝 표에서 로봇 이동 · 집기 출력을 넣으세요	{0}: 축 · 회전 테이블 유닛은 로봇 스텝을 자동으로 넣지 않습니다 — 스텝 표에서 로봇 이동 · 집기 출력을 넣으세요
+S1C.SidePositionTip	카메라 몸체 자리입니다 — 시야 중심은 '시야 중심 Y (보는 점, mm)' 칸	카메라 몸체 자리입니다 — 시야 중심은 '시야 중심 Y (보는 점, mm)' 칸
+S1C.LookYFollows	카메라 Y를 따라감	카메라 Y를 따라감
+InternalError.RunStopped	내부 오류로 실행을 멈췄습니다: {0}	내부 오류로 실행을 멈췄습니다: {0}
+InternalError.Restore	마지막 정상 상태로 되돌리기	마지막 정상 상태로 되돌리기
+InternalError.Copy	오류 내용 복사	오류 내용 복사
+InternalError.RestoreDone	마지막 정상 상태로 되돌렸습니다 · 다시 실행하세요 (Ctrl+Z로 되돌림)	마지막 정상 상태로 되돌렸습니다 · 다시 실행하세요 (Ctrl+Z로 되돌림)
+InternalError.RestoreFailed	마지막 정상 상태로 되돌리지 못했습니다	마지막 정상 상태로 되돌리지 못했습니다
+InternalError.Copied	오류 내용을 복사했습니다	오류 내용을 복사했습니다
+InternalError.CopyFailed	오류 내용을 복사하지 못했습니다	오류 내용을 복사하지 못했습니다
+RunCheck.Fix.SetFovHeight	{0} 시야 세로를 {2} mm로	{0} 시야 세로를 {2} mm로
+RunCheck.Fix.SetScanLength	{0} 스캔 길이를 {2} mm로	{0} 스캔 길이를 {2} mm로
+Sequence.Observe.WaitingForProduct	제품이 시야에 오기를 기다리는 중	제품이 시야에 오기를 기다리는 중
+Shell.StateIdleEditedTooltip	레시피를 고쳐서 끝난 실행 상태를 지웠습니다 · 장면은 실행 전으로 돌아갔고 실행 기록은 [결과 보기]에 남아 있습니다	레시피를 고쳐서 끝난 실행 상태를 지웠습니다 · 장면은 실행 전으로 돌아갔고 실행 기록은 [결과 보기]에 남아 있습니다
+Shell.RecipeEditedRunCleared	레시피를 고쳐서 끝난 실행 상태를 지우고 장면을 실행 전으로 돌렸습니다 · 기록은 [결과 보기]에 남아 있습니다	레시피를 고쳐서 끝난 실행 상태를 지우고 장면을 실행 전으로 돌렸습니다 · 기록은 [결과 보기]에 남아 있습니다
+R5B0.RangeMm	촬영 시야 안: {0}~{1} mm	촬영 시야 안: {0}~{1} mm
+R5B0.RangeSeconds	제품이 촬영 자리에 있는 대기: {0}~{1} s	제품이 촬영 자리에 있는 대기: {0}~{1} s
+R5B0.OutOfRange	지금 값은 범위 밖입니다	지금 값은 범위 밖입니다
+R5B0.ApplyMm	{0} mm로	{0} mm로
+R5B0.ApplySeconds	{0} s로	{0} s로
+R5X4.Notice	{0} {1} → {2} {3} · Ctrl+Z로 되돌림	{0} {1} → {2} {3} · Ctrl+Z로 되돌림
+Scene.ExampleOpenedStoppedStatus	자동 이송 셀 예제를 정지 상태로 열었습니다. 파일 저장 전까지 원본 예제는 변경되지 않습니다.	Opened the automatic transfer cell example in a stopped state. The bundled example remains unchanged until you save a project file.
+Verify.Expected	기대 동작: {0} · [이 항목 실행]을 눌러 검증하세요.	Expected: {0} · Press [Run this item] to verify.
+Camera.FixedRun.SetName	고정 실행 영상 · {0} · {1}	Fixed run image · {0} · {1}
+Camera.FixedRun.Applied	실행 입력에 {0} 반영 · 검사 규칙은 유지했습니다. 1사이클 실행은 직접 시작하세요.	{0} applied to the run input · inspection rules kept. Start the 1-cycle run yourself.

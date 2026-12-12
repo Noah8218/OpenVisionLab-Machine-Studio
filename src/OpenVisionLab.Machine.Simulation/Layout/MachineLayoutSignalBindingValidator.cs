@@ -19,12 +19,7 @@ internal sealed class MachineLayoutSignalBindingValidator
         IReadOnlyList<DigitalSensorRuntimeState> sensors,
         IReadOnlyList<PneumaticCylinderRuntimeState> cylinders,
         IReadOnlyList<ConveyorRuntimeState> conveyors,
-        IReadOnlyList<LoadLockRuntimeState> loadLocks,
-        IReadOnlyList<WaferHandlerRuntimeState> waferHandlers,
-        IReadOnlyList<InspectionSortRouterRuntimeState> inspectionSortRouters,
-        IReadOnlyList<InspectionHandoffRuntimeState> inspectionHandoffs,
-        IReadOnlyList<OhtHandoffRuntimeState> ohtHandoffs,
-        IReadOnlyList<PrealignerRuntimeState> prealigners)
+        IReadOnlyList<IDeviceRuntime> devices)
     {
         foreach (var sensor in sensors)
         {
@@ -70,74 +65,10 @@ internal sealed class MachineLayoutSignalBindingValidator
                 "reverse command");
         }
 
-        foreach (var loadLock in loadLocks)
+        // 특수 장비(모듈)는 자기 신호를 스스로 확인한다. 장치 순서(순서 값 → 장치 ID)대로 부른다.
+        foreach (var device in devices)
         {
-            ValidateLoadLockSignal(
-                loadLock,
-                loadLock.Configuration.EvacuateCommandChannelId,
-                ChannelKind.DigitalOutput,
-                "evacuate command");
-            ValidateLoadLockSignal(
-                loadLock,
-                loadLock.Configuration.VentCommandChannelId,
-                ChannelKind.DigitalOutput,
-                "vent command");
-            ValidateLoadLockSignal(
-                loadLock,
-                loadLock.Configuration.VacuumReadySensorChannelId,
-                ChannelKind.DigitalInput,
-                "vacuum-ready sensor");
-            ValidateLoadLockSignal(
-                loadLock,
-                loadLock.Configuration.AtmosphereReadySensorChannelId,
-                ChannelKind.DigitalInput,
-                "atmosphere-ready sensor");
-        }
-
-        foreach (var handler in waferHandlers)
-        {
-            ValidateWaferHandlerSignal(handler, handler.Configuration.SourcePresentSensorChannelId, ChannelKind.DigitalInput);
-            ValidateWaferHandlerSignal(handler, handler.Configuration.GateOpenSensorChannelId, ChannelKind.DigitalInput);
-            ValidateWaferHandlerSignal(handler, handler.Configuration.PickCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateWaferHandlerSignal(handler, handler.Configuration.PlaceCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateWaferHandlerSignal(handler, handler.Configuration.HoldingFeedbackChannelId, ChannelKind.DigitalInput);
-            ValidateWaferHandlerSignal(handler, handler.Configuration.PlacedFeedbackChannelId, ChannelKind.DigitalInput);
-        }
-
-        foreach (var sorter in inspectionSortRouters)
-        {
-            ValidateInspectionSortRouterSignal(sorter, sorter.Configuration.PassRunCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateInspectionSortRouterSignal(sorter, sorter.Configuration.NgRunCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateInspectionSortRouterSignal(sorter, sorter.Configuration.PassRoutedFeedbackChannelId, ChannelKind.DigitalInput);
-            ValidateInspectionSortRouterSignal(sorter, sorter.Configuration.NgRoutedFeedbackChannelId, ChannelKind.DigitalInput);
-        }
-
-        foreach (var handoff in inspectionHandoffs)
-        {
-            ValidateInspectionHandoffSignal(handoff, handoff.Configuration.InspectionPositionSensorChannelId, ChannelKind.DigitalInput);
-            ValidateInspectionHandoffSignal(handoff, handoff.Configuration.ResultAcceptedCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateInspectionHandoffSignal(handoff, handoff.Configuration.InspectionReadyFeedbackChannelId, ChannelKind.DigitalInput);
-            ValidateInspectionHandoffSignal(handoff, handoff.Configuration.InspectionCompleteFeedbackChannelId, ChannelKind.DigitalInput);
-        }
-
-        foreach (var handoff in ohtHandoffs)
-        {
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.ForwardCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.ReverseCommandChannelId, ChannelKind.DigitalOutput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.RouteAvailableSensorChannelId, ChannelKind.DigitalInput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.VehicleDockedSensorChannelId, ChannelKind.DigitalInput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.LoadPortReadySensorChannelId, ChannelKind.DigitalInput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.CarrierReceivedSensorChannelId, ChannelKind.DigitalInput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.HandoffReadyFeedbackChannelId, ChannelKind.DigitalInput);
-            ValidateOhtHandoffSignal(handoff, handoff.Configuration.CarrierTransferredFeedbackChannelId, ChannelKind.DigitalInput);
-        }
-
-        foreach (var prealigner in prealigners)
-        {
-            ValidatePrealignerSignal(prealigner, prealigner.Configuration.WaferPresentSensorChannelId, ChannelKind.DigitalInput);
-            ValidatePrealignerSignal(prealigner, prealigner.Configuration.AlignmentAcceptedCommandChannelId, ChannelKind.DigitalOutput);
-            ValidatePrealignerSignal(prealigner, prealigner.Configuration.AlignmentReadyFeedbackChannelId, ChannelKind.DigitalInput);
-            ValidatePrealignerSignal(prealigner, prealigner.Configuration.AlignmentCompleteFeedbackChannelId, ChannelKind.DigitalInput);
+            if (device is IDeviceSignalCheck check) check.ValidateSignals(_signalHub);
         }
     }
 
@@ -172,91 +103,4 @@ internal sealed class MachineLayoutSignalBindingValidator
         }
     }
 
-    private void ValidateLoadLockSignal(
-        LoadLockRuntimeState loadLock,
-        string channelId,
-        ChannelKind expectedKind,
-        string role)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"Load-lock '{loadLock.Configuration.Id}' {role} '{channelId}' " +
-                $"must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-
-
-    }
-
-    private void ValidateWaferHandlerSignal(
-        WaferHandlerRuntimeState handler,
-        string channelId,
-        ChannelKind expectedKind)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"Wafer-handler '{handler.Configuration.Id}' signal '{channelId}' must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-    }
-
-    private void ValidateInspectionSortRouterSignal(
-        InspectionSortRouterRuntimeState sorter,
-        string channelId,
-        ChannelKind expectedKind)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"Inspection sorter '{sorter.Configuration.Id}' signal '{channelId}' must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-    }
-
-    private void ValidateOhtHandoffSignal(
-        OhtHandoffRuntimeState handoff,
-        string channelId,
-        ChannelKind expectedKind)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"OHT handoff '{handoff.Configuration.Id}' signal '{channelId}' must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-    }
-
-    private void ValidateInspectionHandoffSignal(
-        InspectionHandoffRuntimeState handoff,
-        string channelId,
-        ChannelKind expectedKind)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"Inspection handoff '{handoff.Configuration.Id}' signal '{channelId}' must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-    }
-
-    private void ValidatePrealignerSignal(
-        PrealignerRuntimeState prealigner,
-        string channelId,
-        ChannelKind expectedKind)
-    {
-        SignalReadResult read = _signalHub.ReadDigitalSignal(channelId);
-        if (!read.IsAccepted || read.Kind != expectedKind)
-        {
-            throw new ArgumentException(
-                $"Pre-aligner '{prealigner.Configuration.Id}' signal '{channelId}' must identify a configured {expectedKind} channel.",
-                nameof(_signalHub));
-        }
-    }
 }

@@ -1,0 +1,47 @@
+<!-- Generated file - do not edit by hand. Source: spec\foundation\fonts.md, generator: spec\tools\gen_theme_xaml.py. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+                    mc:Ignorable="po">
+    <!-- Pretendard 1.3.9 (SIL OFL 1.1) is compiled into this assembly (Fonts\, faces 400/500/600/700), so no
+         installation is needed. The family list keeps Segoe UI and Malgun Gothic as fallbacks. WPF splits a
+         family list on commas, so an absolute pack://application:,,,/ URI cannot sit inside the list; the
+         component path below resolves against this dictionary's pack base URI instead. -->
+    <FontFamily x:Key="Ovl.Font.Base">/OpenVisionLab.Wpf.Theme;component/Fonts/#Pretendard, Segoe UI, Malgun Gothic</FontFamily>
+    <FontFamily x:Key="Ovl.Font.Mono">ui-monospace, SFMono-Regular, Consolas, monospace</FontFamily>
+    <FontFamily x:Key="Ovl.Font.MonoDisplay">Consolas, Cascadia Mono, monospace</FontFamily>
+    <sys:Double x:Key="Ovl.FontSize.Base">14</sys:Double>
+    <sys:Double x:Key="Ovl.LineHeight.Base">1.5</sys:Double>
+    <!-- Weight steps (400 / 500 / 600 / 700, each a real Pretendard face). Screens read the look's role keys, not these steps. -->
+    <FontWeight x:Key="Ovl.FontWeight.Regular">Normal</FontWeight>
+    <FontWeight x:Key="Ovl.FontWeight.Medium">Medium</FontWeight>
+    <FontWeight x:Key="Ovl.FontWeight.SemiBold">SemiBold</FontWeight>
+    <FontWeight x:Key="Ovl.FontWeight.Bold">Bold</FontWeight>
+    <!-- Role keys (Ovl.FontWeight.Title / Strong / Button / Label / Selected / Tag / TableHeader) are owned by the look
+         (Looks/OpenVisionLab.Look.<name>.xaml, theme layer design 2026-12-05). There each role is an ovl:OvlTokenRef to one
+         of the weight steps above, so the look decides where text is heavy and this font layer decides how heavy a step is. -->
+    <sys:Double x:Key="Ovl.FontSize.10">10</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.10.5">10.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.11">11</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.11.5">11.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.12">12</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.12.5">12.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.13">13</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.13.5">13.5</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.14">14</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.15">15</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.16">16</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.17">17</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.18">18</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.20">20</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.21">21</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.22">22</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.23">23</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.25">25</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.29">29</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.31">31</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.35">35</sys:Double>
+    <sys:Double x:Key="Ovl.FontSize.43">43</sys:Double>
+</ResourceDictionary>

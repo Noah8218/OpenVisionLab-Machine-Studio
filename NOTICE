@@ -1,4 +1,4 @@
-OpenVisionLab Machine Studio
+﻿OpenVisionLab Machine Studio
 Copyright (c) OpenVisionLab contributors
 
 This project distributes WPF-UI 4.3.0, WPF-UI.Abstractions 4.3.0, and
@@ -6,10 +6,8 @@ Microsoft.Xaml.Behaviors.Wpf 1.1.122. Their license and attribution details are
 recorded in THIRD-PARTY-NOTICES.md. The WPF-UI license and its upstream
 third-party notices are also included in published application output.
 
-Self-contained Windows packages also distribute Microsoft .NET and Windows
-Desktop runtime files. Their licenses and notices are included under the
-package's THIRD-PARTY-NOTICES directory.
-
-The repository also includes pinned OpenVisionLab Integration Contracts and
-TCP transport packages (MIT), Copyright (c) 2026 Noah Choi. Their exact versions,
-SHA-256 files, licenses and notices accompany the packages under third_party.
+The theme assembly (OpenVisionLab.Wpf.Theme.dll) embeds the Pretendard 1.3.9 font
+(Regular, Medium, SemiBold and Bold faces), Copyright (c) 2021, Kil Hyung-jin,
+with Reserved Font Name Pretendard, licensed under the SIL Open Font License 1.1.
+The license text is included in published application output as
+THIRD-PARTY-NOTICES/Pretendard-OFL.txt.
