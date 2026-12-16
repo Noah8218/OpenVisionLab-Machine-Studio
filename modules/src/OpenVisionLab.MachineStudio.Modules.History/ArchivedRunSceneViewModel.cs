@@ -3,9 +3,12 @@ using System.Text.Json;
 using System.Windows;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Axes;
+using OpenVisionLab.Machine.Core.Channels;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.History;
+using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Simulation.History;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.MachineStudio.Model;
@@ -29,12 +32,17 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     private IReadOnlyList<RunSceneEvent>? _events;
     private IReadOnlyList<RunSceneEvent> _filtered = [];
     private IReadOnlyList<RunCaptureRecord> _captures = [];
+    private MachineRunRecord? _record;
+    private Lazy<RecordedProductTimeline>? _timeline;
+    private Dictionary<RunSceneEvent, RecordedProductObservation>? _path;
+    private bool _pendingCapture;
     private IReadOnlyList<ArchivedSceneCapture> _traceCaptures = [];
     private ArchivedSceneCapture? _traceCapture;
     private RunSceneEvent? _current;
     private string _filter = "all";
     private string _timelineNote = string.Empty;
     private bool _hasPose;
+    private IReadOnlyList<RunDigitalSignalPose>? _sceneSignals = [];
 
     public ArchivedRunSceneViewModel()
     {
@@ -45,6 +53,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         SelectPinCommand = new RelayCommand(parameter => { if (parameter is ArchivedScenePin { Events.Count: 1 } pin) Select(pin.First); });
         SelectEventCommand = new RelayCommand(parameter => { if (parameter is RunSceneEvent item) SelectAny(item, "RunHistory.Scene.PinNote"); });
         SelectAlarmCommand = new RelayCommand(parameter => { if (parameter is ArchivedSceneAlarmPoint point) SelectAny(point.Event, "RunHistory.Scene.AlarmNote"); });
+        ToggleSignalsCommand = new RelayCommand(_ => SetSignalView(!IsSignalView));
     }
 
     public RelayCommand PreviousCommand { get; }
@@ -57,6 +66,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     public RelayCommand SelectEventCommand { get; }
     /// <summary>알람 시점 단추. 필터 밖 알람이면 전체 필터로 바꾼다.</summary>
     public RelayCommand SelectAlarmCommand { get; }
+    public RelayCommand ToggleSignalsCommand { get; }
     public SceneSnapshotStore Snapshots { get; } = new();
 
     /// <summary>필터를 통과한 보관 이벤트(기록 순서).</summary>
@@ -69,6 +79,18 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     public IEnumerable<MachineUnitDefinition> Units => _project?.Stations.SelectMany(station => station.Units) ?? [];
     public bool HasEvents => AllEvents.Count > 0;
     public bool HasPose { get => _hasPose; private set => SetProperty(ref _hasPose, value); }
+    public bool IsSignalView { get; private set; }
+    public string SignalToggleText => T(IsSignalView ? "RunHistory.Scene.ShowCapture" : "RunHistory.Scene.ShowSignals");
+    public string SignalHeading => _current is { } item && HasSceneTime(item)
+        ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.SignalHeading"), item.SimulationSeconds.ToString("0.000", CultureInfo.CurrentCulture))
+        : string.Empty;
+    public string SignalStatus => _sceneSignals switch
+    {
+        null => T("RunHistory.Scene.InvalidSignals"),
+        { Count: 0 } => T("RunHistory.Scene.NoSignals"),
+        _ => SignalWaitTimeoutText()
+    };
+    public IReadOnlyList<ArchivedSceneSignal> RecordedSignals { get; private set; } = [];
 
     // 보관 장면의 제품 이름표 번호(R〈실행 번호〉-WP〈순번〉)에 쓰는 그 기록의 실행 번호. 지금 세션 번호가 아니라 고른 기록의 번호다.
     private int? _productRunNumber;
@@ -86,6 +108,58 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     public int SliderIndex { get => Math.Max(0, Index); set => Index = value; }
 
     public RunSceneEvent? SelectedEvent => _current;
+    internal RecordedProductTimeline? Timeline => _timeline?.Value;
+    internal RecordedProductTimeline? TimelineFor(MachineRunRecord run) => ReferenceEquals(run, _record) ? Timeline : null;
+    public View.Scene.ArchivedProductPath? ArchivedProductPath
+    {
+        get
+        {
+            if (_filter != "product" || _path is not { } path || _current is null) return null;
+            var selected = Index;
+            if (selected < 0) return null;
+            var positions = _filtered.Select(scene => path[scene] is { X: double x, Y: double y }
+                ? new Point(x, y) : (Point?)null).ToArray();
+            return new(positions, selected);
+        }
+    }
+    public bool HasPosition => PositionText.Length != 0;
+    public string PositionText
+    {
+        get
+        {
+            if (_filter != "product" || _record is null || _current is null || _path?.GetValueOrDefault(_current) is not { } point)
+                return string.Empty;
+            var name = ScreenNames.Product(_record, point.ProductId, ProductRunNumber, _project);
+            var location = point.X is double x && point.Y is double y
+                ? string.Format(CultureInfo.CurrentCulture, "X {0:0.###} mm · Y {1:0.###} mm", x, y)
+                : T("RunHistory.Scene.NoPosition");
+            return $"{name} · {location}";
+        }
+    }
+
+    internal bool OpenProductPath(MachineRunRecord run, string productId)
+    {
+        if (TimelineFor(run)?.Observations(productId) is not { Count: > 0 } points) return false;
+        SetSignalView(false);
+        RestoreFullSceneEvents(run);
+        var path = new Dictionary<RunSceneEvent, RecordedProductObservation>(ReferenceEqualityComparer.Instance);
+        foreach (var point in points) path[point.Scene] = point;
+        _path = path;
+        _filter = "product";
+        Refilter();
+        Select(_filtered[0]);
+        return true;
+    }
+
+    internal bool OpenStepScene(MachineRunRecord run, RunStepRecord step)
+    {
+        if (TimelineFor(run)?.SceneFor(step) is not { } scene) return false;
+        bool scopeChanged = RestoreFullSceneEvents(run);
+        SelectAny(scene, "RunHistory.Scene.PinNote", scopeChanged);
+        if (!ReferenceEquals(SelectedEvent, scene)) return false;
+        SetSignalView(false);
+        return true;
+    }
 
     public string Filter
     {
@@ -105,6 +179,36 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     public bool IsOutsideFilter => _current is not null && Index < 0;
 
     public string FilterCountText => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.FilterCount"), _filtered.Count, AllEvents.Count);
+
+    public string? PositionChangeText { get; private set; }
+    public string? PositionChangeTip { get; private set; }
+
+    private void RefreshPositionChange()
+    {
+        PositionChangeText = PositionChangeTip = null;
+        if (_filter != "product" || _current is null || _path is null) return;
+        int index = Index;
+        if (index <= 0) return;
+        var previous = _filtered[index - 1];
+        if (previous.SimulationSeconds >= _current.SimulationSeconds || previous.Tick >= _current.Tick
+            || _path[previous] is not { X: double x, Y: double y } before
+            || _path[_current] is not { X: double nextX, Y: double nextY } after
+            || before.ProductId != after.ProductId) return;
+
+        // Do not treat two observations at the same time as an unambiguous endpoint.
+        for (int i = 0; i < _filtered.Count; i++)
+        {
+            if (i == index || i == index - 1) continue;
+            double time = _filtered[i].SimulationSeconds;
+            if (time >= previous.SimulationSeconds && time <= _current.SimulationSeconds) return;
+        }
+
+        double dx = nextX - x, dy = nextY - y;
+        if (!double.IsFinite(dx) || !double.IsFinite(dy)) return;
+        PositionChangeText = $"ΔX {dx:+0.###;-0.###;0} · ΔY {dy:+0.###;-0.###;0} mm";
+        PositionChangeTip = PositionText + Environment.NewLine + TimelineStatusText + Environment.NewLine
+            + string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.PositionChange"), previous.SimulationSeconds, PositionChangeText);
+    }
 
     public string TimelineStatusText
     {
@@ -128,8 +232,8 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     /// 도움말(<see cref="SelectedEventTip"/>)에만 둔다. 화면 문구로 옮긴 이미지 생성 이벤트는 문구가 종류를 말하므로 "1.25 s"만 보인다.
     /// </summary>
     public string EventHeadingText => _current is null ? string.Empty
-        : TranslatedMessage(_current) is not null ? string.Format(CultureInfo.CurrentCulture, "{0:0.00} s", _current.SimulationSeconds)
-        : string.Format(CultureInfo.CurrentCulture, "{0:0.00} s · {1}", _current.SimulationSeconds, KindText(_current));
+        : TranslatedMessage(_current) is not null ? string.Format(CultureInfo.CurrentCulture, "{0:0.00#} s", _current.SimulationSeconds)
+        : string.Format(CultureInfo.CurrentCulture, "{0:0.00#} s · {1}", _current.SimulationSeconds, KindText(_current));
 
     /// <summary>머리말 뒤 글(<see cref="DisplayMessage"/>). 기록 원문은 머리말 도움말에 남는다.</summary>
     public string EventMessageText => _current is null ? string.Empty : DisplayMessage(_current);
@@ -176,6 +280,10 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         if (TranslatedMessage(item) is { } translated) return translated;
         switch (item.Kind)
         {
+            case "alarm" when StepTimeoutMilliseconds(item) is { } milliseconds:
+                return string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.StepTimeout"), milliseconds);
+            case "alarm" when item.Code == "AutomaticRunFaulted" && item.Message == "The automatic sequence faulted.":
+                return T("RunHistory.Scene.AutomaticStop");
             case "unit-step":
                 // shortcut: 기록 형식 "{시퀀스 ID} · {스텝 ID}"에 의존한다. 스텝이 없으면(시작 전) 뒤쪽이 비어 있다.
                 var separator = item.Message.IndexOf(" · ", StringComparison.Ordinal);
@@ -190,6 +298,21 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
             default:
                 return ScreenNames.ReplaceIds(_project, item.Message);
         }
+    }
+
+    // Older event records have only the executor's invariant message, not a typed StepTimedOut code.
+    private static decimal? StepTimeoutMilliseconds(RunSceneEvent item)
+    {
+        const string prefix = "Step timed out after ", suffix = " ms.";
+        if (item is not { Kind: "alarm", Code: "SequenceFaulted", Message: { } message }
+            || !message.StartsWith(prefix, StringComparison.Ordinal) || !message.EndsWith(suffix, StringComparison.Ordinal)
+            || message.Length <= prefix.Length + suffix.Length)
+            return null;
+
+        var value = message.AsSpan(prefix.Length, message.Length - prefix.Length - suffix.Length);
+        return decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var milliseconds)
+            && milliseconds > 0 && value.SequenceEqual(milliseconds.ToString("0.###", CultureInfo.InvariantCulture))
+            ? milliseconds : null;
     }
 
     private static string JoinParts(string first, string second) =>
@@ -222,9 +345,13 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     }
 
     /// <summary>"이 스텝이 참조한 촬영"(이벤트가 가리킨 촬영) 또는 "이 시점까지의 최근 촬영".</summary>
-    public string TraceCaptureHeading => T(_traceCapture?.IsStepReference == true ? "RunHistory.Scene.CaptureReferenced" : "RunHistory.Scene.CaptureRecent");
+    public string TraceCaptureHeading => T(_traceCapture?.IsStepReference == true ? "RunHistory.Scene.CaptureReferenced"
+        : _traceCapture is null && _pendingCapture ? "RunHistory.Scene.Exposed"
+        : _current?.AcquisitionId is { Length: > 0 } ? "RunHistory.Scene.CaptureOther"
+        : ReferenceEquals(_traceCapture, _traceCaptures.LastOrDefault()) ? "RunHistory.Scene.CaptureRecent" : "RunHistory.Scene.CaptureSelected");
     public System.Windows.Media.ImageSource? TraceCaptureImage => _traceCapture?.Image;
-    public string TraceCaptureCaption => _traceCapture?.Caption ?? T("RunHistory.Scene.CaptureNone");
+    public string TraceCaptureCaption => _traceCapture?.Caption ?? T(_pendingCapture ? "RunHistory.Scene.ResultLater"
+        : _current?.AcquisitionId is { Length: > 0 } ? "RunHistory.Scene.NoMatch" : "RunHistory.Scene.CaptureNone");
 
     public string TraceCaptureVerdictText => _traceCapture?.Capture is not { } capture ? string.Empty
         : capture.Verdict is not { Length: > 0 } verdict ? T("RunHistory.Scene.CaptureNoResult")
@@ -242,8 +369,13 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         ? _events is null ? "RunHistory.Scene.Legacy" : "RunHistory.Scene.NoEvents"
         : "RunHistory.Scene.Unavailable");
 
-    internal void Load(MachineProjectDocument? project, IReadOnlyList<RunSceneEvent>? events, IReadOnlyList<RunCaptureRecord>? captures = null)
+    internal void Load(MachineProjectDocument? project, IReadOnlyList<RunSceneEvent>? events, IReadOnlyList<RunCaptureRecord>? captures = null,
+        MachineRunRecord? record = null)
     {
+        SetSignalView(false);
+        _record = record;
+        _timeline = record is null ? null : new Lazy<RecordedProductTimeline>(() => new RecordedProductTimeline(record));
+        _path = null;
         _project = project;
         _events = events;
         _captures = captures ?? [];
@@ -251,10 +383,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         _timelineNote = string.Empty;
         _filtered = AllEvents;
         _current = AllEvents.FirstOrDefault();
-        AlarmPoints = AllEvents.Where(item => LaneOf(item) == "alert").OrderBy(item => item.SimulationSeconds)
-            .Select(item => new ArchivedSceneAlarmPoint(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.AlarmPoint"), item.SimulationSeconds), item)).ToArray();
-        OnPropertyChanged(nameof(AlarmPoints));
-        OnPropertyChanged(nameof(HasAlarmPoints));
+        RefreshAlarmPoints();
         var layout = project is null ? null : MachineLayoutViewModel.ResolveDefinition(project);
         Items = layout is null
             ? Axes.Select(axis => new LayoutItem(axis.Id, axis.Name, LayoutItemKind.Axis, axis.Position, axis))
@@ -267,6 +396,22 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         ApplyEvent();
     }
 
+    private bool RestoreFullSceneEvents(MachineRunRecord run)
+    {
+        if (ReferenceEquals(_events, run.SceneEvents)) return false;
+        _events = run.SceneEvents;
+        RefreshAlarmPoints();
+        return true;
+    }
+
+    private void RefreshAlarmPoints()
+    {
+        AlarmPoints = AllEvents.Where(item => LaneOf(item) == "alert").OrderBy(item => item.SimulationSeconds)
+            .Select(item => new ArchivedSceneAlarmPoint(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.AlarmPoint"), item.SimulationSeconds), item)).ToArray();
+        OnPropertyChanged(nameof(AlarmPoints));
+        OnPropertyChanged(nameof(HasAlarmPoints));
+    }
+
     internal void RefreshLocalization()
     {
         OnPropertyChanged(nameof(EmptyText));
@@ -276,6 +421,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         AlarmPoints = AlarmPoints.Select(point => point with { Label = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.AlarmPoint"), point.Event.SimulationSeconds) }).ToArray();
         OnPropertyChanged(nameof(AlarmPoints));
         BuildTraceCaptures();
+        RefreshSignalView(localize: true);
         NotifyTimeline();
     }
 
@@ -284,6 +430,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private bool Passes(RunSceneEvent item) => _filter switch
     {
+        "product" => _path?.ContainsKey(item) == true,
         "vision" => LaneOf(item) == "vision",
         "alerts" => LaneOf(item) == "alert",
         _ => true
@@ -291,9 +438,11 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private void Refilter()
     {
+        if (_filter != "product") _path = null;
         _timelineNote = string.Empty;
         _filtered = AllEvents.Where(Passes).ToArray();
         foreach (var name in new[] { nameof(Filter), nameof(IsFilterAll), nameof(IsFilterVision), nameof(IsFilterAlerts), nameof(Events), nameof(LastIndex) }) OnPropertyChanged(name);
+        BuildTraceCaptures();
         NotifyTimeline();
     }
 
@@ -305,15 +454,13 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     }
 
     // 시안 r41TraceAlarm · r42PinEvent: 필터 밖 이벤트를 고르면 전체 필터로 바꾸고 그 사실을 상태 줄에 붙인다.
-    private void SelectAny(RunSceneEvent item, string noteKey)
+    private void SelectAny(RunSceneEvent item, string noteKey, bool scopeChanged = false)
     {
         if (IndexOf(AllEvents, item) < 0) return;
-        if (!Passes(item))
-        {
-            _filter = "all";
-            Refilter();
-            _timelineNote = noteKey;
-        }
+        bool outsideFilter = !Passes(item);
+        if (outsideFilter) _filter = "all";
+        if (outsideFilter || scopeChanged) Refilter();
+        if (outsideFilter) _timelineNote = noteKey;
         if (ReferenceEquals(item, _current)) NotifyTimeline();
         else Select(item);
     }
@@ -342,18 +489,19 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private void ApplyEvent()
     {
+        _sceneSignals = ReadSceneSignals(_current, _project);
         var hasPose = false;
         if (_project is not null && Items.Any(item => item.Component is not null)
-            && SelectedEvent is { Scene.ValueKind: JsonValueKind.Object } item)
+            && SelectedEvent is { Scene.ValueKind: JsonValueKind.Object } item && HasSceneTime(item))
         {
             try
             {
-                var pose = item.Scene.Deserialize<RunScenePose>();
-                if (pose is { Axes: not null, Parts: not null, Slots: not null, Robots: not null, Workpieces: not null, Signals: not null }
+                var pose = _sceneSignals is null ? DeserializeSceneWithoutSignals(item.Scene) : item.Scene.Deserialize<RunScenePose>();
+                if (pose is { Axes: not null, Parts: not null, Slots: not null, Robots: not null, Workpieces: not null }
                     && pose.Parts.All(part => part is not null) && pose.Parts.Select(part => part.Id).Distinct(StringComparer.Ordinal).Count() == pose.Parts.Count
                     && pose.Slots.All(slot => slot is not null) && pose.Slots.Select(slot => slot.UnitId).Distinct(StringComparer.Ordinal).Count() == pose.Slots.Count)
                 {
-                    Snapshots.Publish(pose.ToSnapshot(item.Tick, item.SimulationSeconds));
+                    Snapshots.Publish((pose with { Signals = _sceneSignals ?? [] }).ToSnapshot(item.Tick, item.SimulationSeconds));
                     hasPose = true;
                 }
             }
@@ -369,37 +517,253 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedEventTip));
         OnPropertyChanged(nameof(EmptyText));
         BuildTraceCaptures();
+        RefreshSignalView();
         NotifyTimeline();
+    }
+
+    private static RunScenePose? DeserializeSceneWithoutSignals(JsonElement scene)
+    {
+        var geometry = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in scene.EnumerateObject())
+        {
+            if (!property.NameEquals(nameof(RunScenePose.Signals))) geometry[property.Name] = property.Value;
+        }
+        return JsonSerializer.SerializeToElement(geometry).Deserialize<RunScenePose>();
+    }
+
+    private static bool HasSceneTime(RunSceneEvent item) => item.Tick >= 0 && item.SimulationSeconds >= 0
+        && item.SimulationSeconds <= TimeSpan.MaxValue.TotalSeconds;
+
+    private static IReadOnlyList<RunDigitalSignalPose>? ReadSceneSignals(RunSceneEvent? item, MachineProjectDocument? project)
+    {
+        if (item is null || item.Scene.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) return [];
+        if (item.Scene.ValueKind != JsonValueKind.Object || !TryReadUniqueProperty(item.Scene, nameof(RunScenePose.Signals), out var signals)) return null;
+        if (signals.ValueKind == JsonValueKind.Undefined) return [];
+        if (signals.ValueKind != JsonValueKind.Array) return null;
+        if (signals.GetArrayLength() == 0) return [];
+        if (project is null || !HasSceneTime(item)) return null;
+
+        var channels = project.Channels.ToLookup(channel => channel.Id, StringComparer.Ordinal);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var recorded = new List<RunDigitalSignalPose>();
+        foreach (var entry in signals.EnumerateArray())
+        {
+            // The pose serializer can supply default values for missing fields. Require the recorded fields before publishing anything.
+            if (entry.ValueKind != JsonValueKind.Object
+                || !TryReadUniqueProperty(entry, nameof(RunDigitalSignalPose.Id), out var rawId) || rawId.ValueKind != JsonValueKind.String
+                || rawId.GetString() is not { Length: > 0 } id || string.IsNullOrWhiteSpace(id) || !ids.Add(id)
+                || !TryReadUniqueProperty(entry, nameof(RunDigitalSignalPose.Kind), out var rawKind) || rawKind.ValueKind != JsonValueKind.String
+                || !TryReadUniqueProperty(entry, nameof(RunDigitalSignalPose.Value), out var rawValue)
+                || rawValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+
+            var matches = channels[id];
+            if (matches.Count() != 1 || matches.First() is not { Kind: ChannelKind.DigitalInput or ChannelKind.DigitalOutput } channel
+                || rawKind.GetString() != channel.Kind.ToString()) return null;
+            recorded.Add(new(id, channel.Kind, rawValue.GetBoolean()));
+        }
+        return recorded;
+    }
+
+    private static bool TryReadUniqueProperty(JsonElement element, string name, out JsonElement value)
+    {
+        value = default;
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!property.NameEquals(name)) continue;
+            if (value.ValueKind != JsonValueKind.Undefined) return false;
+            value = property.Value;
+        }
+        return true;
+    }
+
+    private void SetSignalView(bool visible)
+    {
+        if (IsSignalView == visible) return;
+        IsSignalView = visible;
+        RefreshSignalView();
+        OnPropertyChanged(nameof(IsSignalView));
+    }
+
+    private void RefreshSignalView(bool localize = false)
+    {
+        var signals = IsSignalView && _sceneSignals is { Count: > 0 }
+            ? _sceneSignals.OrderBy(signal => signal.Kind == ChannelKind.DigitalOutput).ToArray()
+            : [];
+        // 같은 신호를 비교할 때 목록을 교체하면 선택한 행이 화면 밖으로 밀려난다.
+        if (!localize && signals.Select(s => s.Id).SequenceEqual(RecordedSignals.Select(row => row.Id)))
+        {
+            for (int i = 0; i < signals.Length; i++) RecordedSignals[i].IsOn = signals[i].Value;
+        }
+        else
+        {
+            RecordedSignals = _project is { } project ? signals.Select(signal => new ArchivedSceneSignal(
+                FactorySignalName(project, signal) ?? ScreenNames.ConditionTarget(project, signal.Id) ?? T("RunHistory.Missing"),
+                T(signal.Kind == ChannelKind.DigitalInput ? "Io.DirectionIn" : "Io.DirectionOut"), signal.Id, signal.Value)).ToArray() : [];
+            OnPropertyChanged(nameof(RecordedSignals));
+        }
+        OnPropertyChanged(nameof(SignalToggleText));
+        OnPropertyChanged(nameof(SignalHeading));
+        OnPropertyChanged(nameof(SignalStatus));
+    }
+
+    private string SignalWaitTimeoutText()
+    {
+        // The record identifies one failed step per run. A same-tick automatic stop is a different event.
+        if (!IsSignalView || _project is null || _current is not { Kind: "alarm", Code: "SequenceFaulted" } alarm
+            || _record is not { Outcome: "Faulted", Faults: [var fault], SceneEvents: { } events } run
+            || string.IsNullOrWhiteSpace(run.FaultSequenceId) || string.IsNullOrWhiteSpace(run.FaultStepId)
+            || alarm.SimulationSeconds != run.EndedSimulationSeconds || alarm.Message != fault
+            || events.Where(e => e is { Kind: "alarm", Code: "SequenceFaulted" } && e.SimulationSeconds == run.EndedSimulationSeconds)
+                .Take(2).ToArray() is not [var only] || !ReferenceEquals(only, alarm))
+            return string.Empty;
+
+        if (_project.Sequences.Where(s => s.Id == run.FaultSequenceId).ToArray() is not [var sequence]
+            || sequence.Steps.Where(s => s.Id == run.FaultStepId).ToArray() is not [var step]
+            || step.Action != SequenceStepAction.WaitSignal || step.ExtensionData is { Count: > 0 } || step.TimeoutMs <= 0
+            || StepTimeoutMilliseconds(alarm) != step.TimeoutMs
+            || RecordedSignals.FirstOrDefault(row => row.Id == step.TargetId) is not { } signal)
+            return string.Empty;
+
+        var value = step.Parameter?.Trim();
+        bool? expected = bool.TryParse(value, out var parsed) ? parsed : value switch { "1" => true, "0" => false, _ => null };
+        if (expected is null) return string.Empty;
+        var message = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.SignalWaitTimeout"),
+            ScreenNames.Step(sequence, step.Id), step.TimeoutMs, Environment.NewLine, signal.Name,
+            T(expected.Value ? "Shell.SignalOn" : "Shell.SignalOff"), signal.StateText);
+        return message + StopEvidence(run, _project, sequence, step, expected.Value && !signal.IsOn);
+    }
+
+    private string StopEvidence(MachineRunRecord run, MachineProjectDocument project, SequenceDefinition sequence,
+        SequenceStepDefinition wait, bool waitingForOn)
+    {
+        var lines = new List<string>();
+        void Add(string key, params object[] values) =>
+            lines.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Stop." + key), values));
+
+        var completed = run.Steps?.LastOrDefault(item => item.SequenceId == sequence.Id);
+        if (completed is not null && double.IsFinite(completed.EndSeconds)
+            && completed.EndSeconds >= run.StartedSimulationSeconds && completed.EndSeconds <= run.EndedSimulationSeconds
+            && sequence.Steps.Count(step => step.Id == completed.StepId) == 1)
+            Add("Prior", ScreenNames.Step(sequence, completed.StepId), completed.EndSeconds - run.StartedSimulationSeconds);
+
+        if (HasPose && Snapshots.Latest is { } snapshot && sequence.UnitId is { Length: > 0 } unit &&
+            project.Devices.Where(device => device.Sensor?.OutputChannelId == wait.TargetId).ToArray() is [var sensor] &&
+            Items.Where(item => item.UnitId == unit && item.BehaviorBindingId == sensor.Id).ToArray() is [var part] &&
+            snapshot.LayoutComponents.FirstOrDefault(item => item.Id == part.Id) is { } observed && double.IsFinite(observed.X))
+        {
+            Add("Sensor", observed.X);
+            var belts = Items.Where(item => item.UnitId == unit && item.Component?.Kind == LayoutComponentKind.Conveyor).ToArray();
+            if (belts.Length == 1 && snapshot.LayoutComponents.FirstOrDefault(item => item.Id == belts[0].Id)
+                is { ConveyorRunning: bool running } belt)
+            {
+                Add("Belt", T(running ? "Equipment.State.Running" : "Equipment.State.Stopped"));
+                if (snapshot.UnitMaterialSlots.Where(slot => slot.UnitId == unit).ToArray() is
+                    [{ InstanceId.Length: > 0, X: double x } slot] && double.IsFinite(x + slot.PlacementX))
+                {
+                    var center = x + slot.PlacementX;
+                    Add("Product", center);
+                    if (waitingForOn && belt.ConveyorDirection == OpenVisionLab.Machine.Simulation.Layout.ConveyorDirection.Forward && belt.RotationDegrees == 0 &&
+                        sensor.Sensor is { DetectAllProducts: true } && center > observed.X)
+                        Add("Order");
+                }
+            }
+        }
+        return lines.Count == 0 ? string.Empty : Environment.NewLine + string.Join(Environment.NewLine, lines);
+    }
+
+    // An authored owner can be renamed after the factory creates its channel names. Match the original names and bindings first.
+    private static string? FactorySignalName(MachineProjectDocument project, RunDigitalSignalPose signal)
+    {
+        if (signal.Id.Split('.') is not [var direction, var ownerId, var role] || ownerId.Split('-') is not [var family, var ordinal]
+            || !int.TryParse(ordinal, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number < 1
+            || ordinal != number.ToString(CultureInfo.InvariantCulture)) return null;
+
+        var savedName = project.Channels.First(channel => channel.Id == signal.Id).Name;
+        string? MatchTail(string originalOwner, string tail) => savedName == $"{originalOwner} {tail}" ? ScreenNames.ChannelTail(tail) : null;
+
+        if (family == "axis" && project.Axes.FirstOrDefault(axis => axis.Id == ownerId) is { DriveSignals: { } drive } axis)
+        {
+            var (channelId, tail) = (direction, role, signal.Kind) switch
+            {
+                ("do", "servo-on", ChannelKind.DigitalOutput) => (drive.ServoOnChannelId, "Servo On"),
+                ("di", "in-position", ChannelKind.DigitalInput) => (drive.InPositionChannelId, "In Position"),
+                ("di", "alarm", ChannelKind.DigitalInput) => (drive.AlarmChannelId, "Servo Alarm"),
+                ("di", "homed", ChannelKind.DigitalInput) => (drive.HomedChannelId, "Homed"),
+                _ => (null, string.Empty)
+            };
+            string originalOwner = axis.Kind == AxisKind.Rotary ? $"Rotation Axis {ordinal}" : $"Transfer Axis {ordinal}";
+            if (channelId != signal.Id || MatchTail(originalOwner, tail) is not { } label) return null;
+            string name = ScreenNames.AxisName(project, ownerId);
+            string tag = DeviceDisplayTag.ForAxis(project, ownerId);
+            return JoinParts(JoinParts(ScreenNames.AxisFactoryName(name) ?? name, tag), label);
+        }
+
+        var device = project.Devices.FirstOrDefault(device => device.Id == $"device.{ownerId}" && device.ChannelIds.Contains(signal.Id));
+        if (family == "cylinder" && device is { Kind: DeviceKind.Cylinder, Cylinder: { } cylinder })
+        {
+            var (channelId, tail) = (direction, role, signal.Kind) switch
+            {
+                ("do", "ext", ChannelKind.DigitalOutput) => (cylinder.ExtendCommandChannelId, "Extend Command"),
+                ("di", "extended", ChannelKind.DigitalInput) => (cylinder.ExtendedSensorChannelId, "Extended"),
+                ("di", "retracted", ChannelKind.DigitalInput) => (cylinder.RetractedSensorChannelId, "Retracted"),
+                _ => (null, string.Empty)
+            };
+            if (channelId == signal.Id && MatchTail($"Cylinder {ordinal}", tail) is { } label)
+                return JoinParts(ScreenNames.Device(project, device.Id), label);
+        }
+
+        if (family == "io" && direction == "do" && signal.Kind == ChannelKind.DigitalOutput && device is { Kind: DeviceKind.IoBlock }
+            && MachineLayoutViewModel.ResolveDefinition(project)?.Components.Any(component => component.Id == ownerId
+                && component.BehaviorBindingId == device.Id && component.Kind == LayoutComponentKind.DigitalIo && component.Preset == "tower") == true
+            && LayoutComponentPresetCatalog.Find("tower") is { IoPoints: { Count: 3 } points } tower)
+        {
+            var point = role switch { "out" => points[0], "out2" => points[1], "out3" => points[2], _ => null };
+            if (point is { IsOutput: true, IsAnalog: false } && MatchTail($"{tower.EnglishName} {ordinal}", point.Name) is { } label)
+                return JoinParts(ScreenNames.Device(project, device.Id), label);
+        }
+        return null;
     }
 
     // 이 이벤트 시각(틱)까지 기록된 촬영만 고를 수 있다. 기본은 이벤트가 가리킨 촬영, 없으면 가장 최근 촬영(시안 traceInput 기본값).
     private void BuildTraceCaptures()
     {
         var item = _current;
-        var secondsPerTick = AllEvents.FirstOrDefault(scene => scene.Tick > 0) is { } sample ? sample.SimulationSeconds / sample.Tick : 0;
+        var timestamps = AllEvents.GroupBy(e => e.Tick).ToDictionary(group => group.Key, group => group.First().SimulationSeconds);
+        var currentProduct = item is null ? null : _path?.GetValueOrDefault(item)?.ProductId;
+        var references = item?.AcquisitionId is { Length: > 0 } key
+            ? _captures.Where(c => c.AcquisitionId == key && (currentProduct is null || currentProduct == c.ProductId)
+                && (string.IsNullOrEmpty(item.CameraId) || item.CameraId == c.CameraId)).ToArray() : [];
+        var matches = references.Where(c => c.Tick <= item!.Tick).Take(2).ToArray();
+        _pendingCapture = references.Length == 1 && matches.Length == 0;
         // 카메라 · 스텝 · 촬영 ID 대신 장치 이름 · "#번호 스텝 이름" · "촬영 N"(ScreenNames, 사용자 지시 2026-12-03).
         // _project는 기록의 적용 레시피 문서다(RunAnalysisViewModel이 AppliedRecipeJson을 풀어 넘긴다). 그 배치의 부품 이름을 쓰고 지금 프로젝트 이름은 입히지 않는다.
         string CameraName(string id) => ScreenNames.DeviceName(_project, id);
         string? StepName(RunCaptureSequenceLocation? location) => location is null ? null : ScreenNames.Step(_project, location.SequenceId, location.StepId);
-        _traceCaptures = item is null ? [] : _captures.Where(capture => capture.Tick <= item.Tick).OrderBy(capture => capture.Tick)
+        _traceCaptures = item is null ? [] : _captures.Where(capture => capture.Tick <= item.Tick
+            && (currentProduct is null || capture.ProductId == currentProduct)).OrderBy(capture => capture.Tick)
             .Select(capture =>
             {
-                var seconds = AllEvents.FirstOrDefault(scene => scene.AcquisitionId == capture.AcquisitionId)?.SimulationSeconds ?? capture.Tick * secondsPerTick;
-                var referenced = item.AcquisitionId is { Length: > 0 } id && id == capture.AcquisitionId;
+                var time = timestamps.TryGetValue(capture.Tick, out var seconds)
+                    ? string.Format(CultureInfo.CurrentCulture, "{0:0.00#} s", seconds)
+                    : T("RunHistory.Scene.CaptureTimeMissing");
+                var referenced = matches.Length == 1 && ReferenceEquals(matches[0], capture);
                 var cycle = capture.SequenceLocation?.Cycle;
-                var label = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.CaptureOption"), CameraName(capture.CameraId), seconds,
+                var label = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.CaptureAtTime"), CameraName(capture.CameraId), time,
                     cycle?.ToString(CultureInfo.CurrentCulture) ?? "—") + (referenced ? " · " + T("RunHistory.Scene.CaptureStepReference") : string.Empty);
                 var step = StepName(capture.SequenceLocation);
                 var caption = string.Join(" · ", new[]
                 {
+                    _record is null || string.IsNullOrEmpty(capture.ProductId) ? null
+                        : ScreenNames.Product(_record, capture.ProductId, ProductRunNumber, _project),
                     CameraName(capture.CameraId), step,
                     cycle is { } number ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.CaptureCycle"), number) : null,
-                    string.Format(CultureInfo.CurrentCulture, "{0:0.00} s", seconds), ScreenNames.Capture(capture.AcquisitionId)
+                    time, ScreenNames.Capture(capture.AcquisitionId)
                 }.Where(part => !string.IsNullOrEmpty(part)));
                 return new ArchivedSceneCapture(label, caption, capture, referenced);
             }).ToArray();
         // 목록을 바꾸는 동안에는 선택을 비워 둔다. 목록 교체 중 화면이 위치를 다시 읽어도 -1을 받고, 새 선택은 교체가 끝난 뒤 변경으로 전달된다.
-        var selected = _traceCaptures.FirstOrDefault(capture => capture.IsStepReference) ?? _traceCaptures.LastOrDefault();
+        var selected = _traceCaptures.FirstOrDefault(capture => capture.IsStepReference)
+            ?? (item?.AcquisitionId is { Length: > 0 } ? null : _traceCaptures.LastOrDefault());
         _traceCapture = null;
         OnPropertyChanged(nameof(TraceCaptures));
         OnPropertyChanged(nameof(HasTraceCaptures));
@@ -417,6 +781,12 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private void NotifyTimeline()
     {
+        RefreshPositionChange();
+        OnPropertyChanged(nameof(ArchivedProductPath));
+        OnPropertyChanged(nameof(PositionChangeText));
+        OnPropertyChanged(nameof(PositionChangeTip));
+        OnPropertyChanged(nameof(PositionText));
+        OnPropertyChanged(nameof(HasPosition));
         BuildPins();
         foreach (var name in new[] { nameof(Index), nameof(SliderIndex), nameof(IsOutsideFilter), nameof(FilterCountText), nameof(TimelineStatusText),
             nameof(NormalPins), nameof(VisionPins), nameof(AlertPins), nameof(HasNoPins) }) OnPropertyChanged(name);
@@ -453,9 +823,26 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private ArchivedScenePin CreatePin(string lane, double position, IReadOnlyList<RunSceneEvent> events) =>
         new(lane, position, events, events.Any(item => ReferenceEquals(item, _current)),
-            string.Join(Environment.NewLine, events.Select(item => string.Format(CultureInfo.CurrentCulture, "{0:0.##} s · {1}", item.SimulationSeconds, EventText(item)))));
+            string.Join(Environment.NewLine, events.Select(item => string.Format(CultureInfo.CurrentCulture, "{0:0.###} s · {1}", item.SimulationSeconds, EventText(item)))));
 
     private static string T(string key) => OpenVisionLanguageService.T(key);
+}
+
+public sealed class ArchivedSceneSignal(string name, string direction, string id, bool isOn) : ViewModelBase
+{
+    private bool _isOn = isOn;
+    public string Name { get; } = name;
+    public string Direction { get; } = direction;
+    public string Id { get; } = id;
+    public string StateText => OpenVisionLanguageService.T(IsOn ? "Shell.SignalOn" : "Shell.SignalOff");
+    public bool IsOn
+    {
+        get => _isOn;
+        internal set
+        {
+            if (SetProperty(ref _isOn, value)) OnPropertyChanged(nameof(StateText));
+        }
+    }
 }
 
 /// <summary>알람 시점 단추 하나(시안 r41TraceAlarm). Label은 "알람 5.60 s".</summary>

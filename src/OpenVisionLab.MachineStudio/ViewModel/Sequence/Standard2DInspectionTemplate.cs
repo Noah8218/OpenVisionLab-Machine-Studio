@@ -186,10 +186,15 @@ internal static class Standard2DInspectionTemplate
         AddStep("InspectionExample.Step.StartConveyor", SequenceStepAction.SetSignal, run, "true");
         AddStep("InspectionExample.Step.WaitForArrival", SequenceStepAction.WaitSignal, arrive, "true", 10000);
         AddStep("InspectionExample.Step.StopAtInspection", SequenceStepAction.SetSignal, run, "false");
-        AddStep("InspectionExample.Step.CameraToInspection", SequenceStepAction.MoveAxis, axis, InspectionAxisPosition.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var inspectionMove = AddStep("InspectionExample.Step.CameraToInspection", SequenceStepAction.MoveAxis, axis, InspectionAxisPosition.ToString(System.Globalization.CultureInfo.InvariantCulture));
         AddStep("InspectionExample.Step.WaitForCameraMove", SequenceStepAction.WaitAxisDone, axis, timeout: 5000);
         AddStep("InspectionExample.Step.CaptureTop", SequenceStepAction.TriggerCamera, top.Id, top.Camera.NumericalInput.RecipeName);
-        AddStep("InspectionExample.Step.CameraToStandby", SequenceStepAction.MoveAxis, axis, "0");
+        var standbyMove = AddStep("InspectionExample.Step.CameraToStandby", SequenceStepAction.MoveAxis, axis, "0");
+        if (inspectionExample)
+        {
+            inspectionMove.TeachingPositionName = OpenVisionLanguageService.T("InspectionExample.InspectionPosition");
+            standbyMove.TeachingPositionName = OpenVisionLanguageService.T("InspectionExample.StandbyPosition");
+        }
         DeviceDefinition? height = null;
         if (heightCamera is not null)
         {

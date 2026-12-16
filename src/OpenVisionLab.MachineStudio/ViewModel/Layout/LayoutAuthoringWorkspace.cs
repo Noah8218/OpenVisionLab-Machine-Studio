@@ -6,6 +6,10 @@ using OpenVisionLab.Machine.Core.Devices;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
+internal enum PlacementDecision { Cancel, Next, Apply }
+
+internal sealed record PlacementReview(string Title, string Message, int Count);
+
 /// <summary>
 /// Owns layout editing commands, history, clipboard, and scene request routing.
 /// MachineLayoutViewModel owns the selected items and gestures; the shell supplies
@@ -19,6 +23,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     private readonly Func<bool> _isSceneEditable;
     private readonly Func<bool> _isApplyingProject;
     private readonly Func<bool>? _isSequenceRunLocked;
+    private readonly Func<bool>? _isCameraExitEditBlocked;
     private readonly Func<bool> _canExecuteSessionCommand;
     private readonly Func<bool> _resolvePendingPlacementDraft;
     private readonly Func<MachineProjectDocument> _projectProvider;
@@ -32,7 +37,9 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     private readonly LayoutAuthoringMutationWorkflow _mutations;
     private readonly LayoutSelectionCommandWorkflow _selectionCommands;
     private readonly SceneViewportInteractionWorkflow _sceneInteraction;
+    private bool _reviewingAlignment;
     private RelayCommand? _addLayoutComponentCommand;
+    private RelayCommand? _addCameraNgExitCommand;
     private RelayCommand? _deleteLayoutComponentCommand;
     private RelayCommand? _sceneSelectionRequestedCommand;
     private RelayCommand? _sceneMoveRequestedCommand;
@@ -81,7 +88,8 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         Action<string, string, Action, DeviceStepMatrixTarget?>? showRepairAndStepTableNotice = null,
         Func<long>? projectRevision = null,
         Func<long>? displayRevision = null, Action<long>? restoreDisplayRevision = null,
-        Action<string, string, Action, string, Action>? showCameraMountNotice = null)
+        Action<string, string, Action, string, Action>? showCameraMountNotice = null,
+        Func<bool>? isCameraExitEditBlocked = null)
     {
         _onComponentAdded = onComponentAdded;
         layout.StatusNotice = setStatusMessage;
@@ -96,6 +104,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         _isSceneEditable = isSceneEditable ?? throw new ArgumentNullException(nameof(isSceneEditable));
         _isApplyingProject = isApplyingProject ?? throw new ArgumentNullException(nameof(isApplyingProject));
         _isSequenceRunLocked = isSequenceRunLocked;
+        _isCameraExitEditBlocked = isCameraExitEditBlocked;
         _canExecuteSessionCommand = canExecuteSessionCommand ?? throw new ArgumentNullException(nameof(canExecuteSessionCommand));
         _resolvePendingPlacementDraft = resolvePendingPlacementDraft ?? (() => true);
         _history = new LayoutAuthoringHistoryViewModel(
@@ -120,6 +129,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
             {
                 // 저절로 다시 만들지 않은 유닛: 사용자가 누르면 바뀌는 스텝을 보이는 확인 창을 거쳐 다시 만든다.
                 if (fix.Kind == UnitGuidanceFixKind.ConfirmRegenerate) ConfirmAndGenerateUnitSequence(fix.UnitId);
+                else if (fix.Kind == UnitGuidanceFixKind.NgExit) TryAddNgExit(fix.UnitId);
                 else if (_resolvePendingPlacementDraft()) _mutations!.TryAddGuidanceFix(fix);
             },
             showStepTableNotice,
@@ -146,13 +156,36 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         _selectionCommands = new LayoutSelectionCommandWorkflow(layout, setStatusMessage);
         _sceneInteraction = new SceneViewportInteractionWorkflow(layout, (kind, x, y) => _mutations.TryAdd(kind, x, y, libraryAutoPlace: true, cardDefaultName: true), setStatusMessage, isEditLocked, notifyEditLocked, showActionNotice, isSimulationViewLocked, notifySimulationViewLocked, confirmConveyorSnap);
         // R485: 속성 편집기가 새로 만들어질 때마다 토스트와 다른 부품의 화면 항목 찾기를 이어 준다.
-        _editorWiring = (_, e) => { if (e.PropertyName == nameof(MachineLayoutViewModel.SelectedComponentEditor)) WireEditor(showActionNotice); };
+        _editorWiring = (_, e) =>
+        {
+            if (e.PropertyName == nameof(MachineLayoutViewModel.SelectedComponentEditor)) WireEditor(showActionNotice);
+            if (e.PropertyName == nameof(MachineLayoutViewModel.AutoConnectDefaultSteps)) _layout.SelectedComponentEditor?.RefreshCameraExits();
+            if (e.PropertyName == nameof(MachineLayoutViewModel.HasLockedSelection))
+            {
+                _deleteLayoutComponentCommand?.RaiseCanExecuteChanged();
+                _nudgeLayoutComponentCommand?.RaiseCanExecuteChanged();
+                _alignLayoutSelectionCommand?.RaiseCanExecuteChanged();
+            }
+        };
         layout.PropertyChanged += _editorWiring;
         WireEditor(showActionNotice);
     }
 
     public ICommand AddLayoutComponentCommand => _addLayoutComponentCommand ??=
         CreateCommand(parameter => AddLayoutComponent(parameter, libraryAutoPlace: false), _ => CanEdit);
+
+    public ICommand AddCameraNgExitCommand => _addCameraNgExitCommand ??= new RelayCommand(parameter =>
+    {
+        if (parameter is not LayoutComponentEditorViewModel editor || !CanAddCameraNgExit(editor)) return;
+        editor.RefreshCameraExits();
+        if (editor.CameraExits?.CanSeparate == true && TryAddNgExit(editor.UnitId))
+            _layout.Select(editor.Id, singleDevice: true);
+    }, CanAddCameraNgExit);
+
+    private bool CanAddCameraNgExit(object? parameter) =>
+        parameter is LayoutComponentEditorViewModel { CameraExits.CanSeparate: true, HasPendingInspectorDraft: false } editor
+        && ReferenceEquals(editor, _layout.SelectedComponentEditor) && _layout.SelectionCount == 1 && !_layout.HasLockedSelection
+        && CanApplyDefinitionChange && _isSequenceRunLocked?.Invoke() != true && _isCameraExitEditBlocked?.Invoke() != true;
 
     internal void AddComponentFromEquipmentMenu(object? parameter, string? feedConveyorId)
     {
@@ -162,8 +195,8 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
 
     public ICommand DeleteLayoutComponentCommand => _deleteLayoutComponentCommand ??=
         CreateCommand(
-            _ => _mutations.TryRemoveSelected(),
-            _ => CanEdit && _layout.HasSelection && _layout.SelectedItems.All(item => item.Component is not null));
+            _ => { if (!_layout.HasLockedSelection) _mutations.TryRemoveSelected(); },
+            _ => CanEdit && !_layout.HasLockedSelection && _layout.HasSelection && _layout.SelectedItems.All(item => item.Component is not null));
 
     internal bool TryRemoveUnusedExit(string id) => CanEdit && _resolvePendingPlacementDraft() && _mutations.TryRemoveUnusedExit(id);
 
@@ -190,10 +223,10 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         CreateCommand(_sceneInteraction.HandleLibraryComponentDrop);
 
     public ICommand NudgeLayoutComponentCommand => _nudgeLayoutComponentCommand ??=
-        CreateCommand(_selectionCommands.Nudge, _ => CanEdit && _layout.SelectedItem?.Component is not null);
+        CreateCommand(_selectionCommands.Nudge, _ => CanEdit && !_layout.HasLockedSelection && _layout.SelectedItem?.Component is not null);
 
     public ICommand AlignLayoutSelectionCommand => _alignLayoutSelectionCommand ??=
-        CreateCommand(_selectionCommands.Align, _ => CanEdit && _layout.HasMultipleSelection);
+        CreateCommand(_selectionCommands.Align, _ => CanEdit && !_layout.HasLockedSelection && _layout.HasMultipleSelection);
 
     public ICommand ChangeLayoutLayerOrderCommand => _changeLayoutLayerOrderCommand ??=
         CreateCommand(
@@ -334,6 +367,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
             GenerationNotice("Seq.GenNoDevices");
             return;
         }
+        SequenceValueReview? review = null;
         if (project.Sequences.Any(sequence => sequence.UnitId == unitId && sequence.Steps.Count > 0))
         {
             var preview = _previewSequences(unitId);
@@ -345,10 +379,24 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
                 return;
             }
             if (!_confirmSequenceGeneration(preview)) return;
+            review = preview.ValueReview;
         }
-        if (!TryGenerateUnitSequenceCore(unitId, CompleteConfirmedGeneration) || _history.LastGenerationOutcome is not { } outcome || !outcome.ChangedUnitIds.Contains(unitId)) return;
+        bool skipped = false;
+        UnitSequenceGenerationOutcome ApplyChoices(UnitSequenceGenerationOutcome result)
+        {
+            if (review is { HasSelection: true })
+            {
+                if (!result.ExplicitGenerationSucceeded || !review.TryApply(project)) skipped = true;
+                else if (!result.ChangedUnitIds.Contains(unitId))
+                    result = result with { ChangedUnitIds = [.. result.ChangedUnitIds, unitId] };
+            }
+            return CompleteConfirmedGeneration?.Invoke(result) ?? result;
+        }
+        if (!TryGenerateUnitSequenceCore(unitId, ApplyChoices, review)) return;
+        if (skipped) GenerationNotice("Seq.GenChoicesSkipped");
+        if (_history.LastGenerationOutcome is not { } outcome || !outcome.ChangedUnitIds.Contains(unitId)) return;
         ExplicitSequenceGenerated?.Invoke(unitId);
-        if (outcome is { UnusedHeadline: null, GuidanceFix: null, ClippedUnitId: null }
+        if (!skipped && outcome is { UnusedHeadline: null, GuidanceFix: null, ClippedUnitId: null }
             && !outcome.PlacementNotices.Any(notice => notice.UnitId == unitId)
             && !outcome.Notices.Any(notice => notice.Contains(OpenVisionLanguageService.T("Layout.Library.C3TableNoBranch"), StringComparison.Ordinal)))
             GenerationNotice("Seq.GenCompleted");
@@ -388,6 +436,14 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         if (preview.RelinkedManualStepNames.Count > 0)
             text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.GenRelinkManual"),
                 preview.RelinkedManualStepNames.Count, ShownStepNames(preview.RelinkedManualStepNames));
+        if (preview.UnchangedCount + preview.AddedCount + preview.ChangedStepNames.Count > 0)
+        {
+            text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.GenerationSummary"),
+                preview.UnchangedCount, preview.AddedCount, preview.ChangedStepNames.Count, removed.Count + preview.DuplicateStepCount);
+            if (preview.ChangedStepNames.Count > 0)
+                text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.ChangedItems"),
+                    ShownStepNames(preview.ChangedStepNames));
+        }
         if (preview.RetainedRobotSteps > 0)
             text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.GenRetainRobot"), preview.RetainedRobotSteps);
         if (preview.AddedNgBox) text += Environment.NewLine + OpenVisionLanguageService.T("Seq.GenAddNgBox");
@@ -438,15 +494,23 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     internal bool TryGenerateUnitSequence(string? unitId) => TryGenerateUnitSequenceCore(unitId, CompleteConfirmedGeneration);
 
     private bool TryGenerateUnitSequenceCore(string? unitId,
-        Func<UnitSequenceGenerationOutcome, UnitSequenceGenerationOutcome>? afterConfirmedGeneration)
+        Func<UnitSequenceGenerationOutcome, UnitSequenceGenerationOutcome>? afterConfirmedGeneration, SequenceValueReview? review = null)
     {
         if (string.IsNullOrEmpty(unitId) || !CanEdit || !_canExecuteSessionCommand()) return false;
-        return _resolvePendingPlacementDraft() && _history.TryCommitSequenceGeneration(unitId, afterConfirmedGeneration);
+        if (!_resolvePendingPlacementDraft()) return false;
+        if (review is not null && !review.IsCurrent(_projectProvider()))
+        {
+            GenerationNotice("Seq.GenReviewStale");
+            return false;
+        }
+        return _history.TryCommitSequenceGeneration(unitId, afterConfirmedGeneration);
     }
 
     // 결과 창의 [NG 배출 위치 넣기]용: 시퀀스 생성 알림의 고칠 단추(R5ZM0)와 같은 경로다.
     internal bool TryAddNgExit(string unitId) =>
-        _resolvePendingPlacementDraft() && _mutations.TryAddGuidanceFix(new UnitGuidanceFix(UnitGuidanceFixKind.NgExit, unitId, string.Empty));
+        CanApplyDefinitionChange && _isSequenceRunLocked?.Invoke() != true && _resolvePendingPlacementDraft()
+        && _layout.Definition?.Components.Any(p => p.UnitId == unitId && p.Kind == LayoutComponentKind.ExitPosition && p.MaterialRoute == "NG") == false
+        && _mutations.TryAddGuidanceFix(new UnitGuidanceFix(UnitGuidanceFixKind.NgExit, unitId, string.Empty));
 
     internal bool TryRepairScanCarrier(string cameraId, string stageId, bool mountJig) =>
         CanEdit && _canExecuteSessionCommand() && _resolvePendingPlacementDraft()
@@ -568,6 +632,101 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     public bool TryMoveSelectionBy(double deltaX, double deltaY) =>
         _canExecuteSessionCommand() && CanEdit && _resolvePendingPlacementDraft() && _selectionCommands.MoveBy(deltaX, deltaY);
 
+    internal bool ReviewPlacement(Func<PlacementReview, PlacementDecision> choose, Func<bool> current)
+    {
+        if (_reviewingAlignment || !CanApplyDefinitionChange || !current() || _layout.SelectedItem?.Component is not { } part)
+            return false;
+        var revision = _layout.EditRevision;
+        var scope = _layout.ViewOptions.SimulationViewScopeVersion;
+        var choices = _layout.SuggestPlacements();
+        _reviewingAlignment = true;
+        try
+        {
+            if (choices.Length == 0)
+            {
+                var reason = part.Kind switch
+                {
+                    LayoutComponentKind.Camera => "Layout.Suggest.NoAxis",
+                    LayoutComponentKind.DigitalSensor => "Layout.Suggest.NoSensorRail",
+                    _ => "Layout.Suggest.NoCylinderRail"
+                };
+                choose(new(OpenVisionLanguageService.T("Layout.Suggest.Title"), OpenVisionLanguageService.T(reason), 0));
+                return false;
+            }
+            var before = _history.CaptureCurrentState(refresh: true).DefinitionJson;
+            for (int index = 0; ; index = (index + 1) % choices.Length)
+            {
+                var plan = choices[index];
+                var decision = choose(DescribePlacement(plan, index, choices.Length));
+                if (decision == PlacementDecision.Cancel) return false;
+                if (!CanApplyDefinitionChange || !current() || revision != _layout.EditRevision ||
+                    scope != _layout.ViewOptions.SimulationViewScopeVersion || _layout.SelectedItem != plan.Item ||
+                    !_layout.SuggestPlacements().SequenceEqual(choices) || before != _history.CaptureCurrentState(refresh: true).DefinitionJson)
+                {
+                    var message = OpenVisionLanguageService.T("Layout.Suggest.Stale");
+                    if (_showActionNotice is not null) _showActionNotice(message, null, null);
+                    else _setStatusMessage(message);
+                    return false;
+                }
+                if (decision == PlacementDecision.Next && choices.Length > 1) continue;
+                if (decision != PlacementDecision.Apply) return false;
+                bool applied = false;
+                _history.ApplyPlacement(OpenVisionLanguageService.T("Layout.Suggest.Title"), () => applied = _layout.ApplyConveyorSnap(plan));
+                return applied;
+            }
+        }
+        finally { _reviewingAlignment = false; }
+    }
+
+    private PlacementReview DescribePlacement(ConveyorSnapCandidate plan, int index, int count)
+    {
+        static string Text(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), args);
+        var anchor = plan.Anchor!;
+        var item = plan.Item;
+        var title = Text("Layout.Suggest.Index", index + 1, count);
+        var device = Text("Layout.Suggest.Reference", item.Name, anchor.Name);
+        var position = Text("Layout.Suggest.Position", plan.StartX, plan.X, plan.StartY, plan.Y);
+        var impact = LayoutPlacementImpact.Relationships(_projectProvider(), _layout, [item]);
+        if (plan.AxisId is not null)
+            return new(title, string.Join("\n\n", device, position, Text("Layout.Suggest.Camera", plan.AxisOffsetX), impact), count);
+
+        var rail = Text("Layout.Suggest.Rail", plan.RailOffset);
+        var settings = item.Component!.Kind == LayoutComponentKind.DigitalSensor
+            ? Text("Layout.Suggest.Sensor", LibraryAutoPlacement.SensorZoneCenter(_projectProvider(), item.Component).Y,
+                anchor.Transform.Y, item.CurrentHeight, anchor.Size.Height)
+            : Text("Layout.Suggest.Cylinder", item.RotationDegrees);
+        return new(title, string.Join("\n\n", device, position, rail + "\n" + settings, OpenVisionLanguageService.T("Layout.Suggest.PositionOnly"), impact), count);
+    }
+
+    internal bool ReviewAlignment(LayoutSelectionAlignment alignment, Func<LayoutAlignmentReview, bool> confirm, Func<bool> current,
+        LayoutAlignmentInput? input = null)
+    {
+        if (_reviewingAlignment || !CanApplyDefinitionChange || !current() || _layout.PlanAlignment(alignment, input) is not { } review) return false;
+        var revision = _layout.EditRevision;
+        var scope = _layout.ViewOptions.SimulationViewScopeVersion;
+        var selected = _layout.SelectedItems;
+        var primary = _layout.SelectedItem;
+        _reviewingAlignment = true;
+        try
+        {
+            if (!confirm(review) || !review.CanApply) return false;
+            if (!CanApplyDefinitionChange || !current() || revision != _layout.EditRevision ||
+                scope != _layout.ViewOptions.SimulationViewScopeVersion || _layout.SelectedItem != primary ||
+                !selected.SequenceEqual(_layout.SelectedItems) || _layout.PlanAlignment(alignment, input) is not { } verified ||
+                review.Message != verified.Message || !review.Rows.SequenceEqual(verified.Rows))
+            {
+                var message = OpenVisionLanguageService.T("Layout.Arrange.Stale");
+                if (_showActionNotice is not null) _showActionNotice(message, null, null);
+                else _setStatusMessage(message);
+                return false;
+            }
+
+            _history.ApplyAlignment(verified);
+            return true;
+        }
+        finally { _reviewingAlignment = false; }
+    }
+
     public void Reset()
     {
         _history.Reset();
@@ -576,6 +735,8 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
 
     public void InvalidateCommands()
     {
+        if (CanEdit) _layout.SelectedComponentEditor?.RefreshCameraExits();
+        _addCameraNgExitCommand?.RaiseCanExecuteChanged();
         _addLayoutComponentCommand?.RaiseCanExecuteChanged();
         _deleteLayoutComponentCommand?.RaiseCanExecuteChanged();
         _nudgeLayoutComponentCommand?.RaiseCanExecuteChanged();
@@ -612,6 +773,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     private void WireEditor(Action<string, string?, Action?>? showActionNotice)
     {
         if (_layout.SelectedComponentEditor is not { } editor) return;
+        editor.RefreshCameraExits();
         editor.ActionNotice = showActionNotice;
         editor.ItemLookup = id => _layout.Items.FirstOrDefault(item => item.Component?.Id == id);
     }

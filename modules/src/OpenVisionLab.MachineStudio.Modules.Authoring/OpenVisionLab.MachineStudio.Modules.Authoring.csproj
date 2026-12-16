@@ -12,6 +12,12 @@
     <ProjectReference Include="..\..\..\src\OpenVisionLab.MachineStudio\OpenVisionLab.MachineStudio.csproj" Private="false" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\OpenVisionLab.MachineStudio.Modules.Learning\Examples\chip.ovmachine" LogicalName="ProcessTemplate.chip.ovmachine" />
+    <EmbeddedResource Include="..\OpenVisionLab.MachineStudio.Modules.Learning\Examples\bearing.ovmachine" LogicalName="ProcessTemplate.bearing.ovmachine" />
+    <EmbeddedResource Include="..\OpenVisionLab.MachineStudio.Modules.Learning\Examples\pcb.ovmachine" LogicalName="ProcessTemplate.pcb.ovmachine" />
+    <EmbeddedResource Include="..\OpenVisionLab.MachineStudio.Modules.Learning\Examples\battery.ovmachine" LogicalName="ProcessTemplate.battery.ovmachine" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.122" />
   </ItemGroup>
   <Import Project="..\..\build\Module.Deploy.targets" />

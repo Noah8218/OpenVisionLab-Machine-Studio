@@ -5,6 +5,7 @@
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
              xmlns:actions="clr-namespace:OpenVisionLab.MachineStudio.ViewModel"
              xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
+             xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
              xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
              xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell;assembly=OpenVisionLab.MachineStudio"
              xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
@@ -16,6 +17,31 @@
              이 화면 스타일은 배치(바깥 여백 · 세로 맞춤)와 크기 단계(OvlControl.Size)만 정한다. -->
         <Style x:Key="SeqBarButtonStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
             <Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Margin" Value="0,0,4,0" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <converter:CommandBarDensityConverter x:Key="PipelineWidthBelow" />
+        <Style x:Key="BranchExitButton" TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ActualWidth, ElementName=ProcessHeadingBand, Converter={StaticResource PipelineWidthBelow}, ConverterParameter=360}" Value="True">
+                    <Setter Property="Padding" Value="5,0" />
+                    <Setter Property="ContentTemplate">
+                        <Setter.Value><DataTemplate><TextBlock Text="{Binding CommandParameter, RelativeSource={RelativeSource AncestorType=Button}}" /></DataTemplate></Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PipelineUnitButton" TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding HasBranchExits}" Value="True" />
+                        <Condition Binding="{Binding ActualWidth, ElementName=ProcessHeadingBand, Converter={StaticResource PipelineWidthBelow}, ConverterParameter=500}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Padding" Value="4,0" />
+                    <Setter Property="ContentTemplate">
+                        <Setter.Value><DataTemplate><ovl:OvlIcon Size="14" Kind="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" /></DataTemplate></Setter.Value>
+                    </Setter>
+                </MultiDataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="SeqBarToggleStyle" TargetType="ToggleButton" BasedOn="{StaticResource Ovl.ToggleButton}">
             <Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Margin" Value="0,0,4,0" /><Setter Property="VerticalAlignment" Value="Center" />
@@ -54,11 +80,41 @@
         <Style x:Key="SequenceComboBoxStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Margin" Value="0,1" />
         </Style>
-        <!-- R40 .flow-search: 폭 190(좁은 창 150). 회색 도구 줄(chrome) 위라서 채움 바탕이 묻힌다(TC-1 메모) → 테두리 모양(Ovl.TextBox.Outline과 같은 panel · line2). -->
+        <Style x:Key="FlowToolBarStyle" TargetType="ToolBar">
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolBar">
+                        <DockPanel>
+                            <ToggleButton x:Name="FlowMoreButton" DockPanel.Dock="Right" MinWidth="72" Margin="0"
+                                          KeyboardNavigation.AcceptsReturn="True" IsVisibleChanged="OnFlowToolVisibilityChanged"
+                                          Style="{StaticResource SeqBarToggleStyle}" Content="{loc:Loc Key=Seq.Tools.More}"
+                                          AutomationProperties.Name="{loc:Loc Key=Seq.Tools.More}" ToolTip="{loc:Loc Key=Seq.Tools.MoreHint}"
+                                          IsChecked="{Binding IsOverflowOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" />
+                            <Popup x:Name="FlowMorePopup" PlacementTarget="{Binding ElementName=FlowMoreButton}"
+                                   IsOpen="{Binding IsOverflowOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                   AllowsTransparency="True" PopupAnimation="None" Initialized="OnFlowMoreInitialized" Opened="OnFlowMoreOpened">
+                                <Border Style="{StaticResource Ovl.Card}" Padding="8" Margin="0,3">
+                                    <ToolBarOverflowPanel x:Name="PART_ToolBarOverflowPanel" WrapWidth="1"
+                                                          KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                            </Popup>
+                            <ToolBarPanel x:Name="PART_ToolBarPanel" IsItemsHost="True" />
+                        </DockPanel>
+                        <ControlTemplate.Triggers>
+                            <!-- 더보기 폭은 유지해 너비 경계에서 메뉴가 반복해서 열리고 닫히지 않게 한다. -->
+                            <Trigger Property="HasOverflowItems" Value="False">
+                                <Setter TargetName="FlowMoreButton" Property="Visibility" Value="Hidden" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 입력과 검색 결과가 한 칸을 나눠 써서 검색 중에도 옆 단추가 밀리지 않는다. -->
         <Style x:Key="SeqSearchBoxStyle" TargetType="ovl:OvlSearchBox">
-            <Setter Property="Width" Value="190" /><Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Small}" />
+            <Setter Property="ovl:OvlControl.Size" Value="Small" /><Setter Property="Height" Value="{DynamicResource Ovl.Size.Control.Small}" />
             <Setter Property="Background" Value="{DynamicResource Ovl.panel}" /><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
-            <Style.Triggers><DataTrigger Binding="{Binding DataContext.Navigation.IsCompactLayout, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"><Setter Property="Width" Value="150" /></DataTrigger></Style.Triggers>
         </Style>
     </UserControl.Resources>
 
@@ -116,17 +172,31 @@
                     <Border x:Name="ProcessHeadingBand" Height="34" Padding="10,0" Background="{DynamicResource Ovl.n1}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
                         <Grid VerticalAlignment="Center">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="ProcessSelectorCaption" Text="{loc:Loc Key=Seq.PipelineLabel}" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBlock x:Name="ProcessSelectorCaption" Text="{loc:Loc Key=Seq.PipelineLabel}" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding HasBranchExits}" Value="True" />
+                                                    <Condition Binding="{Binding ActualWidth, ElementName=ProcessHeadingBand, Converter={StaticResource PipelineWidthBelow}, ConverterParameter=700}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <ToggleButton x:Name="AllProcessUnitsToggle" IsChecked="{Binding IsProcessAllUnits, Mode=TwoWay}" Style="{StaticResource SeqBarToggleStyle}" Margin="0" ToolTip="{loc:Loc Key=Seq.AllLinesTip}" AutomationProperties.Name="{loc:Loc Key=Seq.AllLines}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{loc:Loc Key=Seq.AllLines}" VerticalAlignment="Center" />
-                                        <ovl:OvlBadge Margin="6,0,0,0">
+                                        <ovl:OvlBadge Margin="6,0,0,0" Visibility="{Binding Visibility, ElementName=ProcessSelectorCaption}">
                                             <TextBlock x:Name="ProcessPipelineBadge" Text="{Binding DataContext.SequencePipelineBadgeText, RelativeSource={RelativeSource AncestorType=Window}}" />
                                         </ovl:OvlBadge>
                                     </StackPanel>
                                 </ToggleButton>
-                                <TextBlock Text="｜" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="4,0" />
+                                <TextBlock Text="｜" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="4,0" Visibility="{Binding Visibility, ElementName=ProcessSelectorCaption}" />
                             </StackPanel>
                             <WrapPanel x:Name="DockedHeaderTextRegion" Grid.Column="2" VerticalAlignment="Center">
                                 <StackPanel x:Name="ProcessSelectorField">
@@ -174,8 +244,16 @@
                                 <TextBlock Text="{Binding StepListCountText, NotifyOnTargetUpdated=True}" TargetUpdated="OnStepListTargetUpdated" Style="{StaticResource Ovl.Text.Caption}" Visibility="Collapsed" />
                             </WrapPanel>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Margin="4,0,0,0" Visibility="{Binding HasBranchExits, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button x:Name="FlowFindOkExit" Content="{loc:Loc Key=Seq.Flow.FindOkExit}" Style="{StaticResource BranchExitButton}"
+                                            Command="{Binding FindBranchExitCommand}" CommandParameter="OK" ToolTip="{loc:Loc Key=Seq.Flow.FindOkTip}"
+                                            AutomationProperties.Name="{loc:Loc Key=Seq.Flow.FindOkExit}" AutomationProperties.AutomationId="FlowFindOkExit" />
+                                    <Button x:Name="FlowFindNgExit" Content="{loc:Loc Key=Seq.Flow.FindNgExit}" Style="{StaticResource BranchExitButton}"
+                                            Command="{Binding FindBranchExitCommand}" CommandParameter="NG" ToolTip="{loc:Loc Key=Seq.Flow.FindNgTip}"
+                                            AutomationProperties.Name="{loc:Loc Key=Seq.Flow.FindNgExit}" AutomationProperties.AutomationId="FlowFindNgExit" />
+                                </StackPanel>
                                 <!-- 5C-2: the popup holds the unit settings (same bindings as the inspector expander) plus the two commands the prototype toolbar has no slot for (G1). -->
-                                <Button x:Name="UnitSettingsButton" Content="{loc:Loc Key=Seq.UnitSettings}" Style="{StaticResource SeqBarButtonStyle}" Margin="6,0,0,0" Click="OnUnitSettingsClick" ToolTip="{loc:Loc Key=Seq.UnitSettingsTip}" />
+                                <Button x:Name="UnitSettingsButton" Content="{loc:Loc Key=Seq.UnitSettings}" Style="{StaticResource PipelineUnitButton}" Tag="studio.settings" AutomationProperties.Name="{loc:Loc Key=Seq.UnitSettings}" Margin="6,0,0,0" Click="OnUnitSettingsClick" ToolTip="{loc:Loc Key=Seq.UnitSettingsTip}" />
                                 <!-- 팝업 QA P2-02: 오른쪽 끝을 단추에 맞추고 창 안에 둔다(WindowBoundPopupPlacement, 코드 숨김 생성자에서 연결). -->
                                 <Popup x:Name="UnitSettingsPopup" PlacementTarget="{Binding ElementName=UnitSettingsButton}" Placement="Custom" StaysOpen="False" AllowsTransparency="True">
                                     <Border Style="{StaticResource Ovl.Card}" Width="300" Margin="0,2,8,8" TextElement.FontSize="{DynamicResource Ovl.FontSize.Label}">
@@ -207,21 +285,36 @@
                                         </StackPanel>
                                     </Border>
                                 </Popup>
-                                <Button x:Name="AddUnitButton" Content="{loc:Loc Key=Seq.AddUnit}" Style="{StaticResource SeqBarButtonStyle}" Margin="4,0,0,0" Command="{Binding DataContext.QuickAddProcessUnitCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{loc:Tr 새 유닛 추가}" />
+                                <Button x:Name="AddUnitButton" Content="{loc:Loc Key=Seq.AddUnit}" Style="{StaticResource PipelineUnitButton}" Tag="ico.plus" AutomationProperties.Name="{loc:Loc Key=Seq.AddUnit}" Margin="4,0,0,0" Command="{Binding DataContext.QuickAddProcessUnitCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{loc:Tr 새 유닛 추가}" />
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <!-- Keep the generation button in the same wrapping row as the tools. The canvas below owns diagram scrolling. -->
+                    <!-- 접힌 단추는 별도 창에서 열리므로 셸의 1스텝 명령은 도구 모음에서 받아 둔다. -->
                     <Border x:Name="ProcessFlowToolbar" MinHeight="47" Padding="14,0" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
-                            <WrapPanel x:Name="ProcessFlowTools" VerticalAlignment="Center" Margin="0,4">
+                        <ToolBar x:Name="ProcessFlowTools" Style="{StaticResource FlowToolBarStyle}" SizeChanged="OnFlowToolsSizeChanged"
+                                 AutomationProperties.Name="{loc:Loc Key=Seq.Tools.Name}"
+                                 Tag="{Binding DataContext.SequenceStepOnceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                 VerticalAlignment="Center" Margin="0,4">
+                            <WrapPanel x:Name="FlowMainTools" ToolBar.OverflowMode="Never">
                                 <Border x:Name="ProcessViewToggleGroup" Style="{StaticResource Ovl.Segment.Group}" Margin="0,2,3,2" VerticalAlignment="Center" ToolTip="{loc:Loc Key=Seq.ViewGroup}">
                                     <WrapPanel x:Name="ProcessViewToolbar" VerticalAlignment="Center">
                                         <RadioButton Content="{loc:Loc Key=Process.Overview}" GroupName="ProcessView" IsChecked="{Binding IsProcessOverview, Mode=TwoWay}" Style="{StaticResource Ovl.Segment}" />
                                         <RadioButton Content="{loc:Loc Key=Sequence.TableView}" GroupName="ProcessView" IsChecked="{Binding IsProcessTable, Mode=TwoWay}" Style="{StaticResource Ovl.Segment}" />
                                     </WrapPanel>
                                 </Border>
-                                <Grid x:Name="StepSearchToolbar" VerticalAlignment="Center" Margin="0,2,4,2">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Grid x:Name="StepSearchToolbar" VerticalAlignment="Center" Margin="0,2,4,2"
+                                      MaxWidth="{Binding MaxWidth, ElementName=FlowMainTools}">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Width" Value="223" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ActualWidth, ElementName=ProcessFlowTools, Converter={StaticResource PipelineWidthBelow}, ConverterParameter=800}" Value="True">
+                                                    <Setter Property="Width" Value="179" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                     <!-- OvlSearchBox: 돋보기 · 안내 글(R40: 칸 이름을 안내 글로 보임) · 지우기 단추를 컨트롤이 그린다. Esc는 기존 명령(ClearStepSearchCommand)이 먼저 받는다. -->
                                     <ovl:OvlSearchBox x:Name="StepSearchTextBox" MaxLength="256" Style="{StaticResource SeqSearchBoxStyle}" Placeholder="{loc:Loc Key=Sequence.Search}"
                                              Text="{Binding StepSearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -231,9 +324,9 @@
                                     </ovl:OvlSearchBox>
                                     <!-- [다음 찾기]: 칸 안에 돋보기가 이미 있으므로 아래 화살표(다음 결과로 이동)를 쓴다(TC-5b, 사용자 지적). -->
                                     <ovl:OvlIconButton x:Name="FindNextStepButton" Grid.Column="1" Icon="ico.chevronDown" Command="{Binding FindNextStepCommand}" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" Margin="4,0,0,0" ToolTip="{loc:Loc Key=Seq.FindTip}" AutomationProperties.Name="{loc:Loc Key=Sequence.FindNext}" />
-                                    <TextBlock x:Name="StepSearchStatus" Grid.Column="2" Text="{Binding StepSearchStatusText}" Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}" AutomationProperties.LiveSetting="Polite" />
+                                    <TextBlock x:Name="StepSearchStatus" Grid.Column="2" MaxWidth="65" TextTrimming="CharacterEllipsis" ToolTip="{Binding StepSearchStatusText}" Text="{Binding StepSearchStatusText}" Margin="5,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}" AutomationProperties.LiveSetting="Polite" />
                                 </Grid>
-                                <WrapPanel x:Name="ProcessFlowActions" VerticalAlignment="Center" Margin="0,2">
+
                                 <StackPanel x:Name="ProcessFlowOptions" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding IsProcessOverview, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <ovl:OvlIconButton x:Name="FlowZoomOutButton" Icon="ico.minus" Command="{Binding ChangeFlowZoomCommand}" CommandParameter="-" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" ToolTip="{loc:Loc Key=Process.ZoomOut}" AutomationProperties.Name="{loc:Loc Key=Process.ZoomOut}" />
                                     <TextBlock x:Name="FlowZoomText" Text="{Binding FlowZoomText}" Margin="2,0" Width="42" TextAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}" />
@@ -248,8 +341,18 @@
                                     </Button>
                                     <Button x:Name="FlowZoomResetButton" Content="100%" Click="OnFlowZoomResetClick" Style="{StaticResource SeqBarButtonStyle}" MinWidth="48" AutomationProperties.Name="{loc:Loc Key=Process.ZoomReset}" />
                                 </StackPanel>
-                                <Button x:Name="DockedAddStepButton" Content="{loc:Loc Key=Seq.AllStepKinds}" Style="{StaticResource SeqBarButtonStyle}" Margin="6,0,4,0" Command="{x:Static module:SequenceEditingModule.ShowStepTemplateCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{loc:Loc Key=Seq.AllStepKindsTip}" />
-                                <Button x:Name="DockedStepOnceButton" Content="{loc:Loc Key=Seq.StepOnce}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding DataContext.SequenceStepOnceCommand, RelativeSource={RelativeSource AncestorType=Window}}" ToolTip="{loc:Loc Key=Seq.StepOnceTip}" ToolTipService.ShowOnDisabled="True" />
+                                <Button x:Name="DockedAddStepButton" Margin="6,0,4,0" Command="{x:Static module:SequenceEditingModule.ShowStepTemplateCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Self}}" ToolTip="{loc:Loc Key=Seq.AllStepKindsTip}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SeqBarButtonStyle}">
+                                            <Setter Property="Content" Value="{loc:Loc Key=Seq.AllStepKinds}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ActualWidth, ElementName=ProcessFlowTools, Converter={StaticResource PipelineWidthBelow}, ConverterParameter=800}" Value="True">
+                                                    <Setter Property="Content" Value="{loc:Loc Key=R24.AddStepTitle}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                                 <Button x:Name="DockedTestStepButton" Content="{loc:Loc Key=R24.TestSelectedStep}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding TestSelectedStepFromDockCommand}" ToolTip="{loc:Loc Key=Seq.TestSelectedTip}" />
                                 <ToggleButton x:Name="ProcessSceneToggle" IsChecked="{Binding IsProcessSceneVisible, Mode=TwoWay}">
                                     <ToggleButton.Style>
@@ -262,11 +365,12 @@
                                 <ovl:OvlIconButton x:Name="FitAllButton" Icon="studio.fit" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" Margin="0,0,4,0" Click="OnFitAllClick" ToolTip="{loc:Loc Key=Seq.FitAllTip}" AutomationProperties.Name="{loc:Loc Key=Seq.FitAll}" />
                                 <!-- The main menu View > properties toggle runs the same command; kept for the name and command, hidden here. -->
                                 <Button Style="{StaticResource Ovl.Button}" x:Name="ProcessInspectorToggleButton" Visibility="Collapsed" Content="{loc:Loc Key=R40.ProcessTaskPanel}" Command="{Binding DataContext.Navigation.ToggleInspectorCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{loc:Loc Key=R40.ProcessTaskPanel}" />
-                                </WrapPanel>
+                            </WrapPanel>
+                            <Button x:Name="DockedStepOnceButton" Content="{loc:Loc Key=Seq.StepOnce}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding Tag, ElementName=ProcessFlowTools}" ToolTip="{loc:Loc Key=Seq.StepOnceTip}" ToolTipService.ShowOnDisabled="True" IsVisibleChanged="OnFlowToolVisibilityChanged" />
                             <!-- 시안 flowChip: 도구 줄 칩은 짧은 상태 이름만 보인다. 시안은 꺼진 두 상태(스텝을 고친 시퀀스 Off · 예제 · 손으로 만든 시퀀스 Different)를 "자동 생성 꺼짐"이라 쓰지만,
                                  두 상태 모두 장치를 넣으면 다시 만들기 · 붙이기를 묻는다(LayoutAuthoringHistoryViewModel 손댄 시퀀스 창). 실제 동작에 맞춰 "자동 생성 · 물어봄"으로 쓴다(결정 후보, 시각 QA P-04).
                                  도움말 첫 줄은 장치 라이브러리 칩과 같은 긴 상태 문구(PaletteGenerationStateText), 둘째 줄은 설명이다. 누르면 "자동 생성 상태" 창(ShowGenerationInfo)이 뜬다. -->
-                            <Button x:Name="GenerationStateChip" MaxWidth="286" VerticalAlignment="Center"
+                            <Button x:Name="GenerationStateChip" MaxWidth="286" VerticalAlignment="Center" IsVisibleChanged="OnFlowToolVisibilityChanged"
                                     ToolTipService.ShowOnDisabled="True"
                                     AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}}" AutomationProperties.HelpText="{Binding GenerationHintText}"
                                     Click="OnGenerationStateChipClick"
@@ -286,7 +390,7 @@
                                 </Button.ToolTip>
                                 <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></DataTemplate></Button.ContentTemplate>
                             </Button>
-                            </WrapPanel>
+                        </ToolBar>
                     </Border>
                 </StackPanel>
             </Border>
@@ -901,6 +1005,27 @@
                 </Border>
                 </StackPanel>
             </ScrollViewer>
+            <Popup x:Name="ProcessRoutesPopup" StaysOpen="False" AllowsTransparency="True" PopupAnimation="None">
+                <Border Style="{StaticResource Ovl.Card}" Padding="6" Margin="0,2,0,2"
+                        KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+                    <ItemsControl x:Name="ProcessRoutes" Button.Click="OnRouteChosen">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button x:Name="RouteOption" Content="{Binding Caption}" HorizontalContentAlignment="Left"
+                                        Margin="0,2" Padding="10,6" Style="{StaticResource Ovl.Button}"
+                                        Command="{Binding DataContext.OpenTableRouteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}" />
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="RouteOption" Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="RouteOption" Property="BorderBrush" Value="{DynamicResource Ovl.accent}" />
+                                        <Setter TargetName="RouteOption" Property="Background" Value="{DynamicResource Ovl.accent2}" />
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+            </Popup>
         </Grid>
     </Border>
 </UserControl>

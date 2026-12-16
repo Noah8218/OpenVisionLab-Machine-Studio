@@ -6,6 +6,7 @@ using OpenVisionLab.Machine.Sequence.Authoring;
 using OpenVisionLab.Machine.Core.History;
 using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Verification;
 using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Simulation.History;
 using OpenVisionLab.MachineStudio.Model;
@@ -200,8 +201,12 @@ internal interface IProcessPlanReview : INotifyPropertyChanged
     void InvalidateCommands();
 }
 
+internal sealed record RetestCase(VerificationCase Case, string Title, string Expected, string Status);
+
 internal interface IVerificationCases : INotifyPropertyChanged
 {
+    IReadOnlyList<RetestCase> RetestCases();
+    Task<bool> RunRetestAsync(IReadOnlyList<string> ids, CancellationToken token);
     int TotalCount { get; }
     int PassedCount { get; }
     int AttentionCount { get; }
@@ -218,7 +223,7 @@ internal interface IVerificationCases : INotifyPropertyChanged
 
 internal enum StepDraftKind { BlockTemplate, SensorCommand }
 
-internal enum UnitTool { CloneUnit, SaveBlueprint, BlueprintLibrary, FloorZone, SceneLayers, DeviceCatalog }
+internal enum UnitTool { CloneUnit, SaveBlueprint, BlueprintLibrary, FloorZone, SceneLayers, DeviceCatalog, ProcessTemplate }
 
 /// <summary>장비 · 시퀀스 작성 도구를 만드는 모듈.</summary>
 internal interface IAuthoringShellModule

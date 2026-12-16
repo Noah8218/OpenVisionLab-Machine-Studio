@@ -135,6 +135,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private string? _lastGoodRecipeJson;
     private bool _lastGoodRecipeCaptureScheduled;
     private bool _isResolvingPlacementDraft;
+    private readonly ConveyorTransferCheck _conveyorTransfer;
     internal bool _runtimeDefinitionDirty;
     // 엔진의 런타임이 저장 이미지 재실행용(카메라 입력만 재생 세트로 바꾼 사본)으로 적용돼 있으면 true. 다음 레시피 정의 적용 때 다시 컴파일한다.
     private bool _replayRuntimeApplied;
@@ -160,6 +161,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private bool _isEquipmentDriveTabOpen;
     private string _bulkMoveXText = "0";
     private string _bulkMoveZText = "0";
+    private int _bulkMoveModeIndex;
+    private int _bulkMoveAnchorIndex;
+    private LayoutItem[] _bulkMoveItems = [];
+    private LayoutAlignmentInput? _bulkMoveInput;
+    private LayoutAlignmentReview? _bulkMoveReview;
 
     #endregion
 
@@ -190,6 +196,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private ICommand? _saveProjectAsCommand;
     private ICommand? _exportRecipeFileCommand;
     private ICommand? _openRecipeRevisionHistoryCommand;
+    private ICommand? _openProductChangeoverCommand;
+    private TeachingReviewSelection? _teachingReviewSelection;
+    private CommandShortcuts? _userShortcuts;
     private ICommand? _openExampleTemplateCommand;
     private ICommand? _openStandard2DTemplateCommand;
     private ICommand? _openFirstUseRecipeCommand;
@@ -283,8 +292,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         _largeInspectionSamplePath = largeInspectionSamplePath
             ?? Path.Combine(AppContext.BaseDirectory, "Samples", "LargeInspection120.ovmachine");
         _confirmBeforeRun = _runConfirmationPreferences.Read().ConfirmBeforeRun ?? true;
+        WorkspaceMemory = new WorkspaceMemoryViewModel(this, _runConfirmationPreferences);
         UnsavedProjectPrompt = _mainMessageDialogHost.ShowUnsavedProjectPrompt;
         PlacementDraftPrompt = () => _mainMessageDialogHost.ShowPlacementDraftPrompt(_pendingDraftChangeLines);
+        EquipmentStepPrompt = _mainMessageDialogHost.ChooseEquipmentStep;
         ProjectOpenFailurePresenter = _mainMessageDialogHost.ShowProjectOpenFailure;
         SelectRecoveryProjectPath = _projectFileDialogHost.SelectRecoveryProjectToOpen;
         SimulationReadinessResultPresenter = _mainMessageDialogHost.ShowSimulationReadinessResult;
@@ -392,6 +403,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         EquipmentObservation.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(EquipmentObservation.Snapshots)) OnPropertyChanged(nameof(SceneSnapshotSource));
+            if (change.PropertyName == nameof(EquipmentObservation.Text) && EquipmentObservation.Snapshots is not null)
+                OnPropertyChanged(nameof(SceneSelectionDetails));
+        };
+        PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName is nameof(SelectedEquipmentStatus) or nameof(EquipmentSelectionStatusText) or nameof(SceneSnapshotSource))
+                OnPropertyChanged(nameof(SceneSelectionDetails));
+            if (change.PropertyName == nameof(SceneSelectionDetails)) OnPropertyChanged(nameof(EquipmentSelectionTip));
         };
         Layout.UseForNgHandler = TryUsePusherForNg;
         // 1-c3: 위치 티칭 표는 시운전 모듈 기여다. 기여가 없으면 축 설정에 표도 "teach" 칸도 없다.
@@ -449,6 +468,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         };
         SequenceEditor.ResolveOtherPendingDrafts = ResolvePendingInspectorDraft;
         SequenceEditor.StepTrialProjectPath = () => CurrentProjectPath;
+        SequenceEditor.CanRunStepRange = () => !_disposed && !_sessionCloseRequested && !_isApplyingProject && !IsModeTransitioning
+            && !IsValidationBusy && Navigation.IsSequenceWorkspace && IsSceneEditable && !IsEditLockedByRun && !HasActiveSimulationRun && !HasPendingPropertyInput;
+        SequenceEditor.ConfirmStepRange = _mainMessageDialogHost.ConfirmStepRange;
+        SequenceEditor.ShowStepRangeResult = _mainMessageDialogHost.ShowStepRangeResult;
         SequenceEditor.CanShowStepTrialScene = () => Navigation.IsSequenceWorkspace;
         SequenceEditor.ShowStepReadiness = ShowSequenceStepReadiness;
         SequenceEditor.CanSelectOverviewSequence = () => CanNavigateSequenceUnits && Navigation.IsSequenceWorkspace;
@@ -665,12 +688,65 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             chooseTouchedSequence: _mainMessageDialogHost.ChooseTouchedSequence,
             confirmConveyorSnap: _mainMessageDialogHost.ConfirmConveyorSnap,
             isSequenceRunLocked: () => IsEditLockedByRun,
+            isCameraExitEditBlocked: () => HasActiveSimulationRun || SequenceEditor.HasPendingStepDraft,
             showRepairAndStepTableNotice: ShowRepairAndStepTableNotice,
             projectRevision: () => _projectLifecycle.Revision,
             displayRevision: () => _projectLifecycle.DisplayRevision,
             restoreDisplayRevision: RestoreProjectDisplayRevision,
             showCameraMountNotice: ShowCameraMountNotice);
         _layoutAuthoring.CompleteConfirmedGeneration = CompleteFreshAutomaticRun;
+        bool CanShowImpact() => !_disposed && !IsModeTransitioning && Navigation.IsEquipmentWorkspace &&
+            Layout.SelectionCount == 1 && Layout.SelectedItem?.Component is not null && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen;
+        ShowPlacementImpactCommand = new RelayCommand(_ =>
+        {
+            if (CanShowImpact()) _mainMessageDialogHost.ShowPlacementImpact(LayoutPlacementImpact.Describe(CurrentProject, Layout));
+        }, _ => CanShowImpact());
+        bool CanSuggestPlacement() => CanReviewAlignment() && Layout.SelectionCount == 1 &&
+            Layout.SelectedItem?.Component?.Kind is LayoutComponentKind.Camera or LayoutComponentKind.DigitalSensor or LayoutComponentKind.PneumaticCylinder;
+        SuggestPlacementCommand = new RelayCommand(_ =>
+        {
+            if (!CanSuggestPlacement()) return;
+            var project = CurrentProject;
+            var revision = _projectLifecycle.Revision;
+            _layoutAuthoring.ReviewPlacement(_mainMessageDialogHost.ChoosePlacement,
+                () => CanSuggestPlacement() && ReferenceEquals(project, CurrentProject) && revision == _projectLifecycle.Revision);
+        }, _ => CanSuggestPlacement());
+        var replacement = new DeviceReplacement();
+        bool CanReplaceDevice() => CanReviewAlignment() && Layout.SelectionCount == 1 && Layout.SelectedItem?.Component is not null;
+        ReplaceDeviceCommand = new RelayCommand(_ => replacement.Review(this, _mainMessageDialogHost.ChooseReplacement, CanReplaceDevice), _ => CanReplaceDevice());
+        bool CanCheckClearance() => CanReviewAlignment() && Layout.CanCheckClearance;
+        CheckLayoutClearanceCommand = new RelayCommand(_ =>
+        {
+            if (!CanCheckClearance()) return;
+            var layout = Layout.Definition!;
+            var report = LayoutClearance.Check(CurrentProject, layout, Layout.SelectedItem!.Component!);
+            _mainMessageDialogHost.ShowLayoutClearance(LayoutClearanceText.Describe(report, DeviceDisplayTag.ForLayout(CurrentProject, layout)));
+        }, _ => CanCheckClearance());
+        ReviewAlignmentCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is not LayoutSelectionAlignment alignment || !CanReviewAlignment()) return;
+            var project = CurrentProject;
+            var revision = _projectLifecycle.Revision;
+            _layoutAuthoring.ReviewAlignment(alignment, _mainMessageDialogHost.ConfirmAlignment,
+                () => CanReviewAlignment() && ReferenceEquals(project, CurrentProject) && revision == _projectLifecycle.Revision);
+        }, _ => CanReviewAlignment());
+        var alignEnds = new SceneMoveRequest(SceneViewportMoveAction.AlignConveyor, default);
+        bool CanAlignEnds() => Navigation.IsEquipmentWorkspace && Layout.IsLineAlignmentActive &&
+            Layout.IsSingleConveyorSelected && IsSceneEditable && SceneMoveRequestedCommand.CanExecute(alignEnds);
+        AlignConveyorCommand = new RelayCommand(_ =>
+        {
+            if (CanAlignEnds()) SceneMoveRequestedCommand.Execute(alignEnds);
+        }, _ => CanAlignEnds());
+        _conveyorTransfer = new ConveyorTransferCheck(_mainMessageDialogHost.ShowConveyorTransfer, ShowToast);
+        CheckConveyorTransferCommand = new AsyncRelayCommand(_ =>
+        {
+            var project = CurrentProject;
+            var selection = Layout.SelectedItem!.Component!;
+            long revision = _projectLifecycle.Revision;
+            return _conveyorTransfer.RunAsync(project, Layout.Definition!, selection,
+                () => CanCheckConveyorTransfer() && ReferenceEquals(project, CurrentProject) &&
+                    ReferenceEquals(selection, Layout.SelectedItem?.Component) && revision == _projectLifecycle.Revision);
+        }, _ => CanCheckConveyorTransfer(), HandleCommandException);
         MaterialFlowSettings = new MaterialFlowSettingsViewModel(() => CurrentProject, ResolveLayoutAuthoringUnitId,
             () => IsSceneEditable && !_isApplyingProject && !_disposed,
             () => { MarkProjectChanged(); RefreshDefinitionPresentation(null); InvalidateCommands(); },
@@ -688,6 +764,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         };
         _authoringTools = MachineModules.Current.Get<IAuthoringShellModule>()?.Create(this);
         CloneUnitCommand = CreateRelayCommand(_ => _mainWpfInteractionHost.OpenUnitTool(_authoringTools, UnitTool.CloneUnit));
+        ProcessTemplateCommand = CreateRelayCommand(_ => _mainWpfInteractionHost.OpenUnitTool(_authoringTools, UnitTool.ProcessTemplate));
         SaveUnitBlueprintCommand = CreateRelayCommand(_ => _mainWpfInteractionHost.OpenUnitTool(_authoringTools, UnitTool.SaveBlueprint));
         OpenUnitBlueprintLibraryCommand = CreateRelayCommand(_ => _mainWpfInteractionHost.OpenUnitTool(_authoringTools, UnitTool.BlueprintLibrary));
         OpenFloorZoneCommand = CreateRelayCommand(_ => _mainWpfInteractionHost.OpenUnitTool(_authoringTools, UnitTool.FloorZone));
@@ -729,6 +806,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             OpenRunCaptureCameraSettings, CanOpenRunCaptureCameraSettings);
         RunHistory.KeepCount = () => Settings.RunHistoryKeep;
         RunHistory.OpenCaptureInVision = OpenRunCaptureInVision;
+        RunHistory.OpenProductExitStep = (sequenceId, stepId) =>
+        {
+            if (!CanNavigateSequenceUnits || !Navigation.HasSequenceEditing || HasPendingPropertyInput
+                || SequenceEditor.HasPendingStepDraft || SequenceEditor.IsSelectingRouteDestination
+                || RunHistory.HasUnfinishedChange || !NavigateVerificationStep(sequenceId, stepId)) return false;
+            SequenceEditor.IsProcessSummary = false;
+            return Navigation.IsSequenceWorkspace && SequenceEditor.SelectedSequence?.Id == sequenceId
+                && SequenceEditor.SelectedStep?.Id == stepId;
+        };
         historyModule?.Connect(this);
         var recordedRuns = (FixedStepSimulationEngine)_simulationSession.Engine;
         RunHistory.StartRecording(AttachInspectionWaits(TagTrialRuns(recordedRuns.RunRecordReader)), recordedRuns.ObserveCylinderResets());
@@ -1112,6 +1198,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     internal Func<UnsavedProjectDecision> UnsavedProjectPrompt { get; set; }
     internal Func<PlacementDraftDecision> PlacementDraftPrompt { get; set; }
+    internal Func<string, IReadOnlyList<string>, int> EquipmentStepPrompt { get; set; }
     // 지금 묻는 초안의 바뀐 칸 줄(스텝 초안일 때만 채운다). 대화상자가 메시지 아래에 보인다.
     private IReadOnlyList<string> _pendingDraftChangeLines = [];
     internal Action<string> ProjectOpenFailurePresenter { get; set; }
@@ -1277,9 +1364,37 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         bool OpenVisionLab.MachineStudio.Extensibility.IStudioCommands.CanRunManualAction => _main.CanRunInspectorManualAction();
         Task OpenVisionLab.MachineStudio.Extensibility.IStudioCommands.RunManualActionAsync(Func<Task> action) => _main.RunInspectorManualActionAsync(_ => action());
         Task OpenVisionLab.MachineStudio.Extensibility.IStudioCommands.PauseManualControlAsync() => _main.ManualEquipment.PauseInspectorControlAsync();
+        bool IStudioCommands.CanStageManualAxisTeaching(VirtualAxisDefinition axis, string name) => _main.CanStageManualAxisTeaching(axis, name);
+        Task IStudioCommands.StageManualAxisTeachingAsync(VirtualAxisDefinition axis, string name, Func<bool> isSelectionCurrent) =>
+            _main.StageManualAxisTeachingAsync(axis, name, isSelectionCurrent);
         void OpenVisionLab.MachineStudio.Extensibility.IStudioCommands.ReportException(Exception exception) => _main.HandleCommandException(exception);
 
         bool OpenVisionLab.MachineStudio.Extensibility.IStudioEditing.CanEdit => _main._layoutAuthoring.CanApplyDefinitionChange;
+        bool IStudioEditing.TryApplyTeachingBatch(TeachingBatchSelection selection) => _main.TryApplyTeachingBatch(selection);
+
+        bool IStudioEditing.TryConnectTeachingMove(OpenVisionLab.Machine.Sequence.Authoring.TeachingMoveConnection move, bool wait)
+        {
+            if (!_main.CanReviewAlignment() || _main.IsEquipmentRunOpen || _main.IsEquipmentSinglePartCheckOpen
+                || _main.Layout.SelectionCount != 1 || _main.Layout.SelectedItem?.Id != move.ComponentId
+                || !_main._layoutAuthoring.CanApplyDefinitionChange || _main.SequenceEditor.IsStepTestBusy
+                || !move.TryApply(_main.CurrentProject, wait, _main._layoutAuthoring.TryCommitSequenceEdit)) return false;
+            _main.MarkProjectChanged();
+            _main.RefreshDefinitionPresentation(move.ComponentId);
+            _main.Layout.SelectMany([move.ComponentId], move.ComponentId);
+            _main.InvalidateCommands();
+            return true;
+        }
+
+        bool IStudioEditing.TryOpenTeachingMove(string componentId, string sequenceId, string stepId)
+        {
+            if (!_main.CanReviewAlignment() || !_main.CanNavigateSequenceUnits || _main.IsEquipmentRunOpen
+                || _main.Layout.SelectionCount != 1 || _main.Layout.SelectedItem?.Id != componentId
+                || !_main.Layout.EquipmentSelectionStepReferences.Any(item => item.SequenceId == sequenceId && item.StepId == stepId)) return false;
+            _main.SequenceEditor.SelectStep(sequenceId, stepId);
+            if (_main.SequenceEditor.SelectedSequence?.Id != sequenceId || _main.SequenceEditor.SelectedStep?.Id != stepId) return false;
+            _main.Navigation.SelectSimulationTab(1);
+            return true;
+        }
 
         // 기존 배치 편집과 같은 경로(변경 전 상태 담기 → 바꾸기 → 되돌리기 한 건)를 쓴다. 바꾼 것이 없다고 하면 변경 표시를 하지 않는다.
         bool OpenVisionLab.MachineStudio.Extensibility.IStudioEditing.Edit(string editName, Func<MachineProjectDocument, bool> change)
@@ -1793,7 +1908,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
             if (value && IsRunMode)
             {
-                BeginDesignModeTransition();
+                _ = BeginDesignModeTransitionAsync();
                 return;
             }
 
@@ -1813,6 +1928,50 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         => _projectLifecycle.HasUnsavedChanges;
 
     public ShellNavigationViewModel Navigation => _shellNavigation;
+    private ICommand? _openWorkbenchCommand;
+    private bool _workbenchOpen;
+    public ICommand OpenWorkbenchCommand => _openWorkbenchCommand ??= new RelayCommand(OpenWorkbench, CanOpenWorkbench);
+
+    internal bool CanOpenWorkbench(object? section)
+    {
+        if (_workbenchOpen || section is not string id || !CanNavigateSequenceUnits || IsStartupChoiceVisible || IsValidationBusy
+            || IsBatchRunning || Navigation.IsModalOverlayOpen || _simulationSession.RunControl.IsBusy) return false;
+        if (id == "Commission") return true;
+        if (id == "Positions" && IsRunMode && RuntimeProjection.ControlOwner == SimulationControlOwner.Manual)
+            return Navigation.HasSequenceEditing && !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft
+                && !RuntimeProjection.AutomaticRun.IsActive && RuntimeProjection.CurrentSequence?.Status != SequenceExecutionStatus.Running;
+        if (!CanChangeWorkspaceMemory || !_layoutAuthoring.CanApplyDefinitionChange) return false;
+        return id switch
+        {
+            "Positions" or "Blocks" => Navigation.HasSequenceEditing,
+            "Study" or "Guide" or "Library" or "Validation" => true,
+            _ => false
+        };
+    }
+
+    private void OpenWorkbench(object? section)
+    {
+        if (!CanOpenWorkbench(section) || section is not string id) return;
+        _workbenchOpen = true;
+        Action? followUp = null;
+        try { followUp = _mainWpfInteractionHost.ShowWorkbench(this, id); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            _runtimeObservabilityJournal.Log("Project", e.Message);
+            ShowToast(OpenVisionLanguageService.T("Workbench.Failed"));
+        }
+        finally { _workbenchOpen = false; }
+        followUp?.Invoke();
+    }
+
+    public WorkspaceMemoryViewModel WorkspaceMemory { get; }
+    internal bool CanChangeWorkspaceMemory => CanNavigateSequenceUnits && IsSceneEditable && !IsRunMode && !IsValidationBusy
+        && !IsEditLockedByRun && !HasActiveSimulationRun && !IsBatchRunning && !IsDryRunPlaybackActive
+        && !_equipmentInspectorManualBusy && !_manualEquipment.IsStartingManualControl && !_simulationSession.RunControl.IsBusy
+        && !IsEquipmentSinglePartCheckOpen && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen && !Navigation.IsModalOverlayOpen
+        && !Navigation.IsSceneFullscreen && !Navigation.IsDockMaximized && !Layout.IsLineAlignmentActive && !Layout.IsHintDragging
+        && !Layout.IsHintPicking && !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft
+        && !SequenceEditor.IsSelectingRouteDestination && Layout.SelectedComponentEditor?.Teaching?.IsBatchReview != true;
 
     public bool IsCompactLayout
     {
@@ -2277,7 +2436,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             var units = CurrentProject.Stations.SelectMany(station => station.Units).ToList();
             var unit = units.FirstOrDefault(item => item.Id == activeId) ?? units.FirstOrDefault();
             return unit is { FixedJigEnabled: true }
-                ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("유닛 설정 · 고정 제품 X {0}, Y {1}"),
+                ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.UnitSettings.FixedProduct"),
                     (unit.FixedProductX ?? 0).ToString("0.###", CultureInfo.CurrentCulture), (unit.FixedProductY ?? 0).ToString("0.###", CultureInfo.CurrentCulture))
                 : text;
         }
@@ -2301,6 +2460,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         private set
         {
             if (!SetProperty(ref _isBulkMoveEditorOpen, value)) return;
+            if (!value)
+            {
+                BulkMoveModeIndex = 0;
+                _bulkMoveItems = [];
+                _bulkMoveReview = null;
+                _bulkMoveInput = null;
+            }
             RaiseCanExecuteChanged(_openBulkMoveEditorCommand);
             RaiseCanExecuteChanged(_applyBulkMoveCommand);
             RaiseCanExecuteChanged(_cancelBulkMoveCommand);
@@ -2338,14 +2504,41 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         private set => SetProperty(ref _isEquipmentDriveTabOpen, value);
     }
 
+    public IReadOnlyList<string> BulkMoveAnchorNames { get; private set; } = [];
+    public bool CanChooseBulkMoveMode => _bulkMoveItems.Length >= 2;
+    public bool UsesBulkMoveAnchor => BulkMoveModeIndex > 0;
+    public bool UsesBulkMoveGap => BulkMoveModeIndex is 2 or 3;
+    public string BulkMovePreviewText => _bulkMoveReview?.Message ?? string.Empty;
+
+    public int BulkMoveModeIndex
+    {
+        get => _bulkMoveModeIndex;
+        set
+        {
+            if (value is < 0 or > 3 || value != 0 && !CanChooseBulkMoveMode || !SetProperty(ref _bulkMoveModeIndex, value)) return;
+            OnPropertyChanged(nameof(UsesBulkMoveAnchor));
+            OnPropertyChanged(nameof(UsesBulkMoveGap));
+            RefreshBulkMovePreview();
+        }
+    }
+
+    public int BulkMoveAnchorIndex
+    {
+        get => _bulkMoveAnchorIndex;
+        set
+        {
+            if (value < 0 || value >= _bulkMoveItems.Length || !SetProperty(ref _bulkMoveAnchorIndex, value)) return;
+            RefreshBulkMovePreview();
+        }
+    }
+
     public string BulkMoveXText
     {
         get => _bulkMoveXText;
         set
         {
             if (!SetProperty(ref _bulkMoveXText, value ?? string.Empty)) return;
-            OnPropertyChanged(nameof(BulkMoveValidationText));
-            RaiseCanExecuteChanged(_applyBulkMoveCommand);
+            RefreshBulkMovePreview();
         }
     }
 
@@ -2355,8 +2548,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         set
         {
             if (!SetProperty(ref _bulkMoveZText, value ?? string.Empty)) return;
-            OnPropertyChanged(nameof(BulkMoveValidationText));
-            RaiseCanExecuteChanged(_applyBulkMoveCommand);
+            RefreshBulkMovePreview();
         }
     }
 
@@ -2365,9 +2557,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         OpenVisionLanguageService.T("Equipment.BulkMoveTitle"),
         Layout.SelectionCount);
 
-    public string BulkMoveValidationText => TryGetBulkMoveOffsets(out _, out _)
-        ? string.Empty
-        : OpenVisionLanguageService.T("Equipment.BulkMoveInvalid");
+    public string BulkMoveValidationText => UsesBulkMoveAnchor
+        ? _bulkMoveInput is null ? OpenVisionLanguageService.T("Layout.Relative.Invalid") :
+            _bulkMoveReview is null ? OpenVisionLanguageService.T("Layout.Arrange.Stale") : string.Empty
+        : TryGetBulkMoveOffsets(out _, out _) ? string.Empty : OpenVisionLanguageService.T("Equipment.BulkMoveInvalid");
 
     public bool IsCreatingNewStation
     {
@@ -2633,6 +2826,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     internal IVerificationCases? VerificationCases { get; }
     private ISimulationReadiness? Readiness => _recipeAuthoring?.Connections.DryRun;
     public SequenceEditorViewModel SequenceEditor { get; }
+    public SequenceSceneLabelFocus SequenceSceneLabels => _selectionSynchronization.GetSequenceSceneLabels();
     /// <summary>시안 v24 2. 시퀀스 편집 재생 막대 · 재생 헤드(3D · 흐름도 · 표 · 트랙 공통).</summary>
     public SequencePlaybackViewModel SequencePlayback { get; private set; } = null!;
 
@@ -2703,6 +2897,68 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         }
     }
 
+    private bool CanStageManualAxisTeaching(VirtualAxisDefinition axis, string name) =>
+        CanRunInspectorManualAction() && IsManualAxisTeachingTarget(axis, name)
+        && !_runtimeDefinitionDirty && !_simulationSession.RunControl.IsBusy && !_manualEquipment.IsStartingManualControl
+        && TryReadStoppedTeachingPosition(_simulationSession.Engine.CurrentSnapshot, axis.Id, out _);
+
+    private bool IsManualAxisTeachingTarget(VirtualAxisDefinition axis, string name) =>
+        !_disposed && !_sessionCloseRequested && !_isApplyingProject && !IsValidationBusy
+        && IsEquipmentSinglePartCheckOpen && Navigation.IsEquipmentWorkspace && Navigation.IsInspectorOpen
+        && Layout.SelectionCount == 1 && HasSelectedAxisStage && ReferenceEquals(axis, CurrentAxisDefinition)
+        && !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft
+        && !string.IsNullOrWhiteSpace(name) && axis.TeachingPositions?.ContainsKey(name) == true;
+
+    private bool TryReadStoppedTeachingPosition(SimulationSnapshot snapshot, string axisId, out double position)
+    {
+        position = default;
+        if (snapshot.ProjectId != CurrentProject.Id || snapshot.AutomaticRun.IsActive
+            || snapshot.Sequences.Any(sequence => sequence.Status == SequenceExecutionStatus.Running)
+            || (IsRunMode ? snapshot.ControlOwner != SimulationControlOwner.Manual : snapshot.ControlOwner != SimulationControlOwner.Definition)) return false;
+        var axis = snapshot.Axes.FirstOrDefault(candidate => candidate.Id == axisId);
+        if (axis is not { State: AxisState.Idle or AxisState.Stopped, Velocity: 0, DriveAlarmActive: false } || !double.IsFinite(axis.Position)) return false;
+        position = axis.Position;
+        return true;
+    }
+
+    private async Task StageManualAxisTeachingAsync(VirtualAxisDefinition axis, string name, Func<bool> isSelectionCurrent)
+    {
+        if (!CanStageManualAxisTeaching(axis, name) || !isSelectionCurrent()) return;
+        var project = CurrentProject;
+        var revision = _projectLifecycle.Revision;
+        var component = Layout.SelectedItem?.Component;
+        bool IsTargetCurrent() => ReferenceEquals(project, CurrentProject) && revision == _projectLifecycle.Revision
+            && ReferenceEquals(component, Layout.SelectedItem?.Component) && IsManualAxisTeachingTarget(axis, name) && isSelectionCurrent();
+
+        _equipmentInspectorManualBusy = true;
+        _equipmentInspectorManualCommand?.RaiseCanExecuteChanged();
+        _studioHost?.RaiseRuntimeProjectionChanged();
+        try
+        {
+            var snapshot = _simulationSession.Engine.CurrentSnapshot;
+            if (!IsTargetCurrent() || !TryReadStoppedTeachingPosition(snapshot, axis.Id, out var position)) return;
+            if (IsRunMode)
+            {
+                if (!await ManualEquipment.PauseInspectorControlAsync() || !IsTargetCurrent() || _isModeTransitioning) return;
+                var paused = _simulationSession.Engine.CurrentSnapshot;
+                if (paused.RunMode != SimulationRunMode.Paused || paused.RuntimeGeneration != snapshot.RuntimeGeneration
+                    || !TryReadStoppedTeachingPosition(paused, axis.Id, out position)) return;
+                await BeginDesignModeTransitionAsync(new SimulationRuntimeIdentity(paused.ProjectId, paused.RuntimeGeneration));
+            }
+
+            if (!IsSceneEditable || IsEditLockedByRun || _isModeTransitioning || !IsTargetCurrent()
+                || !OpenEquipmentDriveTabCommand.CanExecute(null)
+                || Layout.SelectedComponentEditor?.Teaching?.TryStageRecordedPosition(name, position) != true) return;
+            ShowEquipmentDriveTab();
+        }
+        finally
+        {
+            _equipmentInspectorManualBusy = false;
+            RefreshEquipmentInspectorManualPresentation();
+            _studioHost?.RaiseRuntimeProjectionChanged();
+        }
+    }
+
     private async Task ExecuteShellInspectorActionAsync(string action, LayoutComponentDefinition requested)
     {
         switch (action)
@@ -2728,6 +2984,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public StudioSettingsViewModel Settings { get; }
 
     /// <summary>설정 창 열기(Ctrl+,). 매개변수는 처음 보일 분류 ID(없으면 general). 창은 SettingsPresenter를 채운 ShellWindow가 띄운다.</summary>
+    internal CommandShortcuts UserShortcuts => _userShortcuts ??= new(this, StudioUiPreferenceStore.CreateDefault());
     public ICommand OpenSettingsCommand => _openSettingsCommand ??= new RelayCommand(p => SettingsPresenter?.Invoke(p as string ?? "general"), _ => SettingsPresenter is not null);
     private ICommand? _openSettingsCommand;
     public Action<string>? SettingsPresenter { get; set; }
@@ -2884,6 +3141,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public DeviceStepMatrixViewModel DeviceStepMatrix { get; }
     public IFaultManager FaultManager { get; }
     public RuntimeDebuggerViewModel RuntimeDebugger { get; }
+    private ICommand? _openRuntimeDebuggerCommand;
+    public ICommand OpenRuntimeDebuggerCommand => _openRuntimeDebuggerCommand ??= CreateRelayCommand(
+        _ => _mainWpfInteractionHost.OpenRuntimeDebugger(this),
+        _ => !_disposed && !_sessionCloseRequested && RuntimeDebugger.IsEnabled);
     public RuntimeAlarmBandViewModel RuntimeAlarmBand { get; }
     /// <summary>외부 트리거 대기 띠(진단 모듈). 바인딩용이며 모듈이 없으면 null.</summary>
     public object? ExternalTriggerBand => _externalTriggerBand;
@@ -3045,6 +3306,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             RaiseSelectedDeviceChanged();
             if (Navigation.IsSimulationDevicesOpen) _executionConditions?.Refresh();
+        }
+        else if (e.PropertyName == nameof(Layout.HasLockedSelection))
+        {
+            RaiseCanExecuteChanged(_openBulkMoveEditorCommand);
+            RaiseCanExecuteChanged(_applyBulkMoveCommand);
         }
         else if (e.PropertyName == nameof(Layout.SelectedComponentEditor))
         {
@@ -3514,7 +3780,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             var scope = OpenVisionLanguageService.T(manual ? "R24.ManualRunScope" : "R24.WholeEquipment");
             var feed = !CurrentProject.MaterialFlow.Enabled ? OpenVisionLanguageService.T("R24.NoFeed")
                 : CurrentProject.MaterialFlow.TotalFeedCount is { } count
-                    ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.FeedCount"), count)
+                    ? RunStartFeedLines.FeedCount(count)
                     : OpenVisionLanguageService.T("R24.UnlimitedFeed");
             // Named R24 deviation conditions have no product configuration owner yet; fault-scenario IDs are a separate role.
             var condition = OpenVisionLanguageService.T("R24.ConditionNotSet");
@@ -3619,6 +3885,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public string EquipmentAiStatusText => OpenVisionLanguageService.T("R24.Status.AiDisconnected", "AI 생성: 미연결", "AI generation: Not connected");
     public string EquipmentFooterStatusText => string.Format(System.Globalization.CultureInfo.CurrentCulture,
         OpenVisionLanguageService.T("Equipment.FooterStatus"), _projectLifecycle.DisplayRevision, Layout.SelectionCount);
+    public string? SceneSelectionDetails => Layout.DescribeSceneSelection(SceneSnapshotSource.Latest?.Axes);
+    public string EquipmentSelectionTip => SceneSelectionDetails is { } details
+        ? EquipmentSelectionStatusText + Environment.NewLine + details
+        : EquipmentSelectionStatusText;
+
     public string EquipmentSelectionStatusText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Status.Selection", "장면 선택: {0}", "Scene selection: {0}"), EquipmentSelectionNameText);
     /// <summary>상태 줄 "장면 선택: "(뒤 공백 포함) 앞부분. 앞부분 + 이름 = EquipmentSelectionStatusText.</summary>
     public string EquipmentSelectionLabelText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Status.Selection", "장면 선택: {0}", "Scene selection: {0}"), string.Empty);
@@ -3977,7 +4248,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     public string RecentRecipeCountText => OpenVisionLanguageService.Tr($"{RecentRecipeCount}개");
 
-    public string RecipeGalleryTitleText => OpenVisionLanguageService.Tr($"비슷한 라인 고르기 · 예제 {RecipeGallery?.ExampleCount ?? 0}개");
+    public string RecipeGalleryTitleText => RecipeGallery?.ExampleCount is > 0 and var count
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("RecipeStart.ExamplesCount"), count)
+        : OpenVisionLanguageService.T("RecipeStart.Examples");
 
     private void OnRecipeGalleryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -3990,7 +4263,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     {
         if (parameter is RecentRecipeItemViewModel { Path: var path } && ProjectDocumentFileStore.GetLastSavedTime(path) is not null)
         {
-            await OpenProjectReplacingCurrentAsync(path);
+            if (await OpenProjectReplacingCurrentAsync(path)) WorkspaceMemory.OfferRecent(path);
         }
         else
         {
@@ -4027,11 +4300,103 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     internal long RecipeRevisionNumber => _projectLifecycle.DisplayRevision;
     internal IReadOnlyList<ProjectEditRevision> RecipeEditRevisions => _projectLifecycle.EditRevisions;
 
-    public ICommand OpenRecipeRevisionHistoryCommand => _openRecipeRevisionHistoryCommand ??= CreateAsyncCommand(async _ =>
+    public ICommand OpenRecipeRevisionHistoryCommand => _openRecipeRevisionHistoryCommand ??= CreateAsyncCommand(_ => OpenRecipeReviewAsync(changeover: false));
+    public ICommand OpenProductChangeoverCommand => _openProductChangeoverCommand ??= CreateAsyncCommand(_ => OpenRecipeReviewAsync(changeover: true));
+    public bool CanReturnToTeachingReview => _teachingReviewSelection is { StepId: not null } selection
+        && selection.SessionId == _projectLifecycle.SessionId && selection.SequenceId == SequenceEditor.SelectedSequence?.Id
+        && selection.StepId == SequenceEditor.SelectedStep?.Id && !SequenceEditor.HasPendingStepDraft;
+
+    private bool CanReviewAlignment() =>
+        !_disposed && !_sessionCloseRequested && !_isApplyingProject && !IsValidationBusy && !IsModeTransitioning &&
+        Navigation.IsEquipmentWorkspace && IsSceneEditable && !IsEditLockedByRun && !HasActiveSimulationRun &&
+        !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft && !Layout.IsHintDragging && !Layout.IsHintPicking &&
+        !IsBulkMoveEditorOpen && !IsStationUnitEditorOpen && !Navigation.IsModalOverlayOpen && Layout.Definition is not null;
+
+    private bool CanCheckConveyorTransfer() =>
+        !_disposed && !_sessionCloseRequested && !_isApplyingProject && !IsValidationBusy && !IsModeTransitioning &&
+        Navigation.IsEquipmentWorkspace && IsSceneEditable && !IsEditLockedByRun && !HasActiveSimulationRun &&
+        !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft && !Layout.IsHintDragging && !Layout.IsHintPicking &&
+        Layout.Definition is not null && Layout.IsSingleConveyorSelected;
+
+    private async Task OpenRecipeReviewAsync(bool changeover)
     {
-        if (_mainWpfInteractionHost.SelectRecipeRevision(CurrentProject, RecipeRevisionNumber, RecipeEditRevisions) is { } selection)
-            await RestoreSavedRecipeRevisionAsync(selection.Snapshot, selection.IsSessionEdit);
-    });
+        var project = CurrentProject;
+        var session = _projectLifecycle.SessionId;
+        long revision = _projectLifecycle.Revision;
+        bool CanAct() => ReferenceEquals(project, CurrentProject) && session == _projectLifecycle.SessionId && revision == _projectLifecycle.Revision &&
+            !_disposed && !_sessionCloseRequested && !_isApplyingProject && !IsValidationBusy && !IsModeTransitioning &&
+            IsSceneEditable && !IsEditLockedByRun && !HasActiveSimulationRun && !HasPendingPropertyInput && !SequenceEditor.HasPendingStepDraft;
+        bool CanEditTeaching() => CanAct() && !SequenceEditor.IsStepTestBusy && !_simulationSession.RunControl.IsBusy &&
+            !_equipmentInspectorManualBusy && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen &&
+            !Layout.IsHintDragging && !Layout.IsHintPicking && _layoutAuthoring.CanApplyDefinitionChange;
+        bool CanNavigate(RevisionChange row)
+        {
+            if (!CanAct()) return false;
+            if (row.SequenceId is { } sequenceId && row.StepId is { } stepId)
+                return project.Sequences.Where(sequence => sequence.Id == sequenceId).SelectMany(sequence => sequence.Steps)
+                    .Count(step => step.Id == stepId) == 1;
+            return row.DeviceId is { } id && Layout.Items.Count(item => item.Id == id || item.BehaviorBindingId == id) == 1;
+        }
+
+        while (true)
+        {
+            var items = changeover
+                ? RevisionHistoryDialogViewModel.ChangeoverItems(project, _projectLifecycle.ReadSavedRecipe(includeUnchanged: true))
+                : RevisionHistoryDialogViewModel.BuildRevisionItems(project, RecipeRevisionNumber, RecipeEditRevisions);
+            var snapshotAtOpen = _simulationSession.Engine.CurrentSnapshot;
+            var model = new RevisionHistoryDialogViewModel(items)
+            {
+                IsChangeover = changeover,
+                TeachingRows = changeover ? RevisionChange.TeachingPositions(project,
+                    AreSimulationObservationsCurrent && snapshotAtOpen.ProjectId == project.Id ? snapshotAtOpen.Axes : []) : [],
+                TeachingProject = changeover ? project : null,
+                CanEditTeaching = CanEditTeaching,
+                IsReadOnly = !CanAct(),
+                CanNavigate = CanNavigate
+            };
+            if (changeover && _teachingReviewSelection?.SessionId == session)
+                model.RestoreSelection(_teachingReviewSelection);
+            bool accepted = _mainWpfInteractionHost.SelectRecipeRevision(model);
+            model.MoveReview?.CancelTrial();
+            if (!CanAct()) return;
+            if (changeover)
+            {
+                _teachingReviewSelection = accepted ? model.CaptureSelection(session) : null;
+                OnPropertyChanged(nameof(CanReturnToTeachingReview));
+            }
+            if (!accepted) return;
+            if (changeover && model.AcceptedMove is { } edit)
+            {
+                if (!CanEditTeaching() || !TryApplyTeachingReview(edit))
+                {
+                    ShowToast(OpenVisionLanguageService.T("Revision.TargetUnavailable"));
+                    return;
+                }
+                revision = _projectLifecycle.Revision;
+                continue;
+            }
+            if (model.Destination is { } row)
+            {
+                bool opened = CanNavigate(row) && (row.SequenceId is { } sequenceId && row.StepId is { } stepId
+                    ? NavigateVerificationStep(sequenceId, stepId) && SequenceEditor.SelectedSequence?.Id == sequenceId && SequenceEditor.SelectedStep?.Id == stepId
+                    : row.DeviceId is { } deviceId && NavigateVerificationDevice(deviceId));
+                if (!opened) ShowToast(OpenVisionLanguageService.T("Revision.TargetUnavailable"));
+            }
+            else if (!changeover && model.AcceptedRevision is { Snapshot: { } snapshot } selection)
+                await RestoreSavedRecipeRevisionAsync(snapshot, selection.IsSessionEdit);
+            return;
+        }
+    }
+
+    internal bool TryApplyTeachingReview(TeachingMoveReview edit)
+    {
+        if (IsEditLockedByRun || HasActiveSimulationRun || HasPendingPropertyInput || SequenceEditor.HasPendingStepDraft
+            || !edit.TryApply(CurrentProject, _layoutAuthoring.TryCommitSequenceEdit)) return false;
+        MarkProjectChanged();
+        RefreshDefinitionPresentation(null);
+        InvalidateCommands();
+        return true;
+    }
 
     internal async Task<bool> RestoreSavedRecipeRevisionAsync(MachineProjectDocument revision, bool isSessionEdit = false)
     {
@@ -4356,7 +4721,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     // 이 실행에만 이미지 세트 수량을 적용한다. 레시피 설정값은 그대로 둔다.
     public ICommand RunAllImageSetsCommand => _runAllImageSetsCommand ??= CreateAsyncCommand(
-        _ => RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: AllImageSetFeedCount),
+        _ => RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: AllImageSetFeedCount, allImages: true),
         _ => AllImageSetFeedCount >= 2 && HasAutomaticRun && CanStartRunControl());
 
     public ICommand RecordCycleTimingCommand => _recordCycleTimingCommand ??= CreateAsyncCommand(
@@ -4455,7 +4820,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     internal async Task RunByQuantityAsync(SimulationRunQuantity quantity, TimeSpan? timeLimit, bool recordTiming, bool startPausedForStep = false,
         FirstUseAttemptRecord? firstUseAttempt = null, bool fromRunModeOption = false, int? feedCountOverride = null, IRunInputOverride? replay = null,
-        ExecutionConditionSource conditionSource = ExecutionConditionSource.None, object? recordedExecutionConditions = null)
+        ExecutionConditionSource conditionSource = ExecutionConditionSource.None, object? recordedExecutionConditions = null, bool allImages = false)
     {
         if (_runQuantityPending) return;
         _runQuantityPending = true;
@@ -4466,7 +4831,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         try
         {
             await RunByQuantityCoreAsync(quantity, timeLimit, recordTiming, startPausedForStep, firstUseAttempt, fromRunModeOption, feedCountOverride,
-                replay, conditionSource, recordedExecutionConditions);
+                replay, conditionSource, recordedExecutionConditions, allImages);
         }
         finally
         {
@@ -4481,7 +4846,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private async Task RunByQuantityCoreAsync(SimulationRunQuantity quantity, TimeSpan? timeLimit, bool recordTiming, bool startPausedForStep,
         FirstUseAttemptRecord? firstUseAttempt, bool fromRunModeOption, int? feedCountOverride, IRunInputOverride? replay,
-        ExecutionConditionSource conditionSource, object? recordedExecutionConditions)
+        ExecutionConditionSource conditionSource, object? recordedExecutionConditions, bool allImages)
     {
         var lessonRun = Lessons?.BeginRun(quantity == SimulationRunQuantity.OneCycle && !recordTiming && !startPausedForStep);
         var requestedDocument = CurrentProject;
@@ -4559,7 +4924,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         if (fromRunModeOption || (startPausedForStep && Navigation.IsSimulationOverviewWorkspace) || kind == RunStartKind.Continuous || restartingStoppedRun || reconfirmAfterSettings || resetRecovery is not null || ConfirmBeforeRun || checkItems.Count > 0 || FaultManager.HasActiveConditions
             || replay is not null || executionConditions is not null)
         {
-            var start = BuildRunStartRequest(kind, checkItems, imageSetItems, feedCountOverride, executionConditions);
+            var start = BuildRunStartRequest(kind, checkItems, imageSetItems, feedCountOverride, executionConditions, allImages);
             // 재실행할 때는 확인 창에 원 실행과 입력 방식을 밝힌다.
             if (replay is not null)
             {
@@ -4872,7 +5237,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     // 고치기는 레이아웃 편집 이력 한 건으로 묶어 Ctrl+Z 한 번에 되돌린다. 다시 점검은 창이 떠 있는 동안 이미지 세트 항목(비동기 계산)을 처음 결과로 유지한다.
     private RunStartRequest BuildRunStartRequest(RunStartKind kind, IReadOnlyList<OpenVisionLab.Machine.Simulation.Readiness.RunCheckItem> checkItems,
         IReadOnlyList<OpenVisionLab.Machine.Simulation.Readiness.RunCheckItem> imageSetItems, int? feedCountOverride = null,
-        object? executionConditions = null)
+        object? executionConditions = null, bool allImages = false)
     {
         var manual = (IsRunMode && !_runtimeDefinitionDirty && RuntimeProjection.ControlOwner == SimulationControlOwner.Manual)
             || !CurrentProject.Sequences.Any(sequence => sequence.Id == ActiveSequenceId);
@@ -4885,8 +5250,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         // 투입 장치가 없으면 큰 단추 글자는 "사이클 1회"(spec5 R5ZT0).
         var oneCycleText = OpenVisionLanguageService.T(materialFlow.Enabled ? "Shell.Run.Dialog.OneCycleButton" : "Shell.Run.OneCycleNoFeed");
         // 투입 개수가 정해지지 않은 설정은 RunAsConfiguredOptionText와 같이 개수 없는 "설정대로 실행"으로 쓴다.
+        var countKey = allImages ? "Shell.Run.AllImageSetsButton"
+            : materialFlow.Enabled ? "Shell.Run.Dialog.FeedOverride" : "Shell.Run.Dialog.RepeatOverride";
         var asConfiguredText = feedCountOverride is { } count
-            ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.AllImageSetsButton"), count)
+            ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(countKey), count)
             : RunStartFeedLines.AsConfiguredCaption(materialFlow, ConfiguredCount(materialFlow));
         // 시안 r5r10Top · R5ZT0: 보조 실행 [설정대로 실행 (n)]은 1사이클 창에서 설정 수량이 2 이상일 때만 둔다(개수를 정하지 않았으면 둔다).
         // 설정대로 창에는 보조 실행이 없다. 1개만 보려면 실행 단추 메뉴의 1사이클 실행을 쓴다.
@@ -4901,6 +5268,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             _ => (OpenVisionLanguageService.T("Shell.Run.Dialog.TimingButton"), (string?)null, "Shell.Run.Dialog.MethodTiming")
         };
         var scopeText = OpenVisionLanguageService.T(manual ? "R24.ManualRunScope" : "R24.WholeEquipment");
+        var methodText = feedCountOverride.HasValue ? asConfiguredText : OpenVisionLanguageService.T(method);
         // 점검 오류가 있으면 차단 창(시작 단추 없음), 없으면 확인 창.
         // shortcut: 촬영 제품 자리 경고는 고친 뒤 드라이런을 다시 돌리지 않고(UI 멈춤) 적용한 고칠 길의 항목만 뺀다. 그 값이 다른 촬영 경고에 영향을 주면 다음 실행 전 점검에서 잡힌다.
         var captureItems = checkItems.Where(item => OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<OpenVisionLab.Machine.Simulation.Readiness.ICaptureFitCheck>()?.IsCaptureFitWarning(item) == true).ToArray();
@@ -4961,11 +5329,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             var flow = detailsDocument.MaterialFlow;
             var configuredCount = feedCountOverride ?? ConfiguredCount(flow);
             var configuredFeedText = !flow.Enabled ? OpenVisionLanguageService.T("R24.NoFeed")
-                : configuredCount is { } feedCount ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.FeedCount"), feedCount)
+                : configuredCount is { } feedCount ? RunStartFeedLines.FeedCount(feedCount)
                 : OpenVisionLanguageService.T("R24.UnlimitedFeed");
             var singleCycle = kind is RunStartKind.OneCycle or RunStartKind.RecordTiming;
             var feedText = !manual && singleCycle && flow.Enabled
-                ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.FeedCount"), 1)
+                ? RunStartFeedLines.FeedCount(1)
                 : configuredFeedText;
             var ngText = (HasMaterialHandling ? flow.NgSampleRule : null) switch
             {
@@ -4978,11 +5346,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 : RunStartFeedLines.RepeatNote(flow, kind);
             var detailTarget = !manual && singleCycle
                 ? $"{scopeText} · {OpenVisionLanguageService.T(flow.Enabled ? "Shell.Run.Dialog.MethodOneCycle" : "Shell.Run.OneCycleNoFeed")}"
-                : RunTargetText;
+                : feedCountOverride.HasValue ? $"{scopeText} · {methodText}" : RunTargetText;
             if (!manual && kind == RunStartKind.OneCycle && flow.Enabled && configuredCount is null)
                 feedNote = $"{RunStartFeedLines.AsConfiguredCaption(flow)} · {configuredFeedText}";
             return
             [
+                .. RunStartDetails.RecipeChanges(manual ? null : _projectLifecycle.ReadSavedRecipe(), detailsDocument),
                 new(OpenVisionLanguageService.T("Shell.Run.Dialog.DetailTarget"), detailTarget),
                 new(OpenVisionLanguageService.T("Shell.Run.Dialog.DetailFeed"), feedText + " · " + ngText, feedNote),
                 .. RunStartDetails.Build(detailsDocument, manual ? null : ActiveSequenceId,
@@ -4992,13 +5361,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         }
 
         return new RunStartRequest(kind, primary, alternate, scopeText,
-            OpenVisionLanguageService.T(method), checkItems.Count > 0 ? checkList.HeadlineText : null,
+            methodText, checkItems.Count > 0 ? checkList.HeadlineText : null,
             BuildDetails()!,
             CurrentProject.Devices.Where(device => device.Kind == DeviceKind.Camera).Select(device => new RunStartCameraOption(device.Id, ScreenNames.Device(CurrentProject, device.Id))).ToArray(),
             checkItems.Count > 0 ? checkList : null,
             ConditionLines(), FaultManager.RunDelayWarning(), executionConditions is null ? FaultManager.ClearRunConditions : null,
             RunStartFeedLines.ImageSetNote(CurrentProject, kind), _conditionsModule is null ? null : () => Navigation.OpenSimulationConditions(),
-            EachNote: HasMaterialHandling ? RunStartEachNoteBuilder.BuildForRunStart(CurrentProject.MaterialFlow, RunStartEachNoteBuilder.CameraIds(CurrentProject).Count, kind, SetEachFeedCount) : null,
+            EachNote: HasMaterialHandling && !feedCountOverride.HasValue
+                ? RunStartEachNoteBuilder.BuildForRunStart(materialFlow, RunStartEachNoteBuilder.CameraIds(CurrentProject).Count, kind, SetEachFeedCount)
+                : null,
             ExternalTrigger: RunStartFeedLines.HasExternalTriggerStep(CurrentProject) ? new RunStartExternalTrigger(CurrentProject.Simulation.AutoTrigger != false, SetAutoTrigger) : null,
             DelayLimit: delayLimitNote,
             NgSampleSynthNote: HasMaterialHandling ? RunStartFeedLines.NgSampleSynthNote(CurrentProject) : null,
@@ -6409,7 +6780,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         p => p is string id && FindStationAndUnit(id) is not null);
 
     public ICommand MoveWholeUnitCommand => _moveWholeUnitCommand ??= CreateRelayCommand(
-        p => { if (SelectWholeUnit(p as string)) OpenBulkMoveEditor(); },
+        p => { if (SelectWholeUnit(p as string)) OpenBulkMoveEditor(wholeUnit: true); },
         p => p is string id && FindStationAndUnit(id) is not null
             && IsSceneEditable && Navigation.IsEquipmentWorkspace && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen);
 
@@ -6474,7 +6845,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     public ICommand OpenBulkMoveEditorCommand => _openBulkMoveEditorCommand ??= CreateRelayCommand(
         _ => OpenBulkMoveEditor(),
-        _ => IsSceneEditable
+        _ => IsSceneEditable && !Layout.HasLockedSelection
             && Navigation.IsEquipmentWorkspace
             && Layout.HasSelection
             && !IsStationUnitEditorOpen
@@ -6483,9 +6854,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public ICommand OpenEquipmentSequenceReferencesCommand => _openEquipmentSequenceReferencesCommand ??= CreateRelayCommand(
         _ =>
         {
-            if (!TryResolvePendingPlacementDraft()) return;
-            var reference = Layout.EquipmentSelectionStepReferences.FirstOrDefault();
-            if (reference == default) return;
+            var project = CurrentProject;
+            var references = Layout.EquipmentSelectionStepReferences;
+            if (references.Count == 0) return;
+            var index = references.Count == 1 ? 0 : EquipmentStepPrompt(Layout.EquipmentSelectionNameText,
+                LayoutPlacementImpact.StepLabels(project, references));
+            if (index < 0 || index >= references.Count || !ReferenceEquals(project, CurrentProject)) return;
+            var reference = references[index];
+            if (!Layout.EquipmentSelectionStepReferences.Contains(reference) || !TryResolvePendingPlacementDraft() ||
+                !ReferenceEquals(project, CurrentProject) || !Layout.EquipmentSelectionStepReferences.Contains(reference)) return;
             SequenceEditor.SelectStep(reference.SequenceId, reference.StepId);
             if (SequenceEditor.SelectedSequence?.Id != reference.SequenceId || SequenceEditor.SelectedStep?.Id != reference.StepId) return;
             Navigation.SelectSimulationTab(1);
@@ -6631,7 +7008,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             if (!ReferenceEquals(Layout.SelectedItem, target)) return;
             Navigation.OpenEquipmentWorkspaceCommand.Execute(null);
             if (Navigation.IsEquipmentWorkspace && ReferenceEquals(Layout.SelectedItem, target)) OpenEquipmentDriveTabCommand.Execute(null);
-            if (IsEquipmentDriveTabOpen && ReferenceEquals(Layout.SelectedItem, target)) TeachingReturnsToProcess = true;
+            if (!IsEquipmentDriveTabOpen || !ReferenceEquals(Layout.SelectedItem, target)) return;
+            TeachingReturnsToProcess = true;
+            if (sequence is not null && stepId is not null)
+                Layout.SelectedComponentEditor?.Teaching?.ReviewStep(sequence, stepId, () =>
+                    TeachingReturnsToProcess && IsEquipmentDriveTabOpen && Navigation.IsEquipmentWorkspace &&
+                    ReferenceEquals(CurrentProject, project) && ReferenceEquals(Layout.SelectedItem, target) &&
+                    ReferenceEquals(SequenceEditor.SelectedSequence, sequence) && SequenceEditor.SelectedStep?.Id == stepId &&
+                    !SequenceEditor.HasPendingStepDraft);
         },
         _ => CanOpenStepAxisSettings());
 
@@ -6674,16 +7058,99 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         _ =>
         {
             if (!TryResolvePendingPlacementDraft()) return;
-            TeachingReturnsToProcess = false;
-            IsEquipmentSinglePartCheckOpen = false;
-            IsEquipmentDriveTabOpen = true;
-            Navigation.IsInspectorOpen = true;
+            ShowEquipmentDriveTab();
         },
         _ => !_isModeTransitioning && !_isApplyingProject
             && Navigation.IsEquipmentWorkspace
             && Layout.HasSelection
             && !IsStationUnitEditorOpen
             && !IsBulkMoveEditorOpen);
+
+    private void ShowEquipmentDriveTab()
+    {
+        TeachingReturnsToProcess = false;
+        IsEquipmentSinglePartCheckOpen = false;
+        IsEquipmentDriveTabOpen = true;
+        Navigation.IsInspectorOpen = true;
+    }
+
+    private bool TryApplyTeachingBatch(TeachingBatchSelection selection)
+    {
+        if (selection is not { Axis: { } selectedAxis, Positions: { Count: > 0 }, Steps: not null }
+            || Layout.SelectedItem?.Component is not { Kind: LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage } component
+            || Layout.SelectedComponentEditor is not { Teaching: { } teaching } editor || Layout.Definition is not { } layout)
+            return false;
+
+        var project = CurrentProject;
+        var axis = project.Axes.FirstOrDefault(candidate => candidate.Id == component.BehaviorBindingId);
+        if (!ReferenceEquals(axis, selectedAxis)) return false;
+        string axisId = selectedAxis.Id;
+        string unit = selectedAxis.Unit;
+        double min = selectedAxis.SoftLimitMin ?? 0;
+        double max = selectedAxis.SoftLimitMax ?? 300;
+
+        bool CanApplyCurrentSelection()
+        {
+            if (_disposed || _sessionCloseRequested || _isModeTransitioning || IsValidationBusy || IsEquipmentRunOpen
+                || _equipmentInspectorManualBusy || _manualEquipment.IsStartingManualControl || _simulationSession.RunControl.IsBusy
+                || !_layoutAuthoring.CanApplyDefinitionChange || !Navigation.IsEquipmentWorkspace || !Navigation.IsInspectorOpen
+                || Navigation.IsModalOverlayOpen || IsEquipmentSinglePartCheckOpen || IsStationUnitEditorOpen || IsBulkMoveEditorOpen
+                || Layout.IsHintDragging || Layout.IsHintPicking || Layout.SelectionCount != 1 || !ReferenceEquals(component, Layout.SelectedItem?.Component)
+                || !ReferenceEquals(editor, Layout.SelectedComponentEditor) || !ReferenceEquals(teaching, editor.Teaching)
+                || !ReferenceEquals(project, CurrentProject) || !ReferenceEquals(layout, Layout.Definition)
+                || !project.Layouts.Contains(layout) || !layout.Components.Contains(component) || layout.Components.Count(item => item.Id == component.Id) != 1
+                || component.BehaviorBindingId != axisId || selectedAxis.Id != axisId || selectedAxis.Unit != unit
+                || !project.Axes.Contains(selectedAxis) || project.Axes.Count(item => item.Id == axisId) != 1
+                || (selectedAxis.SoftLimitMin ?? 0) != min || (selectedAxis.SoftLimitMax ?? 300) != max
+                || editor.HasPendingPlacementDraft || editor.HasPendingAxisDriveDraft || SequenceEditor.HasPendingStepDraft
+                || teaching.PendingStepTarget is not null || !teaching.IsBatchReview
+                || editor.SettingsFields.Any(field => field.Id != "teach" && !field.IsToggle && field.Value != field.Baseline))
+                return false;
+
+            var snapshot = _simulationSession.Engine.CurrentSnapshot;
+            return snapshot.RunMode == SimulationRunMode.Paused && !snapshot.AutomaticRun.IsActive
+                && snapshot.Sequences.All(sequence => sequence.Status != SequenceExecutionStatus.Running)
+                && snapshot.Axes.All(item => item.State != AxisState.Moving && item.Velocity == 0);
+        }
+
+        if (!double.IsFinite(min) || !double.IsFinite(max) || min >= max || !CanApplyCurrentSelection()
+            || !teaching.Validate(min, max, out var proposed, out _) || !CanApplyCurrentSelection()
+            || selectedAxis.TeachingPositions is not { } positions || !new HashSet<string>(positions.Keys, StringComparer.Ordinal).SetEquals(proposed.Keys))
+            return false;
+
+        var updatedPositions = new Dictionary<string, double>(positions, positions.Comparer);
+        var selectedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var change in selection.Positions)
+        {
+            if (change is null || string.IsNullOrWhiteSpace(change.Name) || !selectedNames.Add(change.Name)
+                || change.Before == change.After || !double.IsFinite(change.Before) || !double.IsFinite(change.After)
+                || change.After < min || change.After > max
+                || !positions.TryGetValue(change.Name, out var before) || before != change.Before
+                || !proposed.TryGetValue(change.Name, out var after) || after != change.After)
+                return false;
+            updatedPositions[change.Name] = after;
+        }
+
+        var stepUpdates = new Dictionary<SequenceStepDefinition, string>(ReferenceEqualityComparer.Instance);
+        foreach (var target in selection.Steps)
+        {
+            if (target is null || !selectedNames.Contains(target.PositionName) || !target.IsCurrent(project, selectedAxis)
+                || !stepUpdates.TryAdd(target.Step, updatedPositions[target.PositionName].ToString("R", CultureInfo.InvariantCulture)))
+                return false;
+        }
+
+        if (!_layoutAuthoring.TryCommitSequenceEdit(() =>
+            {
+                selectedAxis.TeachingPositions = updatedPositions;
+                foreach (var (step, value) in stepUpdates) step.Parameter = value;
+            })) return false;
+
+        if (ReferenceEquals(editor, Layout.SelectedComponentEditor)) editor.DiscardSettingsDraft();
+        MarkProjectChanged();
+        OnLayoutDefinitionChanged();
+        InvalidateCommands();
+        return true;
+    }
 
     public ICommand OpenEquipmentSinglePartCheckCommand => _openEquipmentSinglePartCheckCommand ??= CreateAsyncCommand(
         async _ =>
@@ -6712,10 +7179,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     public ICommand ApplyBulkMoveCommand => _applyBulkMoveCommand ??= CreateRelayCommand(
         _ => ApplyBulkMove(),
-        _ => IsBulkMoveEditorOpen
+        _ => IsBulkMoveEditorOpen && !Layout.HasLockedSelection
             && IsSceneEditable
             && Layout.HasSelection
-            && TryGetBulkMoveOffsets(out var ignoredX, out var ignoredZ));
+            && (UsesBulkMoveAnchor ? _bulkMoveReview is { CanApply: true } && Layout.SelectedItems.SequenceEqual(_bulkMoveItems)
+                : TryGetBulkMoveOffsets(out var ignoredX, out var ignoredZ)));
 
     public ICommand CancelBulkMoveCommand => _cancelBulkMoveCommand ??= CreateRelayCommand(
         _ => IsBulkMoveEditorOpen = false,
@@ -6730,6 +7198,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     internal readonly IAuthoringTools? _authoringTools;
 
     public ICommand CloneUnitCommand { get; }
+    public ICommand ProcessTemplateCommand { get; }
     public ICommand SaveUnitBlueprintCommand { get; }
     public ICommand OpenUnitBlueprintLibraryCommand { get; }
     public ICommand OpenFloorZoneCommand { get; }
@@ -6786,6 +7255,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     }, parameter => Layout.SelectScenePickCommand.CanExecute(parameter));
 
     public ICommand SceneMoveRequestedCommand => _layoutAuthoring.SceneMoveRequestedCommand;
+    public ICommand AlignConveyorCommand { get; }
+    public ICommand ReviewAlignmentCommand { get; }
+    public ICommand ShowPlacementImpactCommand { get; }
+    public ICommand SuggestPlacementCommand { get; }
+    public ICommand ReplaceDeviceCommand { get; }
+    public ICommand CheckLayoutClearanceCommand { get; }
+    public ICommand CheckConveyorTransferCommand { get; }
 
     public ICommand SceneMarqueeSelectionRequestedCommand => _layoutAuthoring.SceneMarqueeSelectionRequestedCommand;
 
@@ -7938,17 +8414,71 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         return null;
     }
 
-    private void OpenBulkMoveEditor()
+    private void OpenBulkMoveEditor(bool wholeUnit = false)
     {
+        if (Layout.HasLockedSelection)
+        {
+            ShowToast(OpenVisionLanguageService.T("Layout.Lock.Hint"));
+            return;
+        }
         if (!TryResolvePendingPlacementDraft()) return;
         IsEquipmentSinglePartCheckOpen = false;
+        _bulkMoveItems = wholeUnit ? [] : Layout.SelectedItems.ToArray();
+        BulkMoveModeIndex = 0;
+        BulkMoveAnchorNames = _bulkMoveItems.Select(item =>
+        {
+            var tag = Layout.SceneChannelCodeResolver(item);
+            return string.IsNullOrEmpty(tag) ? item.Name : $"{item.Name} · {tag}";
+        }).ToArray();
+        _bulkMoveAnchorIndex = Math.Max(0, Array.FindIndex(_bulkMoveItems, item => item == Layout.SelectedItem));
+        OnPropertyChanged(nameof(CanChooseBulkMoveMode));
+        OnPropertyChanged(nameof(BulkMoveAnchorNames));
+        OnPropertyChanged(nameof(BulkMoveAnchorIndex));
         BulkMoveXText = "0";
         BulkMoveZText = "0";
         IsBulkMoveEditorOpen = true;
     }
 
+    private LayoutSelectionAlignment BulkAlignment => BulkMoveModeIndex switch
+    {
+        2 => LayoutSelectionAlignment.HorizontalSpacing,
+        3 => LayoutSelectionAlignment.VerticalSpacing,
+        _ => LayoutSelectionAlignment.RelativePosition
+    };
+
+    private void RefreshBulkMovePreview()
+    {
+        _bulkMoveReview = null;
+        _bulkMoveInput = null;
+        double y = 0;
+        if (UsesBulkMoveAnchor && BulkMoveAnchorIndex < _bulkMoveItems.Length &&
+            NumericExpression.TryEvaluate(BulkMoveXText, out var x) &&
+            (UsesBulkMoveGap ? x >= 0 : NumericExpression.TryEvaluate(BulkMoveZText, out y)))
+        {
+            _bulkMoveInput = new(_bulkMoveItems[BulkMoveAnchorIndex], x, y);
+            _bulkMoveReview = Layout.PlanAlignment(BulkAlignment, _bulkMoveInput);
+        }
+        OnPropertyChanged(nameof(BulkMoveValidationText));
+        OnPropertyChanged(nameof(BulkMovePreviewText));
+        RaiseCanExecuteChanged(_applyBulkMoveCommand);
+    }
+
     private void ApplyBulkMove()
     {
+        if (UsesBulkMoveAnchor)
+        {
+            if (_bulkMoveReview is not { CanApply: true } preview || _bulkMoveInput is not { } input) return;
+            if (_layoutAuthoring.ReviewAlignment(BulkAlignment,
+                review => review.Message == preview.Message && review.Rows.SequenceEqual(preview.Rows),
+                () => IsBulkMoveEditorOpen && IsSceneEditable && Layout.SelectedItems.SequenceEqual(_bulkMoveItems), input))
+                IsBulkMoveEditorOpen = false;
+            else
+            {
+                RefreshBulkMovePreview();
+                ShowToast(OpenVisionLanguageService.T("Layout.Arrange.Stale"));
+            }
+            return;
+        }
         if (TryGetBulkMoveOffsets(out var deltaX, out var deltaZ))
         {
             _layoutAuthoring.TryMoveSelectionBy(deltaX, deltaZ);
@@ -8105,7 +8635,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         OnPropertyChanged(nameof(HasRecentRecipes));
     }
 
-    private static string GetRunHistoryDirectory()
+    internal static string GetRunHistoryDirectory()
     {
         var directory = Environment.GetEnvironmentVariable("OPENVISIONLAB_MACHINE_STUDIO_RUN_HISTORY_DIR");
         if (!string.IsNullOrWhiteSpace(directory)) return Path.GetFullPath(directory);
@@ -8861,6 +9391,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     internal void MarkProjectChanged(bool requiresRuntimeRebuild = true)
     {
         if (_projectChangeHeld) { _projectChangeHeldPending = true; return; }
+        if (CurrentProject.Qualification is not null && RecipeQualification.Effective(CurrentProject) is null)
+            CurrentProject.Qualification = null;
         ScheduleLastGoodRecipeCapture();
         _sessionParticipants.InvalidatePendingCommands();
         InvalidateManualCameraPreparation();
@@ -9303,7 +9835,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RuntimeDebugger.InvalidateCommands();
     }
 
-    private void BeginDesignModeTransition()
+    internal Task BeginDesignModeTransitionAsync(SimulationRuntimeIdentity? expectedRuntime = null)
     {
         _isModeTransitioning = true;
         _pendingDesignMode = true;
@@ -9324,10 +9856,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         OnPropertyChanged(nameof(RecipeExecutionStatusText));
         StatusMessage = GetModeTransitionStatusText();
         InvalidateCommands();
-        _ = CompleteDesignModeTransitionAsync(generation);
+        return CompleteDesignModeTransitionAsync(generation, expectedRuntime);
     }
 
-    private async Task CompleteDesignModeTransitionAsync(int generation)
+    private async Task CompleteDesignModeTransitionAsync(int generation, SimulationRuntimeIdentity? expectedRuntime)
     {
         var resetAccepted = false;
         var timedOut = false;
@@ -9336,7 +9868,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             using var timeout = new CancellationTokenSource(RuntimeShutdownTimeout);
             resetAccepted = await _simulationSession.RunControl
-                .ResetForDesignModeAsync(timeout.Token)
+                .ResetForDesignModeAsync(timeout.Token, expectedRuntime)
                 .WaitAsync(timeout.Token);
         }
         catch (OperationCanceledException) when (_disposed || _simulationSession.RuntimeLoop.CancellationToken.IsCancellationRequested)
@@ -9573,9 +10105,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private void OnSequenceEditorPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (!_disposed && args.PropertyName is nameof(SequenceEditorViewModel.SelectedSequence) or nameof(SequenceEditorViewModel.SelectedStep)
+            or nameof(SequenceEditorViewModel.PlayheadStepId) or nameof(SequenceEditorViewModel.CurrentRuntimeStepName)
+            or nameof(SequenceEditorViewModel.ShowAllSceneNames))
+            OnPropertyChanged(nameof(SequenceSceneLabels));
         if (!_disposed && args.PropertyName == nameof(SequenceEditorViewModel.SelectedSequence)) DockSequence.Refresh(SequenceEditor.SelectedSequence, SequenceEditor.Steps);
         if (!_disposed && args.PropertyName == nameof(SequenceEditorViewModel.SelectedStep)) DockSequence.SelectedStepId = SequenceEditor.SelectedStep?.Id;
         if (_disposed || _isApplyingProject) return;
+        if (args.PropertyName is nameof(SequenceEditorViewModel.SelectedSequence) or nameof(SequenceEditorViewModel.SelectedStep)
+            or nameof(SequenceEditorViewModel.HasPendingStepDraft)) OnPropertyChanged(nameof(CanReturnToTeachingReview));
         if (args.PropertyName is nameof(SequenceEditorViewModel.SelectedSequence) or nameof(SequenceEditorViewModel.SelectedStep)
             or nameof(SequenceEditorViewModel.SelectedStepDraft) or nameof(SequenceEditorViewModel.IsStepDraftEditable)
             or nameof(SequenceEditorViewModel.HasPendingStepDraft)) RaiseCanExecuteChanged(_openStepAxisSettingsCommand);
@@ -9995,6 +10533,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         FaultManager.SetLive(isEnabled);
         FaultManager.SetEnabled(!IsRunning && !_isApplyingProject, invalidateCommands: false);
         RuntimeDebugger.SetEnabled(isEnabled, invalidateCommands: false);
+        RaiseCanExecuteChanged(_openRuntimeDebuggerCommand);
     }
 
     #endregion
@@ -10028,14 +10567,28 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private (string SequenceId, string StepId)? FindRecordedRunFault(MachineRunRecord record)
     {
         if (!CanNavigateSequenceUnits || record.Outcome != "Faulted" || record.RecipeId != CurrentProject.Id
-            || IsEditLockedByRun || record.FaultSequenceId is not { Length: > 0 } sequenceId
-            || record.FaultStepId is not { Length: > 0 } stepId) return null;
+            || !CanEditExecutionConditions || IsValidationBusy || HasPendingPropertyInput || SequenceEditor.HasPendingStepDraft
+            || RunHistory.HasUnfinishedChange || string.IsNullOrWhiteSpace(record.FaultSequenceId)
+            || string.IsNullOrWhiteSpace(record.FaultStepId)) return null;
 
         var current = (_simulationSession.Engine as ISimulationRunRecordSource)?.LastTerminalRun;
         if (current?.RunId != record.Id && (record.ProjectPath is not { Length: > 0 }
             || !string.Equals(record.ProjectPath, CurrentProjectPath, StringComparison.OrdinalIgnoreCase))) return null;
-        var sequences = CurrentProject.Sequences.Where(item => item.Id == sequenceId).Take(2).ToArray();
-        return sequences.Length == 1 && sequences[0].Steps.Count(item => item.Id == stepId) == 1 ? (sequenceId, stepId) : null;
+
+        // A regenerated sequence can reuse a step ID for a different operation or device.
+        (string? Unit, SequenceStepAction Action, string Target)? Identity(MachineProjectDocument project)
+        {
+            if (project.Sequences.Where(s => s.Id == record.FaultSequenceId).Take(2).ToArray() is not [var sequence]
+                || sequence.Steps.Where(s => s.Id == record.FaultStepId).Take(2).ToArray() is not [var step])
+                return null;
+            if (step.Action is SequenceStepAction.WaitSignal or SequenceStepAction.SetSignal
+                && project.Channels.Count(channel => channel.Id == step.TargetId) != 1) return null;
+            return (sequence.UnitId, step.Action, step.TargetId);
+        }
+
+        return ProcessGoalDisplay.RecordedRecipe(record) is { } saved && saved.Id == record.RecipeId
+            && Identity(saved) is { } expected && Identity(CurrentProject) == expected
+            ? (record.FaultSequenceId, record.FaultStepId) : null;
     }
 
     // 실행 중 편집을 막을 때 띄우는 안내. 설정의 "실행 중 편집 안내"가 꺼져 있으면 막기만 하고 안내는 띄우지 않는다.
@@ -10266,17 +10819,21 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public ICommand ShowStepTargetInEquipmentCommand => _showStepTargetInEquipmentCommand ??= CreateRelayCommand(_ => ShowStepTargetInEquipment(),
         _ => !_disposed && !IsModeTransitioning && SequenceEditor.SelectedStep is { } step && _selectionSynchronization.FindSequenceStepSceneItemId(step) is not null);
     private ICommand? _showStepTargetInEquipmentCommand;
+    internal event EventHandler? EquipmentStepTargetLocated;
 
     private void ShowStepTargetInEquipment()
     {
         if (SequenceEditor.SelectedStep is not { } step || _selectionSynchronization.FindSequenceStepSceneItemId(step) is not { } itemId
-            || Layout.Items.FirstOrDefault(item => item.Id == itemId) is not { } part || !TryResolvePendingPlacementDraft()) return;
+            || Layout.Items.FirstOrDefault(item => item.Id == itemId) is not { } part || !TryResolvePendingPlacementDraft()
+            || SequenceEditor.SelectedStep is not { } current || current.Id != step.Id
+            || _selectionSynchronization.FindSequenceStepSceneItemId(current) != itemId || !Layout.Items.Contains(part)) return;
         Navigation.IsEquipmentWorkspace = true;
         if (!Navigation.IsEquipmentWorkspace) return;
         _selectionSynchronization.ClearSelection();
         if (string.IsNullOrEmpty(part.UnitId)) Layout.ShowOverview();
         else Layout.ShowUnit(part.UnitId);
         Layout.Select(part.Id);
+        if (Layout.SelectedItem == part) EquipmentStepTargetLocated?.Invoke(this, EventArgs.Empty);
     }
 
     private void ShowCameraEquipmentLocation()
@@ -10385,6 +10942,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         // 실행 뒤 편집: 끝난 실행을 남긴 채 1. 장비 배치로 오면 편집으로 돌린다(ResumeEditingAfterFinishedRun). 잠금 안내도 탭에 따라 다시 정한다.
         if (args.PropertyName is nameof(ShellNavigationViewModel.IsEquipmentWorkspace) or nameof(ShellNavigationViewModel.IsSequenceWorkspace))
             ResumeEditingAfterFinishedRun();
+        // 스텝에서 이미 고른 축을 열면 선택 변경 없이도 수동 조작 가능 여부가 바뀐다.
+        if (args.PropertyName == nameof(ShellNavigationViewModel.IsEquipmentWorkspace) && _isManualControlEntryReady && HasSelectedAxisStage)
+            NotifyAxisCommissioningChanged(invalidateCommands: false);
         if (!_isApplyingProject && args.PropertyName == nameof(ShellNavigationViewModel.IsSequenceWorkspace) && Navigation.IsSequenceWorkspace)
             _selectionSynchronization.SelectSequenceStepTarget();
         if (args.PropertyName == nameof(ShellNavigationViewModel.IsSequenceWorkspace) && !Navigation.IsSequenceWorkspace)
@@ -10441,6 +11001,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             if (!Navigation.IsEquipmentWorkspace)
             {
+                Layout.EndLineAlignment();
                 IsEquipmentComponentLibraryDialogOpen = false;
             }
 
@@ -11228,6 +11789,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         if (ReferenceEquals(IdPreviewHost.Current, _idPreviewHost)) IdPreviewHost.Current = null;
         InspectionLink?.CancelSuspendedWizard();
         EquipmentObservation.Close();
+        _conveyorTransfer.Cancel();
         _runTools?.Dispose();
         Layout.IsEditable = false;
         _sessionParticipants.InvalidatePendingCommands();

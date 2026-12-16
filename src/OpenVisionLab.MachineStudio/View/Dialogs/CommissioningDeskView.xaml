@@ -1,0 +1,196 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.CommissioningDeskView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+             xmlns:scene="clr-namespace:OpenVisionLab.MachineStudio.View.Scene"
+             Foreground="{DynamicResource Ovl.text}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}">
+    <UserControl.Resources>
+        <DataTemplate x:Key="DeskStopLabel">
+            <StackPanel Orientation="Horizontal">
+                <ovl:OvlIcon Kind="ico.stop" Size="13" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="5,0,0,0" />
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="Part" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,4" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,8">
+            <TextBlock DockPanel.Dock="Left" Text="{loc:Loc PositionPlan.Sequence}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <Grid DockPanel.Dock="Left" IsEnabled="{Binding Idle}"><ComboBox x:Name="DeskSequence" ItemsSource="{Binding Sequences}" SelectedItem="{Binding Sequence, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc PositionPlan.Sequence}" Style="{StaticResource Ovl.ComboBox}" Width="250" /></Grid>
+            <TextBlock Text="{Binding Main.RunStateCaptionText}" TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" />
+        </DockPanel>
+        <TabControl x:Name="DeskTabs" Grid.Row="1" Style="{StaticResource Ovl.TabControl.Underline}">
+            <TabItem x:Name="ManualTab" Header="{loc:Loc Desk.Manual}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="54*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="46*" /></Grid.ColumnDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,6,0">
+                            <WrapPanel>
+                                <Button x:Name="DeskStart" Content="{loc:Loc Desk.Start}" Command="{Binding SendCommand}" CommandParameter="start" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                <Button x:Name="DeskEnd" Content="{loc:Loc Desk.End}" Command="{Binding SendCommand}" CommandParameter="end" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                            </WrapPanel>
+                            <StackPanel IsEnabled="{Binding Idle}">
+                                <WrapPanel>
+                                    <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Axis}" />
+                                    <TextBlock Margin="8,6,0,4" Foreground="{DynamicResource Ovl.muted}" Text="{Binding TargetRange}" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <ComboBox x:Name="DeskAxis" ItemsSource="{Binding Axes}" SelectedItem="{Binding Axis, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.Axis}" Style="{StaticResource Ovl.ComboBox}" Width="192" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBox x:Name="DeskTarget" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Ovl.TextBox.Interactive}" Width="82" Margin="6,0,6,4" AutomationProperties.Name="{loc:Loc PositionPlan.Goal}" AutomationProperties.HelpText="{Binding TargetRange}" />
+                                        <TextBlock Margin="0,0,8,4" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" Text="{Binding TargetUnit}" />
+                                    </StackPanel>
+                                    <Button x:Name="DeskMove" Content="{loc:Loc Axis.ActionMove}" Command="{Binding SendCommand}" CommandParameter="move" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskStop" Content="{loc:Loc Axis.ActionStop}" ContentTemplate="{StaticResource DeskStopLabel}"
+                                            Command="{Binding SendCommand}" CommandParameter="stop" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Cylinder}" />
+                                <WrapPanel>
+                                    <ComboBox x:Name="DeskCylinder" ItemsSource="{Binding Cylinders}" SelectedItem="{Binding Cylinder, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.Cylinder}" Style="{StaticResource Ovl.ComboBox}" Width="192" />
+                                    <Separator Width="6" Visibility="Hidden" />
+                                    <Button x:Name="DeskExtend" Content="{loc:Loc Cylinder.ActionExtend}" Command="{Binding SendCommand}" CommandParameter="extend" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskRetract" Content="{loc:Loc Cylinder.ActionRetract}" Command="{Binding SendCommand}" CommandParameter="retract" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Conveyor}" />
+                                <WrapPanel>
+                                    <ComboBox x:Name="DeskConveyor" ItemsSource="{Binding Conveyors}" SelectedItem="{Binding Conveyor, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.Conveyor}" Style="{StaticResource Ovl.ComboBox}" Width="192" />
+                                    <Separator Width="6" Visibility="Hidden" />
+                                    <Button x:Name="DeskForward" Content="{loc:Loc Conveyor.Forward}" AutomationProperties.Name="{loc:Loc Conveyor.ActionRunForward}"
+                                            ToolTip="{loc:Loc Conveyor.ForwardTooltip}" Command="{Binding SendCommand}" CommandParameter="run" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskReverse" Content="{loc:Loc Conveyor.Reverse}" AutomationProperties.Name="{loc:Loc Conveyor.ActionRunReverse}"
+                                            ToolTip="{loc:Loc Conveyor.ReverseTooltip}" Command="{Binding SendCommand}" CommandParameter="reverse" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskHalt" Content="{loc:Loc Conveyor.ActionStop}" ContentTemplate="{StaticResource DeskStopLabel}"
+                                            Command="{Binding SendCommand}" CommandParameter="halt" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Sensor}" />
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Input.ValueText}" Margin="8,0" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="DeskInput" ItemsSource="{Binding Inputs}" SelectedItem="{Binding Input, Mode=TwoWay}" DisplayMemberPath="DisplayName" AutomationProperties.Name="{loc:Loc Desk.Sensor}" Style="{StaticResource Ovl.ComboBox}"  />
+                                </DockPanel>
+                                <WrapPanel>
+                                    <Button x:Name="DeskForceOn" Content="{loc:Loc Io.ForceOn}" Command="{Binding Main.DigitalIo.ForceRowOnCommand}" CommandParameter="{Binding Input}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskForceOff" Content="{loc:Loc Io.ForceOff}" Command="{Binding Main.DigitalIo.ForceRowOffCommand}" CommandParameter="{Binding Input}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskRelease" Content="{loc:Loc Io.ClearForce}" Command="{Binding Main.DigitalIo.ClearRowForceCommand}" CommandParameter="{Binding Input}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                    <Button x:Name="DeskReleaseAll" Content="{loc:Loc Desk.Clear}" Command="{Binding Main.DigitalIo.ClearAllForcesCommand}"  Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Main.DigitalIo.ForcedCountText}" Style="{StaticResource Part}" />
+                            <TextBlock Text="{Binding Forced}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Feedback}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" /><RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="{loc:Loc Desk.Waits}" Style="{StaticResource Part}" />
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Waiting}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Main.ResponseWaitTooltipText}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </ScrollViewer>
+                        <TextBlock Grid.Row="2" Text="{loc:Loc Desk.NoMotionCheck}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Text="{Binding Overlap}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Ovl.bad}" />
+                        <TextBlock Grid.Row="4" Text="{loc:Loc Desk.Recording}" Style="{StaticResource Part}" />
+                        <TextBlock Grid.Row="5" Text="{loc:Loc Desk.RecordingHint}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                        <ScrollViewer Grid.Row="6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,6,0,6">
+                            <TextBlock Text="{Binding Log}" TextWrapping="Wrap" />
+                        </ScrollViewer>
+                        <WrapPanel Grid.Row="7">
+                            <Button x:Name="DeskReview" Content="{loc:Loc Desk.Review}" Command="{Binding ReviewCommand}"
+                                    Style="{Binding IsReviewSuggested, Converter={StaticResource Ovl.PrimaryButtonStyle}}" Margin="0,0,6,4" />
+                            <Button x:Name="DeskDiscard" Content="{loc:Loc Desk.Discard}" Command="{Binding ClearCommand}"  Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                            <Button x:Name="DeskApply" Style="{StaticResource Ovl.Button.Primary}" Command="{Binding ApplyCommand}" Content="{loc:Loc Desk.Add}" />
+                        </WrapPanel>
+                    </Grid>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="RangeTab" Header="{loc:Loc Desk.Range}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid IsEnabled="{Binding Idle}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="136" /></Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.First}" />
+                            <ComboBox x:Name="DeskFirst" ItemsSource="{Binding Steps}" SelectedIndex="{Binding First, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.First}" Style="{StaticResource Ovl.ComboBox}"  />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                            <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Last}" />
+                            <ComboBox x:Name="DeskLast" ItemsSource="{Binding Steps}" SelectedIndex="{Binding Last, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.Last}" Style="{StaticResource Ovl.ComboBox}"  />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Repeat}" />
+                            <TextBox x:Name="DeskRepeat" Style="{StaticResource Ovl.TextBox.Interactive}" Text="{Binding Repeat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Desk.Repeat}" />
+                        </StackPanel>
+                    </Grid>
+                    <WrapPanel Grid.Row="1" Margin="0,10">
+                        <Button x:Name="DeskRunRange" Content="{loc:Loc Sequence.Range.Start}" Command="{Binding RepeatCommand}"  Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                        <Button x:Name="DeskCancelRange" Content="{loc:Loc Desk.Stop}" Command="{Binding CancelCommand}"  Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                    </WrapPanel>
+                    <UniformGrid Grid.Row="2" Columns="2">
+                        <DockPanel Margin="0,0,12,0">
+                            <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Sequence.Range.Isolated}" Style="{StaticResource Part}" />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock Text="{Binding RangeReview}" TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </DockPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Desk.Result}" Style="{StaticResource Part}" />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <TextBlock Text="{Binding RangeResult}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </ScrollViewer>
+                        </DockPanel>
+                    </UniformGrid>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="DeskHistoryTab" Header="{loc:Loc Desk.History}">
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="3*" /><RowDefinition Height="Auto" /><RowDefinition Height="2*" />
+                    </Grid.RowDefinitions>
+                    <ComboBox x:Name="DeskRuns" ItemsSource="{Binding Main.RunHistory.Runs}" SelectedItem="{Binding History.Run, Mode=TwoWay}" DisplayMemberPath="SelectionText" AutomationProperties.Name="{loc:Loc Desk.Event}" Style="{StaticResource Ovl.ComboBox}"  />
+                    <Grid Grid.Column="2"><ComboBox x:Name="DeskEvents" ItemsSource="{Binding History.Events}" SelectedItem="{Binding History.Selected, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.Event}" Style="{StaticResource Ovl.ComboBox}"  /></Grid>
+                    <Border Grid.Row="1" Margin="0,6,0,0" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line}" ClipToBounds="True">
+                        <Grid>
+                            <scene:MachineScene3DViewport x:Name="DeskRecordedScene" IsArchivedEventScene="True" UseEquipmentPresentation="True" IsDesignMode="False"
+                                EquipmentAxes="{Binding History.Recipe.Axes}" EquipmentDevices="{Binding History.Recipe.Devices}" ItemsSource="{Binding History.Items}"
+                                SnapshotSource="{Binding History.Scene}" UseApplicationTheme="True" AreLabelsVisible="False">
+                                <scene:MachineScene3DViewport.Style>
+                                    <Style TargetType="scene:MachineScene3DViewport">
+                                        <Style.Triggers><DataTrigger Binding="{Binding History.Scene}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+                                    </Style>
+                                </scene:MachineScene3DViewport.Style>
+                            </scene:MachineScene3DViewport>
+                        </Grid>
+                    </Border>
+                    <DockPanel Grid.Row="1" Grid.Column="2" Margin="0,6,0,0">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding History.CaptureLabel}" TextWrapping="Wrap" />
+                        <Image Stretch="Uniform" Source="{Binding History.Capture.Image}" AutomationProperties.Name="{Binding History.CaptureLabel}" />
+                    </DockPanel>
+                    <TextBlock Grid.Row="2" Text="{loc:Loc Desk.Signals}" Style="{StaticResource Part}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="{loc:Loc Desk.Times}" Style="{StaticResource Part}" />
+                    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="{Binding History.Steps}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding History.Signals}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ScrollViewer>
+                    <ScrollViewer Grid.Row="3" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock Text="{Binding History.Timing}" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+        <TextBlock Grid.Row="2" Margin="0,8,0,0" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

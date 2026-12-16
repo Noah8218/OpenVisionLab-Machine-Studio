@@ -16,7 +16,10 @@ internal sealed record SimulationRunControlContext(
     DeterministicSequenceDebugState SequenceDebugState,
     long CommandBoundaryTick,
     TimeSpan CommandBoundaryTime,
-    SimulationControlOwner ControlOwner = SimulationControlOwner.Definition);
+    SimulationControlOwner ControlOwner = SimulationControlOwner.Definition,
+    Func<string, bool>? IsDigitalSignal = null,
+    bool MaterialFlowEnabled = false,
+    Func<BreakpointCondition, string, bool>? BreakpointMatches = null);
 
 internal sealed record SimulationRunControlEvent(
     string Category,
@@ -213,6 +216,18 @@ internal sealed class SimulationRunControlCommandHandler
             pendingSteps: 0);
     }
 
+    private static bool CanSetCondition(BreakpointCondition condition, string? unitId, SimulationRunControlContext context) =>
+        condition switch
+        {
+            { Trigger: BreakpointTrigger.Always, ChannelId: null } => true,
+            { Trigger: BreakpointTrigger.SignalOn or BreakpointTrigger.SignalOff, ChannelId: { Length: > 0 } id } =>
+                context.IsDigitalSignal?.Invoke(id) == true,
+            { Trigger: BreakpointTrigger.ProductPresent or BreakpointTrigger.ProductAbsent or
+                BreakpointTrigger.VerdictOk or BreakpointTrigger.VerdictNg, ChannelId: null } =>
+                context.MaterialFlowEnabled && !string.IsNullOrWhiteSpace(unitId),
+            _ => false
+        };
+
     private static SimulationRunControlOutcome ApplySequenceBreakpoint(
         SimulationCommand command,
         SetSequenceBreakpointCommand setBreakpoint,
@@ -237,10 +252,12 @@ internal sealed class SimulationRunControlCommandHandler
                 $"Step '{setBreakpoint.StepId}' was not found in Sequence '{setBreakpoint.SequenceId}'.");
         }
 
-        context.SequenceDebugState.SetBreakpoint(
-            setBreakpoint.SequenceId,
-            setBreakpoint.StepId,
-            setBreakpoint.IsEnabled);
+        if (setBreakpoint.IsEnabled && !CanSetCondition(setBreakpoint.Condition, sequence.UnitId, context))
+            return Reject(command, context, SimulationCommandErrorCode.SequenceBreakpointRejected,
+                "Choose a digital channel or a unit with active material flow.");
+
+        context.SequenceDebugState.SetBreakpoint(setBreakpoint.SequenceId, setBreakpoint.StepId,
+            setBreakpoint.IsEnabled, setBreakpoint.Condition);
         var events = new List<SimulationRunControlEvent>
         {
             new(
@@ -265,7 +282,9 @@ internal sealed class SimulationRunControlCommandHandler
                 setBreakpoint.SequenceId,
                 StringComparison.Ordinal)
             && string.Equals(currentStepId, setBreakpoint.StepId, StringComparison.Ordinal)
-            && context.RunMode != SimulationRunMode.Paused)
+            && context.RunMode != SimulationRunMode.Paused
+            && (setBreakpoint.Condition.Trigger == BreakpointTrigger.Always
+                || context.BreakpointMatches?.Invoke(setBreakpoint.Condition, setBreakpoint.SequenceId) == true))
         {
             context.SequenceDebugState.ClearPendingSemanticStep();
             context.SequenceDebugState.SetPause(

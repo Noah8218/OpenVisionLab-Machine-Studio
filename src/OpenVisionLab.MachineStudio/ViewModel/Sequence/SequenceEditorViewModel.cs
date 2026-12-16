@@ -72,6 +72,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     private readonly SequenceAuthoringTargetCatalog _targetCatalog = new();
     private readonly SequenceStepEditorCollection _stepEditors;
     private readonly RelayCommand _findNextStepCommand;
+    private readonly RelayCommand _findBranchExitCommand;
+    private InspectionExit[] _branchExits = [];
     private readonly RelayCommand _clearStepSearchCommand;
     private string _stepSearchText = string.Empty;
     private int _stepSearchMatchCount;
@@ -97,6 +99,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     private RunStepValueHint? _stepValueHint;
     private CancellationTokenSource? _stepValueHintCancellation;
     private readonly AsyncRelayCommand _testSelectedStepCommand;
+    private readonly AsyncRelayCommand _testStepRangeCommand;
     private SequenceStepEditorItem? _selectedStepDraft;
     private readonly Dictionary<string, bool> _stepAdditionalExpanded = new();
     private string _stepDraftBase = string.Empty;
@@ -218,6 +221,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         QuickEdit = new StepQuickEditViewModel(this);
         DefinitionChanged += (_, _) => ClearVisitedTrace();
         _findNextStepCommand = new RelayCommand(_ => FindNextStep(), _ => !_disposed && !_isResolvingStepDraft && StepSearchMatchCount > 0);
+        _findBranchExitCommand = new RelayCommand(FindBranchExit, CanFindBranchExit);
         _clearStepSearchCommand = new RelayCommand(_ => StepSearchText = string.Empty, _ => !_disposed && !_isResolvingStepDraft && StepSearchText.Length > 0);
         _selectOverviewStepCommand = new RelayCommand(SelectOverviewStep, CanSelectOverviewStep);
         _beginRouteDestinationSelectionCommand = new RelayCommand(BeginRouteDestinationSelection, CanBeginRouteDestinationSelection);
@@ -236,6 +240,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         _applyStepValueHintCommand = new RelayCommand(_ => ApplyStepValueHint(), _ => CanApplyStepValueHint);
         _testSelectedStepCommand = new AsyncRelayCommand(_ => TestSelectedStepAsync(), _ => CanTestSelectedStep,
             error => { if (!_disposed) { _stepTestErrorText = error.Message; StepTestResult = null; OnPropertyChanged(nameof(StepTestStatusText)); OnPropertyChanged(nameof(HasStepTestStatus)); } });
+        _testStepRangeCommand = new AsyncRelayCommand(_ => TestStepRangeAsync(), _ => CanStartRange,
+            _ => { if (!_disposed) ShowStepRangeResult?.Invoke(OpenVisionLanguageService.T("Sequence.Range.Invalid")); });
         NextStepTestCommand = new AsyncRelayCommand(async _ =>
         {
             if (StepTestNextTarget is not { } next) return;
@@ -335,6 +341,12 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     private readonly RelayCommand _deletePickedStepsCommand;
     public ICommand ClearMultiSelectionCommand { get; }
     public ICommand DeletePickedStepsCommand => _deletePickedStepsCommand;
+    public ICommand TestStepRangeCommand => _testStepRangeCommand;
+    internal Func<bool>? CanRunStepRange { get; set; }
+    internal Func<string, bool>? ConfirmStepRange { get; set; }
+    internal Action<string>? ShowStepRangeResult { get; set; }
+    private bool CanStartRange => !_disposed && IsEditable && !IsStepTestBusy && HasMultiSelection && SelectedSequence is not null
+        && CanRunStepRange?.Invoke() == true && OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<IRecipeDryRun>() is not null;
     public ICommand DeleteSelectionCommand => _multiSelectedIds.Count > 1 ? _deletePickedStepsCommand : DeleteStepCommand;
     public bool HasMultiSelection => _multiSelectedIds.Count > 0;
     // spec5:1047 ③: 머리 줄 "⚠ N"(N = 시작 전에 고칠 오류, M = 이어지지 않은 스텝 경고). 오류·경고가 모두 없으면 숨긴다.
@@ -355,7 +367,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     // 다중 선택 대상: 현재 시퀀스의 종료가 아닌 단일 스텝 카드(묶음 카드는 제외, spec5:1014).
     private bool IsMultiSelectable(SequenceStepEditorItem step) =>
         !_disposed && Steps.Contains(step) && step.Action is not (SequenceStepAction.Complete or SequenceStepAction.None)
-        && !TaskGroups.Concat(ProcessLanes.SelectMany(lane => lane.Groups)).Any(group => group.IsGroup && group.Steps.Contains(step));
+        && (!IsProcessSummary || !TaskGroups.Any(group => group.IsGroup && group.Steps.Contains(step)));
 
     /// <summary>Ctrl(Cmd)+클릭 = 추가·해제(처음이면 현재 스텝 포함), Shift+클릭 = 현재 스텝~클릭 스텝 전체. 선택 대상이 아니면 false(보통 클릭으로 처리).</summary>
     public bool SelectStepWithModifiers(SequenceStepEditorItem step, bool toggle, bool range)
@@ -407,6 +419,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(MultiSelectionText));
         ((RelayCommand)ClearMultiSelectionCommand).RaiseCanExecuteChanged();
         _deletePickedStepsCommand.RaiseCanExecuteChanged();
+        _testStepRangeCommand.RaiseCanExecuteChanged();
         RefreshTaskIndicators();
     }
 
@@ -418,6 +431,9 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     public ObservableCollection<SequenceTaskGroupViewModel> TaskGroups { get; } = new();
     public ObservableCollection<SequenceTaskLaneViewModel> ProcessLanes { get; } = new();
     public ICommand SelectOverviewStepCommand => _selectOverviewStepCommand;
+    public ICommand FindBranchExitCommand => _findBranchExitCommand;
+    public bool HasBranchExits => _branchExits.Length != 0;
+    public event EventHandler? BranchExitRevealRequested;
     public ICommand ChangeFlowZoomCommand => _changeFlowZoomCommand;
     // 매개변수: 100% 기준 흐름 전체가 뷰포트에 들어가는 비율. 25%~100%, 5% 단위로 내려서 전체가 반드시 보이게 한다.
     public ICommand FitFlowCommand => _fitFlowCommand ??= new RelayCommand(parameter =>
@@ -1327,6 +1343,26 @@ public sealed class SequenceEditorViewModel : ViewModelBase
             return string.IsNullOrWhiteSpace(unit) ? string.Empty : $" ({unit})";
         }
     }
+    public string StepAxisSettingsHint
+    {
+        get
+        {
+            var general = OpenVisionLanguageService.T("R40.TeachingAxisSettingsHint");
+            if (SelectedStepDraft is not { Action: SequenceStepAction.MoveAxis, TeachingPositionName: { } name } draft
+                || string.IsNullOrWhiteSpace(name) || StepTeachingName.Length > 0) return general;
+            if (_project.Axes.Where(axis => axis.Id == draft.TargetId).Take(2).ToArray() is not [var axis]) return general;
+
+            // The saved name can remain after teaching changes. The step still uses its own numeric target.
+            var taught = axis.TeachingPositions?.TryGetValue(name, out var value) != true
+                ? OpenVisionLanguageService.T("Changeover.PositionMissing")
+                : double.IsFinite(value) ? $"{OpenVisionLanguageService.T("Changeover.Registered")} {value} {axis.Unit}".TrimEnd()
+                : OpenVisionLanguageService.T("Changeover.PositionUnknown");
+            var target = double.TryParse(draft.Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal)
+                && double.IsFinite(goal) ? $"{goal} {axis.Unit}".TrimEnd() : "—";
+            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Changeover.MoveReference"), name, taught, target);
+        }
+    }
+
     public IReadOnlyList<KeyValuePair<string, string>> StepTeachingOptions
     {
         get
@@ -1338,6 +1374,17 @@ public sealed class SequenceEditorViewModel : ViewModelBase
                 .Select(pair => new KeyValuePair<string, string>(pair.Key, $"{pair.Key} = {pair.Value.ToString("R", CultureInfo.CurrentCulture)}{(string.IsNullOrWhiteSpace(axis?.Unit) ? string.Empty : " " + axis.Unit)}"))).ToArray();
         }
     }
+    // The displayed coordinate can change while the name stays the same. Re-select the
+    // entire option after an ItemsSource refresh, ignoring WPF's transient null selection.
+    public KeyValuePair<string, string>? SelectedStepTeachingOption
+    {
+        get => StepTeachingOptions.FirstOrDefault(option => option.Key == StepTeachingName);
+        set
+        {
+            if (value is { Key: { } name }) StepTeachingName = name;
+        }
+    }
+
     public string StepTeachingName
     {
         get => _stepTeachingName;
@@ -1456,6 +1503,14 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         && _project.Devices.FirstOrDefault(device => device.Id == draft.TargetId)?.Camera?.Inspection?.Provider is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D;
     public string StepTimeoutHintText => HasStepTimeoutHint ? OpenVisionLanguageService.T("Sequence.StepTimeoutExternalHint") : string.Empty;
     public string StepDraftStatusText => OpenVisionLanguageService.T(HasPendingStepDraft ? "Sequence.StepDraftPending" : "Sequence.StepDraftApplied");
+    public string StepTimeoutEquivalent => SelectedStepDraft is { SupportsInspectorTimeout: true } draft
+        && TryParseStepTimeout(StepTimeoutText, out int ms) && ms > 0
+        && (ms == SelectedStep?.TimeoutMs || SequenceStepEditorItem.IsAuthoringTimeoutValid(draft.Action, ms))
+            ? $" · {ms}\u00A0ms" : string.Empty;
+    public string StepEjectionDelayEquivalent => SelectedStepDraft?.HasEjectionDelay == true
+        && int.TryParse(StepEjectionDelayText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay) && delay >= 0
+            ? $" · {FormatStepTimeout(delay)}\u00A0s" : string.Empty;
+
     public string StepTimeoutText
     {
         get => _stepTimeoutText;
@@ -1982,7 +2037,15 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         else RefreshRuntimeCardTiming();
     }
 
+    private bool _showAllSceneNames;
+    public bool ShowAllSceneNames
+    {
+        get => _showAllSceneNames;
+        set => SetProperty(ref _showAllSceneNames, value);
+    }
+
     private string? _playheadStepId;
+    internal string? PlayheadStepId => _playheadStepId;
 
     /// <summary>
     /// 시안 v24 재생 막대: 재생 헤드가 있는 스텝. 그 스텝을 가진 흐름도 카드에 고리를 그린다(실행 중 맥박과 다른, 편집용 표시).
@@ -1992,6 +2055,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     {
         if (_playheadStepId == stepId) return;
         _playheadStepId = stepId;
+        OnPropertyChanged(nameof(PlayheadStepId));
         ApplyPlayheadToGroups();
     }
 
@@ -2272,6 +2336,11 @@ public sealed class SequenceEditorViewModel : ViewModelBase
             }
             foreach (var sequence in Sequences.Where(sequence => !units.Any(unit => unit.Id == sequence.UnitId))) AddLane(sequence, sequence.Name);
         }
+        _branchExits = ProcessLanes.Where(lane => lane.Definition is { } sequence && Sequences.Count(item => item.Id == sequence.Id) == 1)
+            .SelectMany(lane => lane.InspectionExits)
+            .DistinctBy(exit => (exit.Route, exit.Step.SequenceId, exit.Step.Id)).ToArray();
+        OnPropertyChanged(nameof(HasBranchExits));
+        _findBranchExitCommand.RaiseCanExecuteChanged();
         RefreshTaskIndicators(revealSelection: true);
         _selectOverviewStepCommand.RaiseCanExecuteChanged();
         _beginRouteDestinationSelectionCommand.RaiseCanExecuteChanged();
@@ -2449,6 +2518,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
     private void RefreshTaskIndicators(bool revealSelection = false)
     {
+        var path = _branchExits.FirstOrDefault(exit => ReferenceEquals(exit.Step, SelectedStep))?.Path;
         var selectedIds = HasMultiSelection ? _multiSelectedIds.ToHashSet(StringComparer.Ordinal) : null;
         foreach (var step in Steps)
         {
@@ -2475,6 +2545,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
                 foreach (var stage in lane.TableStages.Where(stage => stage.Steps.Contains(reveal))) stage.IsExpanded = true;
             foreach (var group in lane.Groups)
             {
+                group.IsOnExitPath = selected && path is not null && group.Steps.Any(step => path.Contains(step.Id));
                 group.Refresh(selected ? SelectedStep?.Id : null, lane.Issues, lane.Steps, selected ? selectedIds : null);
                 group.RefreshRuntimeStatus(_runtimeStepPaused, _runtimeStepElapsed, _alarmStepElapsed);
                 if (revealSelection && group.IsSelected) group.IsExpanded = true;
@@ -2489,6 +2560,28 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         foreach (var lane in ProcessLanes)
             foreach (var stage in lane.TableStages)
                 stage.HasPendingEdit = pending is not null && stage.Steps.Contains(pending);
+    }
+
+    private bool CanFindBranchExit(object? parameter) => !_disposed && !_isResolvingStepDraft && !IsStepTestBusy
+        && !IsSelectingRouteDestination && !IsPlaybackPlaying && parameter is string route
+        && _branchExits.Any(exit => exit.Route == route && CanSelectOverviewStep(exit.Step));
+
+    private void FindBranchExit(object? parameter)
+    {
+        if (!CanFindBranchExit(parameter) || parameter is not string route) return;
+        var exits = _branchExits.Where(exit => exit.Route == route && CanSelectOverviewStep(exit.Step)).ToArray();
+        int current = Array.FindIndex(exits, exit => ReferenceEquals(exit.Step, SelectedStep));
+        // 처음에는 현재 분기와 유닛을 우선하고 같은 배출을 다시 찾으면 보이는 유닛 전체를 순회한다.
+        var branch = SelectedStep is { } step
+            ? _branchExits.FirstOrDefault(exit => exit.Step.SequenceId == step.SequenceId && exit.Path.Contains(step.Id))?.Branch
+            : null;
+        var target = current >= 0 ? exits[(current + 1) % exits.Length]
+            : exits.FirstOrDefault(exit => ReferenceEquals(exit.Branch, branch))
+                ?? exits.FirstOrDefault(exit => exit.Step.SequenceId == SelectedSequence?.Id) ?? exits[0];
+        SelectOverviewStep(target.Step);
+        if (SelectedSequence?.Id != target.Step.SequenceId || SelectedStep?.Id != target.Step.Id) return;
+        IsProcessSummary = false;
+        BranchExitRevealRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void FindNextStep()
@@ -3586,6 +3679,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         RefreshTeachingPositions();
         OnPropertyChanged(nameof(StepTeachingOptions));
         OnPropertyChanged(nameof(StepTeachingName));
+        OnPropertyChanged(nameof(SelectedStepTeachingOption));
+        OnPropertyChanged(nameof(StepAxisSettingsHint));
         OnPropertyChanged(nameof(IsStepAdditionalExpanded));
         OnPropertyChanged(nameof(StepAdditionalStatus));
         OnPropertyChanged(nameof(StepNextCaption));
@@ -3596,6 +3691,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(StepAlarmOption));
         OnPropertyChanged(nameof(StepFailureOptions));
         OnPropertyChanged(nameof(StepFailureOption));
+        OnPropertyChanged(nameof(StepTimeoutEquivalent));
+        OnPropertyChanged(nameof(StepEjectionDelayEquivalent));
         OnPropertyChanged(nameof(StepTimeoutHint));
         OnPropertyChanged(nameof(HasStepTimeoutHint));
         OnPropertyChanged(nameof(StepTimeoutHintText));
@@ -3617,6 +3714,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         _useAutoNameCommand.RaiseCanExecuteChanged();
         _discardStepDraftCommand.RaiseCanExecuteChanged();
         _testSelectedStepCommand.RaiseCanExecuteChanged();
+        _testStepRangeCommand.RaiseCanExecuteChanged();
     }
 
     private SequenceCompilationError[] ValidateStepDraft(SequenceDefinition sequence, SequenceStepEditorItem draft)
@@ -3930,6 +4028,51 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         if (_disposed || !IsEditable) return;
         if (SelectedStep is null) { StepValueHintApplied?.Invoke(Format("Seq.SelectStepFirst")); return; }
         if (TestSelectedStepCommand.CanExecute(null)) TestSelectedStepCommand.Execute(null);
+    }
+
+    internal async Task TestStepRangeAsync()
+    {
+        if (!CanStartRange || SelectedSequence is not { } sequence
+            || OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<IRecipeDryRun>() is not { } runner) return;
+        if (HasPendingStepDraft)
+        {
+            ShowStepRangeResult?.Invoke(OpenVisionLanguageService.T("Sequence.Range.Pending"));
+            return;
+        }
+        var project = _project;
+        long revision = DraftRevision;
+        var selected = _multiSelectedIds.ToArray();
+        var trial = SequenceRangeTrial.Prepare(project, sequence, selected, out var problem);
+        if (trial is null)
+        {
+            ShowStepRangeResult?.Invoke(problem!);
+            return;
+        }
+
+        bool Current() => !_disposed && IsEditable && !HasPendingStepDraft && ReferenceEquals(project, _project)
+            && ReferenceEquals(sequence, SelectedSequence) && revision == DraftRevision && selected.SequenceEqual(_multiSelectedIds)
+            && CanRunStepRange?.Invoke() == true;
+        using var cancellation = new CancellationTokenSource();
+        _stepTestCancellation = cancellation;
+        IsStepTestBusy = true;
+        try
+        {
+            if (ConfirmStepRange?.Invoke(trial.Review) != true || _disposed || cancellation.IsCancellationRequested) return;
+            if (!Current())
+            {
+                ShowStepRangeResult?.Invoke(OpenVisionLanguageService.T("Sequence.Range.Changed"));
+                return;
+            }
+            var result = await Task.Run(() => trial.RunAsync(runner, cancellation.Token), cancellation.Token);
+            if (!_disposed && !cancellation.IsCancellationRequested && CanRunStepRange?.Invoke() == true)
+                ShowStepRangeResult?.Invoke(Current() ? result : OpenVisionLanguageService.T("Sequence.Range.Changed"));
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(_stepTestCancellation, cancellation)) _stepTestCancellation = null;
+            if (!_disposed) IsStepTestBusy = false;
+        }
     }
 
     internal async Task TestSelectedStepAsync()
@@ -4248,6 +4391,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
         _disposed = true;
         _stepValueHintCancellation?.Cancel();
+        BranchExitRevealRequested = null;
+        _branchExits = [];
         QuickEdit.Dispose();
         StepValueHintApplied = null;
         _axisStepTargetId = string.Empty;

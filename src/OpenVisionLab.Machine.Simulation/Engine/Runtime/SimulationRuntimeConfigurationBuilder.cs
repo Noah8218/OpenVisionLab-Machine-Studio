@@ -404,6 +404,7 @@ internal sealed class SimulationRuntimeConfigurationBuilder
             Acceleration = source.Acceleration,
             Deceleration = source.Deceleration,
             FollowingErrorLimit = source.FollowingErrorLimit,
+            TeachingProfiles = source.TeachingProfiles,
             DriveSignals = source.DriveSignals
         };
 }

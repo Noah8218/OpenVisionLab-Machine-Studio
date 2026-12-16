@@ -99,6 +99,10 @@ internal sealed class ProjectDocumentSession
 
     internal bool AcceptAsSaved() => _dirtyState.AcceptAsSaved();
 
+    internal MachineProjectDocument? ReadSavedRecipe(bool includeUnchanged = false) =>
+        CurrentPath is not null && (includeUnchanged || HasUnsavedChanges) && _dirtyState.SavedEvidence.Length > 0
+            ? _projectStore.Load(_dirtyState.SavedEvidence) : null;
+
     internal sealed record TemplateBasis(string? Path, string SavedEvidence, long DisplayRevision)
     {
         internal IReadOnlyList<ProjectEditRevision> EditRevisions { get; init; } = [];

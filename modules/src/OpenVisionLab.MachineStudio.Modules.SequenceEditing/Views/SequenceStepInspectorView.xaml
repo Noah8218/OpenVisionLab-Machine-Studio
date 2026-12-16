@@ -331,7 +331,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <TextBlock x:Name="StepTeachingCaption" Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=R24.StepTeachingUse}" />
-                            <ComboBox x:Name="StepDraftTeaching" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepTeachingOptions}" SelectedValuePath="Key" SelectedValue="{Binding StepTeachingName, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=R24.StepTeachingUse}">
+                            <ComboBox x:Name="StepDraftTeaching" Tag="choiceSelection" Style="{StaticResource StepComboStyle}" ItemTemplate="{StaticResource StepChoiceTemplate}" TextSearch.TextPath="Value" ItemsSource="{Binding StepTeachingOptions}" SelectedValuePath="Key" SelectedItem="{Binding SelectedStepTeachingOption, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=R24.StepTeachingUse}">
                             </ComboBox>
                         </StackPanel>
                     </Grid>
@@ -340,7 +340,7 @@
                         <Grid.Style><Style TargetType="Grid"><Setter Property="Visibility" Value="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" /><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.ColumnSpan" Value="3" /><Style.Triggers><DataTrigger Binding="{Binding SelectedStepDraft.Action}" Value="{x:Static seq:SequenceStepAction.WaitSignal}"><Setter Property="Grid.Row" Value="0" /><Setter Property="Grid.Column" Value="2" /><Setter Property="Grid.ColumnSpan" Value="1" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid.ColumnDefinitions><ColumnDefinition x:Name="StepTimeoutLabelColumn" Width="0" /><ColumnDefinition x:Name="StepTimeoutGapColumn" Width="0" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <TextBlock x:Name="StepTimeoutCaption" Grid.ColumnSpan="3" Style="{StaticResource StepLabelStyle}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}"><Run Text="{loc:Loc Key=Sequence.StepTimeout}" /><Run Text=" (s)" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /></TextBlock>
+                        <TextBlock x:Name="StepTimeoutCaption" Grid.ColumnSpan="3" Style="{StaticResource StepLabelStyle}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}"><Run Text="{loc:Loc Key=Sequence.StepTimeout}" /><Run Text=" (s)" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /><Run Text="{Binding StepTimeoutEquivalent, Mode=OneWay}" /></TextBlock>
                         <TextBlock x:Name="StepTimeoutFixedHint" Grid.Row="1" Visibility="Collapsed" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" Text="{loc:Loc Key=StepInspector.MaxWaitHint}" />
                         <TextBox x:Name="StepDraftTimeout" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource StepTextStyle}" Text="{Binding StepTimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectedStepDraft.IsTimeoutEditable}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}" />
                         <TextBlock x:Name="StepTimeoutHint" Grid.Row="2" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHint}" Visibility="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -349,7 +349,11 @@
                     </Grid>
                     <StackPanel x:Name="StepAxisSettingsEntry" Margin="0,8,0,0" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Button x:Name="OpenStepAxisSettingsButton" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=R40.TeachingOpenAxisSettings}" Command="{Binding MainContext.OpenStepAxisSettingsCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}" AutomationProperties.Name="{loc:Loc Key=R40.TeachingOpenAxisSettings}" />
-                        <TextBlock x:Name="StepAxisSettingsHint" Text="{loc:Loc Key=R40.TeachingAxisSettingsHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                        <TextBlock x:Name="StepAxisSettingsHint" Text="{Binding StepAxisSettingsHint}" Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Margin="0,5,0,0" />
+                        <Button Style="{StaticResource StepButtonStyle}" Margin="0,5,0,0" Content="{loc:Loc Key=TeachReview.Return}"
+                                Command="{Binding MainContext.OpenProductChangeoverCommand, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}}"
+                                Visibility="{Binding MainContext.CanReturnToTeachingReview, RelativeSource={RelativeSource AncestorType=local:SequenceStepInspectorView}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                AutomationProperties.AutomationId="TeachingReturn" />
                     </StackPanel>
                     <Expander x:Name="TeachingPositionLookup" Header="{loc:Loc Key=R40.TeachingLookup}" IsExpanded="False" Margin="0,10,0,0" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <StackPanel Margin="0,4,0,6">
@@ -385,8 +389,8 @@
                         <CheckBox Margin="0,10,0,0" Content="{loc:Loc Key=Sequence.WaitForAxisCompletion}" IsChecked="{Binding SelectedStepDraft.WaitForAxisCompletion, Mode=TwoWay}" Visibility="{Binding SelectedStepDraft.HasAxisCompletionOption, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
                     <StackPanel Visibility="{Binding SelectedStepDraft.HasEjectionDelay, Converter={StaticResource BooleanToVisibilityConverter}}">
-                        <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.EjectionDelay}" />
-                        <TextBox Style="{StaticResource StepTextStyle}" Text="{Binding StepEjectionDelayText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.EjectionDelay}" />
+                        <TextBlock x:Name="StepEjectionDelayCaption" Style="{StaticResource StepLabelStyle}"><Run Text="{loc:Loc Key=Sequence.EjectionDelay}" /><Run Text="{Binding StepEjectionDelayEquivalent, Mode=OneWay}" /></TextBlock>
+                        <TextBox x:Name="StepDraftEjectionDelay" Style="{StaticResource StepTextStyle}" Text="{Binding StepEjectionDelayText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Sequence.EjectionDelay}" />
                     </StackPanel>
                     <StackPanel Visibility="{Binding SelectedStepDraft.HasDestinationUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <TextBlock Style="{StaticResource StepLabelStyle}" Text="{loc:Loc Key=Sequence.DestinationUnit}" />

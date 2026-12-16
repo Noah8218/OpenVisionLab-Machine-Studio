@@ -29,6 +29,7 @@ internal static class SequenceClipboardPaste
 
         var foreignTargets = SequenceAuthoringTargetCatalog.FindForeignTargetIds(project, sequence.UnitId);
         var skipped = copied.ToDictionary(step => step.Id, step => new[] { step.TargetId, step.ExpectedTargetId }
+            .Concat((step.AdditionalSignals ?? []).Select(signal => signal.SignalId))
             .Where(id => id is not null && foreignTargets.Contains(id)).Select(id => id!).ToArray(), StringComparer.Ordinal);
         var denied = skipped.Values.Where(ids => ids.Length > 0).ToArray();
         string skippedMessage = denied.Length == 0 ? string.Empty : string.Format(CultureInfo.CurrentCulture,
@@ -77,9 +78,20 @@ internal static class SequenceClipboardPaste
         {
             bool branch = SequenceDraftInsertion.IsBranch(step);
             step.Id = newIds[step.Id];
+            if (step.ArrayMove is { } grid)
+            {
+                if (!newIds.TryGetValue(grid.LoopId, out var loop))
+                {
+                    status = OpenVisionLanguageService.T("Process.GridSelection");
+                    return false;
+                }
+                step.ArrayMove = grid with { LoopId = loop };
+            }
             step.NextStepId = Remap(step.NextStepId, bypassSkipped: true, fallbackToTerminal: branch, preserveTerminal: true);
             step.FailureStepId = Remap(step.FailureStepId, bypassSkipped: branch, fallbackToTerminal: branch);
             step.ErrorStepId = Remap(step.ErrorStepId, bypassSkipped: false, fallbackToTerminal: false);
+            if (step.CorrectionCaptureStepId is { } capture && newIds.TryGetValue(capture, out var mappedCapture))
+                step.CorrectionCaptureStepId = mappedCapture;
         }
         added[^1].NextStepId = continuation;
         // 시간값은 복사본에서 그대로 물려받고, 새로 연결된 경로만 작성 제한을 적용한다.

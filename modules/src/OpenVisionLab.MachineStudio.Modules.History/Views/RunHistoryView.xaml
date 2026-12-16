@@ -1,6 +1,8 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Diagnostics.RunHistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
              xmlns:diagnostics="clr-namespace:OpenVisionLab.MachineStudio.View.Diagnostics"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
              xmlns:shell="clr-namespace:OpenVisionLab.MachineStudio.View.Shell;assembly=OpenVisionLab.MachineStudio"
@@ -121,6 +123,8 @@
                             <MenuItem x:Name="RunHistoryRefreshButton" Header="{loc:Loc RunHistory.Refresh}" Command="{Binding RefreshCommand}" ToolTip="{loc:Loc RunHistory.Menu.BusyTip}" ToolTipService.ShowOnDisabled="True" />
                             <MenuItem x:Name="RunHistoryRetryMenuItem" Header="{loc:Loc RunHistory.RetrySave}" Command="{Binding RetrySaveCommand}" ToolTip="{loc:Loc RunHistory.Menu.RetrySaveTip}" ToolTipService.ShowOnDisabled="True" />
                             <!-- 시안 recRight "학습 데이터로 내보내기"(G0149): 고른 실행 기록의 패키지 구성을 규격 없는 미리보기 창으로 보인다. -->
+                            <MenuItem x:Name="SaveRunHtml" Header="{loc:Loc RunReport.Save}" Command="{Binding SaveRunHtmlCommand}"
+                                      AutomationProperties.Name="{loc:Loc RunReport.Save}" ToolTip="{loc:Loc RunReport.Help}" ToolTipService.ShowOnDisabled="True" />
                             <MenuItem x:Name="RunHistoryLabelingExportButton" Header="{loc:Tr Labeling으로 내보내기…}" Command="{Binding OpenLabelingExportCommand}" AutomationProperties.Name="{loc:Tr Labeling으로 내보내기…}"
                                       ToolTip="{loc:Tr 데이터셋 내보내기와 학습 모델 추론은 다른 연동입니다. Labeling 연동 규격이 아직 없어 패키지 구성만 미리 봅니다.}" ToolTipService.ShowOnDisabled="True" />
                             <Separator />
@@ -302,9 +306,35 @@
                             <ScrollViewer MaxHeight="140" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding SelectedProductRow.HasMaterialTrace, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock x:Name="RunProductMaterialTrace" Text="{Binding SelectedProductRow.MaterialTraceText}" TextWrapping="Wrap" Margin="0,6,0,6" AutomationProperties.Name="{loc:Loc RunHistory.Material.Trace}" />
                             </ScrollViewer>
-                            <Button x:Name="RunProductOpenTrace" HorizontalAlignment="Left" Style="{StaticResource HistoryButton}"
-                                    Content="{loc:Loc RunOutcome.OpenProductTrace}" Command="{Binding OpenSelectedProductTraceCommand}"
-                                    Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <WrapPanel Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button x:Name="RunProductOpenTrace" Style="{StaticResource HistoryButton}"
+                                        Content="{loc:Loc RunOutcome.OpenProductTrace}" Command="{Binding OpenSelectedProductTraceCommand}" />
+                                <Button x:Name="RunProductOpenPath" Margin="6,0,0,0" Style="{StaticResource HistoryButton}"
+                                        Content="{loc:Loc RunHistory.Scene.ProductPath}" Command="{Binding OpenProductPathCommand}" />
+                                <Button x:Name="RunProductOpenExit" Margin="6,0,0,0" Style="{StaticResource HistoryButton}"
+                                        Visibility="{Binding HasProductExitStep, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                        Content="{loc:Loc RunOutcome.OpenExitStep}" Command="{Binding OpenProductExitCommand}" />
+                            </WrapPanel>
+                            <Expander x:Name="RunProductRouteExpander" Header="{loc:Loc RunHistory.Route.Header}" Margin="0,4,0,0"
+                                      Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                      IsExpanded="{Binding IsProductRouteOpen, Mode=TwoWay}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="126">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource HistorySecondaryText}" Text="{Binding ProductRouteHint}" Margin="0,0,0,4" />
+                                        <ItemsControl x:Name="RunProductRouteItems" ItemsSource="{Binding ProductRoute}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Command="{Binding DataContext.OpenRoutePointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" AutomationProperties.Name="{Binding Text}" Style="{StaticResource Ovl.Button}"
+                                                            HorizontalContentAlignment="Left" Height="Auto" MinHeight="28" Margin="0,0,0,3">
+                                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Expander>
                             <results:RunResultNgCauseCard x:Name="RunResultNgCauseCard" />
                         </StackPanel>
                         </Grid>
@@ -483,6 +513,11 @@
                                     <ColumnDefinition Width="12" /><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <ScrollViewer x:Name="RunComparisonSidebar" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+                                    <Expander x:Name="RunFirstDifferenceExpander" Header="{loc:Loc RunHistory.Route.First}" Margin="0,0,0,8"
+                                              IsExpanded="{Binding IsFirstDifferenceOpen, Mode=TwoWay}">
+                                        <TextBlock x:Name="RunFirstDifferenceText" Text="{Binding FirstDifferenceText}" TextWrapping="Wrap"
+                                                   Margin="0,4,0,8" AutomationProperties.LiveSetting="Polite" />
+                                    </Expander>
                                     <TextBlock Text="{loc:Loc Key=RunHistory.Compare.Purpose}" Margin="0,0,0,4" />
                                     <ComboBox x:Name="RunComparisonPurpose" ItemsSource="{Binding ComparisonPurposes}" DisplayMemberPath="Caption"
                                               SelectedValuePath="Key" SelectedValue="{Binding ComparisonPurpose, Mode=TwoWay}"
@@ -605,7 +640,18 @@
                     </TabItem>
                     <TabItem x:Name="RunStepTimingTab" Header="{loc:Loc RunHistory.StepTiming}">
                         <Grid Margin="0,12,0,0">
-                            <DataGrid x:Name="RunStepTimingGrid" ItemsSource="{Binding Steps}" CanUserSortColumns="False">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Expander x:Name="RunCycleSummary" Header="{loc:Loc RunHistory.Cycle.Header}" Margin="0,0,0,6"
+                                      IsExpanded="{Binding IsCycleSummaryOpen, Mode=TwoWay}">
+                                <ScrollViewer MaxHeight="156" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              AutomationProperties.Name="{loc:Loc RunHistory.Cycle.Header}">
+                                    <TextBlock x:Name="RunCycleBreakdown" Text="{Binding CycleBreakdownText}" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Ovl.text}" Margin="4,6" />
+                                </ScrollViewer>
+                            </Expander>
+                            <DataGrid x:Name="RunStepTimingGrid" Grid.Row="1" ItemsSource="{Binding Steps}" CanUserSortColumns="False"
+                                      SelectionMode="Single" SelectedItem="{Binding SelectedTimingStep, Mode=TwoWay}"
+                                      SelectionChanged="OnProductSelectionChanged" IsVisibleChanged="OnTimingGridVisibilityChanged">
                                 <DataGrid.Style>
                                     <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                                         <Style.Triggers><DataTrigger Binding="{Binding HasNoSteps}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
@@ -618,8 +664,13 @@
                                     <DataGridTextColumn Header="{loc:Loc RunHistory.StepEndSeconds}" Binding="{Binding Record.EndSeconds, StringFormat=0.###}" Width="Auto" ElementStyle="{StaticResource HistoryCellText}" />
                                 </DataGrid.Columns>
                             </DataGrid>
-                            <TextBlock x:Name="RunStepTimingEmpty" Text="{loc:Loc RunHistory.NoRecordedSteps}" TextWrapping="Wrap"
+                            <TextBlock x:Name="RunStepTimingEmpty" Grid.Row="1" Text="{loc:Loc RunHistory.NoRecordedSteps}" TextWrapping="Wrap"
                                        Visibility="{Binding HasNoSteps, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <DockPanel Grid.Row="2" Margin="0,6,0,0">
+                                <Button x:Name="RunStepOpenScene" DockPanel.Dock="Right" Style="{StaticResource HistoryButton}"
+                                        Content="{loc:Loc RunHistory.Scene.ShowExposure}" Command="{Binding OpenStepSceneCommand}" />
+                                <TextBlock Text="{Binding TimingSceneText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
                         </Grid>
                     </TabItem>
                     <TabItem x:Name="RunArchivedSceneTab" Header="{loc:Loc RunHistory.Scene.Tab}">
@@ -628,6 +679,9 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <!-- 시안 openEventTrace · niBasePaintEventTrace 머리말: "실행 #n · 당시 상태", 선택 이벤트 시각 · 코드 · 메시지, 읽기 전용 경계(접힘). -->
                             <DockPanel x:Name="RunSceneTraceHeading" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,6" Visibility="{Binding HasEvents, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button x:Name="RunSceneToggleSignals" DockPanel.Dock="Right" Style="{StaticResource HistoryButton}"
+                                        Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ToggleSignalsCommand}"
+                                        Content="{Binding SignalToggleText}" />
                                 <Expander x:Name="RunSceneBoundary" DockPanel.Dock="Right" Header="{loc:Loc RunHistory.Scene.Boundary}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="12,0,0,0" MaxWidth="420">
                                     <TextBlock Text="{loc:Loc RunHistory.Scene.BoundaryText}" Style="{StaticResource HistorySecondaryText}" Margin="0,4,0,0" />
                                 </Expander>
@@ -643,22 +697,46 @@
                             </DockPanel>
                             <!-- 시안 r41EnhanceTimeline · r42TimelinePins: 보관 이벤트 필터, 상태 줄, 기록 핀 지도, 알람 시점 단추. 이벤트가 없으면 숨긴다. 좌우키로 이전 · 다음 시점(OnSceneKeyDown). -->
                             <Border x:Name="RunSceneTimeline" Grid.Row="1" Padding="10,8" Margin="0,0,0,8" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}"
-                                    Focusable="True" AutomationProperties.Name="{loc:Loc RunHistory.Scene.TimelineName}"
+                                    Focusable="True" AutomationProperties.Name="{loc:Loc RunHistory.Scene.TimelineName}" AutomationProperties.HelpText="{Binding PositionChangeTip}"
                                     Visibility="{Binding HasEvents, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <StackPanel>
                                     <DockPanel>
                                         <TextBlock x:Name="RunSceneFilterCount" DockPanel.Dock="Right" Text="{Binding FilterCountText}" VerticalAlignment="Center" Style="{StaticResource HistorySecondaryText}" />
+                                        <CheckBox x:Name="RunScenePinDetails" DockPanel.Dock="Right" Content="{loc:Loc RunHistory.Scene.PinDetails}"
+                                                  Margin="6,0,12,0" VerticalAlignment="Center">
+                                            <CheckBox.Style>
+                                                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                                                    <Setter Property="IsChecked" Value="True" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding (shell:ShellWindow.IsCompactLayout), RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                            <Setter Property="IsChecked" Value="False" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </CheckBox.Style>
+                                        </CheckBox>
                                         <StackPanel x:Name="RunSceneFilters" Orientation="Horizontal" AutomationProperties.Name="{loc:Loc RunHistory.Scene.FilterGroup}">
                                             <Button x:Name="RunSceneFilterAll" Content="{loc:Loc RunHistory.Scene.FilterAll}" Tag="{Binding IsFilterAll}" Command="{Binding SetFilterCommand}" CommandParameter="all" Style="{StaticResource HistorySceneFilterButton}" />
                                             <Button x:Name="RunSceneFilterVision" Content="{loc:Loc RunHistory.Scene.FilterVision}" Tag="{Binding IsFilterVision}" Command="{Binding SetFilterCommand}" CommandParameter="vision" Style="{StaticResource HistorySceneFilterButton}" />
                                             <Button x:Name="RunSceneFilterAlerts" Content="{loc:Loc RunHistory.Scene.FilterAlerts}" Tag="{Binding IsFilterAlerts}" Command="{Binding SetFilterCommand}" CommandParameter="alerts" Style="{StaticResource HistorySceneFilterButton}" />
                                         </StackPanel>
                                     </DockPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
+                                    <DockPanel Margin="0,6,0,6" ToolTip="{Binding PositionChangeTip}">
                                         <TextBlock x:Name="RunSceneTimelineStatus" Text="{Binding TimelineStatusText}" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" />
                                         <Button x:Name="RunSceneFirstFiltered" Content="{loc:Loc RunHistory.Scene.FirstFiltered}" Command="{Binding FirstFilteredCommand}" Margin="10,0,0,0" Height="26"
                                                 Visibility="{Binding IsOutsideFilter, Converter={StaticResource BooleanToVisibilityConverter}}" Style="{StaticResource HistoryButton}" />
-                                    </StackPanel>
+                                        <TextBlock x:Name="RunScenePositionChange" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                                                   Text="{Binding PositionChangeText, StringFormat='{} · {0}'}" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding PositionChangeText}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <StackPanel Visibility="{Binding IsChecked, ElementName=RunScenePinDetails, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Border x:Name="RunScenePinMap" Background="{DynamicResource Ovl.panel2}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" Padding="8,4,8,6">
                                         <StackPanel>
                                             <TextBlock Text="{loc:Loc RunHistory.Scene.PinMap}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Margin="0,0,0,2" />
@@ -695,6 +773,7 @@
                                             </TextBlock>
                                         </WrapPanel>
                                     </DockPanel>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                             <WrapPanel Grid.Row="2" Visibility="{Binding HasEvents, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,8">
@@ -713,7 +792,7 @@
                                         IsMoveToPointEnabled="True" AutomationProperties.Name="{loc:Loc RunHistory.Scene.Picker}" />
                             </WrapPanel>
                             <Grid Grid.Row="3">
-                                <scene:MachineScene3DViewport x:Name="RunArchivedSceneViewport" IsDesignMode="False" IsArchivedEventScene="True" UseEquipmentPresentation="True"
+                                <scene:MachineScene3DViewport x:Name="RunArchivedSceneViewport" ArchivedProductPath="{Binding ArchivedProductPath}" IsDesignMode="False" IsArchivedEventScene="True" UseEquipmentPresentation="True"
                                                              ItemsSource="{Binding Items}" ReferenceUnitFrames="{Binding ReferenceFrames}" EquipmentAxes="{Binding Axes}"
                                                              EquipmentDevices="{Binding Devices}" EquipmentUnits="{Binding Units}" SnapshotSource="{Binding Snapshots}"
                                                              ProductRunNumber="{Binding ProductRunNumber}"
@@ -727,11 +806,31 @@
                                 </TextBlock>
                             </Grid>
                             <!-- 시안 traceInput: 이 시점까지의 촬영 중 하나(기본은 이 스텝이 참조한 촬영)를 골라 이미지 · 시각 · 판정을 함께 본다. -->
-                            <Border x:Name="RunSceneCapturePanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Width="300" Margin="10,0,0,0" Padding="10" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}"
-                                    Visibility="{Binding HasEvents, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Border x:Name="RunSceneCapturePanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Width="300" Margin="10,0,0,0" Padding="10" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding HasEvents}" Value="True" />
+                                                    <Condition Binding="{Binding IsSignalView}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Top">
-                                        <TextBlock x:Name="RunSceneCaptureHeading" Text="{Binding TraceCaptureHeading}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                                        <TextBlock x:Name="RunSceneProductPosition" Text="{Binding PositionText}" TextWrapping="Wrap" Margin="0,0,0,6"
+                                                   Visibility="{Binding HasPosition, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                        <Button x:Name="RunSceneShowTiming" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                Style="{StaticResource HistoryButton}" Command="{Binding ShowSceneTimingCommand}" Margin="0,0,0,6"
+                                                Visibility="{Binding HasSceneTiming, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Text="{Binding SceneTimingText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SceneTimingText}" />
+                                        </Button>
+                                        <TextBlock x:Name="RunSceneCaptureHeading" Text="{Binding TraceCaptureHeading}" TextWrapping="Wrap" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
                                         <TextBlock Text="{loc:Loc RunHistory.Scene.CapturePicker}" Style="{StaticResource HistorySecondaryText}" Margin="0,6,0,2" />
                                         <ComboBox x:Name="RunSceneCapturePicker" ItemsSource="{Binding TraceCaptures}" SelectedIndex="{Binding SelectedTraceIndex, Mode=TwoWay}"
                                                   IsEnabled="{Binding HasTraceCaptures}" AutomationProperties.Name="{loc:Loc RunHistory.Scene.CapturePicker}">
@@ -749,6 +848,68 @@
                                     <Border Margin="0,8,0,0" MinHeight="90" Background="{DynamicResource Ovl.bg}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
                                         <Image x:Name="RunSceneCaptureImage" Source="{Binding TraceCaptureImage}" Stretch="Uniform" />
                                     </Border>
+                                </DockPanel>
+                            </Border>
+                            <Border x:Name="RunSceneSignalPanel" Grid.Row="1" Grid.RowSpan="3" Grid.Column="1" Width="300" Margin="10,0,0,0" Padding="10"
+                                    BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}"
+                                    Visibility="{Binding IsSignalView, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <DockPanel>
+                                    <TextBlock x:Name="RunSceneSignalHeading" DockPanel.Dock="Top" Text="{Binding SignalHeading}"
+                                               FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                    <TextBlock x:Name="RunSceneSignalStatus" DockPanel.Dock="Top" Text="{Binding SignalStatus}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource HistorySecondaryText}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SignalStatus}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ListBox x:Name="RunSceneSignals" ItemsSource="{Binding RecordedSignals}" Style="{StaticResource Ovl.ListBox.Plain}"
+                                             Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             AutomationProperties.LabeledBy="{Binding ElementName=RunSceneSignalHeading}"
+                                             Grid.IsSharedSizeScope="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             VirtualizingPanel.ScrollUnit="Pixel">
+                                        <b:Interaction.Behaviors>
+                                            <behavior:ListBoxScrollIntoViewBehavior RefreshKey="{Binding SelectedEvent}" />
+                                        </b:Interaction.Behaviors>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Padding" Value="4,5" />
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                                                <Setter Property="AutomationProperties.ItemType" Value="{Binding Direction}" />
+                                                <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StateText}" />
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,8,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="RecordedSignalDirection" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" MinWidth="34" SharedSizeGroup="RecordedSignalState" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Direction}" Style="{StaticResource HistorySecondaryText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name, Converter={StaticResource HistoryWordWrapping}}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding StateText}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsOn}" Value="True">
+                                                                        <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                                                                        <Setter Property="Foreground" Value="{DynamicResource Ovl.accent}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
                                 </DockPanel>
                             </Border>
                         </Grid>

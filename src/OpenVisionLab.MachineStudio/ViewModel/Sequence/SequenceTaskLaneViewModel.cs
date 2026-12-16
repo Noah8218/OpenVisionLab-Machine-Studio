@@ -3,6 +3,8 @@ using OpenVisionLab.Machine.Core.Sequences;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
+internal sealed record InspectionExit(string Route, SequenceStepEditorItem Branch, SequenceStepEditorItem Step, IReadOnlySet<string> Path);
+
 public sealed record SequenceTaskRoute(SequenceStepEditorItem Source, SequenceTaskGroupViewModel? Target, string Label, string TargetId, bool IsValid, bool IsTerminal)
 {
     public string PropertyName { get; init; } = string.Empty;
@@ -26,6 +28,7 @@ public sealed class SequenceTaskLaneViewModel
         Groups = groups;
         Issues = issues;
         bool uniqueIds = steps.All(step => !string.IsNullOrWhiteSpace(step.Id)) && steps.Select(step => step.Id).Distinct(StringComparer.Ordinal).Count() == steps.Count;
+        InspectionExits = uniqueIds ? FindInspectionExits(steps) : [];
         foreach (var group in groups)
         {
             var routes = new List<SequenceTaskRoute>();
@@ -78,6 +81,39 @@ public sealed class SequenceTaskLaneViewModel
     }
 
     internal SequenceDefinition? Definition { get; }
+    internal IReadOnlyList<InspectionExit> InspectionExits { get; }
+
+    // 열의 위치나 장치 이름은 판정 근거가 아니다. 다음 분기는 자체 시작점으로 처리하고 공통 배출은 제외한다.
+    private static IReadOnlyList<InspectionExit> FindInspectionExits(IReadOnlyList<SequenceStepEditorItem> steps)
+    {
+        var found = new List<InspectionExit>();
+        var index = steps.ToDictionary(step => step.Id, StringComparer.Ordinal);
+        foreach (var branch in steps)
+        {
+            if (branch.Action is not (SequenceStepAction.BranchInspection or SequenceStepAction.WaitVisionResult)
+                || branch.IsUnreachable || branch.NextStepId == branch.FailureStepId
+                || !index.ContainsKey(branch.NextStepId) || !index.ContainsKey(branch.FailureStepId)) continue;
+            var ok = Trace(branch, branch.NextStepId, "OK");
+            var ng = Trace(branch, branch.FailureStepId, "NG");
+            if (ok?.Step == ng?.Step) continue;
+            if (ok is not null) found.Add(ok);
+            if (ng is not null) found.Add(ng);
+        }
+        return found;
+
+        InspectionExit? Trace(SequenceStepEditorItem branch, string id, string route)
+        {
+            var path = new HashSet<string>(StringComparer.Ordinal) { branch.Id };
+            while (index.TryGetValue(id, out var step) && path.Add(id))
+            {
+                if (step.Action == SequenceStepAction.EjectUnitWorkpiece) return new(route, branch, step, path);
+                if (step.Action is SequenceStepAction.Complete or SequenceStepAction.None
+                    || step.HasFailureRoute && step.FailureStepId.Length > 0 && step.NextStepId != step.FailureStepId) break;
+                id = step.NextStepId;
+            }
+            return null;
+        }
+    }
     internal IReadOnlyList<SequenceValidationIssue> Issues { get; }
     public string Name { get; }
     public string SequenceText => Definition is null ? string.Empty : Definition.Name;

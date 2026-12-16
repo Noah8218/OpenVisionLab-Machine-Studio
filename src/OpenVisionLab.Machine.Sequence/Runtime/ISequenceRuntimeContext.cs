@@ -169,6 +169,9 @@ public interface ISequenceRuntimeContext
 
     SequenceContextOperationResult RequestAxisMove(string axisId, double targetPosition);
 
+    SequenceContextOperationResult RequestAxisMove(string axisId, double targetPosition, string? teachingPositionName) =>
+        RequestAxisMove(axisId, targetPosition);
+
     SequenceUnitOperationResult ResolveMaterialPosition(string materialPositionId, out double x, out double y, out double axisPosition)
     {
         x = y = axisPosition = 0;

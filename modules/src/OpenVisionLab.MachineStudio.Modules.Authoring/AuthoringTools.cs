@@ -73,6 +73,7 @@ internal sealed class AuthoringTools : IAuthoringTools
         switch (tool)
         {
             case UnitTool.CloneUnit: UnitBlueprintDialogHost.OpenClone(_main, UnitBlueprints, owner); break;
+            case UnitTool.ProcessTemplate: UnitBlueprintDialogHost.OpenTemplate(_main, UnitBlueprints, owner); break;
             case UnitTool.SaveBlueprint: UnitBlueprints.SaveCurrentUnitBlueprint(); break;
             case UnitTool.BlueprintLibrary: UnitBlueprintDialogHost.OpenLibrary(_main, UnitBlueprints, owner); break;
             case UnitTool.FloorZone: UnitBlueprintDialogHost.OpenFloorZone(_main, UnitBlueprints, owner); break;
@@ -93,7 +94,8 @@ internal sealed class AuthoringTools : IAuthoringTools
     // 반영은 스테이션 목록까지 담는 편집 이력 한 건이며, 복제한 스텝을 그대로 두도록 시퀀스 자동 생성은 돌리지 않는다.
     internal UnitBlueprintWorkflow UnitBlueprints => _unitBlueprints ??= new UnitBlueprintWorkflow(
         () => _main.CurrentProject,
-        () => _main.Layout.ActiveUnitId ?? _main.Layout.SelectedItem?.UnitId,
+        () => _main._projectLifecycle.Revision,
+        () => _main.Layout.SelectedItems.Count == 1 ? _main.Layout.SelectedItem?.UnitId : _main.Layout.ActiveUnitId,
         () => _main.IsSceneEditable && !_main.IsEditLockedByRun && !_main.IsModeTransitioning,
         (editName, change) =>
         {
@@ -103,12 +105,14 @@ internal sealed class AuthoringTools : IAuthoringTools
             try { return _main._layoutAuthoring.TryApplyStationChangeWithoutGeneration(change); }
             finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
         },
-        unitId =>
+        (unitId, selectTemplateSequence) =>
         {
             _main.MarkProjectChanged();
             _main.RefreshDefinitionPresentation(null);
             _main.RaiseStationChoicesChanged();
             if (unitId is not null) _main.Layout.ShowUnit(unitId);
+            if (selectTemplateSequence)
+                _main.SequenceEditor.SelectedSequence = _main.CurrentProject.Sequences.Single(sequence => sequence.UnitId == unitId);
             _main.InvalidateCommands();
         },
         text => _main.ShowToast(text),

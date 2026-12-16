@@ -328,6 +328,7 @@ public static partial class RunCheckItemBuilder
                 (1300, AddUnitChainChecks),
                 (1500, AddExitPositionChecks),
                 (1600, AddExitRouteChecks),
+                (1650, AddSensorFlowChecks),
                 (1700, AddUnusedExitChecks),
                 (1800, AddSharedNgPusherChecks),
                 (1900, AddMissingBranchChecks),
@@ -777,11 +778,40 @@ public static partial class RunCheckItemBuilder
             }
         }
 
+        private void AddSensorFlowChecks(List<RunCheckItem> items)
+        {
+            if (_layoutInvalid || !_project.MaterialFlow.Enabled) return;
+            foreach (var sequence in _sequences)
+            {
+                if (SensorFlowRule.Analyze(_project, sequence) is not { } flow) continue;
+                foreach (var wait in flow.Waits)
+                {
+                    if (wait.Issue is null || items.Any(item => item.Code == "Sensor.ZoneOffConveyor" && item.Target.Id == wait.Part.Id)) continue;
+                    var target = new RunCheckTarget(RunCheckTargetKind.Step, wait.Step.Id, sequence.Id);
+                    string name = RunAlarmItemBuilder.PartName(wait.Part, wait.Part.Id);
+                    string[] arguments = wait.Issue == SensorFlowRule.Problem.Order && wait.Previous is { } previous
+                        ? [RunAlarmItemBuilder.PartName(previous, previous.Id), Format(previous.Transform.X), name, Format(wait.Part.Transform.X)]
+                        : [name];
+                    items.Add(Item($"FlowReadiness.{wait.Issue}", arguments, target,
+                        [GoTo("GoToStep", target), GoTo("GoToComponent", ComponentTarget(wait.Part.Id))],
+                        $"Unit {sequence.UnitId}, step {wait.Step.Id}, sensor {wait.Part.Id}: {wait.Issue}", ProjectDocumentDiagnosticSeverity.Warning));
+                }
+
+                if (flow.HasExit && flow.HasEjection || items.Any(item => item.Code == "Unit.NoExitPosition" && item.Target.Id == sequence.UnitId)) continue;
+                var unit = UnitTarget(sequence);
+                var code = flow.HasExit ? "FlowReadiness.MissingEject" : "FlowReadiness.MissingExit";
+                items.Add(Item(code, [UnitName(_units[sequence.UnitId!])], unit, [GoTo("GoToSequence", unit)],
+                    $"Unit {sequence.UnitId}: {code}", ProjectDocumentDiagnosticSeverity.Warning));
+            }
+        }
+
         private void AddUnusedExitChecks(List<RunCheckItem> items)
         {
             if (_layoutInvalid) return;
             foreach (var exit in _activeParts.Where(part => part.Kind == LayoutComponentKind.ExitPosition && IsUnusedExit(part)))
             {
+                // 배출 스텝을 빠뜨린 단일 이송 경로에 배출구 삭제를 동시에 제안하지 않는다.
+                if (items.Any(item => item.Code == "FlowReadiness.MissingEject" && item.Target.Id == exit.UnitId)) continue;
                 var target = ComponentTarget(exit.Id);
                 // 이름이 빈 배출 위치는 부품 ID를 넘기고 Studio가 화면 이름으로 바꾼다(문구에 ID 괄호를 두지 않는다, 사용자 지시 2026-12-03).
                 items.Add(Item("Unit.UnusedExit", [string.IsNullOrWhiteSpace(exit.Name) ? exit.Id : exit.Name], target,

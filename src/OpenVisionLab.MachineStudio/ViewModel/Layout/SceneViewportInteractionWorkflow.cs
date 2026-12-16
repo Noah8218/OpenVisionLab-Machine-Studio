@@ -375,28 +375,87 @@ internal sealed class SceneViewportInteractionWorkflow
 
     private bool TryReviewConveyorSnap()
     {
-        if (_confirmConveyorSnap is null || !_layout.IsConveyorSnapEnabled || !_layout.IsEditable ||
-            _dragStarts.Length != 1 || _dragDelta == default) return false;
+        if (_confirmConveyorSnap is null || !_layout.IsEditable || _dragStarts.Length != 1 || _dragDelta == default) return false;
 
         var (item, x, y) = _dragStarts[0];
-        var candidate = _layout.PlanConveyorSnap(item, x, y, x + _dragDelta.X, y + _dragDelta.Y);
+        if (!_layout.IsConveyorSnapEnabled && !(_layout.IsLineAlignmentActive && item.Component?.Kind == LayoutComponentKind.Conveyor))
+            return false;
+
+        double dropX = x + _dragDelta.X, dropY = y + _dragDelta.Y;
+        var candidate = _layout.IsLineAlignmentActive && item.Component?.Kind == LayoutComponentKind.Conveyor
+            ? _layout.LinePreview?.Candidate
+            : _layout.PlanConveyorSnaps(item, x, y, dropX, dropY).FirstOrDefault();
         if (candidate is null) return false;
 
+        ReviewConveyorSnap(candidate, dropX, dropY, dragging: true);
+        return true;
+    }
+
+    private void ShowAlignmentNotice(string key)
+    {
+        var text = OpenVisionLanguageService.T(key);
+        if (_showActionNotice is not null) _showActionNotice(text, null, null);
+        else _setStatus?.Invoke(text);
+    }
+
+    private void AlignSelectedConveyor()
+    {
+        if (_dragStarted || !_layout.IsLineAlignmentActive || !_layout.IsEditable || _confirmConveyorSnap is null ||
+            _isSimulationViewLocked?.Invoke() == true) return;
+        if (_isEditLocked?.Invoke() == true)
+        {
+            _notifyEditLocked?.Invoke();
+            return;
+        }
+        if (!_layout.TryResolvePendingPlacementDraft()) return;
+
+        if (_layout.SelectionCount == 1 && _layout.SelectedItem is { Component.Kind: LayoutComponentKind.Conveyor } item &&
+            (_layout.LinePreview?.Candidate ?? _layout.PlanConveyorSnaps(item, item.CurrentX, item.CurrentY, item.CurrentX, item.CurrentY)
+                .FirstOrDefault()) is { Anchor: not null } candidate)
+        {
+            ReviewConveyorSnap(candidate, item.CurrentX, item.CurrentY, dragging: false);
+            return;
+        }
+
+        ShowAlignmentNotice("Layout.ConveyorSnap.NoEnd");
+    }
+
+    private void ReviewConveyorSnap(ConveyorSnapCandidate candidate, double dropX, double dropY, bool dragging)
+    {
+        var item = candidate.Item;
+        bool alignEnds = candidate.AlignsEnds;
         var revision = _layout.EditRevision;
         var definition = _layout.Definition;
-        _layout.CancelSelectionDrag();
+        var scope = _layout.ViewOptions.SimulationViewScopeVersion;
+        bool MatchesPreview() => _layout.IsLineAlignmentActive && scope == _layout.ViewOptions.SimulationViewScopeVersion &&
+            item.CurrentX == candidate.StartX && item.CurrentY == candidate.StartY &&
+            _layout.PlanConveyorSnaps(item, candidate.StartX, candidate.StartY, dropX, dropY).Contains(candidate);
         _reviewingConveyorSnap = true;
         try
         {
+            if (dragging || alignEnds) _layout.CancelSelectionDrag();
+            if (alignEnds && !MatchesPreview())
+            {
+                ShowAlignmentNotice("Layout.ConveyorSnap.NoEnd");
+                return;
+            }
+            if (alignEnds && Math.Abs(candidate.StartX - candidate.X) < 1e-9 && Math.Abs(candidate.StartY - candidate.Y) < 1e-9)
+            {
+                ShowAlignmentNotice("Layout.ConveyorSnap.AlreadyAligned");
+                return;
+            }
+
             if (_isEditLocked?.Invoke() == true || _isSimulationViewLocked?.Invoke() == true ||
-                !_confirmConveyorSnap(candidate) || _isEditLocked?.Invoke() == true || _isSimulationViewLocked?.Invoke() == true ||
-                revision != _layout.EditRevision || !ReferenceEquals(definition, _layout.Definition)) return true;
+                _confirmConveyorSnap?.Invoke(candidate) != true || _isEditLocked?.Invoke() == true || _isSimulationViewLocked?.Invoke() == true ||
+                revision != _layout.EditRevision || !ReferenceEquals(definition, _layout.Definition)) return;
+            if (alignEnds && !MatchesPreview()) return;
 
             var prior = LayoutAuthoringHistoryViewModel.PendingEditName;
-            LayoutAuthoringHistoryViewModel.PendingEditName = DragEditName(item.Name, 1);
+            LayoutAuthoringHistoryViewModel.PendingEditName = alignEnds
+                ? OpenVisionLanguageService.T("Layout.ConveyorSnap.LineTitle")
+                : DragEditName(item.Name, 1);
             try { _layout.ApplyConveyorSnap(candidate); }
             finally { LayoutAuthoringHistoryViewModel.PendingEditName = prior; }
-            return true;
         }
         finally { _reviewingConveyorSnap = false; }
     }
@@ -405,6 +464,14 @@ internal sealed class SceneViewportInteractionWorkflow
     {
         if (_reviewingConveyorSnap || parameter is not SceneMoveRequest request)
         {
+            return;
+        }
+
+        // 정렬하는 동안 연결된 라인을 단독으로 끌거나 키보드로 밀어내지 않는다.
+        if (request.Action is SceneViewportMoveAction.Begin or SceneViewportMoveAction.MoveBy or SceneViewportMoveAction.AlignConveyor
+            && _layout.IsLineAnchorSelected)
+        {
+            ShowAlignmentNotice("Layout.ConveyorSnap.Fixed");
             return;
         }
 
@@ -441,13 +508,16 @@ internal sealed class SceneViewportInteractionWorkflow
                     : [];
                 break;
             case SceneViewportMoveAction.Update:
-                if (_layout.UpdateSelectionDrag(request.Delta.X, request.Delta.Y)) _dragDelta = request.Delta;
+                if (!_layout.UpdateSelectionDrag(request.Delta.X, request.Delta.Y)) break;
+                _dragDelta = request.Delta;
+                if (_layout.IsLineAlignmentActive && _dragStarts is [(var item, var x, var y)] &&
+                    item.Component?.Kind == LayoutComponentKind.Conveyor)
+                    _layout.PreviewLineEnds(item, x, y, x + _dragDelta.X, y + _dragDelta.Y);
                 break;
             case SceneViewportMoveAction.Commit:
                 var move = _dragStarted ? _layout.GetSelectionDragMove() : null;
-                var reviewSnap = _dragStarted;
                 _dragStarted = false;
-                if (reviewSnap && TryReviewConveyorSnap()) break;
+                if (move is not null && TryReviewConveyorSnap()) break;
                 if (CompleteDragWithEditName(move))
                 {
                     NotifyDragResult(move);
@@ -467,6 +537,13 @@ internal sealed class SceneViewportInteractionWorkflow
                 break;
             case SceneViewportMoveAction.MoveBy:
                 HandleKeyboardMove(request.Delta.X, request.Delta.Y);
+                break;
+            case SceneViewportMoveAction.AlignConveyor:
+                AlignSelectedConveyor();
+                break;
+            case SceneViewportMoveAction.NextLineAnchor:
+            case SceneViewportMoveAction.PreviousLineAnchor:
+                _layout.CycleLineAnchor(request.Action == SceneViewportMoveAction.NextLineAnchor ? 1 : -1);
                 break;
         }
     }

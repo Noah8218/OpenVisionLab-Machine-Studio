@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,7 +12,9 @@ namespace OpenVisionLab.MachineStudio.View.Scene;
 public partial class SceneDocumentView : UserControl
 {
     private IInputElement? _stationUnitReturnFocus;
+    private UIElement? _lineMapReturnFocus;
     private ViewModel.MainViewModel? _main;
+    private (int Scope, ViewModel.SimulationSceneView View)? _lineReturnView;
 
     // 시퀀스 편집 3D의 장치 누름은 고르기만 한다(사용자 결정 2026-12-05, 세 장면 통합). 예전 v24(9 · 11차)의 "장치 누름 → 스텝 추가 창" 경로는
     // SelectionRequested가 보조 키 선택에만 나와 실행되지 않았고, 통합 때 지웠다. 스텝 넣기 창은 장비 배치 장면 · 장비 목록 메뉴의 [스텝 넣기]가 연다(OpenStepInsert).
@@ -74,7 +77,7 @@ public partial class SceneDocumentView : UserControl
 
     private void OnSceneFullscreenEscape(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _main?.Navigation.ExitSceneFullscreenCommand is not { } exit || !exit.CanExecute(null)) return;
+        if (e.Key != Key.Escape || LineMapPanel.IsKeyboardFocusWithin || _main?.Navigation.ExitSceneFullscreenCommand is not { } exit || !exit.CanExecute(null)) return;
         exit.Execute(null);
         e.Handled = true;
     }
@@ -268,13 +271,30 @@ public partial class SceneDocumentView : UserControl
         if (_main is not null)
         {
             _main.Navigation.PropertyChanged -= OnDockNavigationChanged;
+            _main.EquipmentStepTargetLocated -= OnEquipmentStepTargetLocated;
+            PropertyChangedEventManager.RemoveHandler(_main.Layout, OnLineAlignmentChanged, nameof(ViewModel.MachineLayoutViewModel.IsLineAlignmentActive));
         }
+        _lineReturnView = null;
         _main = DataContext as ViewModel.MainViewModel;
         if (_main is not null)
         {
             _main.Navigation.PropertyChanged += OnDockNavigationChanged;
+            _main.EquipmentStepTargetLocated += OnEquipmentStepTargetLocated;
+            PropertyChangedEventManager.AddHandler(_main.Layout, OnLineAlignmentChanged, nameof(ViewModel.MachineLayoutViewModel.IsLineAlignmentActive));
         }
         UpdateSimulationDockLimit();
+    }
+
+    private void OnEquipmentStepTargetLocated(object? sender, EventArgs e)
+    {
+        if (_main?.Layout.SelectedItem is not { } target) return;
+        AfterSceneScope(() =>
+        {
+            if (_main is not { Navigation.IsEquipmentWorkspace: true } main || !ReferenceEquals(main, sender) || main.Layout.SelectedItem != target) return;
+            FrameworkElement viewport = Scene3DPreviewViewport.IsVisible ? Scene3DPreviewViewport : SceneViewport;
+            if (viewport.IsVisible && ((IMachineSceneView)viewport).GetRenderedItemBounds(target.Id) is { } bounds &&
+                !new Rect(viewport.RenderSize).IntersectsWith(bounds)) FitSelectionOrAll();
+        });
     }
 
     private void OnDockNavigationChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -304,21 +324,65 @@ public partial class SceneDocumentView : UserControl
         else SceneViewport.FitToLayout();
     }
 
+    private void OnLineAlignmentChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_main is not { } main || !ReferenceEquals(sender, main.Layout)) return;
+        var layout = main.Layout;
+        var scope = layout.ViewOptions.SimulationViewScopeVersion;
+        if (layout.IsLineAlignmentActive)
+        {
+            _lineReturnView = layout.ReturnsTo3D && IsVisible ? (scope, CaptureSceneView()) : null;
+            return;
+        }
+
+        var saved = _lineReturnView;
+        _lineReturnView = null;
+        if (saved is not { } origin) return;
+        AfterSceneScope(() =>
+        {
+            if (ReferenceEquals(_main, main) && main.Navigation.IsEquipmentWorkspace && layout.IsObliqueView
+                && !layout.IsLineAlignmentActive && origin.Scope == layout.ViewOptions.SimulationViewScopeVersion)
+                RestoreSceneView(origin.View);
+        });
+    }
+
+    private ViewModel.SimulationSceneView CaptureSceneView()
+    {
+        if (!Scene3DPreviewViewport.IsVisible)
+        {
+            var (scale, offset) = SceneViewport.GetSimulationView();
+            return new(scale, offset);
+        }
+        var (zoom, pan) = Scene3DPreviewViewport.GetSimulationView();
+        var (yaw, pitch, distance, x, y, z) = Scene3DPreviewViewport.GetCameraView();
+        return new(zoom, pan, (yaw, pitch, distance, x, y, z, Scene3DPreviewViewport.HasMovedCamera));
+    }
+
+    private void RestoreSceneView(ViewModel.SimulationSceneView view)
+    {
+        if (Scene3DPreviewViewport.IsVisible && view.Camera is { } camera)
+            Scene3DPreviewViewport.SetCameraView(camera.Yaw, camera.Pitch, camera.Distance, camera.X, camera.Y, camera.Z, camera.Moved);
+        else if (Scene3DPreviewViewport.IsVisible)
+            Scene3DPreviewViewport.SetSimulationView(view.Zoom, view.Pan);
+        else
+            SceneViewport.SetSimulationView(view.Zoom, view.Pan);
+    }
+
     private void OnSimulationViewClick(object sender, RoutedEventArgs e)
     {
-        if (_main?.Layout is not { } layout) return;
+        if (_main is not { Navigation.IsSimulationOverviewWorkspace: true } main) return;
+        var layout = main.Layout;
         var oblique = ReferenceEquals(sender, SimulationOblique);
         if (oblique == layout.IsObliqueView) return;
-        var (zoom, pan) = Scene3DPreviewViewport.IsVisible
-            ? Scene3DPreviewViewport.GetSimulationView()
-            : SceneViewport.GetSimulationView();
+        var next = layout.ViewOptions.SwitchSimulationView(layout.IsObliqueView, CaptureSceneView());
+        var scopeVersion = layout.ViewOptions.SimulationViewScopeVersion;
         (oblique ? layout.ShowScene3DPreviewCommand : layout.ShowTopViewCommand).Execute(null);
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        AfterSceneScope(() =>
         {
-            if (_main?.Navigation.IsSimulationOverviewWorkspace != true || oblique != layout.IsObliqueView) return;
-            if (Scene3DPreviewViewport.IsVisible) Scene3DPreviewViewport.SetSimulationView(zoom, pan);
-            else SceneViewport.SetSimulationView(zoom, pan);
-        }));
+            if (!ReferenceEquals(_main, main) || !main.Navigation.IsSimulationOverviewWorkspace || oblique != layout.IsObliqueView
+                || scopeVersion != layout.ViewOptions.SimulationViewScopeVersion) return;
+            RestoreSceneView(next);
+        });
     }
 
     private void OnSimulationStagesMouseWheel(object sender, MouseWheelEventArgs e)
@@ -489,7 +553,13 @@ public partial class SceneDocumentView : UserControl
 
     private void OnSceneRememberViewClick(object sender, RoutedEventArgs e)
     {
-        if (_main is not { } main) return;
+        if (_main is { } main && CaptureWorkspaceView() is { } bookmark)
+            main.Layout.ViewOptions.RememberCommand.Execute(bookmark);
+    }
+
+    internal ViewModel.SceneViewBookmark? CaptureWorkspaceView()
+    {
+        if (_main is not { } main || !IsVisible) return null;
         var oblique = main.Layout.IsObliqueView;
         ViewModel.SceneViewBookmark bookmark;
         if (Scene3DPreviewViewport.IsVisible)
@@ -503,14 +573,15 @@ public partial class SceneDocumentView : UserControl
             bookmark = new(oblique, 0, 0, 0, 0, 0, 0, zoom, pan.X, pan.Y, string.Empty);
         }
 
-        main.Layout.ViewOptions.RememberCommand.Execute(bookmark);
+        return bookmark;
     }
 
     // 기억할 때의 보기(3D · 평면도)로 돌린 뒤, 켜진 뷰포트에 값을 쓴다. 3D 값이 없는 기억(평면도에서 기억)을 3D에서 쓰면 배율·이동만 쓴다.
-    private void ApplyBookmark(ViewModel.SceneViewBookmark bookmark)
+    internal void ApplyBookmark(ViewModel.SceneViewBookmark bookmark, Func<bool>? isCurrent = null)
     {
         AfterSceneScope(() =>
         {
+            if (isCurrent?.Invoke() == false) return;
             if (Scene3DPreviewViewport.IsVisible && bookmark.Distance > 0)
                 Scene3DPreviewViewport.SetCameraView(bookmark.Yaw, bookmark.Pitch, bookmark.Distance, bookmark.TargetX, bookmark.TargetY, bookmark.TargetZ);
             else if (!Scene3DPreviewViewport.IsVisible)
@@ -548,6 +619,24 @@ public partial class SceneDocumentView : UserControl
             {
                 element.Focus();
             }
+        }));
+    }
+
+    private void LineMapPanel_OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var opening = e.NewValue is true;
+        if (opening) _lineMapReturnFocus = Keyboard.FocusedElement as UIElement;
+        var previous = _lineMapReturnFocus;
+        if (!opening) _lineMapReturnFocus = null;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            if (!IsVisible || LineMapPanel.IsVisible != opening || _main?.Navigation.IsEquipmentWorkspace != true) return;
+            if (opening) LineMap.Focus();
+            else if (_main.Layout.IsLineMapOpen) return;
+            else if (previous is { IsVisible: true, IsEnabled: true } && previous.Focus()) return;
+            else if (LargeOverviewScrollViewer.IsVisible) LargeOverviewScrollViewer.Focus();
+            else if (Scene3DPreviewViewport.IsVisible) Scene3DPreviewViewport.Focus();
+            else SceneViewport.Focus();
         }));
     }
 

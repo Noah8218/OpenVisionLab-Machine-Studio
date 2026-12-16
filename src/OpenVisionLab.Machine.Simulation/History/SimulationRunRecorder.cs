@@ -364,7 +364,9 @@ internal sealed class SimulationRunRecorder
                 ? OpenVisionLab.Machine.Core.Devices.CameraPixelInspectionCompletion.Pending : OpenVisionLab.Machine.Core.Devices.CameraPixelInspectionCompletion.Completed,
             ExpectedMarkText = camera.PixelInspection?.Kind == OpenVisionLab.Machine.Core.Devices.CameraPixelInspectionKind.Text ? camera.PixelInspection.ExpectedText : null,
             ImageSetId = frame?.ImageSetId, ImageSetItemIndex = frame?.ImageSetItemIndex, Truth = frame?.Truth,
-            VerdictSource = captureOnlyRaster ? null : failedExternalHeight is not null ? "external" : notMeasurable ? "builtIn" : camera.Result is null ? previous?.VerdictSource : camera.Result.ExternalResultEvidence is not null ? "external" : camera.Result.InspectionEvidence is not null ? "builtIn" : "placeholder"
+            VerdictSource = captureOnlyRaster ? null : failedExternalHeight is not null ? "external" : notMeasurable ? "builtIn"
+                : camera.Result is null ? previous?.VerdictSource : camera.Result.ExternalResultEvidence is not null ? "external"
+                : camera.Result.ForcedDecision ? "forced" : camera.Result.InspectionEvidence is not null ? "builtIn" : "placeholder"
         };
         if (captured == previous) return;
         _captures[acquisitionId] = captured;

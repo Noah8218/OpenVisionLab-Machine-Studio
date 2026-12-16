@@ -37,6 +37,10 @@ public sealed class VirtualAxisDefinition
     [JsonPropertyName("teachingPositions")]
     public Dictionary<string, double>? TeachingPositions { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("teachingProfiles")]
+    public Dictionary<string, TeachingMotionProfile>? TeachingProfiles { get; set; }
+
     [JsonPropertyName("position")]
     public Coordinate3D Position { get; set; }
 
@@ -52,6 +56,17 @@ public sealed class VirtualAxisDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("driveSignals")]
     public AxisDriveSignalsDefinition? DriveSignals { get; set; }
+}
+
+public sealed record TeachingMotionProfile(
+    [property: JsonPropertyName("velocity")] double Velocity,
+    [property: JsonPropertyName("acceleration")] double Acceleration,
+    [property: JsonPropertyName("tolerance")] double Tolerance)
+{
+    public bool IsValidFor(double maximumVelocity, double maximumAcceleration) =>
+        double.IsFinite(Velocity) && Velocity > 0 && Velocity <= maximumVelocity &&
+        double.IsFinite(Acceleration) && Acceleration > 0 && Acceleration <= maximumAcceleration &&
+        double.IsFinite(Tolerance) && Tolerance >= 0;
 }
 
 public sealed class AxisDriveSignalsDefinition

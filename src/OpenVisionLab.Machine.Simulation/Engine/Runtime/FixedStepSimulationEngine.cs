@@ -184,6 +184,11 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
     }
 
     public SimulationSnapshot CurrentSnapshot => _snapshotStore.Current;
+
+    // Only the isolated trial queries this between completed single steps, with no other command producer.
+    internal bool IsOnPausedBelt(string unit, string instance, string conveyor) =>
+        CurrentSnapshot.RunMode == SimulationRunMode.Paused && MachineLayout?.IsOnNamedFeedBelt(unit, instance, conveyor) == true;
+
     public TimeSpan FixedStep => _settings.FixedStep;
     public ChannelReader<SimulationSnapshot> SnapshotReader => _snapshotStore.Reader;
     public ChannelReader<SimulationEvent> EventReader => _eventPublisher.Reader;
@@ -1051,6 +1056,9 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                 _runtimeState.BeginUnitRun();
                 SequenceRuntime.BeginUnitRun(rootId);
             }
+            // 최초 시작만 검사한다. 재시도와 재개는 이미 진입한 스텝에서 진행한다.
+            if (command is StartSequenceCommand or StartAutomaticRunCommand)
+                PauseAtInitialBreakpoint(CommandBoundaryTick, CommandBoundaryTime);
             if (command is StartAutomaticRunCommand && _executionConditions is not null)
                 PublishSnapshot();
         }
@@ -1115,7 +1123,9 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                 SequenceRuntime.DebugState,
                 CommandBoundaryTick,
                 CommandBoundaryTime,
-                _controlOwner));
+                _controlOwner,
+                id => SignalHub.ReadDigitalSignal(id).Kind is OpenVisionLab.Machine.Core.Channels.ChannelKind.DigitalInput or OpenVisionLab.Machine.Core.Channels.ChannelKind.DigitalOutput,
+                _runtimeState.UnitMaterialFlow?.Enabled == true, BreakpointMatches));
         if (outcome.TimeScale.HasValue) _timeScale = outcome.TimeScale.Value;
         if (outcome.RunMode.HasValue)
         {
@@ -1141,6 +1151,47 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         return outcome.Result;
     }
 
+    private bool BreakpointMatches(BreakpointCondition condition, string sequenceId)
+    {
+        if (condition.Trigger == BreakpointTrigger.Always) return true;
+        if (condition.Trigger is BreakpointTrigger.SignalOn or BreakpointTrigger.SignalOff)
+            return SignalHub.ReadDigitalSignal(condition.ChannelId).Value == (condition.Trigger == BreakpointTrigger.SignalOn);
+
+        var unitId = SequenceRuntime.CompiledSequences.GetValueOrDefault(sequenceId)?.UnitId;
+        var slot = _runtimeState.UnitMaterialFlow?.CaptureSlots().FirstOrDefault(item => item.UnitId == unitId);
+        if (slot is null) return false;
+        return condition.Trigger switch
+        {
+            BreakpointTrigger.ProductPresent => slot.InstanceId is not null,
+            BreakpointTrigger.ProductAbsent => slot.InstanceId is null,
+            BreakpointTrigger.VerdictOk => slot.Verdict == "OK",
+            BreakpointTrigger.VerdictNg => slot.Verdict == "NG" || slot.Verdict is null && slot.InstanceId is { } product
+                && _runtimeState.UnitMaterialFlow!.HasConfirmedExitNg(slot.UnitId, product),
+            _ => false
+        };
+    }
+
+    private bool PauseAtInitialBreakpoint(long eventTick, TimeSpan eventTime)
+    {
+        if (!SequenceRuntime.DebugState.HasBreakpoints) return false;
+        foreach (var id in SequenceRuntime.TickSequenceIds(_activeSequenceId))
+        {
+            var state = SequenceRuntime.SequenceExecutors[id].CaptureSnapshot();
+            if (state.Status == SequenceExecutionStatus.Running && state.CurrentStepId is { } first
+                && PauseIfBreakpointMatches(state.ActiveSequenceId ?? id, first, eventTick, eventTime)) return true;
+        }
+        return false;
+    }
+
+    private bool PauseIfBreakpointMatches(string sequenceId, string stepId, long eventTick, TimeSpan eventTime)
+    {
+        if (SequenceRuntime.DebugState.ConditionFor(sequenceId, stepId) is not { } condition
+            || !BreakpointMatches(condition, sequenceId)) return false;
+        PauseForSequenceDebug(SequenceDebugPauseReason.Breakpoint, sequenceId, stepId, "SequenceBreakpointHit",
+            $"{sequenceId} paused before {stepId} executes.", eventTick, eventTime);
+        return true;
+    }
+
     private void PauseAtSequenceDebugBoundary(
         SequenceExecutionResult execution,
         long eventTick,
@@ -1151,18 +1202,8 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
             ?? execution.Snapshot.ActiveSequenceId
             ?? rootSequenceId;
         var stepId = execution.CurrentStepId;
-        if (stepId is not null && SequenceRuntime.DebugState.IsBreakpoint(sequenceId, stepId))
-        {
-            PauseForSequenceDebug(
-                SequenceDebugPauseReason.Breakpoint,
-                sequenceId,
-                stepId,
-                "SequenceBreakpointHit",
-                $"{sequenceId} paused before {stepId} executes.",
-                eventTick,
-                eventTime);
-            return;
-        }
+        if (execution.Snapshot.Status == SequenceExecutionStatus.Running && stepId is not null
+            && PauseIfBreakpointMatches(sequenceId, stepId, eventTick, eventTime)) return;
 
         if (SequenceRuntime.DebugState.IsSemanticStepBoundary(execution, rootSequenceId))
         {
@@ -1955,9 +1996,9 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         var pausedForAutomaticExternalInspection =
             PauseForAutomaticExternalInspectionIfNeeded(eventTick, eventTime);
 
-        AdvanceAutomaticRunRepeat(eventTick, eventTime);
+        bool pausedAtEntry = AdvanceAutomaticRunRepeat(eventTick, eventTime);
 
-        foreach (string tickSequenceId in pausedForAutomaticExternalInspection ? Array.Empty<string>() : SequenceRuntime.TickSequenceIds(_activeSequenceId))
+        foreach (string tickSequenceId in pausedForAutomaticExternalInspection || pausedAtEntry ? Array.Empty<string>() : SequenceRuntime.TickSequenceIds(_activeSequenceId))
         {
             if (SequenceRuntime.SequenceExecutors.TryGetValue(tickSequenceId, out var executor)
                 && executor.CaptureSnapshot() is { Status: SequenceExecutionStatus.Running } sequenceSnapshot)
@@ -2310,7 +2351,7 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
             CommandBoundaryTick,
             CommandBoundaryTime);
 
-    private void AdvanceAutomaticRunRepeat(long eventTick, TimeSpan eventTime)
+    private bool AdvanceAutomaticRunRepeat(long eventTick, TimeSpan eventTime)
     {
         var outcome = _automaticRunCycleHandler.AdvanceRepeat(CreateAutomaticRunCycleContext());
         ApplyAutomaticRunCycleOutcome(outcome, eventTick, eventTime);
@@ -2318,11 +2359,13 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         {
             if (_activeSequenceId is { } sequenceId && SequenceRuntime.CompiledSequences.GetValueOrDefault(sequenceId)?.UnitId is not null) _runtimeState.BeginUnitRun(continueSampling: true);
             SequenceRuntime.BeginUnitRun(_activeSequenceId);
+            if (outcome.FaultDetail is null) return PauseAtInitialBreakpoint(eventTick, eventTime);
         }
         if (outcome.FaultDetail is not null)
         {
             FaultAutomaticRun(eventTick, eventTime, outcome.FaultDetail);
         }
+        return false;
     }
 
     private void CompleteAutomaticRunCycle(long eventTick, TimeSpan eventTime)

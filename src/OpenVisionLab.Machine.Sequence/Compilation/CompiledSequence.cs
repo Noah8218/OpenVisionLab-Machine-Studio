@@ -37,6 +37,8 @@ public abstract record CompiledSequenceStep(
     TimeSpan Timeout)
 {
     public abstract CompiledSequenceStepKind Kind { get; }
+    public IReadOnlyList<ProcessSignal>? Signals { get; init; }
+    public bool AnySignal { get; init; }
 }
 
 public sealed record WaitSignalStep(
@@ -80,6 +82,8 @@ public sealed record MoveAxisStep(
 {
     public override CompiledSequenceStepKind Kind => CompiledSequenceStepKind.MoveAxis;
     public string? MaterialPositionId { get; init; }
+    public string? TeachingPositionName { get; init; }
+    public ArrayMove? ArrayMove { get; init; }
 }
 
 public sealed record WaitAxisDoneStep(

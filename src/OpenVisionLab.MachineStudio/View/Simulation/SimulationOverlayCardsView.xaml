@@ -131,20 +131,10 @@
                         </Border>
                         <Border x:Name="SimulationSummaryAlarmCell" Style="{StaticResource OverlayCard.Cell}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Tr 알람 · 이상 조건}" />
-                                <TextBlock x:Name="SimulationSummaryAlarmText" Style="{StaticResource OverlayCard.Value}">
-                                    <TextBlock.Text><MultiBinding StringFormat="{}{0} · {1}"><Binding Path="BottomAlarmCount" Mode="OneWay" /><Binding Path="FaultManager.ActiveFaultCount" Mode="OneWay" /></MultiBinding></TextBlock.Text>
-                                </TextBlock>
-                                <TextBlock x:Name="SimulationSummaryAlarmSubText">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource OverlayCard.CellLabel}">
-                                            <Setter Property="Text" Value="{loc:Tr 정상}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding FaultManager.HasActiveFaults}" Value="True"><Setter Property="Text" Value="{Binding FaultManager.ActiveFaultCountText}" /></DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Loc Key=R24.Bottom.Alarms}" />
+                                <TextBlock x:Name="SimulationSummaryAlarmText" Style="{StaticResource OverlayCard.Value}" Text="{Binding BottomAlarmCount, Mode=OneWay}" />
+                                <TextBlock Style="{StaticResource OverlayCard.CellLabel}" Text="{loc:Loc Key=Verify.FaultTitle}" />
+                                <TextBlock x:Name="SimulationSummaryAlarmSubText" Style="{StaticResource OverlayCard.Value}" Text="{Binding FaultManager.ActiveFaultCount, Mode=OneWay}" />
                             </StackPanel>
                         </Border>
                     </WrapPanel>

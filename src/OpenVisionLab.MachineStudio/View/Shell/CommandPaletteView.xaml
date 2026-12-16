@@ -43,6 +43,28 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
+                <Expander x:Name="ShortcutSettings" DockPanel.Dock="Top" Margin="16,0,16,12"
+                          Header="{loc:Loc Key=Shortcut.Title}" AutomationProperties.AutomationId="ShortcutSettings"
+                          DataContext="{Binding Palette, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <StackPanel>
+                        <ComboBox x:Name="ShortcutTarget" Style="{StaticResource Ovl.ComboBox}" Margin="0,6,0,0"
+                                  ItemsSource="{Binding ShortcutTargets}" SelectedItem="{Binding ShortcutTarget, Mode=TwoWay}"
+                                  DisplayMemberPath="Label" IsSynchronizedWithCurrentItem="False" MaxDropDownHeight="240"
+                                  AutomationProperties.AutomationId="ShortcutTarget" AutomationProperties.Name="{loc:Loc Key=Shortcut.Target}" />
+                        <ComboBox x:Name="ShortcutGesture" Style="{StaticResource Ovl.ComboBox}" Margin="0,6,0,0"
+                                  ItemsSource="{Binding ShortcutGestures}" SelectedItem="{Binding ShortcutGesture, Mode=TwoWay}"
+                                  IsSynchronizedWithCurrentItem="False" MaxDropDownHeight="240"
+                                  AutomationProperties.AutomationId="ShortcutGesture" AutomationProperties.Name="{loc:Loc Key=Shortcut.Gesture}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <Button Style="{StaticResource Ovl.Button}" Command="{Binding AssignShortcutCommand}" Content="{loc:Loc Key=Shortcut.Assign}"
+                                    AutomationProperties.AutomationId="ShortcutAssign" />
+                            <Button Style="{StaticResource Ovl.Button}" Margin="6,0,0,0" Command="{Binding RemoveShortcutCommand}"
+                                    Content="{loc:Loc Key=Shortcut.Remove}" AutomationProperties.AutomationId="ShortcutRemove" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ShortcutStatus}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   AutomationProperties.AutomationId="ShortcutStatus" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Expander>
                 <ListBox x:Name="EntryList" Margin="16,0,16,16" ItemsSource="{Binding Palette.Entries, RelativeSource={RelativeSource AncestorType=UserControl}}"
                          SelectedItem="{Binding Palette.Selected, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" SelectionMode="Single"
@@ -67,7 +89,22 @@
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <DockPanel LastChildFill="True" Height="26">
+                            <DockPanel LastChildFill="True" Height="26" ToolTip="{Binding Label}">
+                                <Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0"
+                                        Padding="6,1" MinHeight="22" Height="23" Content="{Binding FavoriteText}"
+                                        ToolTip="{loc:Loc Key=CommandPalette.PinHint}" AutomationProperties.AutomationId="CommandPaletteFavorite"
+                                        Command="{Binding Palette.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CanPin}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Hint}" FontSize="{DynamicResource Ovl.FontSize.10}" VerticalAlignment="Top" LineHeight="15" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Ovl.muted}" Margin="12,0,0,0" />
                                 <TextBlock Text="{Binding Label}" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalAlignment="Top" LineHeight="18" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
                             </DockPanel>

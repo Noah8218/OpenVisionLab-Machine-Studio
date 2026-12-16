@@ -37,7 +37,7 @@
              화면은 고름 값(ovl:OvlListRow.IsSelected), 줄 높이 · 여백 · 바탕(고른 행 = Ovl.panel)만 정한다. -->
         <Style x:Key="OutlineDeviceRowStyle" TargetType="Button" BasedOn="{StaticResource Ovl.ListRow.Attached}">
             <Setter Property="ovl:OvlListRow.IsSelected" Value="{Binding Item.IsSelected}" />
-            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Row}" />
             <Setter Property="Padding" Value="12,0,10,0" />
             <Setter Property="FontFamily" Value="{DynamicResource Ovl.Font.Base}" />
             <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Body}" />
@@ -501,6 +501,18 @@
                     <Path Width="12" Height="12" Stretch="Uniform" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="M6 10 L12 4 L18 10 M6 20 L12 14 L18 20" />
                 </Button>
+            </Grid>
+            <Grid Margin="0,4,0,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <ComboBox x:Name="OutlineConnectionFilter" Style="{StaticResource Outline.FilledCombo}" MinHeight="24"
+                          FontSize="{DynamicResource Ovl.FontSize.Label}" SelectedIndex="{Binding Layout.ConnectionFilter, Mode=TwoWay}"
+                          AutomationProperties.Name="{loc:Loc Key=Layout.Connection.Filter}">
+                    <ComboBoxItem Content="{loc:Loc Key=Layout.Connection.All}" />
+                    <ComboBoxItem Content="{loc:Loc Key=Layout.Connection.Linked}" />
+                    <ComboBoxItem Content="{loc:Loc Key=Layout.Connection.None}" />
+                </ComboBox>
+                <Button x:Name="OutlineSelectMatches" Grid.Column="1" Style="{StaticResource Ovl.Button.Small}" Margin="4,0,0,0" Padding="6,0"
+                        Content="{loc:Loc Key=Layout.Connection.Select}" Command="{Binding Layout.SelectMatchesCommand}" />
             </Grid>
             <!-- 시각 QA E-02(2026-12-05): 칩 줄은 한 줄을 먼저 채우고(칸이 좁으면 칩 사이 간격을 3에서 0까지 줄인다), 그래도 넘치면 줄 너비가 고르게
                  나눈다(OutlineKindChipPanel). WrapPanel은 "이송 5" 칩 하나만 둘째 줄로 떨어뜨렸다. 칩 간격 · 줄 간격은 패널이 정하므로 칩 바깥 여백은 없다. -->

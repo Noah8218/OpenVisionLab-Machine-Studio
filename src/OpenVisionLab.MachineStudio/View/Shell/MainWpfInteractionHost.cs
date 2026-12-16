@@ -129,7 +129,7 @@ internal sealed class MainWpfInteractionHost
         {
             picker.Loaded -= OnLoaded;
             await model.InitializeAsync();
-            if (picker.IsVisible) picker.FocusIndustry();
+            if (picker.IsVisible) picker.FocusInitialChoice();
         }
 
         void AcceptSelection()
@@ -157,12 +157,113 @@ internal sealed class MainWpfInteractionHost
         return dialog is null ? null : (dialog.IsStandard2DSelected, dialog.SelectedBundledFileName);
     }
 
-    internal (MachineProjectDocument Snapshot, bool IsSessionEdit)? SelectRecipeRevision(
-        MachineProjectDocument current, long currentRevision, IReadOnlyList<ProjectEditRevision> edits)
+    internal Action? ShowWorkbench(MainViewModel main, string id)
     {
-        var selection = RevisionHistoryDialog.SelectRevision(Owner, current, currentRevision, edits);
-        return selection?.Snapshot is { } snapshot ? (snapshot, selection.IsSessionEdit) : null;
+        if (Owner is not { IsVisible: true } owner) return null;
+        var dialog = new WorkbenchDialog(owner, OpenVisionLanguageService.T("Workbench." + id));
+        Action? next = null;
+        void ReturnToEditor(Action followUp)
+        {
+            if (!dialog.IsVisible || next is not null) return;
+            next = followUp;
+            dialog.Close();
+        }
+
+        (FrameworkElement view, object model) tool = id switch
+        {
+            "Positions" => (new PositionPlanView(), new PositionPlanViewModel(main)),
+            "Blocks" => (new ProcessBlockView(), new ProcessBlockViewModel(main)),
+            "Study" => (new InspectionStudyView(), new InspectionStudyViewModel(main)),
+            "Guide" => (new RecipeGuideView(), new RecipeGuideViewModel(main, ReturnToEditor)),
+            "Commission" => (new CommissioningDeskView(), new CommissioningDeskViewModel(main)),
+            "Validation" => (new ValidationPlanView(), new ValidationPlanViewModel(main)
+            {
+                SelectReportPath = () => Save("HTML|*.html", "verification.html")
+            }),
+            "Library" => (new RecipeLibraryView(), new RecipeLibraryViewModel(main)
+            {
+                ChooseRecipe = () => Open("Machine Studio|*.ovmachine"),
+                ChooseBackup = () => Open("Machine Studio|*.ovmachinepack"),
+                SaveBackup = () => Save("Machine Studio|*.ovmachinepack", "backup.ovmachinepack"),
+                ChooseRestoreFolder = () =>
+                {
+                    var picker = new OpenFolderDialog { Multiselect = false };
+                    return picker.ShowDialog(dialog) == true ? picker.FolderName : null;
+                }
+            }),
+            _ => throw new ArgumentOutOfRangeException(nameof(id))
+        };
+        try
+        {
+            dialog.Closing += (_, args) =>
+            {
+                if (tool.model is CommissioningDeskViewModel { Sending: true } or PositionPlanViewModel { Sending: true }
+                    or RecipeLibraryViewModel { Busy: true }) args.Cancel = true;
+            };
+            dialog.Body.Content = tool.view;
+            dialog.DataContext = tool.model;
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            dialog.DataContext = null;
+            dialog.Body.Content = null;
+            (tool.model as IDisposable)?.Dispose();
+        }
+        return next;
+
+        string? Open(string filter)
+        {
+            var picker = new OpenFileDialog { Filter = filter, CheckFileExists = true, RestoreDirectory = true };
+            return picker.ShowDialog(dialog) == true ? picker.FileName : null;
+        }
+
+        string? Save(string filter, string fileName)
+        {
+            var picker = new SaveFileDialog
+            {
+                Filter = filter, FileName = fileName, DefaultExt = System.IO.Path.GetExtension(fileName),
+                AddExtension = true, RestoreDirectory = true, OverwritePrompt = true
+            };
+            return picker.ShowDialog(dialog) == true ? picker.FileName : null;
+        }
     }
+
+    internal void OpenRuntimeDebugger(MainViewModel main)
+    {
+        if (Owner is not { } owner) return;
+        if (owner.OwnedWindows.OfType<Window>().FirstOrDefault(window =>
+            window.Content is System.Windows.Controls.ScrollViewer { Content: Inspector.RuntimeDebuggerView }) is { } existing)
+        {
+            if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            return;
+        }
+
+        var window = new Window
+        {
+            Owner = owner,
+            DataContext = main,
+            Title = OpenVisionLanguageService.T("Debugger.Tool"),
+            WindowStyle = WindowStyle.ToolWindow,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 410, Height = Math.Min(565, owner.ActualHeight), MinWidth = 315, MinHeight = 245,
+            Content = new System.Windows.Controls.ScrollViewer
+            {
+                VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Auto,
+                Padding = new Thickness(14, 12, 22, 12),
+                Content = new Inspector.RuntimeDebuggerView()
+            }
+        };
+        window.SetResourceReference(Window.BackgroundProperty, "Ovl.panel");
+        window.SetResourceReference(Window.ForegroundProperty, "Ovl.text");
+        window.SetResourceReference(Window.FontFamilyProperty, "Ovl.Font.Base");
+        window.Show();
+    }
+
+    internal bool SelectRecipeRevision(RevisionHistoryDialogViewModel model) =>
+        RevisionHistoryDialog.SelectRevision(Owner, model);
 
     internal bool? SelectFirstUseRecipe(IStudioInspectionTrials trials)
     {

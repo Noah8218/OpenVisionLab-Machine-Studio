@@ -39,14 +39,31 @@ public sealed record NumericalCameraSettings
     public int Version { get; init; } = 1;
     public int ConfirmedVersion { get; init; } = 1;
     public bool Defect { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("specimens")]
+    public CameraSpecimenPlan? Specimens { get; init; }
     /// <summary>Requested percentage of missing Float32 samples for the built-in height sensor.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double InvalidSamplePercent { get; init; }
     public int GenerationDelayMilliseconds { get; init; } = 2000;
     public int ResponseDelayMilliseconds { get; init; } = 600;
 
+    /// <summary>Apply authored geometry at capture. Specimen trials use a relative, linear exposure model.</summary>
+    public NumericalCameraSettings ForCapture(CameraGeometryDefinition? geometry, int? exposureUs)
+    {
+        var input = geometry is null ? this : this with
+        {
+            FieldOfView = geometry.FieldOfViewWidth, FieldOfViewHeight = geometry.FieldOfViewHeight,
+            ResolutionWidth = geometry.ResolutionWidth, ResolutionHeight = geometry.ResolutionHeight,
+            AxisId = geometry.AxisId, CameraOffsetX = geometry.OffsetX, CameraCenterY = geometry.CenterY
+        };
+        return Specimens is { ReferenceExposureUs: > 0 } plan && exposureUs is { } exposure
+            ? input with { Light = Math.Clamp(Light * exposure / plan.ReferenceExposureUs, 0, 4) } : input;
+    }
+
     public string? Validate()
     {
+        if (Specimens is not null && !Specimens.IsValid()) return "Invalid camera specimen mix or reference.";
         if (!Enum.IsDefined(InputKind)) return "2D 또는 3D 입력 종류를 선택하세요.";
         if (!double.IsFinite(InvalidSamplePercent) || InvalidSamplePercent is < 0 or > 100 || (InputKind != NumericalCameraInputKind.HeightMap3D && InvalidSamplePercent != 0))
             return "3D 높이맵 무효 표본 생성률은 0–100% 범위의 유한한 값이어야 합니다.";

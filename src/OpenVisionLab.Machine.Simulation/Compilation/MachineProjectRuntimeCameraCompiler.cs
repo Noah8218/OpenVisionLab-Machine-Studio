@@ -235,9 +235,7 @@ internal sealed class MachineProjectRuntimeCameraCompiler
                     exposureTicks,
                     transferTicks + generationTicks + responseTicks,
                     authored.PlaceholderDecision,
-                    authored.NumericalInput is { } numerical && authored.Geometry is { } geometry
-                        ? numerical with { FieldOfView = geometry.FieldOfViewWidth, FieldOfViewHeight = geometry.FieldOfViewHeight, ResolutionWidth = geometry.ResolutionWidth, ResolutionHeight = geometry.ResolutionHeight, AxisId = geometry.AxisId, CameraOffsetX = geometry.OffsetX, CameraCenterY = geometry.CenterY }
-                        : authored.NumericalInput,
+                    authored.NumericalInput?.ForCapture(authored.Geometry, authored.ExposureMicroseconds),
                     authored.ImageSetId is { } imageSetId ? acquisition?.ImageSets.BuildImageSet(imageSetId, project, device, authored, imageSets,
                         imageSetJudgments, registeredHeight, readHeightReference, readGeneratedRaster) : null,
                     authored.Generator is { } generator ? acquisition?.ImageSets.CreateGenerator(generator, authored.Geometry, mockGenerator) : null,

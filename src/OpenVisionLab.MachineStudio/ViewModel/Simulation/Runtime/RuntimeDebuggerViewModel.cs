@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Windows.Input;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Channels;
+using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Camera;
@@ -12,6 +14,7 @@ using OpenVisionLab.Machine.Simulation.Engine;
 using OpenVisionLab.Machine.Simulation.Events;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Snapshots;
+using OpenVisionLab.Machine.Simulation.Readiness;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -26,7 +29,8 @@ public enum RuntimeWatchKind
 public sealed record RuntimeWatchTarget(RuntimeWatchKind Kind, string Id, string Name)
 {
     // 화면에는 종류 · 이름만(사용자 지시 2026-12-03). Id는 선택 키로만 쓴다.
-    public string DisplayText => $"{Kind} · {Name}";
+    public string KindText => OpenVisionLanguageService.T($"Debugger.Kind.{Kind}");
+    public string DisplayText => $"{KindText} · {Name}";
 }
 
 public sealed record RuntimeSequenceErrorLocation(string ProjectId, SequenceExecutionError Error, string? TargetId, long TickIndex)
@@ -35,6 +39,7 @@ public sealed record RuntimeSequenceErrorLocation(string ProjectId, SequenceExec
     public string DisplayText => ScreenText ?? $"{Error.Code} · tick {TickIndex}";
     /// <summary>ForProject가 채우는 "유닛 / #번호 스텝 / 대상 · tick".</summary>
     public string? ScreenText { get; init; }
+    public RunCheckCauseLine? SensorStop { get; init; }
     /// <summary>도움말: 원래 시퀀스 · 스텝 · 대상 ID와 알람 코드(지원 · 진단용).</summary>
     public string IdTip => $"{Error.SequenceId} / {Error.StepId ?? "—"} / {TargetId ?? "—"} · {Error.Code}";
 
@@ -52,6 +57,24 @@ public sealed class RuntimeWatchItem : ViewModelBase
 {
     private RuntimeWatchTarget _target;
     private string _valueText = string.Empty;
+    private bool? _lastSignal;
+    private long _generation;
+    private long _tick;
+    private TimeSpan? _changeTime;
+
+    internal TimeSpan? ObserveSignal(long generation, long tick, TimeSpan time, bool? value)
+    {
+        if (_generation != generation || tick < _tick || value is null)
+        {
+            _changeTime = null;
+            _lastSignal = null;
+        }
+        if (_lastSignal.HasValue && _lastSignal != value) _changeTime = time;
+        _lastSignal = value;
+        _generation = generation;
+        _tick = tick;
+        return _changeTime;
+    }
 
     public RuntimeWatchItem(RuntimeWatchTarget target)
     {
@@ -60,7 +83,7 @@ public sealed class RuntimeWatchItem : ViewModelBase
 
     public RuntimeWatchTarget Target => _target;
     public string Name => _target.Name;
-    public string KindText => _target.Kind.ToString();
+    public string KindText => _target.KindText;
 
     public string ValueText
     {
@@ -83,6 +106,8 @@ public sealed class RuntimeWatchItem : ViewModelBase
     }
 }
 
+public sealed record BreakpointChoice(string Text, BreakpointCondition Condition);
+
 public sealed class SequenceBreakpointItem : ViewModelBase
 {
     private bool _isEnabled;
@@ -97,6 +122,7 @@ public sealed class SequenceBreakpointItem : ViewModelBase
     public string SequenceId { get; }
     public string StepId { get; }
     public string DisplayText { get; }
+    public BreakpointCondition Condition { get; internal set; } = new(BreakpointTrigger.Always);
 
     public bool IsEnabled
     {
@@ -208,10 +234,58 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
 
             if (SetProperty(ref _selectedBreakpoint, value))
             {
+                RefreshBreakpointChoices();
                 OnPropertyChanged(nameof(BreakpointActionText));
                 InvalidateCommands();
             }
         }
+    }
+
+    public IReadOnlyList<BreakpointChoice> BreakpointChoices { get; private set; } = [];
+    public bool CanSelectBreakpointCondition => SelectedBreakpoint is { IsEnabled: false } && !IsOperationPending;
+    public BreakpointChoice? SelectedBreakpointChoice
+    {
+        get => BreakpointChoices.FirstOrDefault(row => row.Condition == SelectedBreakpoint?.Condition);
+        set
+        {
+            if (!CanSelectBreakpointCondition || SelectedBreakpoint is not { } item || value is null ||
+                !BreakpointChoices.Contains(value) || item.Condition == value.Condition) return;
+            item.Condition = value.Condition;
+            OnPropertyChanged(nameof(SelectedBreakpointChoice));
+        }
+    }
+
+    private void RefreshBreakpointChoices()
+    {
+        var choices = new List<BreakpointChoice>();
+        void Add(BreakpointTrigger trigger) => choices.Add(new(T($"Debugger.Condition.{trigger}"), new(trigger)));
+        Add(BreakpointTrigger.Always);
+        if (_project is { } project && SelectedBreakpoint is { } selected)
+        {
+            var unit = project.Sequences.FirstOrDefault(sequence => sequence.Id == selected.SequenceId)?.UnitId;
+            if (project.MaterialFlow.Enabled && !string.IsNullOrWhiteSpace(unit))
+            {
+                Add(BreakpointTrigger.ProductPresent);
+                Add(BreakpointTrigger.ProductAbsent);
+                Add(BreakpointTrigger.VerdictOk);
+                Add(BreakpointTrigger.VerdictNg);
+            }
+            var codes = DigitalIoCommissioningViewModel.BuildChannelCodes(project);
+            foreach (var channel in project.Channels.Where(channel => channel.Kind is ChannelKind.DigitalInput or ChannelKind.DigitalOutput))
+            {
+                var label = ScreenNames.Signal(project, channel.Id);
+                var code = codes.GetValueOrDefault(channel.Id, string.Empty);
+                if (label == channel.Id) label = string.Empty;
+                if (string.IsNullOrWhiteSpace(label + code)) continue;
+                var name = $"{code} {label}".Trim();
+                choices.Add(new($"{name} · ON", new(BreakpointTrigger.SignalOn, channel.Id)));
+                choices.Add(new($"{name} · OFF", new(BreakpointTrigger.SignalOff, channel.Id)));
+            }
+        }
+        BreakpointChoices = choices;
+        OnPropertyChanged(nameof(BreakpointChoices));
+        OnPropertyChanged(nameof(SelectedBreakpointChoice));
+        OnPropertyChanged(nameof(CanSelectBreakpointCondition));
     }
 
     public bool IsEnabled => _isEnabled;
@@ -451,8 +525,7 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
             ? []
             : Breakpoints
                 .Where(item => item.IsEnabled)
-                .Select(item => (item.SequenceId, item.StepId))
-                .ToHashSet();
+                .ToDictionary(item => (item.SequenceId, item.StepId), item => item.Condition);
         var selectedKey = SelectedBreakpoint is null
             ? default((string SequenceId, string StepId)?)
             : (SelectedBreakpoint.SequenceId, SelectedBreakpoint.StepId);
@@ -467,7 +540,8 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
                     // 중단점 목록 글: 시퀀스 이름(없으면 유닛 이름) · "#번호 스텝 이름". 스텝 ID는 쓰지 않는다.
                     $"{(string.IsNullOrWhiteSpace(sequence.Name) ? ScreenNames.Sequence(project, sequence.Id) : sequence.Name)} · {ScreenNames.Step(sequence, step.Id)}")
                 {
-                    IsEnabled = enabledBreakpoints.Contains((sequence.Id, step.Id))
+                    IsEnabled = enabledBreakpoints.ContainsKey((sequence.Id, step.Id)),
+                    Condition = enabledBreakpoints.GetValueOrDefault((sequence.Id, step.Id), new BreakpointCondition(BreakpointTrigger.Always))
                 };
                 Breakpoints.Add(item);
             }
@@ -500,7 +574,10 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
         {
             var targetId = _project.Sequences.FirstOrDefault(sequence => sequence.Id == error.SequenceId)?
                 .Steps.FirstOrDefault(step => step.Id == error.StepId)?.TargetId;
-            LastSequenceError = RuntimeSequenceErrorLocation.ForProject(_project, error, targetId, snapshot.TickIndex);
+            LastSequenceError = RuntimeSequenceErrorLocation.ForProject(_project, error, targetId, snapshot.TickIndex) with
+            {
+                SensorStop = RunAlarmItemBuilder.ObserveSensorStop(_project, error, snapshot)
+            };
             _lastSequenceErrorGeneration = snapshot.RuntimeGeneration;
         }
         // 알람 뒤 새 자동 실행이 시작되면(다른 런타임 세대에서 알람 없이 진행 중) 지난 알람 위치를 지운다. 알람 띠가 끝난 알람을 계속 보이지 않게 한다.
@@ -509,11 +586,18 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
             LastSequenceError = null;
         }
         var enabledBreakpoints = snapshot.SequenceDebug.Breakpoints
-            .Select(item => (item.SequenceId, item.StepId))
-            .ToHashSet();
+            .ToDictionary(item => (item.SequenceId, item.StepId), item => item.Condition);
         foreach (var item in Breakpoints)
         {
-            item.IsEnabled = enabledBreakpoints.Contains((item.SequenceId, item.StepId));
+            var enabled = enabledBreakpoints.TryGetValue((item.SequenceId, item.StepId), out var condition);
+            if (item.IsEnabled == enabled && (!enabled || item.Condition == condition)) continue;
+            item.IsEnabled = enabled;
+            if (condition is not null) item.Condition = condition;
+            if (item == SelectedBreakpoint)
+            {
+                OnPropertyChanged(nameof(SelectedBreakpointChoice));
+                OnPropertyChanged(nameof(CanSelectBreakpointCondition));
+            }
         }
 
         RefreshWatchTargets();
@@ -530,7 +614,7 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
 
         foreach (var watch in Watches)
         {
-            watch.ValueText = FormatWatchValue(watch.Target, snapshot);
+            watch.ValueText = FormatWatchValue(watch, snapshot);
         }
         _alarmCollection.ApplySnapshot(snapshot);
         RefreshSnapshotPresentation();
@@ -680,6 +764,7 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
     {
         (_semanticStepCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
         (_toggleBreakpointCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(CanSelectBreakpointCondition));
         (_addWatchCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (_removeWatchCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (_clearTimelineCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -693,13 +778,14 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        RefreshBreakpointChoices();
         _timeline.RefreshLocalization();
         RefreshTimelinePresentation();
         if (_latestSnapshot is not null)
         {
             foreach (var watch in Watches)
             {
-                watch.ValueText = FormatWatchValue(watch.Target, _latestSnapshot);
+                watch.ValueText = FormatWatchValue(watch, _latestSnapshot);
             }
         }
         _alarmCollection.RefreshLocalization();
@@ -768,7 +854,7 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
         var result = await _dispatch(new SetSequenceBreakpointCommand(
             breakpoint.SequenceId,
             breakpoint.StepId,
-            enable));
+            enable) { Condition = breakpoint.Condition });
         if (IsDisposed || operationGeneration != Volatile.Read(ref _operationGeneration))
         {
             return;
@@ -822,7 +908,7 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
         var item = new RuntimeWatchItem(target);
         if (_latestSnapshot is not null)
         {
-            item.ValueText = FormatWatchValue(target, _latestSnapshot);
+            item.ValueText = FormatWatchValue(item, _latestSnapshot);
         }
         Watches.Add(item);
         SelectedWatch = item;
@@ -962,24 +1048,49 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
         InvalidateCommands();
     }
 
-    private string FormatWatchValue(RuntimeWatchTarget target, SimulationSnapshot snapshot) => target.Kind switch
+    private string FormatWatchValue(RuntimeWatchItem watch, SimulationSnapshot snapshot)
+    {
+        var target = watch.Target;
+        if (target.Kind != RuntimeWatchKind.Signal) return FormatDeviceWatch(target, snapshot);
+        var signal = snapshot.Signals.FirstOrDefault(input => input.Id == target.Id);
+        var time = watch.ObserveSignal(snapshot.RuntimeGeneration, snapshot.TickIndex, snapshot.SimulationTime, signal?.Value);
+        if (signal is null) return T("Shell.Unavailable");
+        var text = signal.Value ? T("Shell.SignalOn") : T("Shell.SignalOff");
+        if (time is { } at) text += " · " + string.Format(CultureInfo.CurrentCulture, T("Debugger.SignalObserved"), at.TotalSeconds);
+        if (_project is null || snapshot.ProjectId != _project.Id) return text;
+        foreach (var state in snapshot.Sequences.Where(state => state.Status == SequenceExecutionStatus.Running))
+        {
+            var sequence = _project.Sequences.FirstOrDefault(item => item.Id == (state.ActiveSequenceId ?? state.SequenceId));
+            var step = sequence?.Steps.FirstOrDefault(item => item.Id == state.CurrentStepId);
+            if (step is not { Action: SequenceStepAction.WaitSignal } || step.TargetId != target.Id ||
+                step.ExtensionData is { Count: > 0 }) continue;
+            var parameter = step.Parameter?.Trim();
+            if (!bool.TryParse(parameter, out var expected))
+            {
+                if (parameter is not ("0" or "1")) continue;
+                expected = parameter == "1";
+            }
+            text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, T("Debugger.SignalWaiting"),
+                ScreenNames.Step(sequence!, step.Id), expected ? "ON" : "OFF", state.ElapsedInStep.TotalSeconds);
+        }
+        return text;
+    }
+
+    private string FormatDeviceWatch(RuntimeWatchTarget target, SimulationSnapshot snapshot) => target.Kind switch
     {
         RuntimeWatchKind.Sequence => snapshot.Sequences.FirstOrDefault(item => item.SequenceId == target.Id) is { } sequence
-            ? $"{sequence.Status} · {StepName(sequence.ActiveSequenceId ?? sequence.SequenceId, sequence.CurrentStepId)} · {sequence.ElapsedInStep.TotalMilliseconds:0} ms"
+            ? $"{T($"Equipment.State.{sequence.Status}")} · {StepName(sequence.ActiveSequenceId ?? sequence.SequenceId, sequence.CurrentStepId)} · {sequence.ElapsedInStep.TotalMilliseconds:0} ms"
             : T("Shell.Unavailable"),
         RuntimeWatchKind.Axis => snapshot.Axes.FirstOrDefault(item => item.Id == target.Id) is { } axis
-            ? $"{axis.State} · {axis.Position:0.###} · {axis.Velocity:0.###}/s"
-            : T("Shell.Unavailable"),
-        RuntimeWatchKind.Signal => snapshot.Signals.FirstOrDefault(item => item.Id == target.Id) is { } signal
-            ? $"{(signal.Value ? T("Shell.SignalOn") : T("Shell.SignalOff"))} · r{snapshot.SignalRevision}"
+            ? $"{T($"Equipment.State.{axis.State}")} · {axis.Position:0.###} · {axis.Velocity:0.###}/s"
             : T("Shell.Unavailable"),
         RuntimeWatchKind.Equipment => snapshot.LayoutComponents.FirstOrDefault(item => item.Id == target.Id) is { } component
-            ? component.CylinderState?.ToString()
+            ? (component.CylinderState is { } state ? T($"Equipment.State.{state}") : null)
                 ?? (component.ConveyorRunning is { } running
-                    ? $"{(running ? T("Shell.Running") : T("Shell.Paused"))} · {component.ConveyorDirection}"
+                    ? $"{(running ? T("Shell.Running") : T("Equipment.State.Stopped"))} · {T($"Equipment.Direction.{component.ConveyorDirection}")}"
                     : component.IsDetected is { } detected
                         ? (detected ? T("Shell.SignalOn") : T("Shell.SignalOff"))
-                        : component.Kind.ToString())
+                        : T($"Properties.Value.{component.Kind}", T("Debugger.Kind.Equipment"), T("Debugger.Kind.Equipment")))
             : T("Shell.Unavailable"),
         _ => T("Shell.Unavailable")
     };
@@ -994,9 +1105,11 @@ public sealed class RuntimeDebuggerViewModel : ViewModelBase, IDisposable
         {
             return T("Debugger.NoCurrentStep", "현재 단계 없음", "No current step");
         }
+        if (_project is not null) return ScreenNames.Step(_project, sequenceId, stepId);
+
         var item = Breakpoints.FirstOrDefault(candidate =>
             candidate.SequenceId == sequenceId && candidate.StepId == stepId);
-        return item?.DisplayText.Split('·').ElementAtOrDefault(1)?.Trim() ?? ScreenNames.Step(_project, sequenceId, stepId);
+        return item?.DisplayText.Split('·').ElementAtOrDefault(1)?.Trim() ?? ScreenNames.Step(null, sequenceId, stepId);
     }
 
     private void OnAlarmCollectionPropertyChanged(object? sender, PropertyChangedEventArgs args)

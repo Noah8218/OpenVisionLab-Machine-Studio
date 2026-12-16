@@ -39,7 +39,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <!-- 조절 줄(A4 #113~#116). 시간축 실시간 ms · 따라가기는 화면 모델(ClockIsReal · FollowLatest)에 연결. -->
-        <StackPanel x:Name="TimingChartControls" Orientation="Horizontal" Margin="4,0,4,5">
+        <WrapPanel x:Name="TimingChartControls" Orientation="Horizontal" Margin="4,0,4,5">
             <TextBlock Text="{loc:Loc Key=Seq.Trace.Record}" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalAlignment="Center" Margin="0,0,6,0" />
             <ComboBox x:Name="TimingRecordComboBox" Style="{StaticResource Ovl.ComboBox}" Width="148" Height="24"
                       ItemsSource="{Binding Records}" SelectedItem="{Binding SelectedRecord, Mode=TwoWay}" DisplayMemberPath="Name" />
@@ -50,7 +50,7 @@
             </ComboBox>
             <CheckBox x:Name="TimingFollowCheckBox" Style="{StaticResource Ovl.CheckBox}" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Label}" IsChecked="{Binding FollowLatest, Mode=TwoWay}" Content="{Binding FollowText}" />
             <Button x:Name="TimingSaveJsonButton" Style="{StaticResource Ovl.Button}" Margin="9,0,0,0" Height="32" FontSize="{DynamicResource Ovl.FontSize.Label}" Command="{Binding SaveJsonCommand}" Content="{loc:Loc Key=Seq.Trace.SaveJson}" />
-        </StackPanel>
+        </WrapPanel>
         <TextBlock x:Name="EvidenceTimingChartEmptyText"
                    Grid.Row="1"
                    FontSize="{DynamicResource Ovl.FontSize.Label}"
@@ -90,6 +90,16 @@
                 <Button Style="{StaticResource BottomSianButtonStyle}" Margin="0,0,8,0"
                         Content="{Binding SecondCursorText}" Command="{Binding PinCursorCommand}" CommandParameter="2" />
                 <TextBlock Text="{Binding CursorDifferenceText}" VerticalAlignment="Center" />
+            </WrapPanel>
+            <WrapPanel Margin="4,0,4,4" Visibility="{Binding HasDigitalSignals, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ComboBox x:Name="TimingSignalCombo" ItemsSource="{Binding DigitalSignals}" SelectedItem="{Binding SelectedSignal, Mode=TwoWay}"
+                          Style="{StaticResource Ovl.ComboBox}" DisplayMemberPath="Name" Width="230" Margin="0,0,6,0"
+                          AutomationProperties.Name="{loc:Loc Key=Seq.Trace.SelectedSignal}" ToolTip="{Binding SelectedSignal.Name}" />
+                <Button x:Name="TimingPreviousEdge" Content="{loc:Loc Key=Seq.Trace.PreviousEdge}" Command="{Binding PreviousEdgeCommand}"
+                        Style="{StaticResource BottomSianButtonStyle}" Margin="0,0,4,0" />
+                <Button x:Name="TimingNextEdge" Content="{loc:Loc Key=Seq.Trace.NextEdge}" Command="{Binding NextEdgeCommand}"
+                        Style="{StaticResource BottomSianButtonStyle}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding EdgeText}" VerticalAlignment="Center" TextWrapping="Wrap" ToolTip="{loc:Loc Key=Seq.Trace.IntervalHelp}" />
             </WrapPanel>
             <ItemsControl ItemsSource="{Binding Jumps}" Margin="4,0,4,4">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

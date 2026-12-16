@@ -189,6 +189,8 @@ public sealed class MachineSceneViewportCommandBehavior : Behavior<FrameworkElem
             MachineSceneMoveAction.Commit => SceneViewportMoveAction.Commit,
             MachineSceneMoveAction.Cancel => SceneViewportMoveAction.Cancel,
             MachineSceneMoveAction.MoveBy => SceneViewportMoveAction.MoveBy,
+            MachineSceneMoveAction.NextLineAnchor => SceneViewportMoveAction.NextLineAnchor,
+            MachineSceneMoveAction.PreviousLineAnchor => SceneViewportMoveAction.PreviousLineAnchor,
             _ => null
         };
 

@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OpenVisionLab.MachineStudio.View.Dialogs;
 
 namespace OpenVisionLab.MachineStudio.View.Shell;
 
@@ -80,24 +81,18 @@ public static class ShellScale
         window.SetValue(DialogScaledProperty, true);
         var owner = window.Owner;
         double scale = owner is null ? MainWindowScale() : GetScale(owner.ActualWidth, owner.ActualHeight);
-        if (scale == 1) return;
-        content.LayoutTransform = new ScaleTransform(scale, scale);
-        if (window.SizeToContent != SizeToContent.WidthAndHeight)
+        if (scale != 1)
         {
-            if (window.SizeToContent == SizeToContent.Manual) { window.Width *= scale; window.Height *= scale; }
-            window.MinWidth *= scale;
-            window.MinHeight *= scale;
+            content.LayoutTransform = new ScaleTransform(scale, scale);
+            if (window.SizeToContent != SizeToContent.WidthAndHeight)
+            {
+                if (window.SizeToContent == SizeToContent.Manual) { window.Width *= scale; window.Height *= scale; }
+                window.MinWidth *= scale;
+                window.MinHeight *= scale;
+            }
         }
 
-        // CenterOwner 위치는 배율 전 크기로 계산돼 있어, 창이 커진 만큼 오른쪽 아래로 밀린다. 배율 적용 뒤 크기로 다시 가운데에 둔다.
-        if (window.WindowStartupLocation == WindowStartupLocation.CenterOwner && owner is { ActualWidth: > 0, ActualHeight: > 0, WindowState: not WindowState.Minimized })
-        {
-            window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-            {
-                window.Left = owner.Left + (owner.ActualWidth - window.ActualWidth) / 2;
-                window.Top = owner.Top + (owner.ActualHeight - window.ActualHeight) / 2;
-            });
-        }
+        WindowWorkArea.CenterOnOwnerAfterLayout(window);
     }
 
     private static readonly DependencyProperty DialogScaledProperty = DependencyProperty.RegisterAttached(

@@ -65,7 +65,7 @@ internal static class SequenceStepNameBuilder
         return Finish(Format(pattern, device));
     }
 
-    private static bool? Signal(string? parameter) => parameter?.Trim() switch
+    internal static bool? Signal(string? parameter) => parameter?.Trim() switch
     {
         "1" => true,
         "0" => false,

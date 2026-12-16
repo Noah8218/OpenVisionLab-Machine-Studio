@@ -8,6 +8,7 @@ public sealed class ServoAxisComponent
     private double _velocity;
     private double _commandPosition;
     private double _followingError;
+    private double? _targetTolerance;
     private TrapezoidalMotionProfile? _profile;
     private bool _stopsAtLimit;
     private bool _followingErrorInjected;
@@ -38,6 +39,8 @@ public sealed class ServoAxisComponent
     public double MaximumVelocity => _config.MaximumVelocity;
     public double CommandPosition => _commandPosition;
     internal double? AcceptedMotionTarget { get; private set; }
+    internal bool IsWithinTargetTolerance => _targetTolerance is not { } tolerance ||
+        AcceptedMotionTarget is { } target && Math.Abs(_position - target) <= tolerance;
     internal long AcceptedMotionOrdinal { get; private set; }
     public double FollowingError => _followingError;
     public double FollowingErrorLimit => _config.FollowingErrorLimit;
@@ -57,6 +60,15 @@ public sealed class ServoAxisComponent
     /// <summary>지정 속도로 이동한다(라인스캔 등). 최대속도 초과는 기존 MoveTo 검증(InvalidVelocity)이 거부한다.</summary>
     public AxisCommandResult MoveAbsolute(double targetPosition, double velocity) =>
         MoveMachineAbsolute(targetPosition + WorkOriginOffset, velocity);
+
+    internal AxisCommandResult MoveToTeachingPosition(double targetPosition, string? name)
+    {
+        if (name is null || _config.TeachingProfiles?.TryGetValue(name, out var profile) != true)
+            return MoveAbsolute(targetPosition);
+        if (profile is null || !profile.IsValidFor(MaximumVelocity, _config.Acceleration))
+            return AxisCommandResult.Rejected(AxisCommandErrorCode.InvalidTarget, targetPosition);
+        return MoveTo(targetPosition + WorkOriginOffset, profile.Velocity, false, profile.Acceleration, profile.Tolerance);
+    }
 
     internal AxisCommandResult MoveMachineAbsolute(double targetPosition, double? velocity = null) =>
         MoveTo(targetPosition, velocity ?? MaximumVelocity, stopsAtLimit: false);
@@ -79,7 +91,9 @@ public sealed class ServoAxisComponent
     private AxisCommandResult MoveTo(
         double targetPosition,
         double maximumVelocity,
-        bool stopsAtLimit)
+        bool stopsAtLimit,
+        double? acceleration = null,
+        double? tolerance = null)
     {
         var validation = ValidateMoveTo(targetPosition, maximumVelocity);
         if (!validation.IsAccepted)
@@ -87,7 +101,11 @@ public sealed class ServoAxisComponent
             return validation;
         }
 
-        _profile = new TrapezoidalMotionProfile(_position, targetPosition, maximumVelocity, _config.Acceleration, _config.Deceleration);
+        var motion = new TrapezoidalMotionProfile(_position, targetPosition, maximumVelocity, acceleration ?? _config.Acceleration, _config.Deceleration);
+        if (!double.IsFinite(motion.TotalTime) || motion.TotalTime >= TimeSpan.MaxValue.TotalSeconds)
+            return AxisCommandResult.Rejected(AxisCommandErrorCode.InvalidTarget, targetPosition);
+        _profile = motion;
+        _targetTolerance = tolerance;
         AcceptedMotionTarget = targetPosition;
         AcceptedMotionOrdinal++;
         _profileStartTime = _currentTime;
@@ -206,6 +224,7 @@ public sealed class ServoAxisComponent
         _state = AxisState.Idle;
         _profile = null;
         AcceptedMotionTarget = null;
+        _targetTolerance = null;
         AcceptedMotionOrdinal = 0;
         _stopsAtLimit = false;
         _followingErrorInjected = false;
@@ -299,7 +318,8 @@ public sealed class ServoAxisComponent
 
         if (elapsed >= TimeSpan.FromSeconds(_profile.TotalTime))
         {
-            _position = _profile.Evaluate(_profile.TotalTime).Position;
+            _position = AcceptedMotionTarget!.Value;
+            _commandPosition = _position;
             _velocity = 0;
             _state = _stopsAtLimit ? AxisState.Limited : AxisState.Idle;
             _profile = null;

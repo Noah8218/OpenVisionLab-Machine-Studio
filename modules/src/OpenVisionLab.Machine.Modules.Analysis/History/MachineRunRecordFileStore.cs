@@ -19,7 +19,7 @@ public sealed class MachineRunRecordFileStore : IRunRecordStore, IRunRecordReten
 
     public async Task SaveAsync(MachineRunRecord record, CancellationToken cancellationToken = default)
     {
-        Validate(record, record.RecipeId);
+        record.ValidateForRecipe(record.RecipeId);
         await WriteNewAsync(RecordPath(record.RecipeId, record.Id), JsonSerializer.SerializeToUtf8Bytes(record, Options), cancellationToken)
             .ConfigureAwait(false);
     }
@@ -152,7 +152,7 @@ public sealed class MachineRunRecordFileStore : IRunRecordStore, IRunRecordReten
         using var hashing = sha is null ? null : new CryptoStream(stream, sha, CryptoStreamMode.Read, leaveOpen: true);
         var record = await ReadRecordAsync((Stream?)hashing ?? stream, prefix[0], cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidDataException("Empty run record.");
-        Validate(record, recipeId);
+        record.ValidateForRecipe(recipeId);
         if (Path.GetFileNameWithoutExtension(stream.Name) != record.Id) throw new InvalidDataException("Run ID does not match its file.");
         return record;
     }
@@ -209,25 +209,5 @@ public sealed class MachineRunRecordFileStore : IRunRecordStore, IRunRecordReten
     {
         if (!Guid.TryParseExact(runId, "N", out _)) throw new ArgumentException("Run ID must be a GUID in N format.", nameof(runId));
         return Path.Combine(RecipeDirectory(recipeId), runId + ".json");
-    }
-
-    private static void Validate(MachineRunRecord record, string recipeId)
-    {
-        if (record.SchemaVersion != 1 || record.RecipeId != recipeId || !Guid.TryParseExact(record.Id, "N", out _)
-            || record.EndedAtUtc < record.StartedAtUtc || record.Outcome is not ("Completed" or "Stopped" or "Faulted")
-            || record.Products is null || record.Captures is null || record.Inspections is null || record.Faults is null)
-            throw new InvalidDataException("Invalid or unsupported run record.");
-        var project = new ProjectDocumentStore().Load(record.AppliedRecipeJson);
-        if (project.Id != recipeId) throw new InvalidDataException("Applied recipe ID does not match the record.");
-        foreach (var capture in record.Captures)
-        {
-            if (capture.Pixels is not null && capture.ContentSha256 is not null
-                && !Convert.ToHexString(SHA256.HashData(capture.Pixels)).Equals(capture.ContentSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Captured image hash does not match.");
-            if (capture.RawRaster is { } raster &&
-                (capture is not { Pixels: not null, ContentSha256: { } sha256, Width: int width and > 0 and <= 4096,
-                        Height: int height and > 0 and <= 4096 } || !raster.MatchesSamples(sha256) || !raster.MatchesValidityMask(width * height)))
-                throw new InvalidDataException("Captured raw samples or validity mask do not match.");
-        }
     }
 }

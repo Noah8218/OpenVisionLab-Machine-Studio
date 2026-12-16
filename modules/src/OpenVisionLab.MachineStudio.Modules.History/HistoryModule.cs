@@ -37,6 +37,8 @@ public sealed class HistoryModule : IMachineModule
         public void Connect(MainViewModel main)
         {
             var history = (RunAnalysisViewModel)main.RunHistory;
+            history.CanStartRerun = () => main.CanEditExecutionConditions && main.CanNavigateSequenceUnits
+                && !main.HasPendingPropertyInput && !main.SequenceEditor.HasPendingStepDraft;
             // [다시 시험·비교…]: 새 이미지 · 저장 이미지 재실행은 지금 설정으로 그 실행의 투입 수만큼 실행한다(확인 창은 평소 실행과 같다).
             history.RunAgain = feed => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: feed);
             history.RunWithRecordedConditions = (feed, conditions) => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured,

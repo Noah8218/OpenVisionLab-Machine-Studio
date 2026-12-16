@@ -10,7 +10,8 @@ public enum RecipeDryRunOutcome
     CompletedWithMismatch,
     LimitReached,
     Faulted,
-    Rejected
+    Rejected,
+    RangeCompleted
 }
 
 public sealed record RecipeDryRunIssue(

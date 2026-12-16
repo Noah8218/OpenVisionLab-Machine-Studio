@@ -1,0 +1,158 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.ProcessBlockView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             Foreground="{DynamicResource Ovl.text}">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Margin" Value="0,5,5,0"/>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox.Interactive}">
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox.Outline}">
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+        <Style TargetType="CheckBox" BasedOn="{StaticResource Ovl.CheckBox}">
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <WrapPanel VerticalAlignment="Center">
+            <TextBlock Text="{loc:Loc Key=Process.Unit}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="UnitPicker" ItemsSource="{Binding Units}" SelectedItem="{Binding Unit}" Width="215"
+                      DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Key=Process.Unit}"/>
+            <TextBlock Text="{Binding Selection}" Margin="12,0" VerticalAlignment="Center"/>
+            <Button x:Name="ClearButton" Content="{loc:Loc Key=Process.Clear}" Command="{Binding ClearCommand}"/>
+            <Button x:Name="UndoButton" Content="{loc:Loc Key=Process.Undo}" Command="{Binding UndoCommand}"/>
+            <Button x:Name="RedoButton" Content="{loc:Loc Key=Process.Redo}" Command="{Binding RedoCommand}"/>
+        </WrapPanel>
+        <Grid Grid.Row="1" Margin="0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="10*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="11*"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding TimingSource}" Foreground="{DynamicResource Ovl.muted}"
+                           TextWrapping="Wrap" Margin="0,2,0,6"/>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="ProcessGroups" ItemsSource="{Binding Groups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Expander Header="{Binding Title}" IsExpanded="True" Style="{StaticResource Ovl.Expander.Card}" Margin="0,0,4,6">
+                                    <ItemsControl ItemsSource="{Binding Steps}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding Selected}" AutomationProperties.Name="{Binding Label}">
+                                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,2"/>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,8,6">
+                    <TextBlock x:Name="NameLabel" Text="{loc:Loc Key=Process.Name}" Margin="0,6,0,2"/><TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=NameLabel}"/>
+                    <WrapPanel>
+                        <Button x:Name="GroupButton" Content="{loc:Loc Key=Process.Group}" Command="{Binding ReviewCommand}" CommandParameter="Group"/>
+                        <Button x:Name="UngroupButton" Content="{loc:Loc Key=Process.Ungroup}" Command="{Binding ReviewCommand}" CommandParameter="Ungroup"/>
+                        <Button x:Name="SaveButton" Content="{loc:Loc Key=Process.Save}" Command="{Binding SaveCommand}"/>
+                    </WrapPanel>
+                    <Expander x:Name="Commands" IsExpanded="True" Header="{loc:Loc Key=Process.Command}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc Key=Process.Device}" Margin="0,5,0,2"/><ComboBox x:Name="DevicePicker" ItemsSource="{Binding Devices}" DisplayMemberPath="Name" SelectedItem="{Binding Device, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Device}"/>
+                            <TextBlock Text="{loc:Loc Key=Process.Command}" Margin="0,5,0,2"/><ComboBox x:Name="OperationPicker" ItemsSource="{Binding Operations}" DisplayMemberPath="Label" SelectedItem="{Binding Operation, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Command}"/>
+                            <StackPanel IsEnabled="{Binding HasTarget}">
+                                <TextBlock x:Name="TargetLabel" Text="{loc:Loc Key=Process.Target}" Margin="0,6,0,2"/><TextBox x:Name="TargetBox" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=TargetLabel}"/>
+                            </StackPanel>
+                            <WrapPanel><Button x:Name="AddButton" Content="{loc:Loc Key=Process.Add}" Command="{Binding ReviewCommand}" CommandParameter="Add"/></WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="Library" Header="{loc:Loc Key=Process.Blocks}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc Key=Process.Blocks}" Margin="0,5,0,2"/><ComboBox x:Name="BlockPicker" ItemsSource="{Binding Blocks}" DisplayMemberPath="Name" SelectedItem="{Binding Block, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Blocks}"/>
+                            <CheckBox Content="{loc:Loc Key=Process.Replace}" IsChecked="{Binding ReplaceSelected}"/>
+                            <ItemsControl x:Name="Mappings" ItemsSource="{Binding Connections}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,4,0,2">
+                                            <TextBlock Text="{Binding Source.Label}" TextWrapping="Wrap"/>
+                                            <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Target}" DisplayMemberPath="Label"
+                                                      AutomationProperties.Name="{Binding Source.Label}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel><Button x:Name="ConnectButton" Content="{loc:Loc Key=Process.Connect}" Command="{Binding ReviewCommand}" CommandParameter="Connect"/></WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="Conditions" Header="{loc:Loc Key=Process.Signals}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <CheckBox Content="{loc:Loc Key=Process.Or}" IsChecked="{Binding AnySignal}"/>
+                            <TextBlock Text="{loc:Loc Key=Process.SignalHint}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"/>
+                            <ItemsControl x:Name="SignalChoices" ItemsSource="{Binding Signals}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Right" IsChecked="{Binding On}" IsEnabled="{Binding Selected}" AutomationProperties.Name="{Binding Label}">
+                                                <TextBlock><TextBlock.Style><Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="OFF"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding On}" Value="True"><Setter Property="Text" Value="ON"/></DataTrigger></Style.Triggers>
+                                                </Style></TextBlock.Style></TextBlock>
+                                            </CheckBox>
+                                            <CheckBox IsChecked="{Binding Selected}" AutomationProperties.Name="{Binding Label}">
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <WrapPanel>
+                                <Button x:Name="WaitButton" Content="{loc:Loc Key=Process.Wait}" Command="{Binding ReviewCommand}" CommandParameter="Wait"/>
+                                <Button x:Name="ConditionButton" Content="{loc:Loc Key=Process.Condition}" Command="{Binding ReviewCommand}" CommandParameter="Condition"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="ArraySection" Header="{loc:Loc Key=Process.Array}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <UniformGrid Columns="4">
+                                <StackPanel Margin="0,0,6,4"><TextBlock x:Name="RowsLabel" Text="{loc:Loc Key=Process.Rows}" Margin="0,6,0,2"/><TextBox x:Name="RowsBox" Text="{Binding Rows, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=RowsLabel}"/></StackPanel>
+                                <StackPanel Margin="0,0,6,4"><TextBlock x:Name="ColumnsLabel" Text="{loc:Loc Key=Process.Columns}" Margin="0,6,0,2"/><TextBox x:Name="ColumnsBox" Text="{Binding Columns, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=ColumnsLabel}"/></StackPanel>
+                                <StackPanel Margin="0,0,6,4"><TextBlock x:Name="XLabel" Text="{loc:Loc Key=Process.X}" Margin="0,6,0,2"/><TextBox x:Name="XPitchBox" Text="{Binding XPitch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=XLabel}"/></StackPanel>
+                                <StackPanel Margin="0,0,6,4"><TextBlock x:Name="YLabel" Text="{loc:Loc Key=Process.Y}" Margin="0,6,0,2"/><TextBox x:Name="YPitchBox" Text="{Binding YPitch, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.LabeledBy="{Binding ElementName=YLabel}"/></StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="{loc:Loc Key=Process.GridHint}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"/>
+                            <WrapPanel><Button x:Name="RepeatButton" Content="{loc:Loc Key=Process.Repeat}" Command="{Binding ReviewCommand}" CommandParameter="Repeat"/></WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                    <Expander x:Name="Parallel" Header="{loc:Loc Key=Process.Parallel}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc Key=Process.JoinHint}" TextWrapping="Wrap"/>
+                            <WrapPanel><Button x:Name="JoinButton" Content="{loc:Loc Key=Process.Join}" Command="{Binding ReviewCommand}" CommandParameter="Join"/></WrapPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <DockPanel Grid.Row="2" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                <Button x:Name="CancelButton" Content="{loc:Loc Key=Seq.Draft.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,6,0"/>
+                <Button x:Name="ApplyButton" Style="{StaticResource Ovl.Button.Primary}" Content="{loc:Loc Key=Process.Apply}" Command="{Binding ApplyCommand}"/>
+            </StackPanel>
+            <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ReviewText" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</UserControl>

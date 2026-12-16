@@ -228,6 +228,212 @@ Layout.Library.Category.Sensors	센서	Sensors
 Layout.Add.ActiveLayoutNotFoundFormat	활성 레이아웃 '{0}'을(를) 찾을 수 없습니다	Active layout '{0}' was not found
 Layout.Add.ActiveLayoutRequired	장치를 추가하기 전에 활성 레이아웃을 선택하세요	Select an active layout before adding components
 Layout.Add.SensorTargetRequired	디지털 센서를 추가하기 전에 제품 또는 리니어 축을 추가하세요	Add a Workpiece or Stage before adding a Digital Sensor
+Layout.Line.Start	평면도에서 라인 정렬	Align conveyors in top view
+Layout.Line.Tools	라인 작업	Line tools
+Layout.LineMap.Show	라인 미니맵 표시	Show line minimap
+Layout.LineMap.Hide	라인 미니맵 숨기기	Hide line minimap
+Layout.LineMap.Title	라인 미니맵	Line minimap
+Layout.LineMap.Help	클릭하거나 방향키로 시점을 이동합니다. Page Up·Page Down으로 유닛을 바꾸고 Home으로 전체 라인을 봅니다. Esc로 닫습니다.	Click or use the arrow keys to move the view. Use Page Up and Page Down to switch units, Home for the full line and Esc to close.
+Layout.LineMap.Whole	전체	All
+Layout.LineMap.Line	전체 라인	Full line
+Layout.LineMap.Plan	평면도 · 표시 영역	Plan · visible area
+Layout.LineMap.Orbit	3D · 시점 중심	3D · view center
+Layout.Arrange.Menu	선택 장치 정렬	Align selected devices
+Layout.Impact.Menu	배치 변경 영향	Placement impact
+Layout.Impact.Help	선택한 장치의 위치와 연결된 장치, 관련 스텝을 확인합니다.	Review the selected device’s position, connected devices and related steps.
+Layout.Impact.Current	현재 위치　{0}	Current position   {0}
+Layout.Impact.Draft	변경 예정 위치　{0}	Draft position   {0}
+Layout.Impact.Invalid	입력한 좌표를 확인하세요. 현재 위치를 기준으로 연결을 표시합니다.	Check the coordinates. Connections are shown for the current position.
+Layout.Impact.Links	연결 장치　{0}	Connected devices   {0}
+Layout.Impact.NoLinks	연결 장치 없음	No connected devices
+Layout.Impact.Steps	관련 스텝 {0}개	Related steps ({0})
+Layout.Impact.StepTitle	관련 스텝	Related steps
+Layout.Impact.Go	스텝으로 이동	Go to step
+Layout.Impact.Choose	{0}에서 이동할 스텝을 선택하세요.	Choose a step for {0}.
+Layout.Impact.Signals	신호 연결	Signal paths
+Layout.Impact.Unresolved	연결을 확인할 수 없는 신호가 있습니다. 신호의 소속 장치를 확인하세요.	Check which device owns the unresolved signal.
+Layout.Impact.NoSignalStep	연결된 스텝 없음	No linked step
+ProcessLibrary.Menu	공정 라이브러리·바닥 구역	Process library and floor zones
+ProcessLibrary.Title	공정 라이브러리	Process library
+ProcessLibrary.Place	저장한 공정 배치	Place saved process
+ProcessLibrary.Save	현재 공정 저장	Save current process
+ProcessLibrary.Open	저장한 공정 열기…	Open saved process…
+ProcessLibrary.Search	공정 또는 레시피 검색	Find a process or recipe
+ProcessLibrary.Detail	{0} · 장치 {1}개 · 스텝 {2}개 · {3}	{0} · Devices {1} · Steps {2} · {3}
+ProcessLibrary.Review	배치 및 연결 검토	Review placement and connections
+ProcessLibrary.NoResults	검색 결과가 없습니다.	No matching processes.
+ProcessLibrary.Empty	저장한 공정이 없습니다. 유닛을 선택한 뒤 공정 라이브러리·바닥 구역에서 현재 공정 저장을 누르세요.	Select a unit, then choose Save current process under Process library and floor zones.
+ProcessLibrary.Saved	이 PC의 공정 라이브러리에 저장했습니다.	Saved to the process library on this PC.
+ProcessLibrary.Unreadable	공정 라이브러리를 읽지 못했습니다. 기존 파일은 유지했습니다. 파일 형식과 읽기 권한을 확인하세요.	Could not read the process library. The file is unchanged. Check its format and read permissions.
+ProcessLibrary.WriteFailed	공정을 저장하지 못했습니다. 저장 폴더의 쓰기 권한과 남은 공간을 확인하세요.	Could not save this process. Check folder permissions and available space.
+Layout.Flow.BeltPath	투입·배출 위치와 구동 신호가 같은 컨베이어를 가리키는지 확인하세요. 컨베이어 사이의 인계는 자동으로 정렬하지 않습니다.	Check that the feed, exit and drive signal refer to the same conveyor. Transfers between conveyors cannot be arranged automatically.
+Layout.Flow.AmbiguousBelt	센서의 감지 영역이 두 컨베이어에 걸칩니다. 감지 위치와 컨베이어 간격을 확인하세요.	A sensor covers two conveyors. Check the sensing position and conveyor spacing.
+Layout.Flow.NotUsed	선택한 컨베이어에서 투입부터 배출까지 이어지는 감지 대기가 없습니다. 다른 컨베이어를 선택하거나 시퀀스를 확인하세요.	No sensor wait connects feed to exit on the selected conveyor. Select another conveyor or check the sequence.
+Layout.Flow.Separate	선택한 컨베이어의 감지 위치만 검토했습니다. 다른 컨베이어의 위치와 신호는 유지됩니다.	Only the selected conveyor’s sensor positions were reviewed. Other conveyors and signals stay unchanged.
+Layout.Flow.Common	공통 구간	Shared section
+Layout.Flow.OK	OK 배출 경로	OK exit path
+Layout.Flow.NG	NG 배출 경로	NG exit path
+Layout.Flow.Merge	OK와 NG 경로가 배출을 마치기 전에 합쳐지거나 같은 센서를 씁니다. 각 경로의 대기와 배출 스텝을 확인하세요.	The OK and NG paths merge before ejection finishes or share a sensor. Check the wait and ejection steps on each path.
+Layout.Flow.Unclear	OK와 NG의 구분이 명확하지 않습니다. 검사 결과 분기와 각 배출 위치의 연결을 확인하세요.	The OK and NG paths are unclear. Check the inspection branch and its links to the two exits.
+Layout.Flow.Cross	공통 구간과 배출 경로의 감지 위치가 겹치거나 순서가 바뀝니다. 분기 전후의 감지 위치를 확인하세요.	A sensing position overlaps or crosses the boundary between the shared section and an exit path. Check the positions before and after the branch.
+Layout.Flow.NoWait	이 구간에 감지 대기가 없습니다.	This section has no sensor waits.
+Layout.Replace.Menu	장치 교체…	Replace device…
+Layout.Replace.Help	센서, 직선 컨베이어 또는 일반 실린더를 선택하고 연결을 유지할 수 있는 다른 종류를 확인합니다.	Select a sensor, straight conveyor or standard cylinder to review replacements that keep its connections.
+Layout.Replace.Title	장치 교체	Replace device
+Layout.Replace.Apply	교체	Replace
+Layout.Replace.Choice	교체 후보 {0}/{1}　{2} → {3}	Option {0} of {1}   {2} → {3}
+Layout.Replace.Width	감지 폭　{0:0.###} → {1:0.###} mm	Sensing width   {0:0.###} → {1:0.###} mm
+Layout.Replace.Delay	감지 지연 (ON/OFF)　{0}/{1} → {2}/{3} ms	Detection delay (ON/OFF)   {0}/{1} → {2}/{3} ms
+Layout.Replace.Speed	이송 속도　{0:0.###} → {1:0.###} mm/s	Conveyor speed   {0:0.###} → {1:0.###} mm/s
+Layout.Replace.Stroke	스트로크　{0:0.###} → {1:0.###} mm	Stroke   {0:0.###} → {1:0.###} mm
+Layout.Replace.Travel	전진/후진 시간　{0}/{1} → {2}/{3} ms	Extend/retract time   {0}/{1} → {2}/{3} ms
+Layout.Replace.Same	종류만 바뀌며 동작 설정값은 같습니다.	Only the device type changes. The operating settings are the same.
+Layout.Replace.Preserve	장치 이름과 위치, 신호 이름과 연결, 시퀀스는 유지합니다.	The device name, position, signal names, connections and sequences stay the same.
+Layout.Replace.Unsupported	센서, 직선 컨베이어 또는 일반 실린더를 한 대 선택하세요.	Select one sensor, straight conveyor or standard cylinder.
+Layout.Replace.Conflict	신호 수와 입출력 방향, 장치 연결을 확인하세요. 여러 장치에 할당된 신호는 교체할 수 없습니다.	Check the signal count, input and output directions and device connections. Each signal must belong to one device.
+Layout.Replace.Invalid	이 장치를 교체할 수 없습니다. 배치와 신호 연결을 확인하세요.	This device cannot be replaced. Check its placement and signal connections.
+Layout.Replace.Changed	검토 중에 장치나 레시피가 바뀌었습니다. 다시 선택하세요.	The device or recipe changed during review. Select the device again.
+Layout.Replace.Done	장치 교체 완료 · {0} · 실행 취소 가능	Replaced with {0} · Undo available
+Layout.Replace.Next	다른 후보	Next option
+Layout.Relative.Mode	배치 방식	Placement mode
+Layout.Relative.Delta	이동량	Move by
+Layout.Relative.Position	기준 장치에서	From reference
+Layout.Relative.Horizontal	X 간격	Horizontal gap
+Layout.Relative.Vertical	Y 간격	Vertical gap
+Layout.Relative.Anchor	기준 장치	Reference device
+Layout.Relative.X	기준에서 X (mm)	X offset (mm)
+Layout.Relative.Y	기준에서 Y (mm)	Y offset (mm)
+Layout.Relative.Gap	외곽선 사이 간격 (mm)	Edge gap (mm)
+Layout.Relative.PositionHint	장비 X·Y축과 속성의 좌표를 사용합니다. 컨베이어 X는 시작점입니다.	Offsets use the machine axes and the coordinates shown in properties. Conveyor X is the start position.
+Layout.Relative.GapHint	기준 장치는 그대로 두고 좌표 순서대로 간격을 맞춥니다.	The reference stays fixed. Devices keep their order along the selected axis.
+Layout.Relative.Pair	기준 장치와 옮길 장치 한 대씩 선택하세요.	Select one reference device and one device to move.
+Layout.Relative.Invalid	유효한 이동량을 입력하세요. 간격은 0 mm 이상이어야 합니다.	Enter a valid offset. The gap must be at least 0 mm.
+Layout.Relative.Preview	변경 미리보기	Preview
+Layout.Relative.RelativePosition	기준 장치에서 상대 이동	Move from reference
+Layout.Flow.Menu	자동 배치 제안…	Suggest automatic layout…
+Layout.Flow.Help	컨베이어를 한 대 선택하세요. 제품 감지 순서에 맞춰 센서 위치를 제안합니다.	Select one conveyor to review sensor positions in product detection order.
+Layout.Flow.Title	자동 배치 제안	Automatic layout suggestion
+Layout.Flow.Choose	X 방향으로 놓인 직선 컨베이어를 한 대 선택하세요.	Select one straight conveyor facing the positive X direction.
+Layout.Flow.Multiple	한 유닛에 컨베이어가 여러 대 있어 감지 대상을 구분할 수 없습니다. 컨베이어가 한 대인 유닛을 선택하세요.	This unit has multiple conveyors. Select a unit with one conveyor to identify the product path.
+Layout.Flow.Sequence	제품 이송을 켜고 한 유닛의 시퀀스 하나에서 투입부터 배출까지 연결을 확인하세요.	Enable product transfer and check that one sequence connects feed to exit for this unit.
+Layout.Flow.Drive	구동 출력을 확인하세요. 컨베이어 한 대를 하나의 시퀀스에서 구동해야 합니다.	Check the run output. One sequence must control a single conveyor.
+Layout.Flow.Reverse	이송 방향을 확정할 수 없습니다. 컨베이어 속도와 역회전 출력을 확인하세요.	Travel direction is unclear. Check the conveyor speed and reverse output.
+Layout.Flow.Branch	분기나 반복, 다른 시퀀스 호출이 있으면 감지 순서를 하나로 정할 수 없습니다. 단일 경로의 시퀀스를 선택하세요.	Branches, loops and calls can change the detection order. Choose a sequence with a single path.
+Layout.Flow.Wait	센서 대기 조건을 확인하세요. 제품 투입 후 컨베이어 구동 중에 감지 신호가 켜질 때까지 기다려야 합니다.	Check the sensor waits. Wait for each detection signal to turn on while the conveyor runs after product feed.
+Layout.Flow.Repeat	같은 센서의 감지 신호를 여러 번 기다립니다. 센서마다 한 번씩 감지하는 경로를 선택하세요.	The sequence waits for the same sensor more than once. Choose a path that uses each sensor once.
+Layout.Flow.NeedTwo	감지 순서를 비교하려면 컨베이어 구동 중에 서로 다른 제품 감지 센서 두 대 이상의 신호를 기다려야 합니다.	To compare the order, wait for at least two different product sensors while the conveyor runs.
+Layout.Flow.Endpoints	한 컨베이어에 투입구와 배출구를 하나씩 연결하고 배출 전에 컨베이어를 정지하세요.	Connect one feed and one exit to the same conveyor and stop it before ejection.
+Layout.Flow.Link	각 감지 입력이 같은 유닛에 보이는 제품 감지 센서 한 대에 연결됐는지 확인하세요.	Check that each detection input is linked to one visible product sensor in this unit.
+Layout.Flow.Group	그룹이나 장착 관계가 있는 센서는 옮길 수 없습니다. 독립된 센서로 구성된 라인을 선택하세요.	Grouped or mounted sensors cannot move independently. Choose a line with independent sensors.
+Layout.Flow.Range	센서의 각도와 감지 범위를 확인하세요. 투입구와 배출구 사이의 이송 중심선을 감지해야 합니다.	Check the sensor angle and sensing range. Each sensor must cover the conveyor centerline between feed and exit.
+Layout.Flow.Overlap	감지 범위가 겹쳐 순서를 정할 수 없습니다. 센서 간격을 넓힌 뒤 다시 확인하세요.	The sensing zones overlap. Move the sensors farther apart and try again.
+Layout.Flow.Count	{0} · 센서 {1}대 이동	{0} · Sensors to move: {1}
+Layout.Flow.Move	스텝 {0} · {1}　X {2:0.###} → {3:0.###} mm · Y {4:0.###} mm	Step {0} · {1}　X {2:0.###} → {3:0.###} mm · Y {4:0.###} mm
+Layout.Flow.Keep	스텝 {0} · {1}　X {2:0.###} mm · Y {3:0.###} mm (변경 없음)	Step {0} · {1}　X {2:0.###} mm · Y {3:0.###} mm (unchanged)
+Layout.Flow.Already	센서가 이미 제품 감지 순서대로 배치되어 있습니다.	The sensors are already in product detection order.
+Layout.Flow.Scope	감지 순서에 맞춰 센서의 X 위치만 바꿉니다. 다른 장치와 신호, 시퀀스는 유지합니다.	Only sensor X positions change. Signals and sequences stay the same.
+Layout.Clearance.Menu	높이와 간섭 점검…	Check height and clearance…
+Layout.Clearance.Help	편집을 적용하거나 취소한 뒤 장치 한 대를 선택하세요. 같은 배치의 장치와 비교합니다.	Apply or cancel edits, then select one device to compare it with other devices in the layout.
+Layout.Clearance.Title	높이와 간섭 점검	Height and clearance
+Layout.Clearance.Height	도식 높이 {0} ~ {1} LU	Schematic height {0} ~ {1} LU
+Layout.Clearance.Estimate	높이 미입력 · 추정값	Height unset · estimate
+Layout.Clearance.Axis	이동 범위 {0} ~ {1} mm · 원점 {2} mm · {3}°	Travel {0} ~ {1} mm · Home {2} mm · {3}°
+Layout.Clearance.Cylinder	전진 {0} mm · {1}°	Extension {0} mm · {1}°
+Layout.Clearance.Placed	배치	Placement
+Layout.Clearance.Travel	이동 범위	Travel
+Layout.Clearance.Overlap	높이 겹침 {0} LU	Vertical overlap {0} LU
+Layout.Clearance.Gap	높이 간격 {0} LU	Vertical gap {0} LU
+Layout.Clearance.Level	높이 경계 일치	Vertical boundaries meet
+Layout.Clearance.Edge	평면 경계만 맞닿음	Plan edges only
+Layout.Clearance.Purpose	의도한 위치인지 확인	Check intended positioning
+Layout.Clearance.NoAxis	이동 미판정 · 축 연결, mm 단위와 원점·소프트 리밋을 확인하세요.	Travel unknown · Check the axis link, mm units, home and soft limits.
+Layout.Clearance.NoStroke	이동 미판정 · 실린더 연결과 전진 거리를 확인하세요.	Travel unknown · Check the cylinder link and stroke.
+Layout.Clearance.NoMount	이동 미판정 · 단일 리니어 축에 장착한 카메라만 지원합니다.	Travel unknown · Only cameras on a single linear axis are supported for mounted motion.
+Layout.Clearance.Articulated	이동 미판정 · 로봇과 회전 경로는 실행 화면에서 확인하세요.	Travel unknown · Check robot and rotary paths in the Run view.
+Layout.Clearance.Empty	확인한 평면 범위에 겹치는 장치가 없습니다.	No device overlaps the checked plan area.
+Layout.Clearance.Scope	장착 관계를 제외한 도식 비교입니다. LU는 실측값이 아닙니다. 시뮬레이션 경로는 실행 화면에서 따로 확인하세요.	Schematic only, excluding mount pairs. LU are not measured dimensions. Observe simulated motion separately in the Run view.
+Layout.Suggest.Menu	장착 위치 추천…	Suggest placement…
+Layout.Suggest.Help	편집을 적용하거나 취소한 뒤 카메라, 센서 또는 실린더 한 대를 선택하세요.	Apply or cancel your edits, then select one camera, sensor or cylinder.
+Layout.Suggest.Title	장착 위치 추천	Suggested placement
+Layout.Suggest.Index	장착 위치 추천 · {0}/{1}	Suggested placement · {0}/{1}
+Layout.Suggest.Reference	{0}　기준 · {1}	{0}　Reference · {1}
+Layout.Suggest.Position	X {0:0.###} → {1:0.###} mm / Y {2:0.###} → {3:0.###} mm	X {0:0.###} → {1:0.###} mm / Y {2:0.###} → {3:0.###} mm
+Layout.Suggest.Rail	컨베이어 시작점부터 {0:0.###} mm	{0:0.###} mm from the start of the conveyor
+Layout.Suggest.Camera	축에 카메라를 장착합니다. 원점에서 X 오프셋은 {0:0.###} mm입니다. 장착 후 시야를 확인하세요.	The camera will mount on the axis with an X offset of {0:0.###} mm at home. Check the field of view after mounting.
+Layout.Suggest.Sensor	감지 중심 Y {0:0.###} → {1:0.###} mm · 감지 폭 {2:0.###} → {3:0.###} mm	Sensing center Y {0:0.###} → {1:0.###} mm · Detection width {2:0.###} → {3:0.###} mm
+Layout.Suggest.Cylinder	실린더 전진 방향 {0:0.###}° 유지	Cylinder extension direction stays at {0:0.###}°
+Layout.Suggest.PositionOnly	컨베이어를 기준으로 위치를 맞춥니다. 장착 관계, 신호 연결과 시퀀스는 유지됩니다.	The conveyor sets the reference position. Mounts, signal connections and sequences stay unchanged.
+Layout.Suggest.Next	다음 후보	Next position
+Layout.Suggest.NoAxis	같은 유닛에 비어 있는 가로 리니어 축이 필요합니다. 그룹이나 축에 연결되지 않은 고정 카메라를 선택하세요.	A free horizontal linear axis is required in the same unit. Select an ungrouped, fixed camera.
+Layout.Suggest.NoSensorRail	같은 유닛에 가로 컨베이어가 필요합니다. 그룹이나 다른 장치에 연결되지 않은 센서를 선택하세요.	A horizontal conveyor is required in the same unit. Select a sensor without a group or device link.
+Layout.Suggest.NoCylinderRail	같은 유닛의 컨베이어를 향해 수직으로 전진하도록 실린더 방향과 스트로크를 확인하세요. 그룹이나 배출 위치에 연결된 실린더는 제외됩니다.	Check that the cylinder points across a conveyor in the same unit and its stroke reaches the belt. Grouped cylinders and cylinders linked to exits are excluded.
+Layout.Suggest.Stale	선택이나 배치가 바뀌었습니다. 장치를 다시 선택해 추천 위치를 확인하세요.	The selection or layout changed. Reselect the device to review the suggested positions.
+Layout.Arrange.Help	같은 유닛의 장치를 Ctrl+클릭으로 선택하세요. 편집 중인 값은 먼저 적용하거나 취소하세요.	Ctrl+click devices in the same unit. Apply or cancel pending edits first.
+Layout.Arrange.VerticalCenter	가로 일렬 (같은 Y)	Align in a row (same Y)
+Layout.Arrange.HorizontalCenter	세로 일렬 (같은 X)	Align in a column (same X)
+Layout.Arrange.HorizontalSpacing	가로 간격 균등	Space evenly horizontally
+Layout.Arrange.VerticalSpacing	세로 간격 균등	Space evenly vertically
+Layout.Arrange.NeedTwo	Ctrl+클릭으로 장치를 2개 이상 선택하세요. 마지막에 선택한 장치의 중심선에 맞춥니다.	Ctrl+click at least two devices. The last device selected sets the centerline.
+Layout.Arrange.NeedThree	Ctrl+클릭으로 장치를 3개 이상 선택하세요. 양 끝을 고정하고 그 사이의 장치를 옮깁니다.	Ctrl+click at least three devices. Both ends stay fixed while the devices between them move.
+Layout.Arrange.SameUnit	같은 유닛 안에서 장면에 보이는 장치만 선택하세요.	Select visible devices from the same unit.
+Layout.Arrange.Geometry	{0}의 크기와 각도를 확인하고 X·Y 위치를 −5000~5000 mm 안으로 옮기세요.	Check the dimensions and angle of {0}. Keep X and Y within ±5000 mm.
+Layout.Arrange.Group	{0}은 배치 그룹에 속합니다. 그룹 밖의 장치를 선택하세요. 그룹 장치 · {1}	{0} belongs to a layout group. Select devices outside the group. Group members · {1}
+Layout.Arrange.Linked	{0}에 연결된 장치 또는 제품이 있습니다. 연결을 유지하려면 다른 장치를 선택하세요. 연결 대상 · {1}	{0} has links to other devices or products. Select other devices to preserve these links. Linked items · {1}
+Layout.Arrange.Unsupported	{0}은 개별 정렬을 지원하지 않습니다. 장착되거나 연결되지 않은 장치를 선택하세요.	{0} cannot be aligned individually. Select independent devices without mounts or links.
+Layout.Arrange.Binding	{0}의 장치 연결과 축 장착 상태를 확인하세요. 축에 장착되지 않은 독립 장치를 선택하세요.	Check the device link and axis mounting for {0}. Select an independent device without an axis mount.
+Layout.Arrange.Order	{0}과(와) {1}의 중심 좌표가 같아 순서를 정할 수 없습니다. 두 장치의 위치를 먼저 나누세요.	{0} and {1} have the same center coordinate. Move them apart to define their order.
+Layout.Arrange.Overlap	정렬하면 두 장치가 겹칩니다. 먼저 간격을 넓히세요. 대상 · {0}, {1}	Alignment would overlap two devices. Move them farther apart first. Devices · {0}, {1}
+Layout.Arrange.NoRoom	양 끝 사이에 공간이 부족합니다. 끝 장치를 더 멀리 옮기세요.	There is not enough space between the ends. Move the end devices farther apart.
+Layout.Arrange.CenterLimit	{0}의 감지 또는 촬영 중심 Y가 ±1000 mm를 벗어납니다. 이동 거리를 줄이세요.	The sensing or capture center Y for {0} would exceed ±1000 mm. Reduce the move distance.
+Layout.Arrange.Gap	양 끝 고정 · {0} / {1} · 장치 외곽 사이 간격 {2:0.0##} mm	Fixed ends · {0} / {1} · Edge-to-edge gap {2:0.0##} mm
+Layout.Arrange.Anchor	기준 장치 · {0}	Reference device · {0}
+Layout.Arrange.Fixed	 (고정)	 (fixed)
+Layout.Arrange.Unchanged	 (변경 없음)	 (unchanged)
+Layout.Arrange.Position	{0}　X {1:0.###} → {2:0.###} mm · Y {3:0.###} → {4:0.###} mm	{0}　X {1:0.###} → {2:0.###} mm · Y {3:0.###} → {4:0.###} mm
+Layout.Arrange.Sensor	감지 중심 Y {0:0.###} → {1:0.###} mm	Sensing center Y {0:0.###} → {1:0.###} mm
+Layout.Arrange.Camera	촬영 중심 Y {0:0.###} → {1:0.###} mm	Capture center Y {0:0.###} → {1:0.###} mm
+Layout.Arrange.Already	이미 맞춰져 있어 변경할 위치가 없습니다.	The devices are already aligned. No positions will change.
+Layout.Arrange.Scope	선택한 장치끼리의 평면 간격만 확인했습니다.	Spacing was checked in top view between the selected devices only.
+Layout.Arrange.Stale	선택이나 편집 상태가 바뀌었습니다. 장치를 다시 선택해 정렬을 확인하세요.	The selection or editing state changed. Reselect the devices and review the alignment again.
+Layout.Transfer.Check	제품 1개로 인계 확인…	Check transfer with one product…
+Layout.Transfer.Help	편집을 적용하고 정렬된 컨베이어 한 대를 선택하세요. 레시피 사본으로 제품 1개를 실행합니다.	Apply your edits and select one aligned conveyor. The check runs one product on a copy of the recipe.
+Layout.Transfer.Running	레시피 사본으로 제품 1개의 인계를 확인하고 있습니다.	Checking one product on a copy of the recipe.
+Layout.Transfer.Align	같은 유닛에서 투입 위치가 연결된 컨베이어와 다음 컨베이어의 끝을 맞추고 도착 컨베이어를 선택하세요.	Align the ends of the feed conveyor and the next conveyor in the same unit, then select the receiving conveyor.
+Layout.Transfer.Success	인계 확인	Transfer confirmed
+Layout.Transfer.Unconfirmed	인계 미확인	Transfer unconfirmed
+Layout.Transfer.Source	출발 · 설정 {0:0.##} mm/s · {1} · {2}	Source · Set to {0:0.##} mm/s · {1} · {2}
+Layout.Transfer.Destination	도착 · 설정 {0:0.##} mm/s · {1} · {2}	Destination · Set to {0:0.##} mm/s · {1} · {2}
+Layout.Transfer.Forward	마지막 구동 정방향	Last drive forward
+Layout.Transfer.Reverse	마지막 구동 역방향	Last drive reverse
+Layout.Transfer.Off	구동 없음	Did not run
+Layout.Transfer.Seen	{0:0.000}초에 제품 확인	Product at {0:0.000} s
+Layout.Transfer.NotSeen	제품 미확인	No product observed
+Layout.Transfer.SameProduct	출발 컨베이어에 있던 제품이 도착 컨베이어에 실렸습니다. 시각은 시뮬레이션 시작 기준입니다.	The same product moved from the source conveyor onto the destination conveyor. Times are measured from the start of the simulation.
+Layout.Transfer.NoFeed	출발 컨베이어에서 제품을 확인하지 못했습니다. 투입 위치의 연결과 시퀀스의 제품 투입 스텝을 확인하세요.	No product was observed on the source conveyor. Check the feed position connection and the feed step in the sequence.
+Layout.Transfer.Ejected	도착 컨베이어에 실리기 전에 제품이 배출됐습니다. 시퀀스에서 제품을 넘기는 스텝과 배출 순서를 확인하세요.	The product exited before reaching the destination conveyor. Check the transfer and ejection order in the sequence.
+Layout.Transfer.Sensor	‘{0}’ 신호를 기다리다가 멈췄습니다. 센서 위치와 감지 조건, 출발 컨베이어의 속도와 방향을 확인하세요.	The sequence stopped while waiting for “{0}”. Check sensor position and detection settings, then the source conveyor speed and direction.
+Layout.Transfer.Limit	확인 시간이 끝났습니다. 컨베이어 속도와 시퀀스의 신호 대기 시간을 확인하세요.	The check timed out. Check the conveyor speed and signal wait times in the sequence.
+Layout.Transfer.External	외부 검사나 이미지 소스를 사용하는 레시피는 이 시험에서 실행할 수 없습니다. 가상 카메라와 내장 검사를 사용하세요.	This check cannot run recipes with external inspection or image sources. Use a virtual camera and built-in inspection.
+Layout.Transfer.Invalid	실행 조건을 확인하세요. 제품 투입을 켜고 선택한 유닛의 시퀀스와 장치 연결을 점검하세요.	Check the run conditions. Enable product feed and check the selected unit’s sequence and device connections.
+Layout.Transfer.Sequence	제품이 다음 컨베이어로 넘어가지 않았습니다. 끝 맞춤만으로는 제품이 이동하지 않습니다. 시퀀스에서 로봇의 집기와 놓기 위치를 확인하세요.	The product did not transfer. Aligning the ends alone does not move it across. Check the robot pick and place positions in the sequence.
+Layout.Line.Short	정렬	Align
+Layout.Line.StartTip	평면도에서 컨베이어를 끌어 끝을 맞춥니다.	Use top view to align conveyor ends.
+Layout.Line.Finish	정렬 마침	Finish alignment
+Layout.Line.FinishTip	정렬을 마치고 작업 전 보기로 돌아갑니다.	End alignment and return to the previous view.
+Layout.Line.Return	3D로 복귀	Back to 3D
+Layout.Line.Align	끝 맞춤	Align ends
+Layout.Line.AlignTip	컨베이어 한 대를 선택하고 같은 유닛의 평행한 컨베이어 끝에서 45 mm 이내로 옮기세요.	Select one conveyor and move its end within 45 mm of a parallel conveyor in the same unit.
+Layout.ConveyorSnap.LineTitle	컨베이어 끝 맞춤	Align conveyor ends
+Layout.ConveyorSnap.Reference	기준 {0}/{1}	Reference {0}/{1}
+Layout.ConveyorSnap.Start	시작점	Start
+Layout.ConveyorSnap.End	끝점	End
+Layout.ConveyorSnap.Movement	이동 X {0:0.##} mm · Y {1:0.##} mm	Move X {0:0.##} mm · Y {1:0.##} mm
+Layout.ConveyorSnap.Cycle	기준 변경 · 휠 또는 Page Up / Down	Change reference · Wheel or Page Up / Down
+Layout.ConveyorSnap.LineAnchor	기준 컨베이어: {0} · 시작점에서 {1:0.0} mm	Reference conveyor: {0} · {1:0.0} mm from its start
+Layout.ConveyorSnap.LineHint	선택한 컨베이어의 위치만 바뀝니다. 제품 이송 경로와 시퀀스는 유지됩니다.	Only the selected conveyor moves. The transfer path and sequence stay the same.
+Layout.ConveyorSnap.Fixed	연결된 컨베이어는 기준으로 두고, 옮길 컨베이어를 선택하세요.	Keep the linked conveyor in place and select the conveyor to move.
+Layout.ConveyorSnap.NoEnd	맞출 끝이 없습니다. 같은 유닛에서 높이가 같은 평행한 컨베이어 끝을 45 mm 이내로 옮기세요.	No matching end. Move within 45 mm of a parallel conveyor at the same height in this unit.
+Layout.ConveyorSnap.AlreadyAligned	두 컨베이어의 끝이 이미 맞습니다.	The conveyor ends are already aligned.
 Layout.ConveyorSnap.Enable	컨베이어에 붙이기 켜기	Turn on snap to conveyor
 Layout.ConveyorSnap.Disable	컨베이어에 붙이기 끄기	Turn off snap to conveyor
 Layout.ConveyorSnap.RailTitle	붙일 컨베이어 후보	Conveyor placement candidate
@@ -1325,12 +1531,140 @@ Fault.NoMatchingTarget	현재 스냅샷에 이 고장 유형과 일치하는 런
 Fault.NoActiveFaults	활성 고장 없음	No active faults
 Debugger.NextSequenceStep	1스텝 진행	Next sequence step
 Debugger.NextSequenceStepTooltip	일시정지된 실행을 다음 스텝 경계까지 진행합니다.	Advance a paused run to exactly the next sequence transition boundary.
+RunHistory.Route.Header	제품 경로	Product route
+RunHistory.Route.Hint	실행 시작부터의 시간입니다. 연결된 기록만 열 수 있습니다.	Times are relative to run start. Only linked records can be opened.
+RunHistory.Route.Unavailable	이 제품에 연결된 시점이 없습니다.	No recorded events are linked to this product.
+RunHistory.Route.Partial	일부 기록이 없어 확인한 시점만 표시합니다.	Some records are missing. Only observed events are shown.
+RunHistory.Route.Time	{0:0.000}초	{0:0.000} s
+RunHistory.Route.NoTime	시각 미기록	Time not recorded
+RunHistory.Route.Feed	제품 투입	Product fed
+RunHistory.Route.Eject	제품 배출	Product ejected
+RunHistory.Route.Transfer	제품 인계	Product transfer
+RunHistory.Route.Capture	촬영 요청 접수	Capture accepted
+RunHistory.Route.Exposure	촬영 장면	Capture scene
+RunHistory.Route.Result	판정 반영	Result applied
+RunHistory.Route.Response	검사 응답 수신	Inspection response received
+RunHistory.Route.Sort	분류 결정	Sort decision
+RunHistory.Route.Pick	제품 집기	Pick
+RunHistory.Route.Place	제품 놓기	Place
+RunHistory.Route.Scene	장면 보기	View scene
+RunHistory.Route.Image	촬영 보기	View capture
+RunHistory.Route.Step	스텝 보기	View step
+RunHistory.Route.First	첫 차이	First difference
+RunHistory.Route.Baseline	비교 기준 · {0}	Baseline · {0}
+RunHistory.Route.Selected	선택 실행 · {0}	Selected run · {0}
+RunHistory.Route.Completed	스텝 완료	Step completed
+RunHistory.Route.Fault	알람 정지	Stopped by alarm
+RunHistory.Route.Wait	대기 시간 초과	Wait timed out
+RunHistory.Route.None	기록된 스텝 순서와 판정에 차이가 없습니다. 실행 시간은 비교에서 제외했습니다.	The recorded step order and verdicts match. Timing differences are excluded.
+RunHistory.Route.Unknown	대응하는 스텝이나 판정 기록이 부족해 첫 차이를 확인할 수 없습니다.	There are too few matching step or verdict records to identify the first difference.
+RunHistory.Route.Explain	같은 순서로 진행한 스텝과 판정에서 처음 달라진 기록입니다. 시간 차이는 제외했습니다.	First observed difference in the step sequence or verdicts. Timing differences are excluded.
+RunHistory.Cycle.Header	공정별 사이클 시간	Cycle time by process
+RunHistory.Cycle.Elapsed	실행 경과 {0:0.000} s	Elapsed run time {0:0.000} s
+RunHistory.Cycle.Row	{0} · {1}번째 사이클　{2:0.000} s	{0} · Cycle {1}   {2:0.000} s
+RunHistory.Cycle.Intervals	대기 {0:0.000} s · 축 {1:0.000} s · 촬영 명령 {2:0.000} s · 검사 대기 {3:0.000} s · 기타 {4:0.000} s	Wait {0:0.000} s · Axis {1:0.000} s · Capture command {2:0.000} s · Inspection wait {3:0.000} s · Other {4:0.000} s
+RunHistory.Cycle.Longest	병목 후보　{0} · {1:0.000} s	Possible bottleneck   {0} · {1:0.000} s
+RunHistory.Cycle.Partial	{0} · {1}번째 사이클　시작 또는 종료 시각이 분명하지 않아 소요 시간을 확인할 수 없습니다.	{0} · Cycle {1}   The recorded start or end time is unclear.
+RunHistory.Cycle.Missing	실행 당시 레시피 또는 스텝 기록이 없어 사이클 시간을 확인할 수 없습니다.	The saved recipe or step history is missing. Cycle time is unavailable.
+RunHistory.Cycle.Incomplete	실행이 중단됐거나 기록이 불완전해 사이클 시간을 확인할 수 없습니다.	The run stopped early or the record is incomplete. Cycle time is unavailable.
+RunHistory.Cycle.Scope	스텝별 경과 시간입니다. 동시 실행한 공정의 시간은 합산하지 않습니다.	These are step durations. Concurrent processes are counted separately.
+Debugger.Condition.HelpName	중단 조건 도움말	Breakpoint condition help
+Shell.Run.Dialog.SkipHelp	실행 전 확인 도움말	Start confirmation help
+LocalTrial.Mode	로컬 비교	Local comparison
+LocalTrial.Hint	현재 레시피와 변경 조건을 각각 한 사이클씩 반복합니다. 원본은 그대로 두며 한 회당 가상 시간은 최대 12초입니다.	Repeat one virtual cycle with each setup. The recipe stays unchanged. Each trial has a 12 s simulation limit.
+LocalTrial.Scope	묶음 하나를 이 PC에 현재 레시피용으로 저장합니다. 저장한 값은 불러오기를 눌러 적용합니다.	Save one setup on this PC for the current recipe. Choose Load to use it.
+LocalTrial.Unsupported	단일 유닛의 컨베이어 한 대에 투입 위치와 감지 대기 스텝을 연결하고 자동 실행을 설정하세요.	Use one unit and one conveyor with a feed position, a sensor wait and an automatic run.
+LocalTrial.External	외부 검사나 별도 이미지 입력이 있는 레시피는 비교할 수 없습니다. 내장 검사와 가상 촬영을 사용하세요.	External inspection and separate image inputs are unavailable here. Use built-in inspection and virtual capture.
+LocalTrial.Variant	시험 품종	Trial product
+LocalTrial.VariantDefault	비교 시편	Test sample
+LocalTrial.Length	제품 길이 (mm)	Product length (mm)
+LocalTrial.Width	제품 폭 (mm)	Product width (mm)
+LocalTrial.Speed	속도 (mm/s)	Speed (mm/s)
+LocalTrial.Delay	센서 ON 지연 (ms)	Sensor ON delay (ms)
+LocalTrial.Sensor	감지 센서	Sensor
+LocalTrial.Repeat	반복 횟수	Trials per setup
+LocalTrial.Save	묶음 저장	Save setup
+LocalTrial.Load	불러오기	Load
+LocalTrial.Start	비교 실행	Compare
+LocalTrial.Stop	중지	Stop
+LocalTrial.Close	닫기	Close
+LocalTrial.Saved	현재 레시피의 시험 조건을 저장했습니다.	Setup saved for this recipe.
+LocalTrial.Loaded	저장한 조건을 불러왔습니다. 비교 실행을 눌러 시험하세요.	Setup loaded. Select Compare to start.
+LocalTrial.SaveFailed	설정을 저장하지 못했습니다. 이 PC의 설정 폴더를 확인하세요.	Could not save. Check the settings folder on this PC.
+LocalTrial.Missing	이 레시피와 장치에 맞는 저장 묶음이 없습니다.	No saved setup matches this recipe and its devices.
+LocalTrial.Invalid	품종명과 양수인 치수를 입력하세요. 속도는 1~3000, 센서 지연은 0~2000의 정수, 반복 횟수는 1~50의 정수입니다.	Enter a product name and positive dimensions. Use speed 1–3000, integer delay 0–2000 and 1–50 trials.
+LocalTrial.Baseline	기준	Baseline
+LocalTrial.Setup	{0} · {1} × {2} mm · {3} mm/s · {4} ms	{0} · {1} × {2} mm · {3} mm/s · {4} ms
+LocalTrial.Same	제품 치수, 속도, 센서 지연 중 한 가지 이상을 바꾸세요.	Change at least one product dimension, speed or sensor delay.
+LocalTrial.Failed	가상 실행을 시작할 수 없습니다. 레시피와 시험 조건을 확인하세요.	Unable to start the simulation. Check the recipe and trial settings.
+LocalTrial.Progress	{0}회 중 {1}회 완료	{1} of {0} trials finished
+LocalTrial.Stopped	중지했습니다. 끝난 시험 결과만 표시합니다.	Stopped. Only finished trials are shown.
+LocalTrial.Result	{0} · {1}회 · {2} · {3:0.000} s · OK {4} / NG {5}	{0} · Trial {1} · {2} · {3:0.000} s · OK {4} / NG {5}
+LocalTrial.Completed	완료	Completed
+LocalTrial.Alarm	알람 정지	Alarm stop
+LocalTrial.Incomplete	미완료	Incomplete
+LocalTrial.NotCompared	미완료 회차가 있어 평균 시간을 비교하지 않았습니다.	A trial did not finish. Average times were not compared.
+LocalTrial.Comparison	평균 시간 · 기준 {0:0.000} s · 시험 {1:0.000} s · 차이 {2:+0.000;-0.000;0.000} s	Mean time · Baseline {0:0.000} s · Trial {1:0.000} s · Difference {2:+0.000;-0.000;0.000} s
+LocalTrial.Results	비교 결과	Comparison results
+Workspace.Memory.Menu	작업 환경	Workspace
+Workspace.Memory.Density	행 간격	Row spacing
+Workspace.Memory.CurrentDensity	현재 간격	Current spacing
+Workspace.Memory.Density.Compact	행 간격 좁게	Compact rows
+Workspace.Memory.Density.Normal	기본 행 간격	Standard rows
+Workspace.Memory.Density.Comfortable	행 간격 넓게	Spacious rows
+Workspace.Memory.ApplyPanelsWithDensity	{0} 배치를 불러오고 ‘{1}’로 바꿀까요?	Load the {0} layout and use “{1}”?
+Workspace.Memory.DensityFailed	패널 배치를 불러왔지만 행 간격을 저장하지 못했습니다. 기존 간격을 유지합니다.	Panel layout loaded. Row spacing could not be saved, so the previous spacing is still in use.
+Workspace.Memory.Remember	현재 작업 위치 기억	Remember current position
+Workspace.Memory.Recall	기억한 위치로 이동	Restore saved position
+Workspace.Memory.Forget	작업 위치 잊기	Forget saved position
+Workspace.Memory.Teaching	티칭	Teaching
+Workspace.Memory.Design	설계	Design
+Workspace.Memory.Debug	디버깅	Debugging
+Workspace.Memory.SaveLayout	배치와 행 간격 저장	Save layout and row spacing
+Workspace.Memory.LoadLayout	패널 배치 불러오기	Load panel layout
+Workspace.Memory.ForgetLayout	패널 배치 잊기	Forget panel layout
+Workspace.Memory.PositionSaved	이 레시피의 작업 위치를 이 PC에 기억했습니다.	Saved this recipe’s position on this PC.
+Workspace.Memory.PositionRestored	기억한 작업 위치로 이동했습니다.	Restored the saved position.
+Workspace.Memory.PositionRemoved	이 레시피의 작업 위치를 지웠습니다.	Forgot the saved position for this recipe.
+Workspace.Memory.Offer	{0}의 작업 위치를 복원할까요? 선택과 보기만 복원하며 실행은 시작하지 않습니다.	Restore the saved position for {0}? This restores the selection and view without starting a run.
+Workspace.Memory.Default	기본 보기	Default view
+Workspace.Memory.Restore	복원	Restore
+Workspace.Memory.Overwrite	기억한 작업 위치를 현재 위치로 바꿀까요?	Replace the saved position with the current one?
+Workspace.Memory.NotFound	이 레시피에 기억한 위치가 없습니다.	No position has been saved for this recipe.
+Workspace.Memory.Stale	레시피의 장치나 스텝이 달라 복원하지 않았습니다. 위치를 다시 기억하세요.	The devices or steps have changed. Save the position again.
+Workspace.Memory.Unavailable	로컬에 저장한 레시피에서 장비 배치를 열거나 시퀀스의 스텝을 하나 선택하세요.	Open the device layout or select one sequence step in a locally saved recipe.
+Workspace.Memory.Locked	실행이나 조작을 끝내고 편집 중인 값을 적용하거나 취소하세요.	End the run or manual operation, then apply or cancel pending edits.
+Workspace.Memory.Failed	작업 환경을 저장하지 못했습니다. 설정 폴더의 쓰기 권한과 여유 공간을 확인하세요.	Workspace settings could not be saved. Check write access and free space in the settings folder.
+Workspace.Memory.Save	저장	Save
+Workspace.Memory.Load	불러오기	Load
+Workspace.Memory.ReplacePanels	저장한 {0} 배치를 현재 패널 배치와 행 간격으로 바꿀까요?	Replace the saved {0} layout with the current panels and row spacing?
+Workspace.Memory.ApplyPanels	현재 화면에 {0} 패널 배치를 불러올까요?	Load the {0} panel layout in this workspace?
+Workspace.Memory.PanelsSaved	{0} 패널 배치를 이 PC에 저장했습니다.	Saved the {0} panel layout on this PC.
+Workspace.Memory.PanelsLoaded	{0} 패널 배치를 불러왔습니다.	Loaded the {0} panel layout.
+Workspace.Memory.PanelsForgotten	저장한 {0} 패널 배치를 지웠습니다.	Forgot the saved {0} panel layout.
+Workspace.Memory.PanelsMissing	현재 화면에 저장한 {0} 패널 배치가 없습니다.	No {0} panel layout is saved for this workspace.
+Workspace.Memory.PanelsInvalid	현재 화면과 맞지 않는 배치입니다. 패널 배치를 다시 저장하세요.	This layout is incompatible with the current workspace. Save it again.
+Debugger.Tool	중단점·상태 감시	Breakpoints and watches
+Debugger.OpenHint	시뮬레이션에서 스텝에 중단 조건을 지정하거나 신호 변화를 확인합니다.	In simulation, set a condition for a step or watch signals change.
+Debugger.Condition.Label	스텝 진입 조건	Pause on step entry
+Debugger.Condition.Help	스텝에 진입할 때만 확인합니다. 조건을 바꾸려면 중단점을 먼저 해제하세요.	Checked only when entering this step. Remove the breakpoint before changing the condition.
+Debugger.Condition.Always	항상	Always
+Debugger.Condition.ProductPresent	유닛에 제품 있음	Product in unit
+Debugger.Condition.ProductAbsent	유닛에 제품 없음	Unit empty
+Debugger.Condition.VerdictOk	제품 검사 결과 OK	Product verdict OK
+Debugger.Condition.VerdictNg	제품 검사 결과 NG	Product verdict NG
+Debugger.SignalObserved	변화 관측 {0:0.###} s	Change observed at {0:0.###} s
+Debugger.SignalWaiting	{0} · {1} 대기 중 · {2:0.###} s	{0} · Waiting for {1} · {2:0.###} s
 Debugger.Breakpoints	중단점	Breakpoints
 Debugger.BreakpointSelectionTooltip	실행 전에 일시정지할 시퀀스 단계를 선택합니다.	Select the sequence step where execution pauses before the step runs.
-Debugger.StateWatches	상태 Watch	State watches
-Debugger.WatchSelectionTooltip	최신 불변 런타임 스냅샷에서 관찰할 상태를 선택합니다.	Select state to observe from the latest immutable runtime snapshot.
-Debugger.AddWatch	Watch 추가	Add watch
-Debugger.RemoveWatch	Watch 제거	Remove watch
+Debugger.Kind.Signal	신호	Signal
+Debugger.Kind.Axis	축	Axis
+Debugger.Kind.Equipment	장치	Device
+Debugger.Kind.Sequence	시퀀스	Sequence
+Debugger.StateWatches	상태 감시	State watches
+Debugger.WatchSelectionTooltip	감시할 장치, 축, 신호 또는 시퀀스를 선택하세요.	Select a device, axis, signal or sequence to watch.
+Debugger.AddWatch	감시 추가	Add watch
+Debugger.RemoveWatch	감시 제거	Remove watch
 Debugger.Timeline	구조화 타임라인	Structured timeline
 Debugger.TimelineFilterAll	전체 이벤트	All events
 Debugger.TimelineSeverityFilterAll	전체 심각도	All severities
@@ -1835,13 +2169,37 @@ Sequence.StepDraftStale	적용된 스텝이 변경됐습니다. 변경을 취소
 Sequence.StepDraftIntegerError	타임아웃은 0.001 s 단위의 0 이상 초 값, 배출 딜레이는 0 이상의 정수(ms)여야 합니다.	Timeout must be non-negative seconds in 0.001 s increments; ejection delay must be non-negative integer milliseconds.
 Sequence.StepDraftInvalid	입력값을 확인하세요.	Check the input values.
 Sequence.TestSelectedStep	이 스텝만 테스트	Test this step
+Sequence.Range.Button	구간 시험…	Test range…
+Sequence.Range.Title	구간 시험	Test range
+Sequence.Range.Start	시험 시작	Start test
+Sequence.Range.Result	구간 시험 결과	Range test result
+Sequence.Range.Range	스텝 {0}~{1}	Steps {0}–{1}
+Sequence.Range.Prepare	스텝 1~{0}을 먼저 실행합니다.	Run steps 1–{0} first to prepare the test.
+Sequence.Range.Initial	레시피의 초기 상태에서 시작합니다.	Start from the initial recipe state.
+Sequence.Range.Selected	선택한 구간	Selected range
+Sequence.Range.Isolated	레시피 사본에서 시험하고 선택한 마지막 스텝에서 멈춥니다.	The test uses a copy of the recipe and stops after the last selected step.
+Sequence.Range.Select	같은 유닛에서 연속된 스텝을 두 개 이상 선택하세요.	Select at least two consecutive steps in the same unit.
+Sequence.Range.Path	준비 구간과 선택 구간은 순서대로 연결되어야 합니다. 분기, 반복, 다른 유닛과의 인계가 있으면 유닛 실행을 사용하세요.	Preparation and selected steps must follow a single path. For branches, loops or transfers between units, use a unit run.
+Sequence.Range.External	외부 검사나 파일을 사용하는 촬영은 구간 시험에서 실행하지 않습니다. 검사 설정과 이미지 소스를 확인하세요.	Range tests cannot use external inspection or file-based capture. Check the inspection settings and image source.
+Sequence.Range.Pending	편집 중인 값을 적용하거나 취소한 뒤 다시 시험하세요.	Apply or cancel pending edits before testing.
+Sequence.Range.Changed	레시피나 선택 범위가 바뀌었습니다. 구간을 확인하고 다시 시험하세요.	The recipe or selection changed. Check the range and test again.
+Sequence.Range.Done	{0} 완료 · 구간 {1:0.###}초 · 준비 포함 {2:0.###}초	{0} completed · {1:0.###} s in range · {2:0.###} s including preparation
+Sequence.Range.PreparationFailed	준비 중 중단 · {0} · {1}	Stopped during preparation · {0} · {1}
+Sequence.Range.RangeFailed	구간 시험 중단 · {0} · {1}	Range test stopped · {0} · {1}
+Sequence.Range.Timeout	대기 시간이 지났습니다. 대상 신호와 앞선 구동 스텝을 확인하세요.	The wait timed out. Check the target signal and preceding motion commands.
+Sequence.Range.Limit	시험 시간 한도에 도달했습니다. 대기 조건이나 구간 길이를 확인하세요.	The test reached its time limit. Check the wait conditions or shorten the range.
+Sequence.Range.Mismatch	기대 상태와 실제 상태가 다릅니다. 스텝의 확인 조건을 점검하세요.	The observed state differs from the expected state. Check the step conditions.
+Sequence.Range.Fault	장치 연결과 해당 스텝의 입력 조건을 확인하세요.	Check the device connections and the step inputs.
+Sequence.Range.Invalid	구간을 끝까지 확인하지 못했습니다. 실행 전 점검에서 장치와 스텝 연결을 확인하세요.	The range could not be verified. Check device and step connections in the pre-run checks.
+Sequence.Range.Position	{0} · 현재 위치 {1:0.###}	{0} · Current position {1:0.###}
+Sequence.Range.Product	제품 X {0:0.###} mm	Product X {0:0.###} mm
 Sequence.StepTestBusy	스텝 테스트 중	Testing step
 Sequence.StepTestComplete	스텝 테스트 완료	Step test completed
 Sequence.StepTestIncomplete	스텝 테스트 미완료	Step test incomplete
 Sequence.StepTestScope	적용된 스텝만 격리해 테스트합니다. 현재 실행·장면·실행 기록은 바꾸지 않습니다.	Tests only the applied step in isolation. The current run, scene and run history stay unchanged.
 Sequence.StepTestUnsupported	이 종류의 스텝 테스트는 아직 지원하지 않습니다. 축 이동·축 완료 대기·출력·신호 대기 스텝을 지원합니다.	Step testing is unavailable for this action. Axis motion, axis completion, output and signal wait are supported.
 Sequence.WaitForAxisCompletion	축 이동 완료 후 다음 스텝	Continue after axis motion completes
-Sequence.EjectionDelay	배출 딜레이 (ms)	Ejection delay (ms)
+Sequence.EjectionDelay	배출 지연 (ms)	Ejection delay (ms)
 Sequence.DestinationUnit	이송 목적지 유닛	Destination unit
 Sequence.SelectStepSettingsHint	목록에서 스텝을 선택해 설정하세요.	Select a step in the list to edit its settings.
 Sequence.StepTimeout	타임아웃	Timeout
@@ -2072,7 +2430,23 @@ R24.TargetPosition	목표 위치 (mm)	Target position (mm)
 R24.JogDistance	조그 이동량 (mm)	Jog distance (mm)
 R24.MoveHome	원점 위치 이동	Move to home position
 R24.MoveTarget	목표 위치로 이동	Move to target position
-R24.TeachCurrent	현재 위치를 티칭	Teach current position
+R24.TeachCurrent	현재값 기록	Record current position
+Teaching.RecordDraft	현재 위치를 초안에 기록했습니다. 확인한 뒤 변경 적용을 누르세요.	Current position copied to the draft. Review it and select Apply changes.
+Teaching.PositionValue	티칭 위치 {0} 값 ({1})	Teaching position {0} value ({1})
+Teaching.AxisScale	축 이동 범위   ● 현재 위치   ◇ 이동 목표	Axis travel   ● Current position   ◇ Move target
+Teaching.MotionHelp	목표 위치와 조그 도움말	Target position and jog help
+Teaching.TargetGripHelp	끌거나 방향키로 목표 위치를 조정하세요. Esc로 취소합니다.	Drag or use the arrow keys to adjust the target. Press Esc to cancel.
+Teaching.BatchReview	반영할 스텝 선택	Choose steps to update
+Teaching.BatchSelection	적용 범위 · 위치 {0}개 · 스텝 {1}개	Apply selection · Positions {0} · Steps {1}
+Teaching.BatchHint	선택한 항목만 바뀝니다. 적용하면 선택하지 않은 초안은 취소됩니다.	Only checked items change. Applying discards unchecked drafts.
+Teaching.BatchStructure	기존 위치의 값만 함께 바꿀 수 있습니다. 위치 추가·삭제·이름 변경은 따로 적용하세요.	Only existing position values can be updated together. Add, delete or rename positions separately.
+Teaching.BatchEmpty	적용할 위치를 선택하세요.	Select a position to apply.
+Teaching.BatchConflict	축이나 스텝이 바뀌었거나 다른 편집이 남아 있습니다. 변경 사항을 확인한 후 위치 설정을 다시 여세요.	The axis or step changed, or other edits are pending. Review the changes and reopen position settings.
+Teaching.MotionHint	±0.1과 현재값은 목표 위치만 바꿉니다. ‘목표 위치로 이동’을 누르면 가상 축이 그 위치로 이동합니다. JOG는 설정한 이동량만큼 축을 움직입니다.	±0.1 and Current only change the target. Move to target moves the virtual axis to that position. JOG moves it by the set distance.
+Teaching.IncludeStep	{0:00} 스텝의 실행 목표도 변경	Update the target of step {0:00} too
+Teaching.StepComparison	{0}  {1} → {2} {3}  ·  {4:00} 스텝 실행 목표  {5} → {6} {3}	{0}  {1} → {2} {3}  ·  Step {4:00} target  {5} → {6} {3}
+Teaching.ReviewChanged	위치 이름과 값을 확인하세요. 대상이 바뀌었다면 스텝에서 위치 설정을 다시 여세요.	Check the position name and value. If the target changed, reopen position settings from the step.
+Teaching.RecordUnavailable	기록하지 못했습니다. 축이 정지했고 현재 위치가 허용 범위 안에 있는지 확인하세요.	Position not recorded. Check that the axis has stopped and its position is within limits.
 R24.HomeHint	"원점 위치 이동"은 저장된 원점 위치로 이동합니다. 원점 복귀(원점 검색)는 하지 않습니다.	"Move to home position" moves to the saved home position. It does not perform a homing search.
 R24.State	상태	State
 R24.Extended	전진완료	Extended
@@ -2179,6 +2553,7 @@ R24.WholeEquipment	전체 장비	Whole equipment
 R24.ManualRunScope	수동 조작	Manual operation
 R24.NoFeed	없음	None
 R24.FeedCount	{0}개	{0} items
+R24.FeedCountOne	{0}개	{0} item
 R24.UnlimitedFeed	제한 없음	Unlimited
 R24.ConditionNotSet	미지정	Not set
 R24.RunSummary	{0} · 투입 {1} · 편차 조건: {2}	{0} · Feed {1} · Variation condition: {2}
@@ -2358,7 +2733,7 @@ RunHistory.Retry.Title	실행 {0} 다시 시험하기	Retry run {0}
 RunHistory.Retry.RunNo	#{0}	#{0}
 RunHistory.Retry.Lead	새 데이터를 만드는 시험과 저장된 동일 입력을 비교하는 시험을 구분하세요.	Separate a test that creates new data from a test that compares the same saved input.
 RunHistory.Retry.New	새 이미지로 실행	Run with new images
-RunHistory.Retry.NewHint	현재 설정과 편차로 다시 촬영합니다. 이전 이미지와 바이트가 같다는 보장은 없습니다.	Captures again with the current settings and variation. The images are not guaranteed to match the previous bytes.
+RunHistory.Retry.NewHint	현재 레시피로 다시 촬영합니다. 기록된 투입 수와 실행 조건을 사용해도 이미지는 달라질 수 있습니다.	Captures again with the current recipe. Images may differ even with the recorded feed count and run conditions.
 RunHistory.Retry.Replay	저장된 동일 이미지로 실행	Run with the same saved images
 RunHistory.Retry.ReplayHint	장비는 다시 움직이고, 촬영에는 이 실행의 저장 이미지를 사용합니다.	The machine moves again, and captures use this run's saved images.
 RunHistory.Retry.Compare	다른 실행과 비교	Compare with another run
@@ -2394,10 +2769,50 @@ RunHistory.Replay.ImportFailed	{0}의 저장 이미지를 이미지 세트로 �
 RunHistory.Replay.CountMismatch	{0}장만 가져왔습니다(필요 {1}장)	Only {0} of {1} images were imported
 RunHistory.Scene.FilterGroup	보관 이벤트 필터	Archived event filter
 RunHistory.Scene.FilterAll	전체	All
+RunHistory.Scene.ShowSignals	신호 보기	View signals
+RunHistory.Scene.ShowCapture	촬영 정보 보기	View capture
+RunHistory.Scene.SignalHeading	기록된 신호 · {0} s	Recorded signals · {0} s
+RunHistory.Scene.NoSignals	이 장면에 기록된 신호가 없습니다.	No signals were recorded for this scene.
+RunHistory.Scene.InvalidSignals	이 장면의 신호 기록을 확인할 수 없습니다.	The signal data for this scene could not be verified.
+RunHistory.Stop.Prior	직전 완료 · {0} ({1:0.###} s)	Last completed · {0} ({1:0.###} s)
+RunHistory.Stop.Sensor	감지 위치 X {0:0.###} mm	Sensor X {0:0.###} mm
+RunHistory.Stop.Belt	이송 장치 · {0}	Conveyor · {0}
+RunHistory.Stop.Product	정지 시 제품 X {0:0.###} mm	Product X at stop {0:0.###} mm
+RunHistory.Stop.Order	제품이 감지 위치를 지났을 수 있습니다. 신호 대기 순서와 센서 위치를 확인하세요.	The product may have passed the sensor. Check the wait order and sensor position.
+RunReport.Title	실행 보고서	Run report
+RunReport.Save	실행 보고서 저장…	Save run report…
+RunReport.Help	선택한 실행의 조건과 완료 스텝, 촬영 이미지, 판정과 배출을 HTML 파일로 저장합니다.	Save settings, completed steps, images, verdicts and exits for this run in one HTML file.
+RunReport.Saved	실행 보고서를 저장했습니다.	Run report saved.
+RunReport.SaveFailed	보고서를 저장하지 못했습니다. HTML 확장자와 저장 폴더를 확인하세요.	Could not save the report. Check the HTML extension and destination folder.
+RunReport.HtmlOnly	.html 파일을 선택하세요.	Choose an .html file.
+RunReport.Settings	실행 조건	Run settings
+RunReport.Feeds	투입 목표	Target feeds
+RunReport.Actual	실제 투입	Actual feeds
+RunReport.Clock	실행 속도	Time scale
+RunReport.Count	촬영 수	Captures
+RunReport.Sequence	스텝 이력	Step history
+RunReport.Unit	유닛	Unit
+RunReport.Step	스텝	Step
+RunReport.Target	설정 목표	Configured target
+RunReport.End	시작 후 완료 시각	Elapsed at completion
+RunReport.Stopped	알람 정지	Stopped by alarm
+RunReport.Products	제품과 배출	Products and exits
+RunReport.Product	제품	Product
+RunReport.Verdict	판정	Verdict
+RunReport.Exit	배출 위치	Exit
+RunReport.Images	촬영 이미지와 판정	Captured images and verdicts
+RunReport.Gray	2D 흑백 이미지	2D grayscale image
+RunReport.Height	3D 높이맵	3D height map
+RunReport.Preview	기록에 남은 표시용 이미지입니다. 높이맵은 수치 원본이 아닌 시각화입니다.	Images are rendered from the run record. Height maps are shown as previews.
+RunReport.Missing	해당 기록이 없습니다.	No data recorded.
+RunHistory.Scene.SignalWaitTimeout	{0} · 타임아웃 {1} ms{2}{3} · 목표 {4} · 기록 {5}	{0} · Timeout after {1} ms{2}{3} · Expected {4} · Recorded {5}
+RunHistory.Scene.StepTimeout	스텝 타임아웃 · {0:0.###} ms	Step timeout · {0:0.###} ms
+RunHistory.Scene.AutomaticStop	자동 실행 정지	Automatic run stopped
 RunHistory.Scene.FilterVision	촬영·검사	Capture·inspection
 RunHistory.Scene.FilterAlerts	알람·경고	Alarms·warnings
 RunHistory.Scene.FilterCount	필터 {0} / 보관 {1}개	Filter {0} / archived {1}
-RunHistory.Scene.Status	현재 {0:0.##} s · 전체 {1}/{2}	Now {0:0.##} s · all {1}/{2}
+RunHistory.Scene.Status	현재 {0:0.###} s · 전체 {1}/{2}	Now {0:0.###} s · all {1}/{2}
+RunHistory.Scene.PositionChange	직전 기록 {0:0.000} s 대비 {1}	Change since the previous record at {0:0.000} s · {1}
 RunHistory.Scene.StatusFilter	필터 {0}/{1}	filter {0}/{1}
 RunHistory.Scene.OutsideFilter	선택은 필터 밖 · 보관 장면 유지	selection is outside the filter · archived scene kept
 RunHistory.Scene.FilterEmpty	조건에 맞는 보관 이벤트 없음 · 보관 장면 유지	no archived event matches · archived scene kept
@@ -2484,7 +2899,7 @@ Camera.CaptureContext	{0} · {1}	{0} · {1}
 Camera.SceneCaptureEmpty	촬영 영역에 제품이 없습니다. 제품을 놓거나 샘플 촬영을 선택하세요. 이전 이미지를 유지합니다.	No product is in the FOV. Place a product or capture a sample. The previous image is retained.
 Camera.SceneCaptureGeometryUnavailable	카메라의 장착 위치와 FOV를 확인하세요. 이전 이미지를 유지합니다.	Check the camera placement and FOV. The previous image is retained.
 Camera.SceneSampleNumericalOnly	수치 모의 촬영이 설정되고 단품 확인이 일시정지된 상태에서 사용할 수 있습니다. 이미지 파일은 기존 입력 생성으로 촬영하세요.	Available with numerical capture configured and manual control paused. Use Generate input for image-file sources.
-R24.AxisFollowing	축 따름	Follows axis
+R24.AxisFollowing	축 따름	Linked
 Camera.NumericalSourceBadge	수치 모의	Numerical mock
 Camera.FileSourceBadge	편차 미반영	No variation
 Camera.FileSourceVariationHint	파일 이미지에는 위치·기울기·흔들림 편차를 적용하지 않습니다.	Position, tilt and shake variation are not applied to file images.
@@ -2720,6 +3135,14 @@ RunCheck.Alarm.ScanNoConveyorUnderView	{0}: 스캔 촬영 중 제품을 시야 �
 RunCheck.Alarm.ScanAxisMounted	{0}: 축에 달린 카메라라 스캔 촬영을 하지 못했습니다	{0}: could not capture because scanning from an axis-mounted camera is not supported yet
 RunCheck.Alarm.ScanConveyorSpeedInvalid	{0}: 시야 아래 컨베이어 {1}의 속도가 0 이하라 촬영하지 못했습니다	{0}: could not capture because conveyor {1} under its field of view has a speed of 0 or less
 RunCheck.Fix.MoveCameraOverConveyor	{0} 위로 옮기기 ({2})	Move onto {0} ({2})
+RecipeStart.RecentTitle	최근 레시피	Recent recipes
+RecipeStart.RecentEmpty	최근에 연 레시피가 없습니다	No recent recipes
+RecipeStart.RecentHint	레시피 파일을 열거나 새 레시피를 저장하면 여기에 표시됩니다.	Open a recipe file or save a new recipe to see it here.
+RecipeStart.Examples	공정 예제 둘러보기	Browse examples
+RecipeStart.ExamplesCount	공정 예제 둘러보기 · {0}개	Browse examples ({0})
+RecipeStart.OpenExample	검사 장비 예제 열기	Open inspection example
+RecipeStart.IntegrationTitle	2D 검사 프로그램 연동	2D inspection integration
+RecipeStart.IntegrationAction	연동 체험하기	Try integration
 RecipeStart.ProductName	Machine Studio	Machine Studio
 RecipeStart.LogoMark	MS	MS
 Startup.Starting	시작하는 중…	Starting…
@@ -2771,6 +3194,9 @@ Seq.UnitChipTip	해당 공정 3D 설비로 카메라 포커스	Focus the camera 
 Seq.AddUnit	+ 유닛 추가	+ Add unit
 Seq.AllStepKinds	스텝 종류 전체 보기	Browse all step types
 Seq.AllStepKindsTip	스텝 종류를 모두 보고 원하는 위치에 추가합니다	Browse every step type and add it where you want
+Seq.Tools.Name	흐름도 도구	Flow tools
+Seq.Tools.More	더 보기	More
+Seq.Tools.MoreHint	접힌 흐름도 도구 보기	Show more flow tools
 Seq.StepOnce	1스텝 진행	Step once
 Seq.StepOnceTip	일시정지 중에 스텝 하나만 실행합니다	Run just one step while paused
 Seq.TestSelectedTip	선택한 스텝 하나만 테스트합니다	Test only the selected step
@@ -2850,6 +3276,9 @@ R281.EachRandom	무작위라 정해진 수가 없습니다.	Random, so there is 
 Shell.Run.Dialog.SkipNext	다음부터 확인할 것이 없으면 바로 시작	Start right away next time when there is nothing to check
 Shell.Run.Dialog.SkipNextTooltip	경고가 있으면 계속 표시 · 시뮬레이션·진단 메뉴에서 바꿀 수 있음	Still shown when there are warnings · can be changed in the Simulation/Diagnostics menu
 Shell.Run.Dialog.Details	자세히 ▾	Details ▾
+Shell.Run.Dialog.DetailsChanged	자세히 · 변경 {0}건 ▾	Details · Changes ({0}) ▾
+Shell.Run.Dialog.RecipeChanges	레시피 변경	Recipe changes
+Shell.Run.Dialog.RecipeBasis	마지막 저장 또는 열기 기준	Since last save or open
 Shell.Run.Dialog.DetailTarget	실행 대상	Run target
 Shell.Run.Dialog.DetailFeed	투입	Feed
 Shell.Run.Dialog.DetailCameraResponse	{0} 응답 조건	{0} response conditions
@@ -2860,6 +3289,8 @@ Shell.Run.Dialog.NgEvery3	3개마다 NG 샘플 1개	1 NG sample every 3 products
 Shell.Run.Dialog.NgRandom20	NG 샘플 약 20% (무작위)	About 20% NG samples (random)
 Shell.Run.Dialog.FeedNote	1사이클 실행은 제품 1개만 — 투입 {0}개는 [설정대로 실행] 단추로	1-cycle run feeds 1 product only — use [Run as configured] for {0}
 Shell.Run.Dialog.AsConfigured	설정대로 실행 (투입 {0}개)	Run as configured ({0} fed)
+Shell.Run.Dialog.FeedOverride	투입 {0}개로 실행	Run with feed count {0}
+Shell.Run.Dialog.RepeatOverride	반복 {0}회로 실행	Run with repeat count {0}
 SimView.ProductCount	제품 OK {0} · NG {1}	Product OK {0} · NG {1}
 SimView.TruthMiss	미검 {0}	Missed NG {0}
 SimView.TruthOverkill	과검 {0}	Overkill {0}
@@ -2921,6 +3352,17 @@ Seq.Kind.BranchInspection	판정 분기	Decision branch
 Seq.GenConfirm	{0} 시퀀스를 장치 배치에 맞춰 다시 만듭니다. 같은 장치 · 같은 동작 스텝의 고친 값은 옮기고, 맞는 스텝이 없는 {1}개({2})는 지웁니다. 실행 취소(Ctrl+Z)로 되돌릴 수 있습니다.	Rebuilds the {0} sequence for the device layout. Edits on steps with the same device and action are carried over; {1} steps with no match ({2}) are removed. You can undo with Ctrl+Z.
 Seq.GenConfirmNoRemoval	{0} 시퀀스를 장치 배치에 맞춰 다시 만듭니다. 같은 장치 · 같은 동작 스텝의 고친 값은 옮기고, 지워지는 스텝은 없습니다. 실행 취소(Ctrl+Z)로 되돌릴 수 있습니다.	Rebuilds the {0} sequence for the device layout. Edits on steps with the same device and action are carried over; no steps are removed. You can undo with Ctrl+Z.
 Seq.GenConfirmTitle	시퀀스 자동 생성	Generate sequence
+Seq.GenManualValues	직접 수정한 값	Manual edits
+Seq.GenChoiceHint	현재 값을 유지합니다. 새 생성값으로 바꿀 항목만 선택하세요.	Current values are kept by default. Select only the settings to replace with generated values.
+Seq.GenPreviousValue	이전 생성값	Last generated
+Seq.GenCurrentValue	현재 값	Current
+Seq.GenNewValue	새 생성값	New value
+Seq.GenUseNew	새 값 사용	Use new value
+Seq.GenResult	적용할 값	Result
+Seq.GenWithChoices	선택대로 생성	Generate with selections
+Seq.GenReviewStale	검토 중 레시피가 바뀌었습니다. 변경 내용을 다시 확인하세요.	The recipe changed during review. Review the changes again.
+Seq.GenChoicesSkipped	생성 결과가 미리보기와 달라 선택한 값은 적용하지 않았습니다.	The generated sequence differed from the preview. The selected values were not applied.
+Seq.GenerationSummary	스텝 유지 {0} · 추가 {1} · 내용 또는 순서 변경 {2} · 제거 {3}	Steps kept {0} · Added {1} · Edited or reordered {2} · Removed {3}
 Seq.GeneratedCaptureGroup	트리거 1회로 {0} 촬영	One trigger captures {0}
 Seq.GenReplace	교체하고 생성	Replace and generate
 Seq.GenPreviewFailed	지울 스텝을 미리 계산하지 못해 시퀀스 자동 생성을 멈췄습니다.	Could not preview the steps to remove, so sequence generation was stopped.
@@ -3093,14 +3535,23 @@ Vision.CardSideDiagramName	옆에서 본 카메라 배치 도식	Side view of th
 Vision.CardSideDiagramCaption	옆에서 본 모습	Side view
 Seq.UnitPillFocusTip	{0} ({1}개 장치) — 클릭 시 해당 공정 3D 설비로 카메라 포커스	{0} ({1} devices) — click to focus the camera on this process 3D equipment
 Robot.Point.NgPlace	NG 플레이스 위치	NG place position
-CommandPalette.Search	명령 검색 (예: 저장, 3단계, 다크)	Search commands (e.g. Save, Step 3, Dark)
+CommandPalette.Search	명령, 장치, 스텝, 티칭 위치, 신호, 알람 검색	Find commands, devices, steps, positions, signals or alarms
+CommandPalette.Device	장치	Device
+CommandPalette.Step	스텝	Step
+CommandPalette.Pin	즐겨찾기 추가	Add to favorites
+CommandPalette.Unpin	즐겨찾기 해제	Remove from favorites
+CommandPalette.Favorites	즐겨찾기	Favorites
+CommandPalette.PinHint	즐겨찾기 추가 또는 해제 (Ctrl+Enter)	Add or remove a favorite (Ctrl+Enter)
+CommandPalette.SessionOnly	저장하지 않은 레시피의 즐겨찾기는 이 문서를 열어 둔 동안만 유지됩니다.	Favorites for an unsaved recipe last until you close it.
+CommandPalette.ReadFailed	이 레시피의 즐겨찾기를 읽지 못했습니다.	Could not load favorites for this recipe.
+CommandPalette.SaveFailed	즐겨찾기를 저장하지 못했습니다. 설정 폴더를 확인하세요.	Could not save favorites. Check the settings folder.
 CommandPalette.Empty	일치하는 명령이 없습니다	No matching commands
 SimView.IoTagTip	I/O 태그 — 3D 장면 위에 장치 신호의 채널 코드를 보이거나 숨깁니다	I/O tags — show or hide channel codes of device signals over the 3D scene
 Vision.CardScaleOk	양품 ≤0.5mm²	OK ≤0.5mm²
 Vision.CardScaleNg	불량 ≥4.8mm²	NG ≥4.8mm²
 Vision.CardScaleResolution	분해능 {0} mm/px (최소검출 {1} mm²)	Resolution {0} mm/px (min. detectable {1} mm²)
 Vision.CardScaleSentence	분해능 {0} mm/px(픽셀 한 칸 = {0} mm) · 최소 검출 {1} mm²(9 픽셀 면적 = 9 × 분해능² 으로 계산한 값 — 이보다 작은 결함은 이 분해능에서 잡기 어려움)	Resolution {0} mm/px (one pixel = {0} mm) · min. detectable {1} mm² (area of 9 pixels = 9 × resolution²; defects smaller than this are hard to catch at this resolution)
-Equipment.OutlineNoDevices	아직 장치가 없습니다. 1. 장비 배치의 장치 라이브러리(오른쪽)에서 장치를 넣으면 여기에 보입니다.	No devices yet. In 1. Equipment Layout, add devices from the device library (right) and they will appear here.
+Equipment.OutlineNoDevices	장치가 없습니다. 위의 ‘+ 추가’에서 첫 장치를 선택하세요.	No devices yet. Choose + Add above to select your first device.
 Equipment.OutlineNoFilterMatches	선택한 분야·검색 조건에 맞는 장치가 없습니다.	No devices match the selected category or search.
 Shell.RecipeUnnamed	이름 없는 레시피	Unnamed recipe
 R24.Field.conveyor.speed	이송 속도 (mm/s)	Transport speed (mm/s)
@@ -3122,10 +3573,14 @@ SequenceGeneration.Step.robot-vacuum-confirm	{0} 진공 확인 대기	Wait for {
 SequenceGeneration.Step.robot-vacuum-off	{0} 진공 OFF	Turn {0} vacuum off
 Seq.DeviceCardTitle	{0} ({1} 스텝)	{0} ({1} steps)
 Seq.EmptyUnitCardTitle	스텝 미생성 ({0}개 장치)	No steps yet ({0} devices)
+Scene.AxisPosition	축 현재 위치  {0}	Axis position  {0}
+Scene.AxisTravel	이동 범위  {0:0.###} … {1:0.###} {2}	Travel  {0:0.###} … {1:0.###} {2}
+Scene.SensorMount	설치 위치  X {0:0.###} · Y {1:0.###} mm	Mount  X {0:0.###} · Y {1:0.###} mm
+Scene.SensorRange	감지 범위  X {0:0.###} … {1:0.###} · Y {2:0.###} … {3:0.###} mm	Detection  X {0:0.###} … {1:0.###} · Y {2:0.###} … {3:0.###} mm
 Scene.SelectionNames	{0}개 — {1}	{0} selected — {1}
 Scene.SelectionNamesMore	외 {0}개	and {0} more
 LineForm.Title	라인 형태 고르기	Pick a line layout
-LineForm.Hint	형태를 고르면 바탕 장치가 놓입니다. 오른쪽 장치 라이브러리에서 바로 넣어도 됩니다.	Picking a layout places its base devices. You can also add devices directly from the device library on the right.
+LineForm.Hint	라인 형태를 고르면 기본 장치가 배치됩니다. 직접 구성하려면 ‘빈 화면에서 직접’을 선택하세요.	Choose a layout to place its devices, or start with a blank layout to add them yourself.
 LineForm.Direct	빈 화면에서 직접	Start from an empty scene
 LineForm.DirectHint	라이브러리에서 하나씩 넣습니다	Add devices one by one from the library
 LineForm.Footer	Ctrl+Z 한 번으로 빈 화면으로 돌아갑니다.	Ctrl+Z once returns to the empty scene.
@@ -3238,6 +3693,17 @@ R24.FieldName.x	위치 X	Position X
 R24.FieldName.y	위치 Y	Position Y
 RunCheck.Project.NoUnits	실행할 유닛이 없습니다. 장비 구성에서 유닛을 추가하세요.	There are no units to run. Add a unit in equipment setup.
 RunCheck.Sensor.ZoneOffConveyor	{0}: 감지 영역과 컨베이어가 겹치지 않습니다.	{0}: The detection zone does not overlap the conveyor.
+RunCheck.FlowReadiness.Order	{0}(X {1} mm) 다음에 앞쪽의 {2}(X {3} mm) 신호를 기다립니다. 감지 순서나 센서 위치를 확인하세요.	After {0} (X {1} mm), the sequence waits for {2} farther upstream (X {3} mm). Check the order of the waits or the sensor positions.
+RunCheck.FlowReadiness.Outside	{0}의 감지 영역이 제품의 예상 이동 경로를 벗어납니다. 투입 위치와 센서의 감지 범위를 확인하세요.	The expected product path misses the sensing zone of {0}. Check the feed position and sensing range.
+RunCheck.FlowReadiness.Stopped	컨베이어가 멈춘 상태에서 {0} 신호를 기다립니다. 감지 대기 전에 구동 출력을 확인하세요.	The sequence waits for {0} with the conveyor stopped. Check the run output before the wait.
+RunCheck.FlowReadiness.MissingEject	{0}에서 투입한 제품을 배출하지 않고 완료합니다. 완료 전에 제품 배출 스텝을 확인하세요.	{0} finishes without ejecting the product it received. Check for a product ejection step before completion.
+RunCheck.FlowReadiness.MissingExit	{0}에 배출 위치가 없습니다. 컨베이어 끝에 배출 위치를 추가하세요.	{0} has no exit position. Add an exit at the end of the conveyor.
+Alarm.FlowReadiness.Observed	관측 · 정지 시 센서 X {0} mm, 제품 X {1} mm	Observed at stop · Sensor X {0} mm, product X {1} mm
+Alarm.FlowReadiness.Estimate	예상 · 투입 위치에서 연속 구동 시 감지까지 약 {0}초	Estimate · About {0} s from feed to detection with continuous motion
+Alarm.FlowReadiness.Order	추정 · 앞선 감지 위치가 더 하류입니다. 감지 순서와 라인 작업의 자동 배치 제안을 확인하세요.	Likely cause · The previous sensor is farther downstream. Check the wait order and review the automatic layout suggestion in Line tools.
+Alarm.FlowReadiness.Outside	추정 · 제품이 감지 영역을 벗어납니다. 투입 위치와 센서 감지 범위를 확인하세요.	Likely cause · The product may miss the sensing zone. Check the feed position and sensing range.
+Alarm.FlowReadiness.Stopped	추정 · 대기 중에 이송이 멈춰 있습니다. 앞선 컨베이어 구동 출력을 확인하세요.	Likely cause · The conveyor may be stopped during the wait. Check the preceding run output.
+Alarm.FlowReadiness.Check	확인 · 센서 위치, 컨베이어 구동 출력과 대기 시간을 확인하세요.	Check the sensor position, conveyor run output and wait time.
 Vision.CardSecScan	스캔	Scan
 Vision.CardLabelScanMode	촬영 방식	Capture mode
 Vision.CardScanModeOnce	한 번 촬영 (시야 전체)	Single shot (whole field of view)
@@ -4201,7 +4667,7 @@ Equipment.QuickUnitRunning	실행 중에는 유닛을 추가할 수 없습니다
 Equipment.QuickUnitAdded	{0} 유닛이 추가되고 3D 뷰가 이동했습니다.	Unit {0} was added and the 3D view moved.
 Layout.EditName.QuickUnit	새 유닛 추가	Add unit
 Equipment.PaletteFooter	누르면 장면에 추가 · 장면으로 끌면 그 자리에 · 목록은 그대로 남음	Click to add to the scene · drag onto the scene to place it there · the list stays as is
-Scene.EmptyLibraryHint	오른쪽 장치 라이브러리에서 장치를 누르면 여기에 놓입니다.	Click a device in the device library on the right to place it here.
+Scene.EmptyLibraryHint	장치 목록에서 ‘+ 추가’를 누르고 장치 라이브러리에서 장치를 선택하세요.	Choose + Add in the device list, then select a device from the library.
 Layout.Card.Size.Io	I/O 점	I/O points
 Layout.Card.Press.Auto	기본 스텝 자동 연결이 켜져 있으면 이 장치를 쓰는 기본 스텝도 함께 들어갑니다.	If default-step auto-connect is on, the default steps that use this device are added too.
 A2-4b.SharedSlot	빈 칸이 없어 {0}와(과) 같은 자리에 놓았습니다 · 끌어서 옮기세요	No free slot, so it was placed at the same spot as {0} · drag to move it
@@ -4260,6 +4726,8 @@ Shell.Stepper.EquipmentName	장비 배치	Equipment layout
 Shell.Stepper.ProcessName	시퀀스 편집	Sequence editing
 Shell.Stepper.VisionName	비전 설정	Vision setup
 Shell.Stepper.VerifyName	검증 조건	Verification conditions
+Shell.Stepper.GoToProcess	시퀀스 편집으로 →	Go to sequence editing →
+Shell.Stepper.GoToVision	비전 설정으로 →	Go to vision setup →
 Shell.Run.StateTooltip	현재 실행 상태 (대기 · 실행 중 · 일시정지 등)	Current run state (idle, running, paused, etc.)
 Shell.Run.VerdictBuiltinTooltip	검사 프로그램 없이 내장 판정으로 실행합니다 · 비전·연동 › 검사 프로그램 연동에서 외부 프로그램으로 바꿀 수 있습니다	Runs with the built-in verdict without an inspection program · change it to an external program in Vision/Link > Inspection program link
 Shell.Run.NgSampleNote	NG 샘플 = 결함을 넣어 투입하는 테스트 제품	NG sample = a test product fed in with a defect
@@ -4528,10 +4996,551 @@ Recovery.OpenAsCurrent	현재 작업으로 열기	Open as current work
 RenameRecipe.NameLabel	레시피 이름	Recipe name
 RenameRecipe.Apply	이름 변경	Rename
 RenameRecipe.NameRequired	이름을 입력하세요.	Enter a name.
-Revision.CounterNote	레시피를 고칠 때마다 1씩 올라갑니다(장치 넣기 · 자동 생성 포함). 저장 횟수가 아닙니다.	Goes up by 1 each time the recipe is edited (including device insertion and auto-generation). It is not a save count.
+Revision.CounterNote	레시피를 편집할 때마다 리비전 번호가 올라갑니다.	The revision number increases with each recipe edit.
 Revision.Label	리비전	Revision
 Revision.Title	리비전 기록	Revision history
-Revision.CurrentNote	현재 편집 중인 리비전입니다.	This is the revision currently being edited.
+TeachReview.Previous	이전 항목	Previous
+TeachReview.Next	다음 항목	Next
+TeachReview.Return	점검으로 돌아가기	Return to review
+TeachReview.Method	수정 방법	Change to make
+TeachReview.Existing	연결할 위치	Position to link
+TeachReview.Use	등록값 사용	Use taught value
+TeachReview.Register	현재 목표를 이 이름으로 등록	Teach the current target under this name
+TeachReview.Relink	기존 위치로 연결 · 현재 목표 유지	Link to a taught position and keep the current target
+TeachReview.RelinkAndUse	기존 위치로 연결 · 등록값 사용	Link to a taught position and use its value
+TeachReview.Keep	현재 목표 유지	Keep current target
+TeachReview.Unchanged	목표와 연결을 그대로 둡니다. 확인할 목록에 남습니다.	The target and link stay unchanged. This step stays on the review list.
+TeachReview.Pick	같은 축에 등록된 위치를 선택하세요.	Select a position taught on this axis.
+TeachReview.Invalid	위치 이름과 축 이동 범위를 확인하세요.	Check the position name and the axis limits.
+TeachReview.Impact	{0} · 등록값 {1} {5} · 목표 {2} → {3} {5} · 차이 {4} {5}	{0} · Taught value {1} {5} · Target {2} → {3} {5} · Change {4} {5}
+TeachReview.Apply	선택한 스텝에 적용	Apply to selected step
+TeachReview.Retest	수정 전후 시험	Test both targets
+TeachReview.Scope	스텝 시험 모듈에서 수정 전후의 이동을 각각 복사본으로 확인합니다.	The step test module runs the original and proposed moves on separate copies.
+TeachReview.Running	복사본에서 수정 전후 시험 중…	Testing both moves on copies…
+TeachReview.TrialFailed	시험을 마치지 못했습니다. 축 설정과 스텝 목표를 확인하세요.	Test incomplete. Check the axis settings and step target.
+TeachReview.Reached	목표 도달	Target reached
+TeachReview.NotReached	도달 미확인	Arrival unconfirmed
+TeachReview.Resolved	수정안에서 등록값과 일치	Proposed move matches the taught value
+TeachReview.Check	확인 필요	Review needed
+TeachReview.Result	수정 전 {0} · 수정 후 {1} · {2}	Before — {0} · After — {1} · {2}
+Layout.Connection.All	연결 전체	All links
+Layout.Connection.Linked	연결됨	Linked
+Layout.Connection.None	미연결	Unlinked
+Layout.Connection.Filter	장치 연결 상태	Device link status
+Layout.Connection.Select	결과 선택	Select results
+Layout.Connection.Detect	감지 대상	Detection target
+Layout.Lock.On	배치 잠금	Lock placement
+Layout.Lock.Off	배치 잠금 해제	Unlock placement
+Layout.Lock.Mark	잠금	Locked
+Layout.Lock.Count	{0}대 선택 · 잠금 {1}	{0} selected · {1} locked
+Layout.Lock.Hint	현재 문서에서 위치를 고정합니다. 이동하거나 속성을 편집하려면 배치 잠금을 해제하세요.	Locks positions in this document. Unlock placement to move or edit properties.
+Layout.Batch.Title	일괄 변경	Edit together
+Layout.Batch.Mixed	서로 다른 값	Mixed values
+Layout.Batch.Number	{0}부터 {1}까지 입력하세요.	Enter a value from {0} to {1}.
+Layout.Batch.Integer	0부터 2000까지 정수로 입력하세요.	Enter a whole number from 0 to 2000.
+Layout.Batch.Stale	선택한 장치의 설정이 바뀌었습니다. 취소한 뒤 값을 다시 입력하세요.	Device settings changed. Cancel and enter the value again.
+Layout.Batch.Saved	장치 {0}대의 설정을 변경했습니다.	Updated settings for {0} devices.
+Layout.Batch.Current	현재 값 · {0}	Current value · {0}
+Layout.Batch.Conflict	장치 속성의 변경을 적용하거나 취소하세요.	Apply or cancel the pending device properties.
+LocalTrial.Stats	반복 시험 통계	Trial statistics
+LocalTrial.StatsScope	완료율은 실행을 시작한 횟수 기준입니다. 제품의 OK·NG 판정은 별도로 표시합니다.	Completion rates count trials that started. Product OK and NG counts are shown separately.
+LocalTrial.StatsVariant	변경 · {0}	Variant · {0}
+LocalTrial.StatsNone	{0} · 시작한 시험 없음	{0} · No trials started
+LocalTrial.StatsRate	{0} · 완료 {1}/{2}회 ({3:0.#}%) · 중지 {4}회	{0} · Completed {1}/{2} ({3:0.#}%) · Stopped {4}
+LocalTrial.StatsRejected	시작 거절 {0}회	Start rejected {0}
+LocalTrial.StatsTime	완료 시간(s) · 최소 {0:0.000} · 중앙값 {1:0.000} · 95백분위 {2:0.000} · 최대 {3:0.000}	Cycle time (s) · Min {0:0.000} · Median {1:0.000} · P95 {2:0.000} · Max {3:0.000}
+LocalTrial.StatsFailure	정지 스텝 {0} · {1}회	Step at stop — {0} · Count {1}
+LocalTrial.StatsUnknown	미확인	Unknown
+Shortcut.Title	사용자 단축키	Custom shortcuts
+Shortcut.Target	단축키를 지정할 명령	Command
+Shortcut.Gesture	단축키	Shortcut
+Shortcut.Assign	지정	Assign
+Shortcut.Remove	해제	Remove
+Shortcut.Select	단축키를 지정할 편집 창이나 보기 명령을 선택하세요.	Choose an editing dialog or a view command.
+Shortcut.None	사용자 단축키가 없습니다. 키를 선택한 뒤 지정하세요.	No custom shortcut. Choose a key and select Assign.
+Shortcut.Current	사용자 단축키 · {0}	Custom shortcut · {0}
+Shortcut.Pending	지정을 누르면 저장됩니다. 취소하려면 명령 팔레트를 닫으세요.	Select Assign to save. Close the palette to cancel.
+Shortcut.Reserved	기본 단축키입니다. 다른 키를 선택하세요.	This shortcut is reserved. Choose another key.
+Shortcut.Conflict	다른 명령에서 사용하는 키입니다. 다른 키를 선택하세요.	Another command uses this shortcut. Choose another key.
+Shortcut.Saved	{0} · {1} 지정됨	{0} · {1} assigned
+Shortcut.Removed	사용자 단축키를 해제했습니다.	Custom shortcut removed.
+Shortcut.Failed	단축키를 저장하지 못했습니다. 명령 팔레트를 다시 열고 설정을 확인하세요.	Could not save the shortcut. Reopen the palette and check the settings.
+Teaching.MoveCount	연결 {0}개	Linked steps ({0})
+Teaching.MoveAfter	{0} · {1} · {4} 다음 · 목표 {2} {3}	{0} · {1} · After {4} · Target {2} {3}
+Teaching.MoveAdd	이동 연결	Link move
+Teaching.MoveOpen	이동 열기	Open move
+Teaching.MoveTitle	{0} 이동	Move {0}
+Teaching.MoveReview	{0} · {1} · 투입 다음 · 목표 {2} {3}	{0} · {1} · After feed · Target {2} {3}
+Teaching.MoveReplace	기존 원점 이동({0} {1})의 목표를 바꿉니다.	Replace the existing home target ({0} {1}).
+Teaching.MoveFirst	투입 → 축 이동 → 배출 → 완료 순서로 시퀀스를 만듭니다.	Create a sequence with feed, axis move, eject and completion.
+Teaching.MoveWait	이동 완료 후 진행	Wait for motion to finish
+Teaching.MoveSave	위치 변경을 먼저 적용한 뒤 이동을 추가하세요.	Apply your position changes before adding a move.
+Teaching.MoveUnavailable	단독 축에만 이동을 추가할 수 있습니다. 기존 이동이나 분기가 있으면 시퀀스 편집에서 확인하세요.	You can add a move here for a single axis. Check existing moves or branches in the sequence editor.
+Teaching.MoveChanged	위치나 스텝이 바뀌었거나 편집할 수 없습니다. 적용하지 않은 변경을 확인하고 다시 선택하세요.	The position or steps changed, or editing is unavailable. Check pending edits and select the position again.
+Teaching.MoveMultiple	연결된 이동이 여러 개입니다. 시퀀스 편집에서 확인하세요.	Several moves use this position. Check them in the sequence editor.
+CameraExit.Title	검사 후 배출	Exits after inspection
+CameraExit.Ok	OK · {0}	OK · {0}
+CameraExit.Ng	NG · {0}	NG · {0}
+CameraExit.Shared	NG · {0} (OK와 공용)	NG · {0} (shared with OK)
+CameraExit.Missing	배출 위치 없음	No exit position
+CameraExit.Check	시퀀스에서 경로 확인	Check the route in the sequence
+Seq.Flow.FindOkExit	OK 배출	OK exit
+Seq.Flow.FindNgExit	NG 배출	NG exit
+Seq.Flow.FindOkTip	OK 경로의 배출 스텝으로 이동합니다. 다시 누르면 다음 배출 스텝을 찾습니다.	Go to the ejection step on the OK path. Select again for the next one.
+Seq.Flow.FindNgTip	NG 경로의 배출 스텝으로 이동합니다. 다시 누르면 다음 배출 스텝을 찾습니다.	Go to the ejection step on the NG path. Select again for the next one.
+RunOutcome.OpenExitStep	배출 스텝 열기	Open ejection step
+Workbench.Positions	다축 위치 티칭	Multi-axis teaching
+Workbench.Blocks	공정 블록 편집	Process blocks
+Workbench.Study	촬영 조건과 시편 검사	Acquisition and sample review
+Workbench.Commission	수동 조작과 진단	Manual control and diagnostics
+Workbench.Validation	합격 기준과 시험 경로	Acceptance and test paths
+Workbench.Library	품종과 레시피 관리	Variants and recipe management
+Workbench.Guide	작업 안내와 자주 쓰는 설정	Workflow and favorite settings
+Workbench.Failed	창을 열지 못했습니다. 레시피와 파일 접근 권한을 확인하세요.	Could not open the tool. Check the recipe and file permissions.
+Workspace.Memory.Operation	실행	Operation
+CommandPalette.Position	티칭 위치	Taught position
+CommandPalette.Signal	신호	Signal
+CommandPalette.Alarm	알람	Alarm
+Guide.Setup	레시피 작업 순서	Recipe workflow
+Guide.Next	다음 작업 · {0}	Next · {0}
+Guide.Equipment	장치 배치	Place devices
+Guide.Moves	위치 등록과 이동 연결	Teach and link positions
+Guide.Steps	시퀀스 편집	Edit sequence
+Guide.Camera	촬영 조건 설정	Set up acquisition
+Guide.Check	실행 전 점검	Check before running
+Guide.Cycle	첫 실행 결과	First run result
+Guide.Pending	확인 필요	Needs attention
+Guide.Set	설정됨	Configured
+Guide.Optional	해당 없음	Not applicable
+Guide.Unrun	실행 전	Not run
+Guide.Inspect	점검 열기	Open checks
+Guide.Edit	열기	Open
+Guide.Go	문제 위치로 이동	Go to issue
+Guide.HelpLayout	장치 목록의 + 추가에서 배치할 장치를 고릅니다. 유닛에 장치가 없으면 먼저 여기를 확인하세요.	Use + Add in the device list to place the first device in the unit.
+Guide.HelpAxis	위치는 목표값의 원본입니다. 이동에 연결한 뒤 순서와 도착 대기 여부를 확인하세요.	Link taught positions to moves and check their order and completion waits.
+Guide.HelpSequence	투입부터 배출까지 이어지는지 확인합니다. 분기가 있으면 OK와 NG 두 경로를 모두 시험하세요.	Follow the steps from feed to exit. Test both OK and NG paths if the flow branches.
+Guide.HelpCamera	카메라의 촬영 위치와 시편, 판정 출처를 확인하세요. NG 샘플은 분류 동작 확인용입니다.	Check the capture position, sample and source of the verdict. A forced NG tests sorting.
+Guide.HelpChecks	점검은 설정을 바꾸거나 실행을 시작하지 않습니다. 필요한 항목에서 수정 화면을 엽니다.	Checks do not change the recipe or start a run. Select an issue to open its editor.
+Guide.HelpRun	창을 닫고 1사이클 실행을 누릅니다. 제품 판정과 실행 완료 여부는 따로 확인하세요.	Close this window and run one cycle. Check product verdicts separately from cycle completion.
+Guide.More	고급 설정과 점검 상세	Advanced settings and checks
+Guide.Settings	자주 쓰는 설정	Favorite settings
+Guide.All	즐겨찾기 외에도 표시	Include unpinned
+Guide.Pin	즐겨찾기	Favorite
+Guide.Pins	즐겨찾기 저장	Save favorites
+Guide.Pinned	이 레시피의 즐겨찾기를 저장했습니다.	Saved favorites for this recipe.
+Guide.WriteError	설정을 저장하지 못했습니다. 설정 폴더를 확인하세요.	Could not save preferences. Check the settings folder.
+Guide.NoSettings	편집할 컨베이어 또는 센서를 추가하세요.	Add a conveyor or sensor to edit its settings here.
+Guide.NoPins	‘즐겨찾기 외에도 표시’를 켜고 설정을 선택하세요.	Select Include unpinned to choose favorites.
+Guide.InvalidDelay	0~2000 ms의 정수를 입력하세요.	Enter a whole number from 0 to 2000 ms.
+Guide.InvalidSpeed	1~3000 mm/s의 속도를 입력하세요.	Enter a speed from 1 to 3000 mm/s.
+Guide.HelpSpeed	제품이 이동하는 속도입니다. 속도를 바꾸면 도착 시각과 센서 대기 시간을 다시 점검하세요.	This sets travel speed. Check arrival times and sensor waits after changing it.
+Guide.HelpDelay	감지 상태가 바뀐 뒤 신호를 갱신할 때까지의 시간입니다.	Time between a change in detection and the signal update.
+Guide.NoIssues	현재 표시할 실행 전 점검 항목이 없습니다.	No pre-run issues to show.
+Guide.Review	변경 확인	Review changes
+Guide.Apply	변경 적용	Apply changes
+Guide.Cancel	변경 취소	Discard changes
+Guide.Reviewed	변경할 값과 단위를 확인한 뒤 적용하세요.	Check values and units before applying.
+Guide.Done	변경했습니다. 실행 취소로 되돌릴 수 있습니다.	Changes applied. Use Undo to revert.
+Guide.Stale	레시피 또는 편집 상태가 변경됐습니다. 다시 열어 확인하세요.	Recipe or editing state changed. Reopen the tool.
+Guide.Draft	수정한 값을 확인하거나 취소하세요.	Review or discard your changes.
+Guide.FirstError	잘못된 값으로 이동	Go to invalid value
+Guide.Field	설정값	Setting
+Guide.Reopen	다음 작업을 열려면 창을 닫고 다시 확인하세요.	Close this window and check the next task.
+Guide.Advanced	고급 설정	Advanced
+Guide.Basic	기본 설정	Basic settings
+Study.Setup	촬영 영역 · 기준 시편 · 조건 비교	Field of view · Reference specimens · Compare conditions
+Study.History	과검 · 미검과 판정 출처	False rejects, false accepts and verdict sources
+Study.Position	촬영 전 축 위치	Axis position before capture
+Study.Fixed	고정 카메라	Fixed camera
+Study.Feed	투입 번호	Feed no.
+Study.Name	대표 시편 이름	Reference name
+Study.Kind	제품 상태	Specimen type
+Study.Normal	정상	Normal
+Study.Scratch	스크래치	Scratch
+Study.Missing	누락	Missing part
+Study.Contamination	오염	Contamination
+Study.Mix	비율에 따라 투입	Use mix
+Study.Expected	기대 판정	Expected verdict
+Study.Share	투입 비율 (%) · 합계 100	Feed mix (%) · total 100
+Study.Note	100개마다 시드로 순서를 정합니다. 투입 번호를 지정한 시편이 우선합니다.	Each group of 100 is shuffled using the seed. Named specimens override the mix at their feed number.
+Study.Shift	X 편차 (mm)	X offset (mm)
+Study.Rotation	회전 (°)	Rotation (°)
+Study.Exposure	노출 (µs)	Exposure (µs)
+Study.Noise	영상 노이즈 σ	Noise σ
+Study.Practice	가상 시편 · 내장 간이 판정 · 노출에 비례해 밝기를 조정합니다.	Virtual specimen · Built-in judgment · Brightness scales with exposure.
+Study.FirstCaptureHint	‘투입 순서 확인 · 촬영’을 눌러 현재 설정과 변경한 설정의 영상을 비교하세요.	Select “Preview order and capture” to compare the original and adjusted images.
+Study.Preview	투입 순서 확인 · 촬영	Preview order and capture
+Study.Apply	레시피에 적용	Apply to recipe
+Study.Cancel	입력 취소	Cancel edits
+Study.Disable	시편 투입 해제	Disable mix
+Study.Saved	적용했습니다. 계속 사용하려면 레시피를 저장하세요.	Applied. Save the recipe to keep these changes.
+Study.EditBlocked	실행을 끝내고 장비 구성을 연 다음 다시 적용하세요.	End the run and open Equipment before applying.
+Study.Unavailable	장비 구성에서 합성 이미지 카메라를 추가하세요. 보관한 촬영은 판정 출처 탭에서 볼 수 있습니다.	Add a synthetic camera in Equipment. Archived captures are available on the verdict sources tab.
+Study.Invalid	양품과 불량 비율은 합계 100인 정수로, 시드는 0 이상의 정수로, 투입 번호는 1 이상으로 입력하세요.	Enter whole percentages totaling 100, a nonnegative integer seed and a feed number of at least 1.
+Study.NameNeeded	제품 상태를 지정하면 대표 시편 이름을 1~80자로 입력하세요.	Enter a 1–80 character reference name for a specific specimen type.
+Study.InvalidCapture	조명 0~4, X 편차 ±10,000 mm, 회전 ±360°, 노출 1~1,000,000 µs, 노이즈 0~30을 확인하세요.	Check light 0–4, X offset ±10,000 mm, rotation ±360°, exposure 1–1,000,000 µs and noise 0–30.
+Study.Failed	촬영하지 못했습니다. 카메라의 이미지 소스와 레시피 버전을 확인하세요.	Capture failed. Check the camera image source and recipe version.
+Study.Busy	촬영 중	Capturing
+Study.PositionName	{0} · {1} mm	{0} · {1} mm
+Study.Move	{0} · {1} · {2} mm	{0} · {1} · {2} mm
+Study.Link	{0} · {1}의 목표를 선택한 위치로 변경합니다.	{0} · Set the target of {1} to the selected position.
+Study.PreviewOnly	축 이동 스텝이 없어 위치는 미리보기에만 사용합니다.	No axis move step. The position is used for preview only.
+Study.Station	장비 기준	Equipment
+Study.Sample	시편 중심 기준	Sample center
+Study.Fov	{0} · FOV {1:0.##} × {2:0.##} mm · 중심 X {3:0.##}, Y {4:0.##} mm	{0} · FOV {1:0.##} × {2:0.##} mm · center X {3:0.##}, Y {4:0.##} mm
+Study.Coverage	제품 중심 X {0:0.##}, Y {1:0.##} mm · 시편이 차지한 영상 면적 {2:P1}	Product center X {0:0.##}, Y {1:0.##} mm · Frame occupied by specimen {2:P1}
+Study.Baseline	현재 설정	Current settings
+Study.Trial	변경한 설정	Trial settings
+Study.Result	투입 {0} · {1} · 기대 {2} → 판정 {3}	Feed {0} · {1} · Expected {2} → Actual {3}
+Study.Unmeasurable	판정 불가	Not measurable
+Study.Sequence	투입 순서	Feed order
+Study.OnlyMismatch	오판정 제품만 보기	Only misclassified products
+Study.Counts	과검 {0} · 미검 {1} · 기대 판정 없음 {2} · 판정 없음 {3}	False rejects {0} · False accepts {1} · No expected verdict {2} · No verdict {3}
+Study.None	선택한 조건에 맞는 촬영 기록이 없습니다.	No captures match this selection.
+Study.ProductResult	{0} · 기대 {1} → 최종 {2}	{0} · Expected {1} → Final {2}
+Study.Source	{0} · {1} · 촬영 판정 {2}	{0} · {1} · Capture verdict {2}
+Study.External	외부 검사 프로그램	External inspector
+Study.BuiltIn	내장 간이 판정	Built-in judgment
+Study.ForcedNg	강제 NG	Forced NG
+Study.ForcedOk	강제 OK	Forced OK
+Study.Preset	지정 판정	Preset verdict
+Study.Overkill	과검	False reject
+Study.Miss	미검	False accept
+Study.Trace	촬영 스텝 {0} → {1}	Capture step {0} → {1}
+Study.MissingImage	보관한 촬영 이미지가 없습니다.	No archived image.
+Study.Default	외관 검사	Visual inspection
+Study.Updated	입력을 바꿨습니다. 투입 순서 확인 · 촬영을 눌러 다시 비교하세요.	Settings changed. Select Preview order and capture to compare again.
+PositionPlan.Axis	축 {0}	Axis {0}
+PositionPlan.Select	티칭할 축을 선택하세요.	Select an axis to teach.
+PositionPlan.NoAxis	장비 배치에서 축을 먼저 추가하세요.	Add an axis in Equipment first.
+PositionPlan.Inspect	검사 위치	Inspection
+PositionPlan.Approach	접근 위치	Approach
+PositionPlan.Retract	복귀 위치	Return
+PositionPlan.Front	맨 앞	At the start
+PositionPlan.Locked	실행을 끝내고 편집 중인 값을 적용하거나 취소한 뒤 다시 여세요.	End the run, apply or cancel pending edits, then reopen.
+PositionPlan.Unavailable	선택한 모든 축이 정지한 뒤 현재 위치를 다시 기록하세요.	Wait for all selected axes to stop, then record again.
+PositionPlan.Captured	축 {0}개의 현재 위치를 검사 위치에 기록했습니다.	Recorded the current positions of {0} axes in the inspection draft.
+PositionPlan.InvalidName	위치 이름을 1~60자로 다르게 입력하세요. 등호와 세미콜론은 쓸 수 없습니다.	Use distinct names of 1–60 characters without equals signs or semicolons.
+PositionPlan.InvalidPoint	{0} · {1} 값을 확인하세요. 목표 {2}, 속도 0 초과 {3} 이하, 가속도 0 초과 {4} 이하, 허용 오차 0 {5} 이상	Check {0} · {1}. Target {2}, speed above 0 up to {3}, acceleration above 0 up to {4}, tolerance 0 {5} or greater.
+PositionPlan.Profile	속도 / 가속도 / 허용 오차   {0} → {1}	Speed / acceleration / tolerance   {0} → {1}
+PositionPlan.Default	축 기본값	Axis defaults
+PositionPlan.Wait	{0} 이동 완료 대기	Wait for {0} to finish
+PositionPlan.InvalidSequence	시퀀스와 삽입 위치를 확인하세요. 종료 스텝과 연결이 필요합니다.	Check the sequence and insertion point. A connected end step is required.
+PositionPlan.Together	동시 이동 후 모든 축 완료 대기	Concurrent moves, wait for all axes
+PositionPlan.Serial	순차 이동 · 축마다 완료 대기	Sequential moves, wait after each axis
+PositionPlan.MovesOnly	이동만 추가 · 촬영하려면 촬영 스텝 바로 앞에 삽입하세요.	Motion only. To capture, insert immediately before a capture step.
+PositionPlan.Reviewed	변경값과 연결된 스텝을 확인한 뒤 적용하세요.	Check values and linked steps before applying.
+PositionPlan.Unchanged	변경된 위치와 스텝이 없습니다.	No positions or steps changed.
+PositionPlan.Applied	변경을 적용했습니다. 파일에 반영하려면 레시피를 저장하세요.	Changes applied. Save the recipe to update the file.
+PositionPlan.Undone	위치와 스텝을 적용 전으로 되돌렸습니다.	Restored the previous positions and steps.
+PositionPlan.Unused	미연결 위치 · 이동 스텝에 연결하세요.	Unused position. Link a move.
+PositionPlan.Unlinked	연결된 위치 없음 · 축과 티칭 위치를 확인하세요.	No linked position. Check the axis and teaching name.
+PositionPlan.OutOfRange	이동 범위 초과 · 소프트 리밋을 확인하세요.	Outside travel. Check the soft limits.
+PositionPlan.MissingWait	이동 완료 대기를 추가하세요.	Add a wait for movement to finish.
+PositionPlan.MissingReturn	복귀 위치 또는 원점 위치 이동을 확인하세요.	Check the return or home move.
+PositionPlan.Mismatch	등록값과 이동 목표가 다릅니다.	The registered value and move target differ.
+PositionPlan.InvalidProfile	속도·가속도·허용 오차를 확인하세요.	Check speed, acceleration and tolerance.
+PositionPlan.NoIssues	위치와 기본 이동 경로에 확인할 항목이 없습니다.	No issues found in positions or the main motion path.
+PositionPlan.Registered	등록 위치	Registered position
+PositionPlan.Load	등록값 불러오기	Load values
+PositionPlan.Capture	현재값 기록	Record current positions
+PositionPlan.Path	접근 → 검사 → 복귀 삽입	Insert approach → inspection → return
+PositionPlan.Sequence	대상 시퀀스	Sequence
+PositionPlan.After	삽입 기준 스텝 뒤	Insert after
+PositionPlan.Update	연결된 이동 목표도 변경	Update linked move targets
+PositionPlan.Axes	축 선택과 현재 위치 · 소프트 리밋	Axes and current positions · soft limits
+PositionPlan.Goal	목표 위치	Target
+PositionPlan.Speed	속도	Speed
+PositionPlan.Acceleration	가속도	Acceleration
+PositionPlan.Tolerance	허용 오차	Tolerance
+PositionPlan.Review	경로 검토	Review path
+PositionPlan.ImpactHint	위치나 이동 조건을 바꾸면 변경 전후 값과 영향을 받는 스텝이 표시됩니다.	Edit a position or motion setting to see the old and new values and the affected steps.
+PositionPlan.CheckInput	입력 확인	Check input
+PositionPlan.DraftCount	변경 예정 · 위치 설정 {0}곳 · 이동 목표 {1}개	Preview · Position settings: {0} · Move targets: {1}
+PositionPlan.ReviewCount	검토 결과 · 위치 설정 {0}곳 · 이동 목표 {1}개	Reviewed · Position settings: {0} · Move targets: {1}
+PositionPlan.AppliedCount	적용 완료 · 위치 설정 {0}곳 · 이동 목표 {1}개	Applied · Position settings: {0} · Move targets: {1}
+PositionPlan.KeepTargets	연결된 스텝의 이동 목표는 유지합니다.	Linked steps keep their current targets.
+PositionPlan.CheckInsert	추가할 이동 순서는 경로 검토에서 확인하세요.	Review the path to check the moves to be inserted.
+PositionPlan.CurrentPath	티칭 점검 · 현재 레시피	Teaching checks · Current recipe
+PositionPlan.Impact	변경 위치와 영향받는 스텝	Position changes and affected steps
+PositionPlan.Readiness	티칭 점검 · 기본 이동 경로	Teaching checks · main path
+PositionPlan.Frame	이동 순서와 목표 위치	Motion order and target positions
+Process.Edit	공정 편집	Edit process
+Process.Unit	유닛	Unit
+Process.UnitRequired	시퀀스가 있는 유닛을 고르세요.	Choose a unit with a sequence.
+Process.Selection	선택한 스텝 {0}개 · 삽입 위치 {1} 뒤	{0} selected · Insert after {1}
+Process.End	마지막 스텝	last step
+Process.Clear	선택 해제	Clear selection
+Process.NoRun	같은 레시피의 실행 시간이 기록되면 예상 시간과 함께 표시합니다.	Run times appear beside estimates once recorded for this recipe.
+Process.Run	{0} · 완료한 스텝의 평균 시간	{0} · Mean time per completed step
+Process.Time	예상 {0}    실제 스텝 {1}	Estimated {0}    Actual step {1}
+Process.Ungrouped	개별 스텝	Individual steps
+Process.Missing	미연결	Unlinked
+Process.Device	장치	Device
+Process.Command	명령	Command
+Process.Target	목표 위치	Target position
+Process.Add	명령 추가	Add command
+Process.Name	공정명	Process name
+Process.Group	공정으로 묶기	Group as process
+Process.Ungroup	묶음 해제	Ungroup
+Process.Save	내 블록에 저장	Save to my blocks
+Process.Blocks	내 블록	My blocks
+Process.Replace	선택한 스텝의 장치 교체	Replace devices in selected steps
+Process.Connect	연결 검토	Review connections
+Process.Signals	신호 조건	Signal conditions
+Process.Or	하나라도 일치하면 충족 (OR)	Match any signal (OR)
+Process.SignalHint	기본은 모두 일치(AND)입니다. 반복할 때는 이 조건을 만족하면 종료합니다.	By default, all signals must match (AND). A match ends the loop after the current pass.
+Process.Wait	신호 대기 추가	Add signal wait
+Process.Condition	선택한 조건 변경	Change selected condition
+Process.Array	배열 검사와 반복	Array inspection and repetition
+Process.Rows	행	Rows
+Process.Columns	열	Columns
+Process.X	X 간격	X pitch
+Process.Y	Y 간격	Y pitch
+Process.GridHint	행 × 열만큼 반복합니다. 간격이 0이면 같은 위치입니다. 배열 검사는 축 이동을 X, Y 순서로 선택하고 촬영을 포함하세요.	Repeat rows × columns times. Zero pitch keeps the same position. For an array, select X then Y moves and include a capture.
+Process.Repeat	반복 설정	Set repeat
+Process.Parallel	병렬 실행	Parallel execution
+Process.JoinHint	축 이동 중에 촬영 또는 출력을 실행합니다. 선택한 축 이동과 다른 스텝이 모두 끝나면 다음 스텝으로 갑니다.	Run a capture or output while axes move. Continue once every axis and the other selected steps have finished.
+Process.Join	병렬 실행과 합류	Join parallel operations
+Process.Apply	변경 적용	Apply changes
+Process.Undo	실행 취소	Undo
+Process.Redo	다시 실행	Redo
+Process.NameRequired	스텝을 선택하고 공정명을 입력하세요.	Select steps and enter a process name.
+Process.IncludeLinks	분기와 반복이 참조하는 스텝을 함께 선택하세요. 재연결할 수 없는 위치 참조는 먼저 해제하세요.	Include all referenced steps and remove position references that cannot be reconnected.
+Process.Duplicate	이미 저장한 이름입니다. 다른 이름을 입력하세요.	That name is in use. Enter a different name.
+Process.Saved	{0} · 스텝 {1}개를 저장했습니다.	{0} · Saved {1} steps.
+Process.LibraryError	내 블록을 읽거나 저장할 수 없습니다. 설정 폴더와 파일을 확인하세요.	Cannot read or save your blocks. Check your settings folder and file.
+Process.NeedSignal	조건에 사용할 신호를 선택하세요.	Select a signal for the condition.
+Process.NoCommand	장치 연결과 목표 위치 범위를 확인하세요.	Check device connections and the target range.
+Process.ChooseBlock	저장한 블록을 선택하세요.	Choose a saved block.
+Process.MissingLink	같은 종류의 장치를 연결하세요. 명령과 완료 신호는 같은 장치에 연결해야 합니다.	Choose compatible devices. Commands and completion signals must use the same device.
+Process.AxisLimit	시작 또는 마지막 위치가 축 범위를 벗어납니다. 목표 위치와 간격을 확인하세요.	The first or last position exceeds axis limits. Check the target and pitch.
+Process.Unregistered	교체할 축에 같은 이름의 티칭 위치를 등록하세요.	Register a teaching position with the same name on the replacement axis.
+Process.Linear	실행 순서대로 이어진 스텝을 선택하세요. 반복 변경 시 본문과 반복 스텝을 함께 선택하세요.	Select consecutive steps in execution order. To edit a loop, include its body and repeat step.
+Process.Count	행과 열은 1 이상의 정수로, 총 1~1,000회로 설정하고 간격을 숫자로 입력하세요.	Enter whole rows and columns for 1–1,000 passes and a numeric pitch.
+Process.GridSelection	간격을 입력한 축마다 이동 스텝을 하나씩 선택하고 촬영을 포함하세요. 복사할 때는 반복 스텝도 포함하세요.	Select one move per axis with a pitch and include a capture. Include the repeat step when copying.
+Process.JoinSelection	축 이동부터 촬영이나 출력까지 이어서 선택하세요. 분기를 제외하고 각 축은 한 번만 이동하세요.	Start with an axis move and include a capture or output. Exclude branches and move each axis only once.
+Process.SelectCondition	신호 대기, 신호 분기 또는 반복 스텝 하나를 선택하세요.	Choose one signal wait, signal branch or repeat step.
+Process.Invalid	새 연결을 적용할 수 없습니다. 대상과 스텝 순서를 확인하세요.	Review the targets and step order before applying the new connections.
+Process.Review	{0} · 변경할 스텝 {1}개 · 시작 #{2:00}	{0} · {1} affected steps starting at #{2:00}
+Process.Kept	목표값·타임아웃·스텝 연결 유지 · 장치 설정은 대상 장치 기준	Keep targets, timeouts and step links. Use the destination device settings.
+Process.Applied	공정 변경을 적용했습니다.	Process changes applied.
+Desk.Manual	수동 조작·대기 원인	Manual control and waits
+Desk.Range	구간 반복 시험	Repeat a range
+Desk.History	기록 시점과 유닛 시간	Event and unit times
+Desk.Axis	축	Axis
+Desk.Cylinder	실린더	Cylinder
+Desk.Conveyor	컨베이어	Conveyor
+Desk.Sensor	센서·입력	Sensor or input
+Desk.Start	수동 조작 시작	Start manual control
+Desk.End	초기화하고 편집	Reset and edit
+Desk.Started	수동 조작 중입니다. 창을 닫아도 장치 상태는 유지됩니다.	Manual control is active. Closing keeps the device state.
+Desk.Ended	수동 조작을 끝냈습니다. 기록한 명령을 검토할 수 있습니다.	Manual control ended. Review the recorded commands.
+Desk.Rejected	명령을 실행하지 못했습니다. 장치 연결과 실행 상태를 확인하세요.	Command rejected. Check the device connection and run state.
+Desk.InvalidTarget	축 목표를 범위 안에 입력하세요. {0}	Enter a target within the axis range of {0}.
+Desk.Accepted	명령 수락	Command accepted
+Desk.Unlinked	신호 연결과 시퀀스 경로를 확인하세요.	Check signal links and sequence paths.
+Desk.WaitFor	{0} ON 대기	Wait for {0} ON
+Desk.SelectSequence	대상 시퀀스를 선택하세요.	Select a sequence.
+Desk.NewSequence	수동 조작 기록	Manual commands
+Desk.Complete	종료	End
+Desk.Insert	{0} 맨 앞에 스텝 {1}개 추가	Add {1} steps at the start of {0}
+Desk.ReviewFirst	시퀀스에 넣을 순서와 완료 대기를 확인하세요.	Check the order and completion waits before adding.
+Desk.Applied	시퀀스에 적용했습니다. 편집 화면에서 실행 취소할 수 있습니다.	Added to the sequence. Undo is available in the editor.
+Desk.TrialFailed	구간 시험을 시작할 수 없습니다. 레시피 설정을 확인하세요.	The range test could not start. Check the recipe.
+Desk.NoTrial	구간 시험 모듈이 없습니다.	The range test module is unavailable.
+Desk.Count	반복 횟수를 1에서 100 사이로 입력하세요.	Enter a repeat count between 1 and 100.
+Desk.Stopped	반복 시험을 중지했습니다.	Repeated test stopped.
+Desk.NoLive	레시피 적용 후 위치와 신호를 확인하세요.	Apply the recipe to see positions and signals.
+Desk.Overlap	최근 간섭 경고 · {0:0.000}초 · {1} ↔ {2} · 도식상 겹침	Last interference warning · {0:0.000} s · {1} ↔ {2} · schematic overlap
+Desk.Signal	{0} 기대 {1} · 현재 {2}	{0} expected {1} · observed {2}
+Desk.NoWait	대기 중인 스텝이 없습니다.	No waiting steps.
+Desk.Scene	장면	Scene
+Desk.Timing	{0} · 작업 {1:0.###}초 · 대기 {2:0.###}초 · 이송 {3:0.###}초 {4}	{0} · work {1:0.###} s · wait {2:0.###} s · transfer {3:0.###} s {4}
+Desk.Candidate	· 병목 후보	· Bottleneck candidate
+Desk.Missing	해당 시점의 기록 없음	No data for this event
+Desk.Clear	입력 강제 모두 해제	Release all forced inputs
+Desk.Recording	수락한 축·실린더 명령	Accepted axis and cylinder commands
+Desk.RecordingHint	초기화하고 편집을 선택한 뒤 변환하세요. 이 창을 닫으면 미적용 명령 목록이 사라집니다.	Choose Reset and edit before converting. Closing discards this list of unapplied commands.
+Desk.Waits	현재 스텝·대기 조건	Current steps and waits
+Desk.Review	변환 검토	Review conversion
+Desk.Add	시퀀스에 추가	Add to sequence
+Desk.Discard	목록 비우기	Clear list
+Desk.First	시작 스텝	First step
+Desk.Last	마지막 스텝	Last step
+Desk.Repeat	반복 횟수	Repeat count
+Desk.Stop	시험 중지	Stop test
+Desk.Result	반복 결과	Results by repetition
+Desk.Event	실행 기록·시점	Run and event
+Desk.Signals	해당 시점의 신호와 스텝	Signals and steps at event time
+Desk.Times	유닛별 스텝 소요 시간 · 합계가 가장 긴 유닛을 병목 후보로 표시	Unit step times · The longest total marks a potential bottleneck
+Desk.NoMotionCheck	선형 축·실린더와 위치·크기가 확인된 제품의 도식 겹침을 검사합니다.	Checks schematic overlaps for linear axes, cylinders and products with known positions and sizes.
+Validation.Results	합격 기준 · 실행 결과	Acceptance criteria and results
+Validation.Paths	미실행 스텝과 분기	Unobserved steps and branches
+Validation.Impact	변경 영향 · 재시험	Change impact and retests
+Validation.Time	목표 시간 이내 (초)	Maximum duration (s)
+Validation.Exits	배출 수량 (개)	Required exits
+Validation.Rate	허용 불량률 (%)	Maximum NG rate (%)
+Validation.Apply	기준 저장 · 판정	Save limits and evaluate
+Validation.Revert	입력 취소	Cancel edits
+Validation.Scope	전체 실행의 시뮬레이션 시간과 실제 배출 수량을 확인합니다. 불량률은 NG ÷ (OK + NG)입니다. 기준은 이 PC에 레시피별로 저장합니다.	Checks total simulation time and exact exit count. NG rate is NG ÷ (OK + NG). Limits are saved per recipe on this PC.
+Validation.Invalid	시간은 0보다 크게, 수량은 0 이상의 정수로, 불량률은 0~100%로 입력하세요.	Enter a positive duration, a nonnegative whole exit count and an NG rate from 0 to 100%.
+Validation.Before	변경 전 실행	Before run
+Validation.After	변경 후 실행	After run
+Validation.Evaluate	판정	Assess
+Validation.Passed	합격	Passed
+Validation.Failed	실패	Failed
+Validation.Unknown	판정 불가	Not assessed
+Validation.Outcome	실행 완료	Run completion
+Validation.Check	검증 항목	Check
+Validation.FirstFailed	첫 실패 항목	First failure
+Validation.Metrics	시간 ≤ {0}초 · 배출 {1}개 · 불량률 ≤ {2}%	Time ≤ {0} s · Exits {1} · NG rate ≤ {2}%
+Validation.Saved	이 레시피의 기준을 저장했습니다.	Limits saved for this recipe.
+Validation.SaveError	기준을 저장하지 못했습니다. 설정 폴더를 확인하세요.	Could not save limits. Check the settings folder.
+Validation.None	실행을 마친 뒤 실행 기록을 선택하세요.	Finish a run and select its record.
+Validation.NoSteps	당시 레시피 또는 스텝 기록이 없어 실행 경로를 확인할 수 없습니다.	The original recipe or step history is missing. The path cannot be checked.
+Validation.Branch	{0} · {1} 분기 → {2}	{0} · {1} branch → {2}
+Validation.Normal	정상	Normal
+Validation.Alternate	대체	Alternate
+Validation.Unseen	{0} · 미실행	{0} · Not observed
+Validation.PathNote	변경 후 실행에서 기록되지 않은 경로입니다. 스텝 종료 기록이 연속한 경우에만 분기를 확인합니다.	Paths not observed in the after run. A branch requires consecutive step records in the same sequence.
+Validation.PathClear	기록된 실행에서 모든 스텝과 판정 분기를 확인했습니다.	All steps and decision branches were observed in this run.
+Validation.Baseline	변경 전 실행의 레시피와 현재 레시피를 비교합니다.	Compares the before run’s recipe with the current recipe.
+Validation.LastSaved	마지막으로 저장한 레시피와 현재 레시피를 비교합니다.	Compares the last saved recipe with the current recipe.
+Validation.NoBaseline	비교할 실행 기록이나 저장된 레시피가 필요합니다.	Select a recorded run or save a baseline recipe.
+Validation.NoImpact	변경과 연결된 실행 가능한 시험이 없습니다.	No runnable tests are linked to the changes.
+Validation.Module	선택 재시험에는 전체판의 검증 모듈이 필요합니다.	Selected retests require the full edition verification module.
+Validation.Retest	선택한 시험 실행	Run selected tests
+Validation.Stop	재시험 중지	Stop retests
+Validation.Working	선택한 시험을 실행 중입니다.	Running selected tests.
+Validation.Done	선택한 시험 {0}개를 실행했습니다. 항목별 결과를 확인하세요.	Ran {0} selected tests. Check the individual results.
+Validation.Cancelled	재시험을 중지했습니다.	Retests stopped.
+Validation.Stale	레시피나 시험 목록이 바뀌었거나 실행 중입니다. 실행을 마치고 검증 기준을 다시 여세요.	The recipe or tests changed, or a run is active. Finish the run and reopen the validation plan.
+Validation.Select	실행할 시험을 선택하세요.	Select tests to run.
+Validation.Export	비교 보고서 저장	Save comparison report
+Validation.Exported	비교 보고서를 저장했습니다.	Comparison report saved.
+Validation.ExportError	보고서를 저장할 수 없습니다. .html 파일 이름과 쓰기 권한을 확인하세요.	Could not save the report. Check the .html file name and write access.
+Validation.Report	검증 결과 비교	Verification comparison
+Validation.Same	변경 전과 변경 후에 서로 다른 실행을 선택하세요.	Select two different runs for the comparison.
+Validation.Changes	실행 당시 설정 비교	Recorded setting changes
+Validation.Result	종합 판정	Overall result
+Validation.Unsaved	입력한 기준으로 판정했습니다. 기준 저장을 누르면 다음에도 사용합니다.	Showing results for the entered limits. Save the limits to use them next time.
+Validation.MissingVerdict	판정이 없거나 일부 제품 판정이 누락되었습니다.	No verdicts or some product verdicts are missing.
+RecipeLib.Title	버전과 자산 비교	Compare versions and assets
+RecipeLib.Version	비교할 버전	Compare with
+RecipeLib.Compare	레시피 파일 선택	Choose recipe file
+RecipeLib.Differences	변경 항목 {0}개	{0} changes
+RecipeLib.Added	추가	Added
+RecipeLib.Removed	제거	Removed
+RecipeLib.Changed	변경	Changed
+RecipeLib.Device	장치	Device
+RecipeLib.Axis	축	Axis
+RecipeLib.Inspection	검사 설정	Inspection settings
+RecipeLib.Layout	위치와 크기	Position and size
+RecipeLib.Step	스텝	Step
+RecipeLib.BuiltIn	내장 간이 판정	Built-in check
+RecipeLib.Profile	품종 프로필	Product profile
+RecipeLib.Name	새 프로필 이름	New profile name
+RecipeLib.Save	현재 값 저장	Save current values
+RecipeLib.Review	적용 전 비교	Preview changes
+RecipeLib.Apply	프로필 적용	Apply profile
+RecipeLib.UniqueName	다른 프로필과 겹치지 않는 이름을 입력하세요.	Enter a unique profile name.
+RecipeLib.Saved	{0} · 제품 치수 {1}개, 위치 {2}개, 스텝 {3}개, 카메라 {4}대의 값을 담았습니다. 레시피를 저장하세요.	{0} · Recorded {1} product sizes, {2} positions, {3} steps and {4} cameras. Save the recipe.
+RecipeLib.PickProfile	현재 값을 저장하거나 적용할 프로필을 선택하세요.	Save the current values or choose a profile.
+RecipeLib.ReviewCount	{0} 적용 전 → 적용 후 · 변경 항목 {1}개	Before → after applying {0} · {1} changes
+RecipeLib.Applied	프로필을 적용했습니다. 실행 전에 변경값을 확인하세요.	Profile applied. Check the changes before running.
+RecipeLib.Stale	레시피가 달라졌습니다. 다시 비교하세요.	The recipe changed. Preview it again.
+RecipeLib.Incompatible	프로필의 장치와 위치, 스텝 및 검사값을 확인하세요.	Check the devices, positions, steps and inspection values in the profile.
+RecipeLib.Stage	레시피 상태	Recipe status
+RecipeLib.Baseline	사용 기준	Baseline
+RecipeLib.Verified	검증 완료	Verified
+RecipeLib.Draft	작성 중	Draft
+RecipeLib.Verify	선택 실행으로 검증	Verify against selected run
+RecipeLib.RunNeeded	현재 설정으로 완료한 실행 하나만 선택하세요.	Select one completed run with the current settings.
+RecipeLib.VerifyFirst	현재 설정으로 완료한 실행을 먼저 검증하세요.	Verify a completed run with these settings first.
+RecipeLib.StageSet	{0} · 상태를 보관하려면 레시피를 저장하세요.	{0} · Save the recipe to keep this status.
+RecipeLib.Inspect	이전 점검	Check transfer
+RecipeLib.Modules	이 PC에 설치된 모듈 {0}개	{0} modules loaded on this PC
+RecipeLib.Acquisition	촬영·검사 모듈을 설치하고 다시 확인하세요.	Install the acquisition and inspection module, then check again.
+RecipeLib.TransferModule	이송 장치 모듈이 필요합니다.	The transfer module is required.
+RecipeLib.WaitModule	신호 대기 옵션에 필요한 모듈이 없습니다.	The signal wait module is missing.
+RecipeLib.Extensions	레시피의 추가 설정을 읽을 모듈이 없습니다.	A module for additional recipe settings is missing.
+RecipeLib.SamplesMissing	산업 시편 폴더와 시편 버전을 확인하세요.	Check the industrial sample folder and version.
+RecipeLib.Samples	산업 시편 연결 {0}개 확인	Checked {0} industrial sample links
+RecipeLib.Assets	이미지·마스크 경로 {0}개 확인 · {1:N0}바이트	Verified {0} image and mask paths · {1:N0} bytes
+RecipeLib.AssetError	이미지나 마스크가 없거나 원본과 다릅니다. 레시피 폴더를 확인하세요.	An image or mask is missing or has changed. Check the recipe folder.
+RecipeLib.ModelError	장치 모델과 검사 설정을 실행 전 점검에서 확인하세요.	Check device models and inspection settings in the pre-run check.
+RecipeLib.Generator	이미지 생성기 연결과 모델 경로를 확인하세요.	Check the image generator and model path.
+RecipeLib.External	외부 생성 모델은 응답기 PC에서 별도로 확인하세요.	Check external generation models separately on the responder PC.
+RecipeLib.Checked	이 PC의 레시피와 자산을 확인했습니다. 이전한 뒤 대상 PC에서 다시 점검하세요.	Local recipe and assets checked. Repeat the check on the destination PC.
+RecipeLib.CheckFailed	이전 전에 표시된 항목을 확인하세요.	Resolve the listed items before transfer.
+RecipeLib.Storage	용량 확인	Measure storage
+RecipeLib.Inventory	저장된 실행 {0}건 · {1:N0}바이트 / 이미지·마스크 {2}개 · {3:N0}바이트 / 임시 파일 {4}개 · {5:N0}바이트	{0} saved runs · {1:N0} bytes / {2} images and masks · {3:N0} bytes / {4} temporary files · {5:N0} bytes
+RecipeLib.Measured	현재 레시피와 저장된 이력 폴더를 확인했습니다.	Checked the current recipe and saved history folder.
+RecipeLib.Retention	보관 수 적용	Apply retention
+RecipeLib.RetentionLabel	이 PC에서 레시피별로 보관할 실행 수	Runs to keep per recipe on this PC
+RecipeLib.RetentionApplied	실행 기록 보관 수를 {0}(으)로 설정했습니다.	Run retention set to {0}.
+RecipeLib.KeepAll	제한 없음	Unlimited
+RecipeLib.Temporary	7일 이상 지난 임시 파일	Temporary files at least seven days old
+RecipeLib.Consent	보관 수를 줄이면 다음 이력 정리 때 오래된 기록과 촬영이 삭제됩니다. 임시 파일은 별도 보관할 수 있습니다. 선택한 변경에 동의합니다.	Reducing retention deletes older runs and captures at the next cleanup. Temporary files can be preserved separately. I agree to the selected change.
+RecipeLib.Preserve	임시 파일 보존	Preserve temporary file
+RecipeLib.Preserved	임시 파일을 보관했습니다. {0}	Temporary file preserved at {0}
+RecipeLib.Runs	검증·백업에 사용할 실행	Runs for verification or backup
+RecipeLib.Backup	선택 실행과 백업	Back up with selected runs
+RecipeLib.Restore	새 폴더로 복원	Restore to new folder
+RecipeLib.BackedUp	레시피·자산과 실행 {0}건을 저장했습니다. {1}	Saved recipe, assets and {0} runs to {1}
+RecipeLib.Restored	복원한 레시피 {0} · 선택한 실행은 같은 폴더의 runs에 별도 보관합니다.	Restored {0}. Selected runs are kept separately in the runs subfolder.
+RecipeLib.PackageError	백업 파일, 이미지 또는 실행 기록을 확인하세요. 기존 파일을 덮어쓰지 않습니다.	Check the package, images and run records. Existing files are protected.
+RecipeLib.Error	파일 경로, 레시피 형식과 폴더 권한을 확인하세요.	Check file paths, recipe format and folder permissions.
+RecipeLib.Manage	이전·보관·백업	Transfer, storage and backup
+RecipeLib.NoRun	이 레시피로 실행한 뒤 검증할 기록을 선택하세요.	Run this recipe, then select a record to verify.
+PositionPlan.Manual	위치를 기록하면 수동 조작을 끝내고 장비를 초기화합니다. 검토 후 적용하세요.	Recording ends manual control and resets the equipment. Review before applying.
+PositionPlan.RecordAndEdit	현재값 기록 후 초기화	Record and reset
+RecipeLib.Start	저장한 버전이나 레시피 파일을 선택하면 현재 설정과 달라진 값을 볼 수 있습니다.	Choose a saved version or recipe file to compare its values with the current settings.
+Desk.ProductOverlap	최근 간섭 경고 · {0:0.000}초 · {1} ↔ 제품 {2} · 도식상 겹침	Last interference warning · {0:0.000} s · {1} ↔ product {2} · schematic overlap
+Changeover.PositionMissing	미등록	Not taught
+Changeover.PositionUnknown	등록값 미확인	Taught value unavailable
+Changeover.GoalMatches	등록값과 일치	Matches taught value
+Changeover.GoalDiffers	등록값과 다름	Differs from taught value
+Changeover.TeachingGoal	{0} · 목표 {1} · {2}	{0} · Target {1} · {2}
+Changeover.GoalUnknown	{0} · 목표 미확인	{0} · Target unavailable
+Changeover.ReviewOnly	확인할 위치만 ({0}/{1})	Needs review ({0}/{1})
+Changeover.ReviewHint	등록값과 목표가 다르거나 값을 확인할 수 없는 위치를 표시합니다. 한 위치가 여러 스텝에 쓰이면 해당 스텝만 표시합니다.	Show positions with different or unavailable targets or missing taught values. Only affected steps are listed.
+Changeover.OpenAxis	축 보기	View axis
+Changeover.OpenMove	스텝 열기	Open step
+Changeover.PickMove	스텝 선택	Choose a step
+Changeover.MoveReference	{0} · {1} · 이동 목표 {2}	{0} · {1} · Move target {2}
+Changeover.MoveHelp	이 위치를 사용하는 이동 스텝을 엽니다. 목표는 바뀌지 않습니다.	Open the move step that uses this position. Its target stays unchanged.
+Changeover.TeachingOnly	티칭 위치만	Teaching positions only
+Changeover.AxisAtOpen	열 때 축 위치	Axis at open
+Changeover.Registered	등록 위치	Taught position
+Changeover.AxisGuidance	창을 열 때 축이 움직이거나 위치를 알 수 없으면 —로 표시합니다.	A dash means the axis was moving or its position was unavailable when this window opened.
+Changeover.Menu	품종 변경 점검…	Product changeover…
+Changeover.Title	품종 변경 점검	Product changeover
+Changeover.Guidance	원본을 보존하려면 먼저 다른 이름으로 저장하세요. 새 품종에 맞는지 확인할 항목을 선택하세요.	Use Save As first to keep the original. Select a setting to check for the new product.
+Changeover.Empty	이 레시피에는 점검할 위치, 속도, 대기 신호 또는 노출 설정이 없습니다.	This recipe has no positions, speeds, signal waits or exposure settings to review.
+Changeover.ReadOnly	실행을 종료하고 편집 중인 값을 적용하거나 취소한 뒤 항목을 열 수 있습니다.	Finish the run and apply or discard pending edits before opening an item.
+Changeover.Item	항목	Setting
+Changeover.Saved	저장값	Saved value
+Changeover.Current	현재 값	Current value
+Changeover.Steps	관련 스텝	Related steps
+Revision.CurrentNote	이전 저장본이나 편집본을 선택하면 현재 레시피와 비교할 수 있습니다.	Select a saved or edited revision to compare it with the current recipe.
+Revision.Item	변경 항목	Setting
+Revision.Before	선택본	Selected revision
+Revision.After	현재	Current
+Revision.Impact	실행에 미치는 영향	Effect on the sequence
+Revision.GoalKept	{0} · 목표 {1} 유지	{0} · Target stays at {1}
+Revision.GoalChanged	{0} · 목표 {1} → {2}	{0} · Target {1} → {2}
+Revision.GoalCurrent	{0} · 현재 목표 {1}	{0} · Current target {1}
+Revision.NoLinkedStep	연결된 스텝 없음	No linked step
+Revision.MoveTarget	이동 목표	Move target
+Revision.WaitLimit	제한 시간	Timeout
+Revision.Exposure	노출 시간	Exposure time
+Revision.OpenTarget	선택 항목 보기	View selected item
+Revision.RestoreAll	리비전 전체 복원	Restore entire revision
+Revision.ReadOnly	실행을 종료하고 편집 중인 값을 적용하거나 취소한 뒤 이동하거나 복원할 수 있습니다.	Finish the run and apply or discard pending edits before navigating or restoring.
+Revision.TargetUnavailable	현재 레시피에서 이 항목을 찾을 수 없습니다.	This item could not be located in the current recipe.
+Revision.Unnamed	이름 없는 항목	Unnamed item
 Scene.UnitChipTooltipTail	개 장치) — 클릭 시 해당 공정 3D 설비로 카메라 포커스	-device unit) — click to focus the camera on the 3D equipment of that process
 Scene.FixedProductX	고정 제품 X (mm)	Fixed product X (mm)
 Scene.FixedProductY	고정 제품 Y (mm)	Fixed product Y (mm)
@@ -4564,7 +5573,7 @@ Shell.ExportRecipeSaved	레시피 파일을 내보냈습니다.	Recipe file expo
 Revision.Restored	리비전을 복원했습니다.	Revision restored.
 Revision.UndoUnavailable	리비전 복원 이후 작업이 바뀌어 되돌릴 수 없습니다.	The work changed after the revision was restored. Revert is unavailable.
 Revision.CurrentEntry	Rev.{0} · 현재	Rev.{0} · Current
-Revision.SavedEntry	저장본 Rev.{0} · {1:g}	Saved Rev.{0} · {1:g}
+Revision.SavedEntry	저장본 Rev.{0} · {1:yyyy-MM-dd HH:mm}	Saved Rev.{0} · {1:yyyy-MM-dd HH:mm}
 Revision.EditEntry	편집본 설정 r{0}	Edited revision r{0}
 Revision.InvalidSnapshot	이 저장본을 읽을 수 없습니다.	This saved revision could not be read.
 Revision.Layout	장비 배치	Equipment layout
@@ -4573,10 +5582,15 @@ Revision.Steps	시퀀스	Sequences
 Revision.Acquisition	촬영 조건·이미지 세트	Capture conditions and image sets
 Revision.Settings	레시피 설정	Recipe settings
 Revision.NoChanges	현재 레시피와 내용이 같습니다.	The current recipe has the same contents.
+Revision.PositionChange	{0} · {1}   선택본 {2} → 현재 {3}	{0} · {1}   Selected {2} → current {3}
+Revision.StepGoal	  {0} · 현재 실행 목표 {1} {2}	  {0} · Current step target {1} {2}
 Revision.ChangedSections	변경된 항목: {0}	Changed sections: {0}
 Revision.AddedItems	추가: {0}	Added: {0}
 Revision.RemovedItems	삭제: {0}	Removed: {0}
 Revision.ChangedItems	변경: {0}	Changed: {0}
+Revision.SummaryAdded	{0} · 추가 {1}개   {2}	{0} · Added ({1})   {2}
+Revision.SummaryRemoved	{0} · 삭제 {1}개   {2}	{0} · Removed ({1})   {2}
+Revision.SummaryModified	{0} · 변경 {1}개   {2}	{0} · Changed ({1})   {2}
 IntegrationWizard.StartManualMockInspection	모의 검사 실행	Start simulated inspection
 Io.ClearedForceUndo	강제값 {0}개를 해제했습니다.	Released {0} forced values.
 Project.ExportInvalidAssetReference	레시피의 상대 경로 이미지 또는 저장된 리비전을 확인할 수 없습니다. 원본 파일을 확인하세요.	A project-relative image or saved revision could not be read. Check the original files.
@@ -4784,7 +5798,7 @@ RunHistory.Goal.FieldScope	시뮬레이션 결과 · 실제 신호/PLC, 실물 �
 RunHistory.Scene.TraceTitle	실행 {0} · 당시 상태	Run {0} · State at that time
 RunHistory.Scene.Boundary	보관 기록 읽기 전용 · 현재 실행/원본 유지	Archived record, read only · current run and original kept
 RunHistory.Scene.BoundaryText	당시 상태를 읽고 있습니다. 현재 실행·설정·선택·시점은 유지됩니다. 장면 시각과 촬영 시각은 각 자료에 표시합니다.	You are reading the state at that time. The current run, settings, selection and time are kept. Scene time and capture time are shown on each item.
-RunHistory.Scene.AlarmPoint	알람 {0:0.00} s	Alarm {0:0.00} s
+RunHistory.Scene.AlarmPoint	알람 {0:0.00#} s	Alarm {0:0.00#} s
 RunHistory.Scene.NoAlarms	보관 알람·경고 없음	No archived alarms or warnings
 RunHistory.Scene.AlarmNote	알람/경고 선택으로 전체 필터 전환	Switched to all events for the selected alarm/warning
 RunHistory.Scene.PinNote	핀 메뉴 선택으로 전체 필터 전환	Switched to all events for the pin menu selection
@@ -4798,6 +5812,21 @@ RunHistory.Scene.CaptureStepReference	스텝 참조	step reference
 RunHistory.Scene.CaptureCycle	{0}번째 사이클	cycle {0}
 RunHistory.Scene.CaptureReferenced	이 스텝이 참조한 촬영	Capture referenced by this step
 RunHistory.Scene.CaptureRecent	이 시점까지의 최근 촬영	Latest capture up to this point
+RunHistory.Scene.CaptureSelected	선택한 촬영	Selected capture
+RunHistory.Scene.CaptureOther	참조가 확인되지 않은 촬영	Capture reference unconfirmed
+RunHistory.Scene.CaptureTimeMissing	촬영 시각 미기록	Time not recorded
+RunHistory.Scene.ProductPath	기록된 위치 보기	View recorded positions
+RunHistory.Scene.NoPosition	좌표 미기록	Coordinates not recorded
+RunHistory.Scene.Exposed	촬영 완료 · 결과 대기	Exposure complete · awaiting result
+RunHistory.Scene.ResultLater	이 장면 이후에 검사 결과가 기록됐습니다.	The inspection result was recorded after this event.
+RunHistory.Scene.NoMatch	이 이벤트에 해당하는 촬영을 확인할 수 없습니다.	No unique capture matches this event.
+RunHistory.Scene.PinDetails	시간축과 알람	Timeline and alarms
+RunHistory.Scene.ShowExposure	촬영 장면 보기	View exposure
+RunHistory.Scene.CommandTime	스텝 타이밍 · {0} · {1:0.###} s	Step timing · {0} · {1:0.###} s
+RunHistory.Scene.ExposureTime	노출 완료 {0:0.###} s	Exposure completed at {0:0.###} s
+RunHistory.Scene.PickStep	촬영 스텝을 선택하세요.	Select a capture step.
+RunHistory.Scene.NoExposureLink	이 스텝과 일치하는 촬영 장면을 확인할 수 없습니다.	No unique exposure matches this step.
+RunHistory.Scene.CaptureAtTime	{0} · {1} · {2}번째 사이클	{0} · {1} · cycle {2}
 RunHistory.Scene.CaptureNone	이 공정은 아직 촬영하지 않았습니다.	This process has not captured yet.
 RunHistory.Scene.CaptureNoResult	이 시점에는 이 촬영의 검사 결과가 없습니다.	There is no inspection result for this capture at this point.
 RunHistory.Scene.CaptureVerdict	{0} · {1}	{0} · {1}
@@ -4813,8 +5842,8 @@ Seq.Pane.Flow	흐름도	Flow
 Seq.Pane.Table	스텝 표	Step table
 Seq.Pane.Scene	3D	3D
 Seq.Pane.Tracks	장치별 트랙	Device tracks
-Seq.Playback.Play	재생	Play
-Seq.Playback.Pause	멈춤	Pause
+Seq.Playback.Play	예상 동작 재생	Preview motion
+Seq.Playback.Pause	재생 일시정지	Pause preview
 Seq.Track.ControlLane	제어 · 분기	Control · branch
 Seq.EditCard.ShowInEquipment	1. 장비 배치에서 보기	Show in 1. Equipment layout
 Shell.ActivityBar.Name	활동 막대	Activity bar
@@ -4854,11 +5883,11 @@ V26Ver.TruthSummaryFixed	정답 대조 — 정답 있는 이미지 {0}장: 맞�
 V26Ver.TruthTermsTip	놓친 NG = 정답이 NG인 제품을 OK로 판정 · 과검출 = 정답이 OK인 제품을 NG로 판정 · 고정 지그 제품은 촬영마다 이미지 1장씩 판정해 이미지마다 셉니다	Missed NG = a product whose truth is NG judged OK · overkill = a product whose truth is OK judged NG · fixed-jig products are judged one image per capture and counted per image
 V26Ver.SetGoal	검증 목표 정하기	Set verification goal
 V26Ver.SetGoalTip	1. 장비 배치에서 이 유닛을 고르고 속성의 검증 목표 칸을 엽니다.	Opens this unit in 1. Equipment layout with the verification goal in its properties.
-V26Ver.StartFirstUseLine	통신 방식부터 수정 전후 비교까지, 연동 순서를 프로그램 안에서 체험합니다.	Try the integration steps in the app, from transport to before/after comparison.
+V26Ver.StartFirstUseLine	외부 프로그램 없이 검사 요청을 보내고 결과를 받는 과정을 체험합니다.	Simulate sending an inspection request and receiving a result without an external program.
 V26Ver.StartFirstUseTip	통신 방식 → 이미지 규격 → 요청·결과 왕복 → 지연·타임아웃 → 수정 전후 비교. 프로그램 안의 시뮬레이션 체험이며 실제 고객 프로그램·장비는 호출하지 않습니다.	Transport → image format → request/result round trip → delay/timeout → before/after comparison. A simulation inside the app; no real customer program or machine is called.
-V26Ver.StartNewLine	빈 작업 공간에서 직접 배치합니다.	Lay out devices on an empty workspace.
+V26Ver.StartNewLine	빈 작업 공간에 장치를 배치합니다.	Place devices in an empty workspace.
 V26Ver.StartBasicLine	기본 공정을 불러와 고칩니다.	Load a basic process and edit it.
-V26Ver.StartGalleryLine	비슷한 예제를 골라 바로 실행합니다.	Pick a similar example and run it.
+V26Ver.StartGalleryLine	공정에 맞는 예제를 골라 실행합니다.	Choose an example to run.
 V26Ver.StartTutorialLine	화면이 누를 자리를 가리킵니다.	The screen points to the next click.
 V26Ver.StartTutorialTip	과제 하나에 동작 하나. 화면이 누를 자리를 가리킵니다. 골라서 실행 → 장치·카메라. 레벨 3 · 4: 불량 분기·알람 다루기, 내 프로그램 연동	One action per task; the screen points to the next click. Pick and run → devices and cameras. Levels 3 and 4: NG branches and alarms, connecting your own program.
 V26Vis.More	더 보기	More
@@ -4884,7 +5913,7 @@ V26Vis.LinkErrorState	연동 오류	Link error
 V26Vis.RunCaptureMore	촬영 · 검사를 따로 실행	Capture or inspect separately
 V26Vis.CaptureOnly	촬영만	Capture only
 V26Vis.InspectAgain	검사만 다시	Inspect again
-V26Ver.StartExampleTest	내장 판정으로 촬영 · 판정 · 배출을 테스트합니다.	Tests capture, verdict and exit with the built-in verdict.
+V26Ver.StartExampleTest	가상 장비에서 촬영, 판정, 배출 과정을 확인합니다.	See how a virtual machine captures images, checks products and sorts them.
 V26Step.AddStep	스텝 추가	Add step
 V26Step.PickStep	왼쪽 목록에서 스텝을 고르세요	Select a step in the list on the left
 V26C.MountedOn	{0}에 장착	Mounted on {0}
@@ -5387,6 +6416,11 @@ Scene.Material.State.MissingProduct	제품 감지 안 됨	Product not detected
 Scene.Material.State.WaitingRetraction	푸셔 후진 대기	Waiting for pusher retraction
 Scene.Material.State.WaitingHome	셔틀 복귀 대기	Waiting for shuttle home
 Blueprint.MappingRequired	바깥 연결마다 사용할 대상을 고르세요. 맞는 대상이 없다면 장치와 신호 설정을 확인하세요.	Select a destination for every external link. If none is compatible, check the device and signal settings.
+Layout.UnitSettings.FixedProduct	유닛 설정 · 고정 제품 X {0}, Y {1}	Unit settings · Fixed product X {0}, Y {1}
+Layout.ProcessTemplate.Menu	공정 템플릿…	Process templates…
+Layout.ProcessTemplate.Help	검사, 분류, 이송, 조립 공정 중 하나를 골라 현재 레시피에 배치합니다.	Choose an inspection, sorting, transfer or assembly process to place in this recipe.
+Layout.CopyProcess.Menu	공정 복사…	Copy process…
+Layout.CopyProcess.Help	선택한 장치가 속한 유닛이나 현재 유닛의 장치와 축, 신호, 시퀀스를 함께 복사합니다.	Copy the selected device’s unit or the current unit, including devices, axes, signals and sequences.
 Blueprint.WriteConflict	출력 연결마다 다른 대상을 고르세요.	Choose a different destination for each output link.
 Io.EngineeringUnit	공학 단위	Engineering unit
 Io.EngineeringUnitInvalid	단위는 24자 이내로 입력하세요. 줄바꿈과 세미콜론은 사용할 수 없습니다.	Enter up to 24 characters without line breaks or semicolons.
@@ -5464,7 +6498,7 @@ Sim.RunEvidence.DecisionSameTick	같은 틱 · 처리 순번으로 판정	Same t
 Sim.RunEvidence.LateBy	{0:0.###} ms 초과	{0:0.###} ms late
 Sim.RunEvidence.Margin	{0:0.###} ms 여유	{0:0.###} ms early
 Sim.RunEvidence.TimedProductStep	{0} · 시작 후 {1:0.0000}초 · {2} · {3}	{0} · {1:0.0000} s after start · {2} · {3}
-Sim.RunEvidence.RestoreRecipe	이 시험의 운전 당시 레시피를 열고 다시 실행하세요.	Open the recipe used for this test run, then rerun it.
+Sim.RunEvidence.RestoreRecipe	시험 당시와 레시피가 다릅니다. 당시 레시피를 열고 다시 실행하세요.	The recipe has changed. Open the recipe used for this test and run it again.
 Sim.RunEvidence.DeadlineNoEvidence	분류 결정과 검사 결과의 대응을 확인할 수 없습니다.	Could not match the sort decision to an inspection result.
 Project.ExportImageSetAssets	이미지 세트 ‘{0}’의 원본, 결과 또는 유효 마스크를 확인하세요.	Check the original, outputs, or validity masks for image set “{0}”.
 Vision.ApprovedHeight.Result	최대 편차 {0:0.###} mm · 한계 {1:0.###} mm	Maximum deviation {0:0.###} mm · Limit {1:0.###} mm
@@ -5656,7 +6690,7 @@ Camera.Industry.Folder	시편 폴더…	Sample folder…
 Camera.Industry.DefaultFolder	기본 폴더	Default folder
 Camera.Industry.FolderHint	적용하면 이 PC의 모든 레시피에 이 폴더를 사용합니다.	Applying this folder affects all recipes on this PC.
 Camera.Industry.FolderTitle	시편 폴더 선택 · 적용하면 이 PC의 모든 레시피에 사용합니다.	Choose a sample folder for all recipes on this PC. Changes take effect on Apply.
-Camera.Industry.Reconnect	시편을 찾을 수 없습니다. 이 PC의 모든 레시피에 사용할 시편 폴더를 선택하세요.	Samples not found. Choose the sample folder to use for all recipes on this PC.
+Camera.Industry.Reconnect	필요한 시편을 읽을 수 없습니다. 드라이브나 폴더 연결을 확인하고 이 PC에서 사용할 시편 폴더를 선택하세요.	The required samples could not be read. Check the drive or folder connection, then choose the sample folder to use on this PC.
 Camera.Industry.ReconnectMismatch	시편이 레시피와 다릅니다. 이 PC의 모든 레시피에 사용할 원래 시편 폴더를 선택하세요.	The samples differ from the recipe. Choose the original sample folder for all recipes on this PC.
 Camera.Industry.Mismatch	레시피와 시편이 다릅니다. 원래 시편 폴더를 선택하세요.	The samples differ from this recipe. Choose the original sample folder.
 Camera.Industry.SelectionMissing	저장된 시편이 없습니다. 원래 시편 폴더를 선택하세요.	The saved sample is missing. Choose the original sample folder.
@@ -5668,7 +6702,9 @@ Camera.Industry.Open	산업 시편 선택	Choose industrial sample
 Camera.Industry.Clear	시편 해제	Clear sample
 Camera.Industry.ReplaceBlocked	기존 파일·이미지 세트·생성기 또는 픽셀 검사 설정을 먼저 해제하세요.	Clear the existing file, image set, generator, or pixel inspection settings first.
 Camera.Industry.Unavailable	시편을 열 수 없습니다. 시편 라이브러리 폴더와 선택한 시편 파일을 확인하세요.	The sample could not be opened. Check the sample library folder and the selected sample files.
-Camera.Industry.LibraryUnavailable	시편 목록을 열 수 없습니다. 시편 라이브러리 폴더를 확인한 뒤 다시 시도하세요.	The sample library could not be opened. Check its folder and try again.
+Camera.Industry.FolderNotResolved	시편 폴더 위치 미확인	Sample folder location unavailable
+Camera.Industry.FolderUnavailable	시편 폴더를 열 수 없습니다. 드라이브나 폴더 연결을 확인한 뒤 [다시 시도]를 누르거나 [시편 폴더…]에서 위치를 선택하세요.	The sample folder could not be opened. Check the drive or folder connection, then select [Retry] or choose a location with [Sample folder…].
+Camera.Industry.LibraryUnavailable	이 폴더의 시편 목록을 읽을 수 없습니다. 시편 폴더를 확인한 뒤 [다시 시도]를 누르거나 [시편 폴더…]에서 다른 위치를 선택하세요.	The sample list in this folder could not be read. Check the contents, then select [Retry] or choose a different location with [Sample folder…].
 Camera.Industry.SampleUnavailable	이 시편을 열 수 없습니다. 사진과 높이맵 파일을 확인하거나 다른 시편을 고르세요.	This sample could not be opened. Check its photo and height map files or choose another sample.
 Camera.Industry.Applied	{0} 시편을 적용했습니다.	Applied sample {0}.
 Camera.Industry.Cleared	산업 시편을 해제했습니다.	Industrial sample cleared.
@@ -5735,3 +6771,7 @@ RecipePackage.TooManyFiles	레시피 파일을 포함해 최대 4,096개까지 �
 RecipePackage.DocumentTooLarge	개정 이력을 포함한 레시피가 32 MiB를 넘습니다. 개정 이력이 더 짧은 사본을 내보내세요.	The recipe and its revision history exceed 32 MiB. Export a copy with a shorter history.
 RecipePackage.ContentTooLarge	레시피와 이미지의 압축 전 크기가 1 GiB를 넘습니다. 이미지 수나 크기를 줄인 사본을 내보내세요.	The uncompressed recipe and images exceed 1 GiB. Export a copy with fewer or smaller images.
 RecipePackage.ManifestTooLarge	패키지 파일 목록이 2 MiB를 넘습니다. 이미지 수를 줄이거나 파일 경로를 짧게 한 사본을 내보내세요.	The package file list exceeds 2 MiB. Export a copy with fewer images or shorter file paths.
+Seq.Trace.FocusPrevious	직전 기록 · {0}	Previous record · {0}
+Seq.Trace.FocusUnrecorded	해당 시각 기록 없음 · 커서를 옮기세요.	No record at this time · move the cursor.
+RunHistory.SignalWait.ElapsedAtObservation	관측 당시 대기 경과 {0:0.###}초	Waited {0:0.###} s when observed
+RunHistory.SignalWait.StartUnrecorded	대기 시작 시각 미기록	Wait start time not recorded

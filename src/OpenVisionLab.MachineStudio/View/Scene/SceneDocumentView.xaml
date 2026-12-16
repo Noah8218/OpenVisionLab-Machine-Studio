@@ -323,8 +323,22 @@
                     </ScrollViewer>
                     <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
                         <ToggleButton x:Name="EquipmentSlotsToggleButton" Margin="8,0,4,0" IsChecked="{Binding IsEquipmentSlotsPanelOpen, Mode=TwoWay}" IsEnabled="{Binding EquipmentMaterialFlow.HasSlots}"
-                                      AutomationProperties.Name="{Binding UnitSettingsButtonText}" ToolTip="{loc:Tr 유닛 이름 · 지그에 고정된 제품 자리}" Style="{StaticResource Ovl.ToggleButton}" ovl:OvlControl.Size="Small" ovl:OvlTactile.IsEnabled="True">
-                            <TextBlock Text="{Binding UnitSettingsButtonText}" />
+                                      AutomationProperties.Name="{Binding UnitSettingsButtonText}" Style="{StaticResource Ovl.ToggleButton}" ovl:OvlControl.Size="Small" ovl:OvlTactile.IsEnabled="True">
+                            <ToggleButton.ToolTip>
+                                <TextBlock><Run Text="{Binding UnitSettingsButtonText, Mode=OneWay}" /><LineBreak /><Run Text="{loc:Tr 유닛 이름 · 지그에 고정된 제품 자리}" /></TextBlock>
+                            </ToggleButton.ToolTip>
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding UnitSettingsButtonText}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ActualWidth, ElementName=EquipmentUnitPipelineBar, Converter={StaticResource SceneWidthBelowConverter}, ConverterParameter=900}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Seq.UnitSettings}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </ToggleButton>
                         <!-- 시안 r66FocusActiveUnit3D: 공정 라인에서 유닛을 골랐을 때만 보인다. -->
                         <Button x:Name="EquipmentFocusUnitButton" Margin="0,0,4,0" Click="OnFocusActiveUnitClick" Content="{loc:Tr 3D 포커스 맞춤}"
@@ -473,8 +487,55 @@
 
                         <StackPanel x:Name="SceneGridSnapGroup" Orientation="Horizontal" VerticalAlignment="Center" Margin="0" IsEnabled="{Binding IsSceneEditable}">
                             <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                            <TextBlock Text="{loc:Tr 격자 스냅}" VerticalAlignment="Center" Margin="0,0,6,0" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.muted}" />
-                            <ComboBox x:Name="SceneGridSnapComboBox" Style="{StaticResource Ovl.ComboBox}" MinHeight="24" MinWidth="125" SelectedIndex="{Binding Layout.SnapStepIndex, Mode=TwoWay}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Loc Key=R5E0.SnapTip}" AutomationProperties.Name="{loc:Tr 격자 스냅}">
+                            <TextBlock Text="{loc:Tr 격자 스냅}" VerticalAlignment="Center" Margin="0,0,6,0" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.muted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layout.IsSingleConveyorSelected}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding Layout.IsLineAlignmentActive}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <Button x:Name="SceneLineAlignmentButton" Command="{Binding Layout.ToggleLineAlignmentCommand}"
+                                    Margin="0,0,5,0" Padding="6,1">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource EquipmentSceneButtonStyle}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Setter Property="Content" Value="{loc:Loc Key=Layout.Line.Short}" />
+                                        <Setter Property="ToolTip" Value="{loc:Loc Key=Layout.Line.StartTip}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Layout.Line.Start}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layout.IsSingleConveyorSelected}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Layout.IsLineAlignmentActive}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Setter Property="Content" Value="{loc:Loc Key=Layout.Line.Finish}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Layout.Line.Finish}" />
+                                                <Setter Property="ToolTip" Value="{loc:Loc Key=Layout.Line.FinishTip}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Layout.ReturnsTo3D}" Value="True">
+                                                <Setter Property="Content" Value="{loc:Loc Key=Layout.Line.Return}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Layout.Line.Return}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button x:Name="SceneAlignConveyorButton" Command="{Binding AlignConveyorCommand}"
+                                    Style="{StaticResource Ovl.Button.Primary}" ovl:OvlControl.Size="Small"
+                                    Content="{loc:Loc Key=Layout.Line.Align}" ToolTip="{loc:Loc Key=Layout.Line.AlignTip}"
+                                    ToolTipService.ShowOnDisabled="True"
+                                    Visibility="{Binding Layout.IsLineAlignmentActive, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <ComboBox x:Name="SceneGridSnapComboBox" MinHeight="24" MinWidth="125" SelectedIndex="{Binding Layout.SnapStepIndex, Mode=TwoWay}" ToolTipService.ShowOnDisabled="True" ToolTip="{loc:Loc Key=R5E0.SnapTip}" AutomationProperties.Name="{loc:Tr 격자 스냅}">
+                                <ComboBox.Style>
+                                    <Style TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layout.IsLineAlignmentActive}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ComboBox.Style>
                                 <ComboBoxItem Content="{loc:Tr 끔 (1 mm씩)}" /><ComboBoxItem Content="{loc:Tr 1 mm 칸에 맞춤}" /><ComboBoxItem Content="{loc:Tr 5 mm 칸에 맞춤}" /><ComboBoxItem Content="{loc:Tr 10 mm 칸에 맞춤}" /><ComboBoxItem Content="{loc:Tr 50 mm 칸에 맞춤}" />
                             </ComboBox>
                         </StackPanel>
@@ -633,6 +694,15 @@
                                         </WrapPanel>
                                         <CheckBox x:Name="SceneNamesCheckBox" Style="{StaticResource Ovl.CheckBox}" Margin="0,10,0,0" Content="{loc:Tr 장치 이름 표시}" IsChecked="{Binding Layout.IsScene3DLabelsVisible, Mode=TwoWay}" />
                                         <CheckBox x:Name="SceneRegionsCheckBox" Style="{StaticResource Ovl.CheckBox}" Margin="0,8,0,0" Content="{loc:Tr 촬영·감지 범위 표시}" IsChecked="{Binding Layout.ViewOptions.AreRegionsVisible, Mode=TwoWay}" />
+                                        <TextBlock x:Name="SceneSelectionDetailsText" Margin="0,6,0,0" Text="{Binding SceneSelectionDetails}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.text}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SceneSelectionDetails}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                         <Button x:Name="SceneViewDefaultsButton" Style="{StaticResource Ovl.Button.Small}" MinHeight="26" Padding="10,0" Margin="0,10,0,0" HorizontalAlignment="Left"
                                                 Click="OnSceneViewDefaultsClick" Content="{loc:Tr 보기 초기화}" />
                                         <TextBlock Margin="0,10,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
@@ -742,7 +812,7 @@
                             </Style.Triggers>
                         </Style>
                     </Border.Style>
-                    <scene:MachineSceneViewport x:Name="SceneViewport"
+                    <scene:MachineSceneViewport x:Name="SceneViewport" EditGuides="{Binding Layout.SceneGuides}"
                                                 UseApplicationTheme="True"
                                                 PreviewMouseRightButtonDown="OnSceneRightButtonDown" PreviewMouseRightButtonUp="OnSceneRightButtonUp"
                                                 IsObliqueView="{Binding Layout.IsObliqueView}"
@@ -764,6 +834,7 @@
                                                 IsSelectionFollowing="{Binding IsSelectionFollowing, ElementName=SimulationOverlayCards, Mode=TwoWay}"
                                                 IsShiftPanEnabled="{Binding Navigation.IsSimulationOverviewWorkspace}"
                                                 IdentityOverlayElement="{Binding ElementName=SceneIdentityCard}"
+                                              LabelObstacleElement="{Binding ElementName=LineMapPanel}"
                                                 UseEquipmentPresentation="{Binding Navigation.IsEquipmentWorkspace}"
                                                 EquipmentAxes="{Binding ProjectAxes}"
                                                 EquipmentDevices="{Binding ProjectDevices}"
@@ -775,7 +846,12 @@
                                 <Setter Property="IsPlacementMoveEnabled" Value="True" />
                                 <Setter Property="AutomationProperties.Name" Value="{Binding SceneTitleText}" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="IsPlacementMoveEnabled" Value="{Binding Layout.IsPlacementMoveTool}" /><Setter Property="AreRegionsVisible" Value="{Binding Layout.ViewOptions.AreRegionsVisible}" /></DataTrigger>
+                                    <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True">
+                                        <Setter Property="IsPlacementMoveEnabled" Value="{Binding Layout.IsPlacementMoveTool}" />
+                                        <Setter Property="AreRegionsVisible" Value="{Binding Layout.ViewOptions.AreRegionsVisible}" />
+                                        <Setter Property="IsLineAlignmentActive" Value="{Binding Layout.IsLineAlignmentActive}" />
+                                        <Setter Property="LinePreview" Value="{Binding Layout.LinePreview}" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True">
                                         <Setter Property="AutomationProperties.Name" Value="{Binding Layout.EquipmentSceneTitleText}" />
                                         <Setter Property="IsDesignMode" Value="False" />
@@ -825,7 +901,8 @@
                 <Border x:Name="LibraryDropOutsideGuide" Panel.ZIndex="25" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,14" Padding="6,3" CornerRadius="{DynamicResource Ovl.Radius.Control}" Background="#CC0B1220">
                     <TextBlock x:Name="LibraryDropOutsideGuideText" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" />
                 </Border>
-                <scene:MachineScene3DViewport x:Name="Scene3DPreviewViewport"
+                <scene:MachineScene3DViewport x:Name="Scene3DPreviewViewport" EditGuides="{Binding Layout.SceneGuides}"
+                                              PlacementRevision="{Binding Layout.PlacementRevision}"
                                               UseApplicationTheme="True"
                                               PreviewMouseRightButtonDown="OnSceneRightButtonDown" PreviewMouseRightButtonUp="OnSceneRightButtonUp"
                                               ItemsSource="{Binding Layout.SceneItems}"
@@ -855,6 +932,7 @@
                                               LabelHeaderElement="{Binding ElementName=EquipmentSceneHeader}"
                                               LabelFooterElement="{Binding ElementName=EquipmentFooterRegion}"
                                               IdentityOverlayElement="{Binding ElementName=SceneIdentityCard}"
+                                              LabelObstacleElement="{Binding ElementName=LineMapPanel}"
                                               FallbackCommand="{Binding Layout.ShowScene3DFallbackCommand}"
                                               ProductRunNumber="{Binding SceneProductRunNumber}"
                                               ArmFixRequestedCommand="{Binding MoveCameraAwayFromArmCommand}"
@@ -891,6 +969,17 @@
                                     <Setter Property="EquipmentTransferSources" Value="{Binding Layout.Items}" />
                                 </MultiDataTrigger>
                                 <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="IsPlacementMoveEnabled" Value="{Binding Layout.IsPlacementMoveTool}" /><Setter Property="AreRegionsVisible" Value="{Binding Layout.ViewOptions.AreRegionsVisible}" /></DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                        <Condition Binding="{Binding Navigation.IsInspectorOpen}" Value="True" />
+                                        <Condition Binding="{Binding IsEquipmentDriveTabOpen}" Value="True" />
+                                        <Condition Binding="{Binding IsSceneEditable}" Value="True" />
+                                        <Condition Binding="{Binding Layout.SelectionCount}" Value="1" />
+                                        <Condition Binding="{Binding Layout.SelectedComponentEditor.Teaching.IsRangeMode}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="TeachingTarget" Value="{Binding Layout.SelectedComponentEditor.Teaching.TargetPreview}" />
+                                </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
                     </scene:MachineScene3DViewport.Style>
@@ -910,6 +999,29 @@
                 </scene:MachineScene3DViewport>
                 <!-- 시안 v24 E15: 속성 칸을 고쳤지만 [변경 적용] 전이면 그 초안 모양(장치 외곽 · 카메라 시야)을 청록 점선과 "적용 전"으로 겹쳐 그린다. 누르기는 받지 않는다. -->
                 <scene:SceneDraftPreviewLayer x:Name="EquipmentDraftPreview" Panel.ZIndex="20" Scene3D="{Binding ElementName=Scene3DPreviewViewport}" Scene2D="{Binding ElementName=SceneViewport}" />
+                <Border x:Name="LineAlignmentCaption" Panel.ZIndex="21" DataContext="{Binding LinePreview, ElementName=SceneViewport}"
+                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,54,64,0" Padding="10,8" MaxWidth="400"
+                        IsHitTestVisible="False" BorderBrush="{DynamicResource Accent.Primary}" BorderThickness="1"
+                        Background="{DynamicResource Ovl.panel}" CornerRadius="{DynamicResource Ovl.Radius.Field}"
+                        TextElement.Foreground="{DynamicResource Ovl.text}" TextElement.FontSize="{DynamicResource Ovl.FontSize.12}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <DockPanel HorizontalAlignment="Left" TextElement.FontWeight="SemiBold">
+                            <TextBlock DockPanel.Dock="Left"><Run Text="{Binding Reference, Mode=OneWay}" /><Run Text=" · " /></TextBlock>
+                            <TextBlock DockPanel.Dock="Right"><Run Text=" · " /><Run Text="{Binding End, Mode=OneWay}" /></TextBlock>
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="38" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Movement}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <TextBlock Text="{loc:Loc Key=Layout.ConveyorSnap.Cycle}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource Ovl.muted}" Visibility="{Binding CanCycle, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    </StackPanel>
+                </Border>
                 <!-- 시안 v26 R12: 확대 · 축소는 휠로 하므로 [+][−] 단추는 숨긴다(메뉴 · 단축키 확대는 그대로). 장비 배치 · 시퀀스 3D 칸의 같은 단추도 숨겼다. -->
                 <Border x:Name="SimulationViewerTools" Panel.ZIndex="21" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Margin="0,12,12,0" Padding="3" CornerRadius="{DynamicResource Ovl.Radius.Field}"
@@ -1430,10 +1542,9 @@
 
                 </Grid>
 
-                <Border Panel.ZIndex="10"
-                        Background="{DynamicResource Scene.Background}">
-                    <Border.Style>
-                        <Style TargetType="Border">
+                <DockPanel Panel.ZIndex="10" Background="{DynamicResource Scene.Background}">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
                                 <MultiDataTrigger>
@@ -1445,11 +1556,21 @@
                                 </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </Border.Style>
+                    </DockPanel.Style>
+                    <Border DockPanel.Dock="Top" Height="{Binding ActualHeight, ElementName=EquipmentSceneHeader}" />
                     <ScrollViewer x:Name="LargeOverviewScrollViewer"
                                   HorizontalScrollBarVisibility="Disabled"
                                   IsVisibleChanged="LargeOverviewScrollViewer_OnIsVisibleChanged"
                                   VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer.Style>
+                            <Style TargetType="ScrollViewer">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsVisible, ElementName=LineMapPanel}" Value="True">
+                                        <Setter Property="Margin" Value="0,0,264,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ScrollViewer.Style>
                         <StackPanel Margin="24">
                             <TextBlock FontSize="{DynamicResource Ovl.FontSize.Title}"
                                        FontWeight="{DynamicResource Ovl.FontWeight.Title}"
@@ -1520,8 +1641,86 @@
                             </ItemsControl>
                         </StackPanel>
                     </ScrollViewer>
-                </Border>
+                </DockPanel>
 
+                <Border x:Name="LineMapPanel" Panel.ZIndex="15" Width="240" Margin="0,0,16,48" Padding="10,7"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="{DynamicResource Ovl.panel}"
+                        BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}"
+                        IsVisibleChanged="LineMapPanel_OnIsVisibleChanged" TextElement.Foreground="{DynamicResource Ovl.text}"
+                        TextElement.FontSize="{DynamicResource Ovl.FontSize.12}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                        <Condition Binding="{Binding Layout.IsLineMapOpen}" Value="True" />
+                                        <Condition Binding="{Binding ShowLineFormPick}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                                <DataTrigger Binding="{Binding Layout.Items.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Border.InputBindings>
+                        <KeyBinding Key="Escape" Command="{Binding Layout.ToggleLineMapCommand}" />
+                        <KeyBinding Key="Home" Command="NavigationCommands.BrowseHome" CommandTarget="{Binding ElementName=LineMap}" />
+                    </Border.InputBindings>
+                    <StackPanel>
+                        <DockPanel>
+                            <Button x:Name="LineMapCloseButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Small}"
+                                    Margin="6,0,0,0" Padding="8,0" MinHeight="26" Content="{loc:Loc Key=R24.Close}"
+                                    Command="{Binding Layout.ToggleLineMapCommand}" ToolTip="{loc:Loc Key=Layout.LineMap.Hide}" />
+                            <Button x:Name="LineMapOverviewButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Small}"
+                                    Padding="8,0" MinHeight="26" Content="{loc:Loc Key=Layout.LineMap.Whole}" ToolTip="{loc:Loc Key=Layout.LineMap.Line}"
+                                    Command="NavigationCommands.BrowseHome" CommandTarget="{Binding ElementName=LineMap}" />
+                            <TextBlock Text="{loc:Loc Key=Layout.LineMap.Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <scene:SceneLineMap x:Name="LineMap" Height="100" Margin="0,4,0,3" DataContext="{Binding Layout}"
+                                            Focusable="True" ClipToBounds="True" Cursor="Hand"
+                                            Scene2D="{Binding ElementName=SceneViewport}" Scene3D="{Binding ElementName=Scene3DPreviewViewport}"
+                                            ShowUnitCommand="{Binding DataContext.ShowEquipmentUnitCommand, ElementName=LineMapPanel}"
+                                            ShowOverviewCommand="{Binding DataContext.ShowEquipmentOverviewCommand, ElementName=LineMapPanel}"
+                                            AutomationProperties.Name="{loc:Loc Key=Layout.LineMap.Title}" AutomationProperties.HelpText="{loc:Loc Key=Layout.LineMap.Help}" />
+                        <DockPanel>
+                            <TextBlock x:Name="LineMapMode" Margin="0,0,6,0" Foreground="{DynamicResource Ovl.muted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{loc:Loc Key=Layout.LineMap.Orbit}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Layout.IsTopView}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Layout.LineMap.Plan}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Layout.IsLargeOverview}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Layout.LineMap.Line}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock x:Name="LineMapUnit" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{Binding HoverName, ElementName=LineMap}" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Layout.HasSceneScope}" Value="True" />
+                                                    <Condition Binding="{Binding HoverName, ElementName=LineMap}" Value="{x:Null}" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Text" Value="{Binding Layout.SceneTitleText}" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
                 <Grid x:Name="StationUnitEditorOverlay" Panel.ZIndex="20"
                       IsVisibleChanged="StationUnitEditor_OnIsVisibleChanged"
                       Visibility="{Binding IsStationUnitEditorOpen, Converter={StaticResource BooleanToVisibilityConverter}}"

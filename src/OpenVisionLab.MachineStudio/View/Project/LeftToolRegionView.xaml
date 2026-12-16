@@ -556,7 +556,7 @@
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="Margin" Value="0" />
-                            <Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="32" />
+                            <Setter Property="Padding" Value="0" /><Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Row}" />
                             <!-- TC-4b: 줄 바탕(올림 list-hover · 고름 panel + line2) · 키보드 포커스 고리(Ovl.FocusVisual.Row)는 테마 ListBoxItem(Ovl.ListRow.Template)이 그린다. -->
                             <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
                             <Setter Property="AutomationProperties.HelpText" Value="{Binding Id}" />
@@ -575,7 +575,7 @@
                         <DataTemplate>
                             <Border Style="{StaticResource Ovl.ListRow.Divider}">
                             <StackPanel>
-                                <Border Padding="12,0,10,0" MinHeight="32">
+                                <Border Padding="12,0,10,0" MinHeight="{DynamicResource Ovl.Size.Row}">
                                     <Grid VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <ovl:OvlIcon x:Name="InspectionCameraRowPdIcon" Visibility="Collapsed" Size="16" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}">

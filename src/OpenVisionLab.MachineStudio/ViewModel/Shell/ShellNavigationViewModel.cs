@@ -1264,14 +1264,7 @@ public sealed class ShellNavigationViewModel : ViewModelBase, IDisposable
         if (!layoutPerMode) return null;
         var layout = ReadDockLayout(workspace);
         if (layout is null) return null;
-        var requiredPane = workspace switch
-        {
-            "sequence" => "sequence.tracks",
-            "equipment" => "@" + EquipmentPropsGroup,
-            "inspection" => "inspection.camera",
-            _ => null
-        };
-        if (requiredPane is null || layout.Contains(requiredPane, StringComparison.Ordinal)) return layout;
+        if (HasRequiredDockPane(workspace, layout)) return layout;
         RememberDockLayout(workspace, null);
         if (workspace == "sequence")
         {
@@ -1328,6 +1321,18 @@ public sealed class ShellNavigationViewModel : ViewModelBase, IDisposable
             if (id == workspace + ".explorer") RememberPanelOpen(workspace, isVisible, null);
             if (id == workspace + ".inspector") RememberPanelOpen(workspace, null, isVisible);
         }
+    }
+
+    internal static bool HasRequiredDockPane(string workspace, string layout)
+    {
+        var requiredPane = workspace switch
+        {
+            "sequence" => "sequence.tracks",
+            "equipment" => "@" + EquipmentPropsGroup,
+            "inspection" => "inspection.camera",
+            _ => null
+        };
+        return requiredPane is null || layout.Contains(requiredPane, StringComparison.Ordinal);
     }
 
     public string? ReadDockLayout(string workspace)

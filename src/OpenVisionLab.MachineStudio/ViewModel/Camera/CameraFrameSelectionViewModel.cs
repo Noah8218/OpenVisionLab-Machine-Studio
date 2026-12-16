@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -64,7 +65,7 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
         _readSource = readSource ?? ((_, capture, _) => Task.FromResult(capture with { ImageError = T("Camera.FrameBytesUnavailable") }));
 
     public event EventHandler? SelectionChanged;
-    public IReadOnlyList<CameraFrameOption> Options { get; private set; } = [];
+    public IReadOnlyList<CameraFrameOption> Options { get; private set; } = ReadOnlyObservableCollection<CameraFrameOption>.Empty;
     public CameraFrameOption SelectedOption
     {
         get => _cameraId is not null && _pins.TryGetValue(_cameraId, out var pin) ? Options.FirstOrDefault(item => item.Key == pin.Key) ?? pin : _automatic;
@@ -78,7 +79,7 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
             {
                 _loaded.Remove(KeyText(retryKey));
                 value = value with { Capture = value.Capture with { ImageError = null } };
-                Options = Options.Select(item => item.Key == retryKey ? value : item).ToArray();
+                Options = FrameOptions(Options.Select(item => item.Key == retryKey ? value : item));
                 if (_live?.Key == retryKey) _live = value;
             }
             if (value.Key is null) _pins.Remove(_cameraId);
@@ -306,8 +307,8 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
         }
         // 실행 중에는 스냅샷마다 이 갱신이 불린다. 내용이 같으면 같은 목록을 유지해 콤보 상자 항목 · 바인딩을 매번 새로 만들지 않는다
         // (2026-12-04 전체 실행 멈춤 진단: 스냅샷마다 생긴 바인딩 정리 작업이 쌓여 UI 스레드가 한가해지지 못함).
-        var next = new[] { _automatic }.Concat(options).ToArray();
-        if (!next.SequenceEqual(Options)) Options = next;
+        options.Insert(0, _automatic);
+        if (!options.SequenceEqual(Options)) Options = FrameOptions(options);
         ResolveDisplay();
     }
 
@@ -370,9 +371,9 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
 
         if (_disposed || !ReferenceEquals(_inspectionInput, source) || _pendingKey is not null) return;
         var pinned = displayed with { Capture = capture, NumericalInput = numerical, IsFrozenOriginal = true };
-        Options = Options.Any(item => item.Key == pinned.Key)
-            ? Options.Select(item => item.Key == pinned.Key ? pinned : item).ToArray()
-            : [.. Options, pinned];
+        Options = FrameOptions(Options.Any(item => item.Key == pinned.Key)
+            ? Options.Select(item => item.Key == pinned.Key ? pinned : item)
+            : Options.Append(pinned));
         SelectedOption = pinned;
     }
 
@@ -450,7 +451,7 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
         if (_disposed) return;
         _automatic = new(T("Camera.FrameLatest"));
         CameraFrameOption Relabel(CameraFrameOption item) => item.Capture is { } capture ? item with { Label = Label(capture, item.Key!.ScopeId, item.IsArchived), IdTip = IdTip(capture, item.Key!.ScopeId) } : _automatic;
-        Options = Options.Select(Relabel).ToArray();
+        Options = FrameOptions(Options.Select(Relabel));
         foreach (var id in _pins.Keys.ToArray()) _pins[id] = Relabel(_pins[id]);
         foreach (var id in _lastFrames.Keys.ToArray()) _lastFrames[id] = Relabel(_lastFrames[id]);
         if (_displayed is not null) _displayed = Relabel(_displayed);
@@ -591,7 +592,7 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
             if (Options.FirstOrDefault(item => item.Key == key)?.Capture is { } current) loaded = current with { Pixels = loaded.Pixels, PreviewGray8 = loaded.PreviewGray8 ?? current.PreviewGray8, ImageError = loaded.ImageError };
             _loaded[KeyText(key)] = loaded;
             var updated = selected with { Capture = loaded };
-            Options = Options.Select(item => item.Key == key ? updated : item).ToArray();
+            Options = FrameOptions(Options.Select(item => item.Key == key ? updated : item));
             if (_cameraId is { } camera && _pins.GetValueOrDefault(camera)?.Key == key) _pins[camera] = updated;
             if (_live?.Key == key) _live = updated;
             if (_cameraId is not null && _lastFrames.GetValueOrDefault(_cameraId)?.Key == key) _lastFrames[_cameraId] = updated;
@@ -656,10 +657,15 @@ public sealed class CameraFrameSelectionViewModel : ViewModelBase, IDisposable, 
     private static string T(string key) => OpenVisionLanguageService.T(key);
     private static string KeyText(CameraCaptureFrameKey key) => JsonSerializer.Serialize(key);
 
+    // WPF가 비알림 목록의 뷰를 임시 보관하면서 지나간 프레임까지 붙잡지 않도록 한다.
+    private static ReadOnlyObservableCollection<CameraFrameOption> FrameOptions(IEnumerable<CameraFrameOption> items) =>
+        new(new ObservableCollection<CameraFrameOption>(items));
+
     public void Dispose()
     {
         _disposed = true; CancelLoad(); _pins.Clear(); _loaded.Clear(); _activeOptions.Clear(); _lastFrames.Clear();
-        Options = []; _displayed = null; _live = null; _inspectionInput = null; Image = null; NumericalInput = null;
+        Options = ReadOnlyObservableCollection<CameraFrameOption>.Empty;
+        _displayed = null; _live = null; _inspectionInput = null; Image = null; NumericalInput = null;
         _pinDisplayedFrameCommand?.RaiseCanExecuteChanged();
     }
 }

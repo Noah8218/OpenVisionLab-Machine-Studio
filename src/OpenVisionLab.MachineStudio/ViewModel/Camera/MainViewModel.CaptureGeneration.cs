@@ -17,7 +17,7 @@ public sealed partial class MainViewModel
         ?.Create(new StudioCaptureGenerationContext(this));
 
     // 모듈이 없으면 생성 이미지를 줄 곳이 없다. 실행해서 시간 초과로 끝나게 두지 않고 시작 전에 막아 합성 이미지로 바꾸게 한다.
-    private Task<IReadOnlyList<RunCheckItem>> FindImageInputItemsAsync() =>
+    internal Task<IReadOnlyList<RunCheckItem>> FindImageInputItemsAsync() =>
         _captureGeneration?.CheckAsync(CurrentProject, CurrentProjectPath, IsBuiltInJudgment) ?? Task.FromResult(FindUnavailableGenerators(CurrentProject));
 
     internal static IReadOnlyList<RunCheckItem> FindUnavailableGenerators(MachineProjectDocument project) =>

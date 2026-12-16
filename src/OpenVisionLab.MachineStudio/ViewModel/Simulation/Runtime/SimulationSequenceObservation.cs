@@ -121,7 +121,7 @@ public sealed record SimulationSequenceObservation(
         if (execution.Status == SequenceExecutionStatus.Running && snapshot.RunMode == SimulationRunMode.Paused)
             state = T("Shell.Paused");
         string detail = execution.Status == SequenceExecutionStatus.Faulted && execution.LastError is { } error
-            ? $"{error.Code} · {error.Message}"
+            ? RuntimeAlarmBandViewModel.AlarmMessage(project, error)
             : execution.Status == SequenceExecutionStatus.Running && step is not null
                 ? T($"Sequence.Action.{step.Action}") : string.Empty;
         // 시안 R117b: HW 트리거 입력 OFF로 촬영 스텝이 멈춰 있으면 카메라와 신호 이름을 보인다.

@@ -34,6 +34,7 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
     private readonly RelayCommand _playPauseCommand;
     private readonly RelayCommand _nextCommand;
     private SequenceTimeline _timeline = SequenceTimeline.Empty;
+    private SequenceDefinition? _playbackSequence;
     private double _time;
     private bool _isPlaying;
     private DateTime _lastTick;
@@ -60,6 +61,7 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
         _previousCommand = new RelayCommand(_ => Step(-1), _ => HasTimeline);
         _nextCommand = new RelayCommand(_ => Step(1), _ => HasTimeline);
         _playPauseCommand = new RelayCommand(_ => TogglePlay(), _ => HasTimeline);
+        _playbackSequence = _editor.SelectedSequence;
         _editor.PropertyChanged += OnEditorPropertyChanged;
         _editor.Steps.CollectionChanged += OnStepsChanged;
         QueueRebuild();
@@ -242,8 +244,13 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
         switch (e.PropertyName)
         {
             case nameof(SequenceEditorViewModel.SelectedSequence):
-                Stop(selectCurrent: false);
-                SetTime(0);
+                // 언어를 바꾸면 같은 시퀀스도 다시 통지된다. 실제로 다른 시퀀스를 선택할 때만 처음으로 돌아간다.
+                if (!ReferenceEquals(_playbackSequence, _editor.SelectedSequence))
+                {
+                    _playbackSequence = _editor.SelectedSequence;
+                    Stop(selectCurrent: false);
+                    SetTime(0);
+                }
                 QueueRebuild();
                 break;
             case nameof(SequenceEditorViewModel.SelectedStep):

@@ -10,6 +10,7 @@ using OpenVisionLab.Machine.Simulation.Camera;
 using OpenVisionLab.Machine.Simulation.Compilation;
 using OpenVisionLab.Machine.Simulation.Engine;
 using OpenVisionLab.Machine.Simulation.Layout;
+using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 
 namespace OpenVisionLab.Machine.Simulation.Readiness;
@@ -40,11 +41,13 @@ public static class RunAlarmItemBuilder
             : new RunCheckTarget(RunCheckTargetKind.Project, error.SequenceId);
         var fixes = new List<RunCheckFix>();
         List<string> arguments = step is null ? [] : [StepName(sequence, step)];
-        RunCheckCauseLine? afterExitLine = null, ejectLine = null, actionLine = null, robotJigLine = null;
+        RunCheckCauseLine? afterExitLine = null, ejectLine = null, actionLine = null, robotJigLine = null, arrivalLine = null;
 
         string code = $"Alarm.{error.Code}";
         if (step is not null)
         {
+            var sensorWait = error.Code == SequenceExecutionErrorCode.StepTimedOut && step.Action == SequenceStepAction.WaitSignal
+                ? SensorFlowRule.Analyze(project, sequence!)?.Waits.FirstOrDefault(wait => wait.Step == step) : null;
             if (error.Code is SequenceExecutionErrorCode.AxisMoveFailed or SequenceExecutionErrorCode.AxisFaulted && step.Action is SequenceStepAction.MoveAxis or SequenceStepAction.WaitAxisDone)
             {
                 var servo = AxisServoRule.Find(project, sequence!, step.Id, step.TargetId);
@@ -90,7 +93,8 @@ public static class RunAlarmItemBuilder
             {
                 fixes.Add(new RunCheckFix(RunCheckFixKind.RegenerateSequence, "RemoveStep", [StepName(sequence, step)], target));
             }
-            else if (error.Code == SequenceExecutionErrorCode.StepTimedOut && step.Action == SequenceStepAction.WaitSignal && TimeoutFix(project, sequence!, step) is { } seconds)
+            else if (error.Code == SequenceExecutionErrorCode.StepTimedOut && step.Action == SequenceStepAction.WaitSignal
+                && sensorWait?.Issue is null && sensorWait?.Previous is null && TimeoutFix(project, sequence!, step) is { } seconds)
             {
                 string timeoutValue = Format(seconds * 1000);
                 fixes.Add(new RunCheckFix(RunCheckFixKind.SetValue, "SetTimeout", [StepName(sequence, step), Format(step.TimeoutMs / 1000d), Format(seconds)],
@@ -210,7 +214,7 @@ public static class RunAlarmItemBuilder
                         : ExitZoneCauseLine(project, observed, productRunNumber);
                     if (observed?.ExitId is { } exitId)
                         fixes.Add(GoTo("OpenExitZone", new RunCheckTarget(RunCheckTargetKind.Component, exitId, Field: "zone")));
-                    if (EjectTransportFix(project, sequence!, step, ejectMessage) is { } transportFix) fixes.Add(transportFix);
+                    if (EjectTransportFix(project, sequence!, step, ejectMessage, observed) is { } transportFix) fixes.Add(transportFix);
                     actionLine = EjectActionLine(sequence!, step, ejectMessage);
                 }
             }
@@ -236,7 +240,11 @@ public static class RunAlarmItemBuilder
                 && project.Devices.FirstOrDefault(device => device.Sensor?.OutputChannelId == step.TargetId) is { } sensorDevice)
             {
                 var sensorPart = project.Layouts.SelectMany(layout => layout.Components).FirstOrDefault(part => part.BehaviorBindingId == sensorDevice.Id);
-                actionLine = new RunCheckCauseLine("Alarm.BandFixSensorWait", [PartName(sensorPart, string.IsNullOrWhiteSpace(sensorDevice.Name) ? sensorDevice.Id : sensorDevice.Name)]);
+                if (sensorWait?.FromFeedSeconds is { } arrival && double.IsFinite(arrival))
+                    arrivalLine = new RunCheckCauseLine("Alarm.FlowReadiness.Estimate", [Format(arrival)]);
+                actionLine = sensorWait is null
+                    ? new RunCheckCauseLine("Alarm.BandFixSensorWait", [PartName(sensorPart, string.IsNullOrWhiteSpace(sensorDevice.Name) ? sensorDevice.Id : sensorDevice.Name)])
+                    : new RunCheckCauseLine("Alarm.FlowReadiness." + (sensorWait.Issue?.ToString() ?? "Check"), []);
                 if (!fixes.Any(fix => fix.Kind == RunCheckFixKind.OpenSettings && fix.Code == "OpenLiveIo"))
                     fixes.Add(new RunCheckFix(RunCheckFixKind.OpenSettings, "OpenLiveIo", [], new RunCheckTarget(RunCheckTargetKind.Setting, step.TargetId)));
             }
@@ -244,8 +252,26 @@ public static class RunAlarmItemBuilder
 
         fixes.Add(GoTo(step is not null ? "GoToStep" : "GoToSequence", target));
         var causeLine = afterExitLine ?? ejectLine ?? robotJigLine;
-        RunCheckCauseLine[] causeLines = [.. new[] { causeLine, actionLine }.OfType<RunCheckCauseLine>()];
+        RunCheckCauseLine[] causeLines = [.. new[] { causeLine, arrivalLine, actionLine }.OfType<RunCheckCauseLine>()];
         return new RunCheckItem(code, ProjectDocumentDiagnosticSeverity.Error, arguments, target, fixes, detail) { CauseLines = causeLines };
+    }
+
+    /// <summary>오류를 보고한 스냅샷의 센서와 해당 유닛의 제품 하나가 모두 있을 때만 장면 좌표를 기록한다.</summary>
+    public static RunCheckCauseLine? ObserveSensorStop(MachineProjectDocument project, SequenceExecutionError error, SimulationSnapshot snapshot)
+    {
+        if (error.Code != SequenceExecutionErrorCode.StepTimedOut || snapshot.ProjectId != project.Id
+            || !snapshot.Sequences.Any(item => item.Status == SequenceExecutionStatus.Faulted && item.LastError == error)
+            || project.Sequences.FirstOrDefault(item => item.Id == error.SequenceId) is not { UnitId: { } unitId } sequence
+            || sequence.Steps.FirstOrDefault(item => item.Id == error.StepId) is not { Action: SequenceStepAction.WaitSignal } step
+            || WaitCondition(step) is not ("true" or "1")
+            || project.Devices.Where(device => device.Sensor?.OutputChannelId == step.TargetId).ToArray() is not [var device]
+            || UnitBlueprintCloner.ActiveLayout(project)?.Components.Where(part => part.UnitId == unitId
+                && part.Kind == LayoutComponentKind.DigitalSensor && part.BehaviorBindingId == device.Id).ToArray() is not [var part]
+            || snapshot.LayoutComponents.FirstOrDefault(component => component.Id == part.Id) is not { } sensor
+            || snapshot.UnitMaterialSlots.Where(slot => slot.UnitId == unitId).ToArray()
+                is not [{ State: "Occupied", InstanceId.Length: > 0, X: { } x } slot]
+            || !double.IsFinite(sensor.X) || !double.IsFinite(x + slot.PlacementX)) return null;
+        return new RunCheckCauseLine("Alarm.FlowReadiness.Observed", [Format(sensor.X), Format(x + slot.PlacementX)]);
     }
 
     private static RunCheckCauseLine ExitZoneCauseLine(MachineProjectDocument project, SequenceExitZoneObservation observed, int? productRunNumber)
@@ -274,16 +300,26 @@ public static class RunAlarmItemBuilder
     private static readonly Regex EjectZoneMessage = new(@"제품 X (?<x>-?\d+(?:\.\d+)?) mm, 영역 X (?<lo>-?\d+(?:\.\d+)?)~(?<hi>-?\d+(?:\.\d+)?) mm", RegexOptions.CultureInvariant);
 
     // 제품 X가 영역 시작보다 작을 때만: t = (영역 시작 − 제품 X) ÷ 배출 컨베이어 속도(0.1 s 올림, 120 s 이하). 배출 앞 이송 타이머가 있으면 그 값에 더하고, 없으면 이송 3스텝 넣기.
-    // shortcut: 엔진 메시지를 읽는다, 문맥 오류가 수치를 따로 실으면 그 값으로 바꾼다.
-    // shortcut: 배출 스텝 바로 앞 이송 타이머는 실행 경로에서 SetSignal · Delay만 건너뛰며 찾는다, 이송이 다른 스텝에 섞이면 못 찾아 이송 3스텝 넣기로 둔다.
-    private static RunCheckFix? EjectTransportFix(MachineProjectDocument project, SequenceDefinition sequence, SequenceStepDefinition step, string message)
+    private static RunCheckFix? EjectTransportFix(MachineProjectDocument project, SequenceDefinition sequence, SequenceStepDefinition step,
+        string message, SequenceExitZoneObservation? observed)
     {
-        var match = EjectZoneMessage.Match(message);
-        if (!match.Success) return null;
-        double productX = double.Parse(match.Groups["x"].Value, CultureInfo.InvariantCulture), zoneStart = double.Parse(match.Groups["lo"].Value, CultureInfo.InvariantCulture);
+        double productX, zoneStart;
+        if (observed is not null)
+        {
+            productX = observed.ProductX;
+            zoneStart = observed.ExitX - observed.Width / 2;
+        }
+        else
+        {
+            // 이전 기록에는 배출 구역 관측값 없이 진단 문장만 남는다.
+            var match = EjectZoneMessage.Match(message);
+            if (!match.Success) return null;
+            productX = double.Parse(match.Groups["x"].Value, CultureInfo.InvariantCulture);
+            zoneStart = double.Parse(match.Groups["lo"].Value, CultureInfo.InvariantCulture);
+        }
         if (!(productX < zoneStart)) return null;
         var parts = project.Layouts.SelectMany(layout => layout.Components).ToList();
-        var exit = parts.FirstOrDefault(part => part.Kind == LayoutComponentKind.ExitPosition && part.Id == step.TargetId)
+        var exit = parts.FirstOrDefault(part => part.Kind == LayoutComponentKind.ExitPosition && part.Id == (observed?.ExitId ?? step.TargetId))
             ?? parts.Where(part => part.Kind == LayoutComponentKind.ExitPosition && part.UnitId == sequence.UnitId && part.MaterialConveyorId is not null)
                 .OrderBy(part => part.ZIndex).ThenBy(part => part.Id, StringComparer.Ordinal).FirstOrDefault();
         var conveyorPart = exit?.MaterialConveyorId is { } conveyorId ? parts.FirstOrDefault(part => part.Kind == LayoutComponentKind.Conveyor && part.Id == conveyorId) : null;
@@ -293,6 +329,26 @@ public static class RunAlarmItemBuilder
         if (seconds > 120) return null;
 
         var path = StepsBefore(sequence, step);
+        // 푸셔 동작 뒤에 이송을 넣으면 제품이 도착하기 전에 푸셔가 이미 복귀한다.
+        // 실제 배출구와 대기·정지·실린더 완료가 모두 확인된 경우만 기존 타이머를 제안한다.
+        if (observed is not null && observed.ExitId == exit?.Id && step.Parameter == "NG")
+        {
+            int stop = path.Count - 1;
+            while (stop >= 3 && IsCylinderCycle(project, path, stop)) stop -= 4;
+            if (stop < path.Count - 1 && stop >= 2 && path[stop - 1].Action == SequenceStepAction.Delay
+                && path[stop].Action == SequenceStepAction.SetSignal && path[stop].TargetId == conveyor.RunCommandChannelId
+                && WaitCondition(path[stop]) is "false" or "0"
+                && path[stop - 2].Action == SequenceStepAction.SetSignal && path[stop - 2].TargetId == conveyor.RunCommandChannelId
+                && WaitCondition(path[stop - 2]) is "true" or "1"
+                && double.TryParse(path[stop - 1].Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out double prior))
+            {
+                var duration = Math.Round(prior + (observed.ExitX - productX) / conveyor.SpeedUnitsPerSecond, 1, MidpointRounding.AwayFromZero);
+                var predicted = productX + (duration - prior) * conveyor.SpeedUnitsPerSecond;
+                if (prior >= 0 && duration > prior && duration <= 120 && Math.Abs(predicted - observed.ExitX) <= observed.Width / 2)
+                    return new RunCheckFix(RunCheckFixKind.SetValue, "AddEjectTransport", [Format(duration - prior)],
+                        StepTarget(path[stop - 1], sequence.Id, "Parameter"), Tenth(duration));
+            }
+        }
         var on = new bool[path.Count];
         bool running = false;
         for (int index = 0; index < path.Count; index++)
@@ -310,6 +366,21 @@ public static class RunAlarmItemBuilder
         }
         return new RunCheckFix(RunCheckFixKind.RegenerateSequence, "AddEjectTransport", [Tenth(seconds), conveyor.RunCommandChannelId, PartName(conveyorPart, conveyorPart.Id)],
             new RunCheckTarget(RunCheckTargetKind.Step, step.Id, sequence.Id), Tenth(seconds));
+    }
+
+    private static bool IsCylinderCycle(MachineProjectDocument project, IReadOnlyList<SequenceStepDefinition> path, int end)
+    {
+        var extend = path[end - 3];
+        var extended = path[end - 2];
+        var retract = path[end - 1];
+        var retracted = path[end];
+        return extend.Action == SequenceStepAction.SetSignal && WaitCondition(extend) is "true" or "1"
+            && extended.Action == SequenceStepAction.WaitSignal && WaitCondition(extended) is "true" or "1"
+            && retract.Action == SequenceStepAction.SetSignal && WaitCondition(retract) is "false" or "0"
+            && retracted.Action == SequenceStepAction.WaitSignal && WaitCondition(retracted) is "true" or "1"
+            && extend.TargetId == retract.TargetId && project.Devices.Any(device => device.Cylinder is { } cylinder
+                && cylinder.ExtendCommandChannelId == extend.TargetId && cylinder.ExtendedSensorChannelId == extended.TargetId
+                && cylinder.RetractedSensorChannelId == retracted.TargetId);
     }
 
     private static string Tenth(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);

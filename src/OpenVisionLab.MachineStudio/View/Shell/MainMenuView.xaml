@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:vm="clr-namespace:OpenVisionLab.MachineStudio.ViewModel"
              xmlns:layouts="clr-namespace:OpenVisionLab.Machine.Core.Layouts;assembly=OpenVisionLab.Machine.Core"
              xmlns:devices="clr-namespace:OpenVisionLab.Machine.Core.Devices;assembly=OpenVisionLab.Machine.Core"
              xmlns:lang="clr-namespace:OpenVisionLab;assembly=OpenVisionLab.Localization">
@@ -49,6 +50,7 @@
         <Border BorderThickness="1,0,0,0" BorderBrush="{DynamicResource Ovl.line2}" Padding="8,0,0,0" Height="26" VerticalAlignment="Center">
         <Menu VerticalAlignment="Center" Padding="0" Background="Transparent" UseLayoutRounding="False">
             <MenuItem Header="{loc:Tr 파일}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="OpenLibraryItem" Header="{loc:Loc Key=Workbench.Library}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Library" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 새 레시피}" Command="{Binding NewProjectCommand}" InputGestureText="New" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 2D 비전 검사 템플릿}" Command="{Binding OpenStandard2DTemplateCommand}" InputGestureText="{loc:Tr 2D}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="FixedHeightInspectionTemplateMenuItem" Header="{loc:Tr 3D 높이 검사 템플릿}" Command="{Binding OpenFixedHeightInspectionTemplateCommand}" InputGestureText="{loc:Tr 3D}" Style="{StaticResource R24SubmenuItemStyle}" />
@@ -65,9 +67,13 @@
                 <MenuItem Header="{loc:Loc Key=RecipePackage.SaveMenu}" Command="{Binding ExportRecipeFileCommand}" InputGestureText="{loc:Tr 내보내기}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="RevisionHistoryMenuItem" Header="{loc:Tr 리비전 기록…}" Command="{Binding OpenRecipeRevisionHistoryCommand}"
                           InputGestureText="{loc:Tr 변경 비교 · 복원}" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="ProductChangeoverMenuItem" Header="{loc:Loc Key=Changeover.Menu}" Command="{Binding OpenProductChangeoverCommand}"
+                          Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 시작 화면으로}" Command="{Binding ReturnToStartScreenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem x:Name="EquipmentProcessMenuItem" Header="{loc:Tr 장비·공정}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="OpenPositionsItem" Header="{loc:Loc Key=Workbench.Positions}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Positions" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="OpenBlocksItem" Header="{loc:Loc Key=Workbench.Blocks}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Blocks" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 장치 추가 및 스텝 삽입…}" Command="{Binding AddDeviceMenuCommand}" InputGestureText="Insert" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{Binding Navigation.EquipmentPaletteMenuText}" Command="{Binding EquipmentPaletteFromMenuCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 모두 선택}" Command="{Binding Layout.SelectAllCommand}" InputGestureText="Ctrl+A" Style="{StaticResource R24SubmenuItemStyle}" />
@@ -89,6 +95,67 @@
                 <MenuItem x:Name="SensorCommandDraftMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 센서 → 명령 · 시퀀스 초안…}" Command="{Binding OpenSensorCommandDraftCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem shellmod:ModuleGate.Module="sequenceediting" Header="{loc:Tr 선택 스텝 복사}" Command="{Binding SequenceEditor.CopyStepCommand}" InputGestureText="Ctrl+C" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem shellmod:ModuleGate.Module="sequenceediting" Header="{loc:Tr 스텝 붙여넣기}" Command="{Binding PasteStepMenuCommand}" InputGestureText="Ctrl+V" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="LineAlignmentMenuItem" Command="{Binding Layout.ToggleLineAlignmentCommand}"
+                          Visibility="{Binding Navigation.IsEquipmentWorkspace, Converter={StaticResource MenuTimingVisibility}}">
+                    <MenuItem.Style>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                            <Setter Property="Header" Value="{loc:Loc Key=Layout.Line.Start}" />
+                            <Setter Property="ToolTip" Value="{loc:Loc Key=Layout.Line.StartTip}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Layout.IsLineAlignmentActive}" Value="True">
+                                    <Setter Property="Header" Value="{loc:Loc Key=Layout.Line.Finish}" />
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Layout.Line.FinishTip}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Layout.ReturnsTo3D}" Value="True">
+                                    <Setter Property="Header" Value="{loc:Loc Key=Layout.Line.Return}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </MenuItem.Style>
+                </MenuItem>
+                <MenuItem x:Name="LineToolsMenuItem" Header="{loc:Loc Key=Layout.Line.Tools}" Style="{StaticResource R24SubmenuItemStyle}"
+                          Visibility="{Binding Navigation.IsEquipmentWorkspace, Converter={StaticResource MenuTimingVisibility}}">
+                    <MenuItem x:Name="ConveyorTransferMenuItem" Header="{loc:Loc Key=Layout.Transfer.Check}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding CheckConveyorTransferCommand}" ToolTip="{loc:Loc Key=Layout.Transfer.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="AlignSelectionMenuItem" Header="{loc:Loc Key=Layout.Arrange.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              ToolTip="{loc:Loc Key=Layout.Arrange.Help}" ToolTipService.ShowOnDisabled="True">
+                        <MenuItem x:Name="AlignRowMenuItem" Header="{loc:Loc Key=Layout.Arrange.VerticalCenter}" Style="{StaticResource R24SubmenuItemStyle}"
+                                  Command="{Binding ReviewAlignmentCommand}" CommandParameter="{x:Static vm:LayoutSelectionAlignment.VerticalCenter}" />
+                        <MenuItem x:Name="AlignColumnMenuItem" Header="{loc:Loc Key=Layout.Arrange.HorizontalCenter}" Style="{StaticResource R24SubmenuItemStyle}"
+                                  Command="{Binding ReviewAlignmentCommand}" CommandParameter="{x:Static vm:LayoutSelectionAlignment.HorizontalCenter}" />
+                        <MenuItem x:Name="SpaceHorizontallyMenuItem" Header="{loc:Loc Key=Layout.Arrange.HorizontalSpacing}" Style="{StaticResource R24SubmenuItemStyle}"
+                                  Command="{Binding ReviewAlignmentCommand}" CommandParameter="{x:Static vm:LayoutSelectionAlignment.HorizontalSpacing}" />
+                        <MenuItem x:Name="SpaceVerticallyMenuItem" Header="{loc:Loc Key=Layout.Arrange.VerticalSpacing}" Style="{StaticResource R24SubmenuItemStyle}"
+                                  Command="{Binding ReviewAlignmentCommand}" CommandParameter="{x:Static vm:LayoutSelectionAlignment.VerticalSpacing}" />
+                    </MenuItem>
+                    <MenuItem x:Name="PlacementSuggestionMenuItem" Header="{loc:Loc Key=Layout.Suggest.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding SuggestPlacementCommand}" ToolTip="{loc:Loc Key=Layout.Suggest.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="LayoutClearanceMenuItem" Header="{loc:Loc Key=Layout.Clearance.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding CheckLayoutClearanceCommand}" ToolTip="{loc:Loc Key=Layout.Clearance.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="CopyProcessMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Loc Key=Layout.CopyProcess.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding CloneUnitCommand}" ToolTip="{loc:Loc Key=Layout.CopyProcess.Help}" />
+                    <MenuItem x:Name="ProcessTemplateMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Loc Key=Layout.ProcessTemplate.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding ProcessTemplateCommand}" ToolTip="{loc:Loc Key=Layout.ProcessTemplate.Help}" />
+                    <MenuItem x:Name="AutoArrangeProcessMenuItem" Header="{loc:Loc Key=Layout.Flow.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding ReviewAlignmentCommand}" CommandParameter="{x:Static vm:LayoutSelectionAlignment.SensorFlow}"
+                              ToolTip="{loc:Loc Key=Layout.Flow.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="PlacementImpactMenuItem" Header="{loc:Loc Key=Layout.Impact.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding ShowPlacementImpactCommand}" ToolTip="{loc:Loc Key=Layout.Impact.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="ReplaceDeviceMenuItem" Header="{loc:Loc Key=Layout.Replace.Menu}" Style="{StaticResource R24SubmenuItemStyle}"
+                              Command="{Binding ReplaceDeviceCommand}" ToolTip="{loc:Loc Key=Layout.Replace.Help}" ToolTipService.ShowOnDisabled="True" />
+                    <MenuItem x:Name="LineMapMenuItem" Command="{Binding Layout.ToggleLineMapCommand}" ToolTip="{loc:Loc Key=Layout.LineMap.Help}">
+                        <MenuItem.Style>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">
+                                <Setter Property="Header" Value="{loc:Loc Key=Layout.LineMap.Show}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Layout.IsLineMapOpen}" Value="True">
+                                        <Setter Property="Header" Value="{loc:Loc Key=Layout.LineMap.Hide}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </MenuItem.Style>
+                    </MenuItem>
+                </MenuItem>
                 <MenuItem x:Name="ConveyorSnapMenuItem" IsCheckable="True" IsEnabled="{Binding IsSceneEditable}"
                           IsChecked="{Binding Layout.IsConveyorSnapEnabled, Mode=TwoWay}">
                     <MenuItem.Style>
@@ -104,14 +171,15 @@
                 </MenuItem>
                 <!-- 시안 r43Menu의 유닛 청사진 항목과 장면 도구 [좌표 구역…]. 메뉴가 화면 높이를 넘지 않게 하위 메뉴 하나로 묶는다. -->
                 <Separator shellmod:ModuleGate.Module="authoring" Style="{StaticResource R24MenuSeparatorStyle}" />
-                <MenuItem x:Name="UnitBlueprintMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Tr 유닛 청사진·바닥 구역}" Style="{StaticResource R24SubmenuItemStyle}">
+                <MenuItem x:Name="UnitBlueprintMenuItem" shellmod:ModuleGate.Module="authoring" Header="{loc:Loc Key=ProcessLibrary.Menu}" Style="{StaticResource R24SubmenuItemStyle}">
                     <MenuItem x:Name="UnitBlueprintCloneMenuItem" Header="{loc:Tr 현재 유닛 복제 검토…}" Command="{Binding CloneUnitCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                    <MenuItem x:Name="UnitBlueprintSaveMenuItem" Header="{loc:Tr 현재 유닛 청사진 보관}" Command="{Binding SaveUnitBlueprintCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
-                    <MenuItem x:Name="UnitBlueprintLibraryMenuItem" Header="{loc:Tr 보관 청사진 스탬프…}" Command="{Binding OpenUnitBlueprintLibraryCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="UnitBlueprintSaveMenuItem" Header="{loc:Loc Key=ProcessLibrary.Save}" Command="{Binding SaveUnitBlueprintCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="UnitBlueprintLibraryMenuItem" Header="{loc:Loc Key=ProcessLibrary.Open}" Command="{Binding OpenUnitBlueprintLibraryCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                     <MenuItem x:Name="FloorZoneMenuItem" Header="{loc:Tr 바닥 구역 좌표 입력…}" Command="{Binding OpenFloorZoneCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 </MenuItem>
             </MenuItem>
             <MenuItem x:Name="VisionLinkMenuItem" Header="{loc:Tr 비전·연동}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="OpenStudyItem" Header="{loc:Loc Key=Workbench.Study}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Study" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="IntegrationWizardMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 연동 마법사…}" InputGestureText="{loc:Tr 통신 방식 → 템플릿 → 첫 요청 → 결과}" Command="{Binding OpenIntegrationWizardCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="OpenVisionStudioMenuItem" Header="{loc:Tr 비전 스튜디오 열기}" Command="{Binding Navigation.OpenInspectionWorkspaceCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="CaptureAndApplyJudgementMenuItem" Header="{loc:Tr 캡처 및 판정 반영}" Command="{Binding Camera.Frames.PinDisplayedFrameCommand}" ToolTipService.ShowOnDisabled="True">
@@ -145,6 +213,8 @@
                 <MenuItem x:Name="SaveSdkSampleProjectMenuItem" Visibility="{Binding HasInspectionLink, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 샘플 프로젝트 저장 (.py / .cs+.csproj / .cpp+CMake)}" Command="{Binding Integration.SaveSampleProjectCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem x:Name="SimDiagnosticsMenuItem" Header="{loc:Tr 시뮬레이션·진단}" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="OpenCommissionItem" Header="{loc:Loc Key=Workbench.Commission}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Commission" Style="{StaticResource R24SubmenuItemStyle}" />
+                <MenuItem x:Name="OpenValidationItem" Header="{loc:Loc Key=Workbench.Validation}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Validation" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="RecordCycleTimingMenuItem" Visibility="{Binding HasTimingChart, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 1사이클 실행 및 타이밍 기록}" Command="{Binding RecordCycleTimingCommand}" ToolTip="{Binding RecordCycleTimingTooltip}" ToolTipService.ShowOnDisabled="True" InputGestureText="{loc:Tr 제품 1개로 실행하며 타이밍 차트를 남김}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <!-- 사용자 결정 2026-12-05(D2 b): 시뮬레이션 화면에서 실행 조건 점검으로 가는 입구. 장비 배치 속성 칸 · 시퀀스 편집 도크 줄의 [실행 조건 점검]과 같은 점검
                      (RecipeConnections.DryRun.ValidateSimulationReadinessCommand)을 하고 결과를 메시지 창으로 보인다. 시뮬레이션은 시작하지 않는다. -->
@@ -164,6 +234,10 @@
                         </Style>
                     </MenuItem.Style>
                 </MenuItem>
+                <MenuItem x:Name="OpenRuntimeDebuggerMenuItem" shellmod:ModuleGate.Module="diagnostics"
+                          Header="{loc:Loc Key=Debugger.Tool}" Command="{Binding OpenRuntimeDebuggerCommand}"
+                          ToolTip="{loc:Loc Key=Debugger.OpenHint}" ToolTipService.ShowOnDisabled="True"
+                          Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="SignalForceMenuItem" shellmod:ModuleGate.Module="diagnostics" Header="{loc:Tr 신호·파형 및 I/O 강제 인가}" Command="{Binding Navigation.OpenSimulationLiveIoPanelCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="FaultTestMenuItem" shellmod:ModuleGate.Module="conditions" Header="{loc:Loc Key=Inspector.EquipmentRunConditions}" Command="{Binding Navigation.OpenFaultConditionTestCommand}" InputGestureText="Ctrl+4" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem x:Name="QaImageSetMenuItem" Visibility="{Binding HasImageTools, Converter={StaticResource MenuTimingVisibility}}" Header="{loc:Tr 기준 이미지 세트 변경 전후 비교}" Command="{Binding ImageSetBatch.OpenCommand}" Style="{StaticResource R24SubmenuItemStyle}" />
@@ -176,8 +250,43 @@
                 <MenuItem shellmod:ModuleGate.Module="verification" Header="{loc:Tr 신규 사용자 과제 측정 (개발용)}" Command="{Binding TaskTimer.StartCommand}" InputGestureText="{loc:Tr 새 레시피 → 카메라 → 실행 1회 · 시간·클릭 수 측정}" Style="{StaticResource R24SubmenuItemStyle}" />
             </MenuItem>
             <MenuItem x:Name="ViewMenuItem" Header="{loc:Tr 보기·창}" Margin="0" Style="{StaticResource R24TopMenuItemStyle}">
+                <MenuItem x:Name="OpenGuideItem" Header="{loc:Loc Key=Workbench.Guide}" Command="{Binding OpenWorkbenchCommand}" CommandParameter="Guide" Style="{StaticResource R24SubmenuItemStyle}" />
                 <MenuItem Header="{loc:Tr 명령 팔레트 (Ctrl+K)}" Command="{Binding Navigation.OpenCommandPaletteCommand}" InputGestureText="Ctrl+K" Style="{StaticResource R24SubmenuItemStyle}" />
                 <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                <MenuItem x:Name="WorkspaceDensityMenuItem" Header="{loc:Loc Key=Workspace.Memory.Density}" Style="{StaticResource R24SubmenuItemStyle}">
+                    <MenuItem x:Name="DensityCompactItem" Header="{loc:Loc Key=Workspace.Memory.Density.Compact}" Style="{StaticResource R24SubmenuItemStyle}"
+                              IsCheckable="True" IsChecked="{Binding WorkspaceMemory.IsCompact, Mode=OneWay}" Command="{Binding WorkspaceMemory.SetDensityCommand}" CommandParameter="Compact" />
+                    <MenuItem x:Name="DensityNormalItem" Header="{loc:Loc Key=Workspace.Memory.Density.Normal}" Style="{StaticResource R24SubmenuItemStyle}"
+                              IsCheckable="True" IsChecked="{Binding WorkspaceMemory.IsNormal, Mode=OneWay}" Command="{Binding WorkspaceMemory.SetDensityCommand}" CommandParameter="Normal" />
+                    <MenuItem x:Name="DensityComfortableItem" Header="{loc:Loc Key=Workspace.Memory.Density.Comfortable}" Style="{StaticResource R24SubmenuItemStyle}"
+                              IsCheckable="True" IsChecked="{Binding WorkspaceMemory.IsComfortable, Mode=OneWay}" Command="{Binding WorkspaceMemory.SetDensityCommand}" CommandParameter="Comfortable" />
+                </MenuItem>
+                <MenuItem x:Name="WorkspaceMenuItem" Header="{loc:Loc Key=Workspace.Memory.Menu}" Style="{StaticResource R24SubmenuItemStyle}">
+                    <MenuItem x:Name="RememberWorkspaceItem" Header="{loc:Loc Key=Workspace.Memory.Remember}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="remember" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="RestoreWorkspaceItem" Header="{loc:Loc Key=Workspace.Memory.Recall}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="restore" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <MenuItem x:Name="ForgetWorkspaceItem" Header="{loc:Loc Key=Workspace.Memory.Forget}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="forget" Style="{StaticResource R24SubmenuItemStyle}" />
+                    <Separator Style="{StaticResource R24MenuSeparatorStyle}" />
+                    <MenuItem x:Name="TeachingLayoutMenuItem" Header="{loc:Loc Key=Workspace.Memory.Teaching}" Style="{StaticResource R24SubmenuItemStyle}">
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.SaveLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="save.Teaching" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.LoadLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="load.Teaching" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.ForgetLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="remove.Teaching" Style="{StaticResource R24SubmenuItemStyle}" />
+                    </MenuItem>
+                    <MenuItem x:Name="DesignLayoutMenuItem" Header="{loc:Loc Key=Workspace.Memory.Design}" Style="{StaticResource R24SubmenuItemStyle}">
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.SaveLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="save.Design" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.LoadLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="load.Design" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.ForgetLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="remove.Design" Style="{StaticResource R24SubmenuItemStyle}" />
+                    </MenuItem>
+                    <MenuItem x:Name="OperationLayoutMenuItem" Header="{loc:Loc Key=Workspace.Memory.Operation}" Style="{StaticResource R24SubmenuItemStyle}">
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.SaveLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="save.Operation" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.LoadLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="load.Operation" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.ForgetLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="remove.Operation" Style="{StaticResource R24SubmenuItemStyle}" />
+                    </MenuItem>
+                    <MenuItem x:Name="DebugLayoutMenuItem" Header="{loc:Loc Key=Workspace.Memory.Debug}" Style="{StaticResource R24SubmenuItemStyle}">
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.SaveLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="save.Debug" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.LoadLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="load.Debug" Style="{StaticResource R24SubmenuItemStyle}" />
+                        <MenuItem Header="{loc:Loc Key=Workspace.Memory.ForgetLayout}" Command="{Binding WorkspaceMemory.Command}" CommandParameter="remove.Debug" Style="{StaticResource R24SubmenuItemStyle}" />
+                    </MenuItem>
+                </MenuItem>
                 <MenuItem x:Name="DockingPanelsMenuItem" Header="{loc:Tr 작업 패널}" ItemsSource="{Binding Navigation.DockPaneMenuItems}" Style="{StaticResource R24SubmenuItemStyle}">
                     <MenuItem.ItemContainerStyle>
                         <Style TargetType="MenuItem" BasedOn="{StaticResource R24SubmenuItemStyle}">

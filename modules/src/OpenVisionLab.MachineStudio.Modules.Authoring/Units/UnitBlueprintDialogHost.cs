@@ -12,15 +12,29 @@ internal static class UnitBlueprintDialogHost
     public static void OpenClone(MainViewModel main, UnitBlueprintWorkflow workflow, Window? owner)
     {
         if (workflow.EditBlockedReason is { } blocked) { main.ShowToast(blocked); return; }
+        if (!main.TryResolvePendingPlacementDraft()) return;
         if (workflow.CurrentUnit is not { } unit) { main.ShowToast(workflow.NoUnitReason); return; }
         UnitBlueprintCloneDialog.Open(owner, new UnitBlueprintCloneDialogViewModel(workflow, workflow.Project, unit.Id, null));
     }
 
+    public static void OpenTemplate(MainViewModel main, UnitBlueprintWorkflow workflow, Window? owner)
+    {
+        if (workflow.EditBlockedReason is { } blocked) { main.ShowToast(blocked); return; }
+        if (!main.TryResolvePendingPlacementDraft()) return;
+        UnitBlueprintCloneDialog.Open(owner, new UnitBlueprintCloneDialogViewModel(workflow));
+    }
+
     public static void OpenLibrary(MainViewModel main, UnitBlueprintWorkflow workflow, Window? owner)
     {
-        var library = UnitBlueprintLibraryDialog.Open(owner, workflow.Store.Read());
+        if (!workflow.Store.TryRead(out var entries))
+        {
+            main.ShowToast(OpenVisionLanguageService.T("ProcessLibrary.Unreadable"));
+            return;
+        }
+        var library = UnitBlueprintLibraryDialog.Open(owner, entries);
         if (library.Selected is not { } entry) return;
         if (workflow.EditBlockedReason is { } blocked) { main.ShowToast(blocked); return; }
+        if (!main.TryResolvePendingPlacementDraft()) return;
         if (UnitBlueprintLibraryStore.LoadProject(entry) is not { } source
             || source.Stations.SelectMany(station => station.Units).FirstOrDefault() is not { } unit)
         {

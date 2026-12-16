@@ -142,13 +142,15 @@
         <!-- spec5:1014 선택 띠: 다중 선택이 있을 때만 표시한다. -->
         <Border x:Name="MultiSelectionBar" Grid.Row="2" Margin="6,0,6,6" Padding="10,6" Background="{DynamicResource Ovl.raised}" BorderBrush="{DynamicResource Ovl.cta-bg}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}"
                 Visibility="{Binding HasMultiSelection, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <StackPanel Orientation="Horizontal">
+            <WrapPanel Orientation="Horizontal">
                 <TextBlock Text="{Binding MultiSelectionText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                <Button x:Name="TestStepRangeButton" Content="{loc:Loc Key=Sequence.Range.Button}" Command="{Binding TestStepRangeCommand}"
+                        Style="{StaticResource Ovl.Button}" ovl:OvlControl.Size="Small" Margin="0,0,6,0" />
                 <Button Content="{loc:Loc Key=Seq.StepCopy}" Command="{Binding CopyStepCommand}" Style="{StaticResource Ovl.Button}" ovl:OvlControl.Size="Small" Margin="0,0,6,0" />
                 <Button Content="{loc:Loc Key=Seq.StepPaste}" Command="{Binding PasteStepCommand}" Style="{StaticResource Ovl.Button}" ovl:OvlControl.Size="Small" Margin="0,0,6,0" />
                 <Button Content="{loc:Loc Key=Seq.StepDelete}" Command="{Binding DeletePickedStepsCommand}" Style="{StaticResource Ovl.Button}" ovl:OvlControl.Size="Small" Margin="0,0,6,0" />
                 <Button Content="{loc:Loc Key=Seq.MultiClear}" Command="{Binding ClearMultiSelectionCommand}" Style="{StaticResource Ovl.Button}" ovl:OvlControl.Size="Small" />
-            </StackPanel>
+            </WrapPanel>
         </Border>
         <!-- 시각 QA P-07(2026-12-05): 전역 ScrollViewer의 가로 막대는 내용 위에 겹쳐 그려져 맨 아래 카드의 OK/NG 줄을 덮었다.
              가로 막대가 보이는 동안만 아래 여백을 막대 높이(12)만큼 늘려 카드가 막대 위에서 끝나게 한다. 맞춤 계산은 막대가 없을 때의 여백(6)을 쓴다(SequenceEditorView.OnFitAllClick). -->
@@ -223,6 +225,7 @@
                                                     <Style TargetType="Border">
                                                         <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
                                                         <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsOnExitPath}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" /><Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding IsExecuting}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.ok}" /></DataTrigger>
                                                             <DataTrigger Binding="{Binding HasIssue}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /></DataTrigger>
@@ -244,7 +247,7 @@
                                                             <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" /></DataTrigger>
                                                         </Style.Triggers></Style></Border.Style>
                                                     </Border>
-                                                    <StackPanel Grid.Column="1" Margin="8,4,2,6.6">
+                                                    <StackPanel Grid.Column="1" Margin="8,4,2,13">
                                                         <Grid Margin="0,0,0,2" Height="{DynamicResource Ovl.Size.Control.Small}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding NumberText}" Style="{StaticResource Ovl.Text.Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
                                                             <!-- spec5 R5ZJ0: 빠른 작업 단추와 경고 표지는 다른 열에서 같은 줄에 정렬한다. -->
@@ -364,10 +367,20 @@
                                                         </Expander>
                                                     </StackPanel>
                                                     <!-- 이음 점: 경로 편집(BeginRouteDestinationSelectionCommand) 진입 -->
-                                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Routes}" VerticalAlignment="Center" Margin="0,0,-4,0">
+                                                    <ItemsControl Grid.Column="2" ItemsSource="{Binding Routes}" VerticalAlignment="Center">
+                                                        <ItemsControl.Style>
+                                                            <Style TargetType="ItemsControl">
+                                                                <Setter Property="Margin" Value="0,14,-4,14" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Routes.Count}" Value="1">
+                                                                        <Setter Property="Margin" Value="0,14,-11,14" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </ItemsControl.Style>
                                                         <ItemsControl.ItemTemplate><DataTemplate>
                                                             <Button x:Name="FlowRoutePort" Command="{Binding DataContext.BeginRouteDestinationSelectionCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceTaskOverviewView}}}"
-                                                                    CommandParameter="{Binding}" Style="{StaticResource RouteDotButton}" Margin="0" Padding="2,0" MinHeight="19" AutomationProperties.Name="{Binding Caption}" ToolTip="{Binding Caption}">
+                                                                    CommandParameter="{Binding}" Style="{StaticResource RouteDotButton}" Margin="0" Padding="2,0" MinWidth="28" MinHeight="28" AutomationProperties.Name="{Binding Caption}" ToolTip="{Binding Caption}">
                                                                 <TextBlock FontSize="{DynamicResource Ovl.FontSize.Caption}" FontWeight="Normal" Text="{Binding DotText}">
                                                                     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Style.Triggers><DataTrigger Binding="{Binding IsInvalidDisplay}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                                                                 </TextBlock>
@@ -375,7 +388,7 @@
                                                         </DataTemplate></ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                     <!-- spec5:876 ⊕ "이 연결에 스텝 추가": 카드 아래 연결선 쪽. 앵커 = 카드의 (마지막) 스텝 -->
-                                                    <Button x:Name="AddStepHereButton" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-11" Width="20" Height="20" MinHeight="0" Padding="0"
+                                                    <Button x:Name="AddStepHereButton" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-16" Width="28" Height="28" MinHeight="0" Padding="0"
                                                             Command="{Binding DataContext.RequestStepInsertCommand, RelativeSource={RelativeSource AncestorType=local:SequenceTaskOverviewView}}" CommandParameter="{Binding Steps, Converter={x:Static local:CardCommandParameterConverter.Last}}" ToolTip="{loc:Loc Key=Seq.Insert.AddHere}" AutomationProperties.Name="{loc:Loc Key=Seq.Insert.AddHere}" Style="{StaticResource AddHereButton}">
                                                         <ovl:OvlIcon Kind="ico.goto" Size="14" Foreground="{DynamicResource Ovl.muted}" IsHitTestVisible="False" />
                                                     </Button>

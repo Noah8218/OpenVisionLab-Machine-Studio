@@ -1,0 +1,128 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RecipeGuideView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+    xmlns:common="clr-namespace:OpenVisionLab.MachineStudio.View.Common"
+    xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown" />
+        <Style x:Key="GuideOptional" TargetType="TextBlock">
+            <Style.Triggers>
+                <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SectionHeading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="SmallAction" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Padding" Value="10,4"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,10,18,8">
+            <StackPanel>
+                <TextBlock Text="{loc:Loc Key=Guide.Setup}" Style="{StaticResource SectionHeading}"/>
+                <Border Background="{DynamicResource Ovl.n1}" CornerRadius="5" Padding="12" Margin="0,0,0,9">
+                    <TextBlock x:Name="GuideNext" Text="{Binding Next}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.teal-700}" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Steps}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" Padding="0,10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallAction}" Content="{loc:Loc Key=Guide.Edit}"
+                                            Command="{Binding Open}" VerticalAlignment="Center">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="Content" RelativeSource="{RelativeSource Self}" />
+                                                <Binding Path="Name" />
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
+                                    </Button>
+                                    <common:ContextHelpButton DockPanel.Dock="Right" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Help}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding State}" TextWrapping="Wrap" Margin="0,3,4,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding Required}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}"/></DataTrigger></Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Expander x:Name="GuideAdvanced" Header="{loc:Loc Key=Guide.More}" Margin="0,12,0,0" IsExpanded="{Binding Advanced}">
+                    <StackPanel Margin="0,6,0,0">
+                        <TextBlock Text="{loc:Loc Key=Guide.NoIssues}" Visibility="{Binding NoIssues, Converter={StaticResource Shown}}" TextWrapping="Wrap"/>
+                        <ItemsControl ItemsSource="{Binding Issues}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,6">
+                                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+                                        <Button Content="{loc:Loc Key=Guide.Go}" Style="{StaticResource Ovl.Button}" HorizontalAlignment="Left" Command="{Binding Open}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Column="1" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1,0,0,0" Padding="20,10,6,4">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="{loc:Loc Key=Guide.Settings}" Style="{StaticResource SectionHeading}" />
+                    <WrapPanel Margin="0,0,0,10">
+                        <CheckBox x:Name="GuideAdvancedSettings" Content="{loc:Loc Key=Guide.Advanced}" IsChecked="{Binding Advanced}" Style="{StaticResource Ovl.CheckBox}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <CheckBox x:Name="GuideShowAll" Content="{loc:Loc Key=Guide.All}" IsChecked="{Binding ShowAll}" VerticalAlignment="Center" Style="{StaticResource Ovl.CheckBox}" />
+                        <Button x:Name="GuideSaveFavorites" Style="{StaticResource SmallAction}" Command="{Binding SavePinsCommand}" Content="{loc:Loc Key=Guide.Pins}" Margin="14,0,0,0"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Empty}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,4,0,9" />
+                    <WrapPanel HorizontalAlignment="Right">
+                        <Button x:Name="GuideLocateError" Style="{StaticResource SmallAction}" Content="{loc:Loc Key=Guide.FirstError}" Command="{Binding FirstErrorCommand}" Visibility="{Binding HasError, Converter={StaticResource Shown}}"/>
+                        <Button x:Name="GuideDiscard" Style="{StaticResource SmallAction}" Content="{loc:Loc Key=Guide.Cancel}" Command="{Binding DiscardCommand}"/>
+                        <Button x:Name="GuideReview" Padding="10,4" Margin="6,0,0,0" Style="{Binding IsReviewSuggested, Converter={StaticResource Ovl.PrimaryButtonStyle}}"
+                                Content="{loc:Loc Key=Guide.Review}" Command="{Binding ReviewCommand}"/>
+                        <Button x:Name="GuideApply" Style="{StaticResource Ovl.Button.Primary}" Margin="6,0,0,0" Content="{loc:Loc Key=Guide.Apply}" Command="{Binding ApplyCommand}"/>
+                    </WrapPanel>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="GuideSettings" ItemsSource="{Binding Settings}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1" Padding="0,9,6,9">
+                                    <DockPanel>
+                                        <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,8,0" Style="{StaticResource Ovl.CheckBox}"
+                                                  AutomationProperties.Name="{Binding Name}" ToolTip="{loc:Loc Key=Guide.Pin}" IsChecked="{Binding Pinned}"/>
+                                        <common:ContextHelpButton DockPanel.Dock="Right" Margin="6,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Help}"/>
+                                        <TextBox x:Name="GuideValue" DockPanel.Dock="Right" Width="104" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                                 MinHeight="30" Padding="7,3" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Error}"
+                                                 behavior:FocusOnRequest.Requested="{Binding FocusRequested}" Style="{StaticResource Ovl.TextBox.Interactive}"
+                                                 Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"/>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Preview}" Style="{StaticResource GuideOptional}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.teal-700}"/>
+                                            <TextBlock Text="{Binding Error}" Style="{StaticResource GuideOptional}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.warn}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

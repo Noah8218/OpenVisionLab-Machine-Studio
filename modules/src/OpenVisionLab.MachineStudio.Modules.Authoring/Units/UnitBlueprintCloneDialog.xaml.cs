@@ -17,7 +17,11 @@ public partial class UnitBlueprintCloneDialog : Window
         InitializeComponent();
         DataContext = viewModel;
         ScaleRoot.LayoutTransform = new ScaleTransform(scale, scale);
-        Loaded += (_, _) => { CloneXBox.Focus(); CloneXBox.SelectAll(); };
+        Loaded += (_, _) =>
+        {
+            if (ProcessTemplateBox.IsVisible) ProcessTemplateBox.Focus();
+            else { CloneXBox.Focus(); CloneXBox.SelectAll(); }
+        };
         viewModel.CloseRequested += Close;
         Closed += (_, _) => viewModel.CloseRequested -= Close;
     }

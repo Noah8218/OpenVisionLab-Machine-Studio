@@ -1,6 +1,8 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 namespace OpenVisionLab.MachineStudio.View.Dialogs;
@@ -8,6 +10,8 @@ namespace OpenVisionLab.MachineStudio.View.Dialogs;
 /// <summary>대화 창을 소유 창이 있는 모니터의 작업 영역 안에 맞춘다. 셸 창과 모듈 창이 함께 쓴다.</summary>
 public static class WindowWorkArea
 {
+    private const uint KeepSize = 0x0001, KeepZOrder = 0x0004, DoNotActivate = 0x0010;
+
     public static Rect MonitorPixels(nint windowHandle)
     {
         var area = Forms.Screen.FromHandle(windowHandle).WorkingArea;
@@ -16,6 +20,47 @@ public static class WindowWorkArea
 
     public static Size LogicalSize(Rect pixelBounds, DpiScale dpi) =>
         new(pixelBounds.Width / dpi.DpiScaleX, pixelBounds.Height / dpi.DpiScaleY);
+
+    public static void CenterOnOwnerAfterLayout(Window dialog)
+    {
+        if (dialog.WindowStartupLocation != WindowStartupLocation.CenterOwner || dialog.Owner is null) return;
+
+        dialog.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!dialog.IsVisible || dialog.WindowState != WindowState.Normal ||
+                dialog.WindowStartupLocation != WindowStartupLocation.CenterOwner ||
+                dialog.Owner is not { IsVisible: true, WindowState: not WindowState.Minimized } owner) return;
+
+            var ownerHandle = new WindowInteropHelper(owner).Handle;
+            var dialogHandle = new WindowInteropHelper(dialog).Handle;
+            if (ownerHandle == IntPtr.Zero || dialogHandle == IntPtr.Zero || !GetWindowRect(ownerHandle, out var ownerRect)) return;
+
+            var workArea = MonitorPixels(ownerHandle);
+            var available = LogicalSize(workArea, VisualTreeHelper.GetDpi(owner));
+            if (dialog.ActualWidth > available.Width)
+            {
+                dialog.MinWidth = Math.Min(dialog.MinWidth, available.Width);
+                dialog.MaxWidth = Math.Min(dialog.MaxWidth, available.Width);
+            }
+            if (dialog.ActualHeight > available.Height)
+            {
+                dialog.MinHeight = Math.Min(dialog.MinHeight, available.Height);
+                dialog.MaxHeight = Math.Min(dialog.MaxHeight, available.Height);
+            }
+            dialog.UpdateLayout();
+            if (!GetWindowRect(dialogHandle, out var dialogRect)) return;
+
+            // Use actual window bounds, including when the owner is maximized. Both origins are desktop pixels.
+            double width = dialogRect.Right - dialogRect.Left;
+            double height = dialogRect.Bottom - dialogRect.Top;
+            double left = ownerRect.Left + (ownerRect.Right - ownerRect.Left - width) / 2;
+            double top = ownerRect.Top + (ownerRect.Bottom - ownerRect.Top - height) / 2;
+            int x = (int)Math.Round(Math.Clamp(left, workArea.Left, Math.Max(workArea.Left, workArea.Right - width)));
+            int y = (int)Math.Round(Math.Clamp(top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height)));
+            if (x != dialogRect.Left || y != dialogRect.Top)
+                SetWindowPos(dialogHandle, IntPtr.Zero, x, y, 0, 0, KeepSize | KeepZOrder | DoNotActivate);
+        });
+    }
 
     private static Rect GetAvailablePixels(Window dialog, bool constrainWidth)
     {
@@ -78,4 +123,15 @@ public static class WindowWorkArea
         };
         dialog.DpiChanged += (_, _) => FitCurrentArea();
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(nint window, out NativeRect bounds);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }

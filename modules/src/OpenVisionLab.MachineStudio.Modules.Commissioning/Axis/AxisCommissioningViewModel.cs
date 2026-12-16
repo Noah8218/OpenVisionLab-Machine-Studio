@@ -27,7 +27,7 @@ internal sealed record AxisCommissioningProjection(
 /// The parent view model supplies the selected runtime snapshot and dispatches
 /// commands into the simulation engine; this type owns no project or engine state.
 /// </summary>
-public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
+public sealed class AxisCommissioningViewModel : ViewModelBase, IStudioAxisTargetPreview, IDisposable
 {
     private static readonly string[] ModePresentationPropertyNames =
     [
@@ -52,6 +52,7 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
     private bool _axisJogInteractionActive;
     private string? _axisJogAxisId;
     private Task<SimulationCommandResult>? _axisJogStartTask;
+    private Task? _axisJogStopTask;
     private string _axisTargetPositionText = string.Empty;
     private string? _axisTargetAxisId;
     private string _axisRelativeDistanceText = "10.000";
@@ -114,44 +115,35 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
     }
 
     private string _teachingName = string.Empty;
-    private RelayCommand? _teachCurrentCommand;
+    private AsyncRelayCommand? _teachCurrentCommand;
 
     /// <summary>단일 부품 확인 [현재값 티칭]이 고를 수 있는 고른 축의 티칭 위치 이름(저장 순서).</summary>
     public IReadOnlyList<string> TeachingNames => _host?.Selection.Axis?.TeachingPositions?.Keys.ToArray() ?? [];
 
-    /// <summary>[현재값 티칭]이 바꿀 위치 이름. 고른 이름이 목록에 없으면 첫 이름이다.</summary>
+    /// <summary>[현재값 기록]의 대상 위치 이름. 고른 이름이 목록에 없으면 첫 이름이다.</summary>
     public string TeachingName
     {
         get => TeachingNames.Contains(_teachingName) ? _teachingName : TeachingNames.FirstOrDefault() ?? string.Empty;
         set { if (SetProperty(ref _teachingName, value ?? string.Empty)) _teachCurrentCommand?.RaiseCanExecuteChanged(); }
     }
 
-    /// <summary>
-    /// 단일 부품 확인 [현재값 티칭]: 수동 조작을 멈추고 고른 이름의 티칭 위치를 축 현재 위치로 바꾼다.
-    /// 수동 조작 중(실행 모드)이라 되돌리기 기록은 남지 않는다(1-c3 전 셸 동작과 같다, IStudioEditing.RecordFromMachine).
-    /// </summary>
-    public ICommand TeachCurrentCommand => _teachCurrentCommand ??= new RelayCommand(
-        _ => _ = TeachCurrentAsync(),
+    /// <summary>단일 부품 확인 [현재값 기록]: 멈춘 위치를 고른 티칭 행의 값 초안에 넣는다.</summary>
+    public ICommand TeachCurrentCommand => _teachCurrentCommand ??= new AsyncRelayCommand(
+        _ => TeachCurrentAsync(),
         _ => CanTeachCurrent(),
-        useCommandManagerRequery: false);
+        _onCommandException);
 
-    private bool CanTeachCurrent() => _host is { Commands.CanRunManualAction: true } && _hasSelectedAxisStage && TeachingName.Length > 0;
+    private bool HasPendingAxisJog => _axisJogInteractionActive || _axisJogStopTask is { IsCompleted: false };
 
-    private Task TeachCurrentAsync() => _host is { } host && CanTeachCurrent()
-        ? host.Commands.RunManualActionAsync(async () =>
-        {
-            var name = TeachingName;
-            await host.Commands.PauseManualControlAsync();
-            if (host.Selection.Axis is not { } axis || host.RunState.CurrentAxis?.Position is not { } position || name.Length == 0) return;
-            host.Editing.RecordFromMachine(_ =>
-            {
-                axis.TeachingPositions ??= new Dictionary<string, double>(StringComparer.Ordinal);
-                if (axis.TeachingPositions.TryGetValue(name, out var previous) && previous == position) return false;
-                axis.TeachingPositions[name] = position;
-                return true;
-            });
-        })
-        : Task.CompletedTask;
+    private bool CanTeachCurrent() => !IsDisposed && !HasPendingAxisJog
+        && _host is { Selection.Axis: { } axis } host && host.Commands.CanStageManualAxisTeaching(axis, TeachingName);
+
+    private Task TeachCurrentAsync()
+    {
+        if (_host is not { Selection.Axis: { } axis } host) return Task.CompletedTask;
+        var name = TeachingName;
+        return host.Commands.StageManualAxisTeachingAsync(axis, name, () => !IsDisposed && !HasPendingAxisJog && TeachingName == name);
+    }
 
     /// <summary>속성 칸 머리의 [원점 위치 이동] · [목표 위치로 이동] · [JOG −] · [JOG +](매개변수 home · target · jog- · jog+). 셸 수동 단추와 같은 순서(진행 중 표시 → 수동 조작 준비)를 거친다.</summary>
     public ICommand InspectorMotionCommand => _inspectorMotionCommand ??= new RelayCommand(
@@ -176,7 +168,21 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("목표 위치 · {0}~{1} {2}"),
             (axis.SoftLimitMin ?? 0).ToString("0.###", CultureInfo.CurrentCulture), (axis.SoftLimitMax ?? 300).ToString("0.###", CultureInfo.CurrentCulture), CurrentAxisUnit);
 
+    public string AxisId => _hasSelectedAxisStage && _currentAxis is { } snapshot && snapshot.Id == _currentAxisDefinition?.Id
+        ? snapshot.Id : string.Empty;
     public bool HasCurrentAxis => _currentAxis is not null;
+    public double? CurrentFraction => _currentAxis is { } snapshot && snapshot.Id == _currentAxisDefinition?.Id
+        ? PositionFraction(snapshot.Position) : null;
+    public double? TargetFraction => AxisId.Length > 0 && TryParseAxisTargetPosition(out var value) ? PositionFraction(value) : null;
+
+    // 축 기준 위치다. 장치의 설치 좌표를 더하거나 범위를 벗어난 좌표를 끝점으로 잘라 보이지 않는다.
+    private double? PositionFraction(double position)
+    {
+        if (_currentAxisDefinition is not { } axis) return null;
+        double min = axis.SoftLimitMin ?? 0, max = axis.SoftLimitMax ?? 300;
+        return double.IsFinite(max - min) && max > min && position >= min && position <= max
+            ? (position - min) / (max - min) : null;
+    }
     public bool HasSelectedAxisStage => _hasSelectedAxisStage;
     public string CurrentAxisName => _currentAxis?.Name ?? OpenVisionLanguageService.T("Shell.NoAxis");
     public string CurrentAxisStateText => _currentAxis is null
@@ -225,12 +231,32 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
             }
 
             OnPropertyChanged(nameof(IsAxisTargetPositionValid));
+            OnPropertyChanged(nameof(TargetFraction));
             OnPropertyChanged(nameof(HasAxisTargetPositionError));
             OnPropertyChanged(nameof(AxisTargetPositionValidationText));
             OnPropertyChanged(nameof(CanMoveAxisAbsolute));
             InvalidateCommands();
         }
     }
+
+    public bool TrySetTargetText(string text)
+    {
+        if (IsDisposed || HasPendingAxisJog || AxisId.Length == 0
+            || _currentAxis is not { State: AxisState.Idle or AxisState.Stopped, Velocity: 0, DriveAlarmActive: false } snapshot
+            || _isRunMode || _isRunning || _automaticRunActive || _sequenceRunActive
+            || _isApplyingProject || _isValidationBusy || _runtimeDefinitionDirty
+            || (_host is { } host && (!host.Editing.CanEdit || !host.Selection.IsAxisStage || host.Selection.Axis?.Id != snapshot.Id))
+            || !TryParseAxisTargetPosition(text, out var target) || PositionFraction(target) is null)
+        {
+            return false;
+        }
+
+        AxisTargetPositionText = text;
+        return true;
+    }
+
+    public bool TryNudgeTarget(double delta) =>
+        TargetFraction is not null && GetNudgedTargetText(delta) is { } text && TrySetTargetText(text);
 
     public bool IsAxisTargetPositionValid => TryGetAxisTargetPosition(out _);
     public bool HasAxisTargetPositionError => HasSelectedAxisStage
@@ -351,6 +377,7 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
                         : OpenVisionLanguageService.T("Axis.VelocityMoveStartManualHint");
 
     public bool CanJogAxis => CanUseManualAxis
+        && _axisJogStopTask is not { IsCompleted: false }
         && (_axisJogInteractionActive || _currentAxis?.State != AxisState.Moving);
     public bool CanMoveAxisAbsolute => !IsDisposed && CanUseManualAxis
         && !_axisJogInteractionActive
@@ -460,6 +487,7 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
 
         var isModeOnlyChange = IsModeOnlyChange(_lastProjection, projection);
         _lastProjection = projection;
+        var previousAxisId = AxisId;
         var axisChanged = !string.Equals(
             _currentAxis?.Id,
             projection.Snapshot?.Id,
@@ -489,6 +517,11 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(AxisTargetPositionText));
         }
 
+        if (previousAxisId != AxisId)
+        {
+            OnPropertyChanged(nameof(AxisId));
+        }
+
         if (isModeOnlyChange)
         {
             NotifyModeProjectionChanged(invalidateCommands);
@@ -509,6 +542,7 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         RaiseCanExecuteChanged(_endAxisJogCommand);
         RaiseCanExecuteChanged(_homeAxisCommand);
         RaiseCanExecuteChanged(_stopAxisMotionCommand);
+        RaiseCanExecuteChanged(_teachCurrentCommand);
     }
 
     internal bool BeginAxisJog(AxisJogDirection direction)
@@ -529,11 +563,11 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         return true;
     }
 
-    internal Task EndAxisJogAsync()
+    internal async Task EndAxisJogAsync()
     {
         if (IsDisposed || !_axisJogInteractionActive || _axisJogAxisId is null || _axisJogStartTask is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         _axisJogInteractionActive = false;
@@ -541,8 +575,16 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         var startTask = _axisJogStartTask;
         _axisJogAxisId = null;
         _axisJogStartTask = null;
+        _axisJogStopTask = StopAxisJogAfterStartAsync(axisId, startTask);
         NotifyProjectionChanged();
-        return StopAxisJogAfterStartAsync(axisId, startTask);
+        try
+        {
+            await _axisJogStopTask;
+        }
+        finally
+        {
+            NotifyProjectionChanged();
+        }
     }
 
     /// <summary>
@@ -552,13 +594,35 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
     public ICommand NudgeAxisTargetCommand => _nudgeAxisTargetCommand ??= new RelayCommand(
         parameter =>
         {
-            if (IsDisposed || _currentAxisDefinition is null || !TryParseAxisTargetPosition(out var target)
-                || !double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var delta)) return;
-            var next = Math.Round(target + delta, 6);
-            next = Math.Clamp(next, _currentAxisDefinition.SoftLimitMin ?? 0, _currentAxisDefinition.SoftLimitMax ?? 300);
-            AxisTargetPositionText = next.ToString("0.###", CultureInfo.InvariantCulture);
+            if (!IsDisposed && double.TryParse(parameter as string, NumberStyles.Float, CultureInfo.InvariantCulture, out var delta)
+                && GetNudgedTargetText(delta) is { } text)
+            {
+                AxisTargetPositionText = text;
+            }
         },
         parameter => !IsDisposed && _currentAxisDefinition is not null && TryGetAxisTargetPosition(out var _));
+
+    private string? GetNudgedTargetText(double delta)
+    {
+        if (_currentAxisDefinition is not { } axis || !double.IsFinite(delta) || !TryParseAxisTargetPosition(out var target))
+        {
+            return null;
+        }
+
+        var min = axis.SoftLimitMin ?? 0;
+        var max = axis.SoftLimitMax ?? 300;
+        var next = Math.Round(target + delta, 6);
+        if (!double.IsFinite(next) || !(min <= max))
+        {
+            return null;
+        }
+
+        next = Math.Clamp(next, min, max);
+        var text = next.ToString("0.###", CultureInfo.InvariantCulture);
+        // 소프트 리밋이 소수 셋째 자리보다 정밀할 때도 결과는 범위 안에 둔다.
+        return TryParseAxisTargetPosition(text, out var rounded) && rounded >= min && rounded <= max
+            ? text : next.ToString("R", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>시안 teachCurrent: 시뮬레이션 축의 현재 위치를 목표 칸에 넣는다. 축은 움직이지 않는다.</summary>
     public ICommand UseCurrentPositionAsTargetCommand => _useCurrentPositionAsTargetCommand ??= new RelayCommand(
@@ -641,10 +705,11 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         return target >= minimum && target <= maximum;
     }
 
-    private bool TryParseAxisTargetPosition(out double target) =>
-        (double.TryParse(_axisTargetPositionText, NumberStyles.Float, CultureInfo.CurrentCulture, out target)
-         || double.TryParse(_axisTargetPositionText, NumberStyles.Float, CultureInfo.InvariantCulture, out target))
-        && double.IsFinite(target);
+    private bool TryParseAxisTargetPosition(out double target) => TryParseAxisTargetPosition(_axisTargetPositionText, out target);
+
+    private static bool TryParseAxisTargetPosition(string text, out double target) =>
+        (double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out target)
+         || double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out target)) && double.IsFinite(target);
 
     private bool TryGetAxisRelativeDistance(out double distance) =>
         (double.TryParse(_axisRelativeDistanceText, NumberStyles.Float, CultureInfo.CurrentCulture, out distance)
@@ -706,6 +771,8 @@ public sealed class AxisCommissioningViewModel : ViewModelBase, IDisposable
         }
 
         OnPropertyChanged(nameof(HasCurrentAxis));
+        OnPropertyChanged(nameof(CurrentFraction));
+        OnPropertyChanged(nameof(TargetFraction));
         OnPropertyChanged(nameof(HasSelectedAxisStage));
         OnPropertyChanged(nameof(CurrentAxisName));
         OnPropertyChanged(nameof(CurrentAxisStateText));

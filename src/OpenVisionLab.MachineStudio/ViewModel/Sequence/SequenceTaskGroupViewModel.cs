@@ -66,6 +66,7 @@ public sealed class SequenceTaskGroupViewModel(SequenceTaskKind kind, IReadOnlyL
     public string RouteText => Steps[^1].StepListNextText;
     public bool IsGroup => Steps.Count > 1;
     public bool IsSelected => Steps.Any(step => step.Id == _selectedStepId);
+    public bool IsOnExitPath { get; internal set; }
     // 다중 선택(spec5:1014): 파선 테두리. 묶음 카드는 선택 대상이 아니라 단일 스텝 카드만 켜진다.
     public bool IsMultiSelected => !IsGroup && _multiSelectedIds is not null && _multiSelectedIds.Contains(FirstStep.Id);
     public bool IsExecuting => Steps.Any(step => step.IsExecuting);

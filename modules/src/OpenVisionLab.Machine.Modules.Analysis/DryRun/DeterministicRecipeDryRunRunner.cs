@@ -39,14 +39,27 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
     /// 다시 돌린 실행이 거절한 촬영 스텝에 같은 틱으로 오지 않으면(앞부분이 달라짐) 거절까지의 결과로 멈춘다.
     /// false(기본)는 실행과 같이 첫 거절에서 Faulted로 끝난다. 엔진의 거절 · 알람 동작은 바꾸지 않는다.
     /// </param>
-    public async Task<RecipeDryRunResult> RunAsync(
+    public Task<RecipeDryRunResult> RunAsync(
         MachineProjectDocument project,
         string sequenceId,
         int maximumTicks = DefaultMaximumTicks,
         CancellationToken cancellationToken = default,
         Func<string, int, byte[]>? readHeightReference = null,
         bool useSequenceCapture = false,
-        bool continueAfterCaptureRejection = false, Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster = null)
+        bool continueAfterCaptureRejection = false, Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster = null) =>
+        RunCoreAsync(project, sequenceId, maximumTicks, cancellationToken, readHeightReference, useSequenceCapture,
+            continueAfterCaptureRejection, readGeneratedRaster, null);
+
+    public Task<RecipeDryRunResult> RunThroughStepAsync(MachineProjectDocument project, string sequenceId, string lastStepId,
+        int maximumTicks, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(lastStepId);
+        return RunCoreAsync(project, sequenceId, maximumTicks, cancellationToken, null, true, false, null, lastStepId);
+    }
+
+    private static async Task<RecipeDryRunResult> RunCoreAsync(MachineProjectDocument project, string sequenceId,
+        int maximumTicks, CancellationToken cancellationToken, Func<string, int, byte[]>? readHeightReference, bool useSequenceCapture,
+        bool continueAfterCaptureRejection, Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster, string? lastStepId)
     {
         ArgumentNullException.ThrowIfNull(project);
         if (maximumTicks <= 0)
@@ -84,7 +97,8 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
         SimulationRuntimeConfiguration Runtime(SequenceCaptureContext? capture) => new(
             sourceRuntime.Axes,
             sourceRuntime.Channels,
-            sourceRuntime.Sequences,
+            // 구간 시험에서 다른 유닛의 루트가 자동으로 시작되면 선택 구간의 입력까지 달라진다.
+            lastStepId is null ? sourceRuntime.Sequences : sourceRuntime.Sequences.Where(item => item.Id == sequenceId || item.UnitId is null),
             sourceRuntime.Cameras,
             automaticRun: null,
             sourceRuntime.Layout,
@@ -94,7 +108,9 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
             capture);
         var capture = useSequenceCapture ? sourceRuntime.SequenceCapture : null;
         var steps = definition.Steps.ToDictionary(step => step.Id, StringComparer.Ordinal);
-        var result = await RunConfiguredAsync(definition, steps, Runtime(capture), fixedStep, maximumTicks, cancellationToken).ConfigureAwait(false);
+        if (lastStepId is not null && (!steps.TryGetValue(lastStepId, out var last) || last.Action is SequenceStepAction.None or SequenceStepAction.Complete))
+            return Rejected(sequenceId, definition.Name, maximumTicks, "The range must end on an existing non-terminal step.");
+        var result = await RunConfiguredAsync(definition, steps, Runtime(capture), fixedStep, maximumTicks, cancellationToken, lastStepId).ConfigureAwait(false);
         if (!continueAfterCaptureRejection || capture is null)
         {
             return result;
@@ -128,7 +144,8 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
         SimulationRuntimeConfiguration runtime,
         TimeSpan fixedStep,
         int maximumTicks,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? lastStepId = null)
     {
         var sequenceId = definition.Id;
         var timeline = new List<RecipeDryRunStepTrace>();
@@ -208,6 +225,11 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
                 if (!string.Equals(activeStepId, sequence?.CurrentStepId, StringComparison.Ordinal))
                 {
                     AddTrace(timeline, steps, activeStepId, activeStepStart, tick, firstIssue, snapshot);
+                    // 구간 끝에서 다음 스텝을 실행하기 전에 멈춘다. 제품 배출 등 전체 사이클의 완료 조건은 건드리지 않는다.
+                    if (lastStepId is not null && activeStepId == lastStepId && firstIssue is null
+                        && sequence is { Status: SequenceExecutionStatus.Running, CurrentStepId: not null })
+                        return Result(RecipeDryRunOutcome.RangeCompleted, definition, tick, maximumTicks, timeline,
+                            null, snapshot, "Reached the requested step boundary.");
                     activeStepId = sequence?.CurrentStepId;
                     activeStepStart = tick;
                 }

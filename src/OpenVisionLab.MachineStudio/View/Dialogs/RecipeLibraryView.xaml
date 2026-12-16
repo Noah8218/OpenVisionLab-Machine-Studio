@@ -1,0 +1,149 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RecipeLibraryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             Foreground="{DynamicResource Ovl.text}">
+    <UserControl.Resources>
+        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+            <Setter Property="Margin" Value="0,4,6,4"/>
+        </Style>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource Ovl.ComboBox.Outline}">
+            <Setter Property="Margin" Value="0,4,6,4"/>
+            <Setter Property="MinHeight" Value="28"/>
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="12">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="{Binding Recipe}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,24,0"/>
+            <TextBlock Text="{loc:Loc Key=RecipeLib.Stage}" Margin="0,0,6,0"/>
+            <TextBlock Text="{Binding Stage}" FontWeight="SemiBold"/>
+        </WrapPanel>
+        <ScrollViewer DockPanel.Dock="Bottom" MaxHeight="90" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="LibraryStatus" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </ScrollViewer>
+        <TabControl Style="{StaticResource Ovl.TabControl.Underline}">
+            <TabItem Header="{loc:Loc Key=RecipeLib.Title}" x:Name="VersionsTab">
+                <Grid Margin="0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="3*"/>
+                    </Grid.ColumnDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,6,0">
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.Version}" FontWeight="SemiBold"/>
+                            <ComboBox x:Name="VersionPicker" ItemsSource="{Binding Versions}" DisplayMemberPath="Label"
+                                      SelectedItem="{Binding Version}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.Version}"/>
+                            <WrapPanel><Button x:Name="CompareButton" Content="{loc:Loc Key=RecipeLib.Compare}" Command="{Binding Command}" CommandParameter="Compare"/><Button x:Name="InspectButton" Content="{loc:Loc Key=RecipeLib.Inspect}" Command="{Binding Command}" CommandParameter="Inspect"/></WrapPanel>
+                            <TextBlock x:Name="TransferReport" Text="{Binding Transfer}" TextWrapping="Wrap" Margin="0,6"/>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.Profile}" FontWeight="SemiBold" Margin="0,12,0,5"/>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.Name}" Margin="0,4"/>
+                            <TextBox x:Name="ProfileName" Style="{StaticResource Ovl.TextBox.Interactive}" MinHeight="28"
+                                     AutomationProperties.Name="{loc:Loc Key=RecipeLib.Name}" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"/>
+                            <WrapPanel><Button x:Name="SaveButton" Content="{loc:Loc Key=RecipeLib.Save}" Command="{Binding Command}" CommandParameter="Save"/></WrapPanel>
+                            <ComboBox x:Name="ProfilePicker" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name"
+                                      SelectedItem="{Binding Profile}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.Profile}"/>
+                            <WrapPanel>
+                                <Button x:Name="ReviewButton" Content="{loc:Loc Key=RecipeLib.Review}" Command="{Binding Command}" CommandParameter="Review"/>
+                                <Button x:Name="ApplyButton" Content="{loc:Loc Key=RecipeLib.Apply}" Command="{Binding Command}" CommandParameter="Apply"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <TextBlock Grid.Column="2" Text="{loc:Loc Key=RecipeLib.Start}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Versions.Count}" Value="0"/>
+                                            <Condition Binding="{Binding Changes.Count}" Value="0"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="VersionChanges" ItemsSource="{Binding Changes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{x:Null}" Background="{DynamicResource Ovl.card-bg}" BorderBrush="{DynamicResource Ovl.card-line}"
+                                            BorderThickness="1" CornerRadius="6" Margin="0,0,4,6" Padding="10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock TextWrapping="Wrap" Margin="0,5">
+                                                <Run Text="{Binding Before, Mode=OneWay}"/> → <Run Text="{Binding Current, Mode=OneWay}"/>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Impact}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="StorageTab" Header="{loc:Loc Key=RecipeLib.Manage}">
+                <Grid Margin="0,10">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Key=RecipeLib.Runs}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <WrapPanel>
+                                <Button x:Name="VerifyButton" Content="{loc:Loc Key=RecipeLib.Verify}" Command="{Binding Command}" CommandParameter="Verify"/>
+                                <Button x:Name="BaselineButton" Content="{loc:Loc Key=RecipeLib.Baseline}" Command="{Binding Command}" CommandParameter="Baseline"/>
+                                <Button x:Name="DraftButton" Content="{loc:Loc Key=RecipeLib.Draft}" Command="{Binding Command}" CommandParameter="Draft"/>
+                            </WrapPanel>
+                            <WrapPanel>
+                                <Button x:Name="BackupButton" Content="{loc:Loc Key=RecipeLib.Backup}" Command="{Binding Command}" CommandParameter="Backup"/>
+                                <Button x:Name="RestoreButton" Content="{loc:Loc Key=RecipeLib.Restore}" Command="{Binding Command}" CommandParameter="Restore"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <Grid>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.NoRun}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Runs.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding Runs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Style="{StaticResource Ovl.CheckBox}" IsChecked="{Binding Selected}" Margin="0,4" AutomationProperties.Name="{Binding Label}">
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,8,0">
+                            <WrapPanel><Button x:Name="StorageButton" Content="{loc:Loc Key=RecipeLib.Storage}" Command="{Binding Command}" CommandParameter="Storage"/></WrapPanel>
+                            <TextBlock Text="{Binding Inventory}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.RetentionLabel}" TextWrapping="Wrap"/>
+                            <ComboBox ItemsSource="{Binding Retentions}" SelectedItem="{Binding Retention}" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="{loc:Loc Key=RecipeLib.RetentionLabel}"/>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.Temporary}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                            <ComboBox ItemsSource="{Binding TemporaryFiles}" SelectedItem="{Binding Temporary}" DisplayMemberPath="Name"
+                                      ToolTip="{Binding Temporary.FullName}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.Temporary}"/>
+                            <CheckBox x:Name="StorageConsent" IsChecked="{Binding Consent}" Style="{StaticResource Ovl.CheckBox}"
+                                      AutomationProperties.Name="{loc:Loc Key=RecipeLib.Consent}" Margin="0,8">
+                                <TextBlock Text="{loc:Loc Key=RecipeLib.Consent}" TextWrapping="Wrap"/>
+                            </CheckBox>
+                            <WrapPanel><Button x:Name="RetentionButton" Content="{loc:Loc Key=RecipeLib.Retention}" Command="{Binding Command}" CommandParameter="Retention"/><Button x:Name="PreserveButton" Content="{loc:Loc Key=RecipeLib.Preserve}" Command="{Binding Command}" CommandParameter="Preserve"/></WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

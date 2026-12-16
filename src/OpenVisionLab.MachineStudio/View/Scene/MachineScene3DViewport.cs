@@ -1,4 +1,6 @@
 using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Globalization;
 using System.Diagnostics;
 using Matrix4x4 = System.Numerics.Matrix4x4;
 using Vector3 = System.Numerics.Vector3;
@@ -24,6 +26,7 @@ using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Engine;
 using OpenVisionLab.Machine.Simulation.Snapshots;
+using OpenVisionLab.MachineStudio.Extensibility;
 using OpenVisionLab.MachineStudio.Model;
 using OpenVisionLab.MachineStudio.Theme;
 using OpenVisionLab.MachineStudio.ViewModel;
@@ -78,6 +81,9 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     public static readonly DependencyProperty ItemsSourceProperty = DependencyProperty.Register(
         nameof(ItemsSource), typeof(IEnumerable<LayoutItem>), typeof(MachineScene3DViewport), new PropertyMetadata(null, OnSceneInputChanged));
 
+    public static readonly DependencyProperty PlacementRevisionProperty = DependencyProperty.Register(
+        nameof(PlacementRevision), typeof(int), typeof(MachineScene3DViewport), new PropertyMetadata(0, OnSceneInputChanged));
+
     public static readonly DependencyProperty EquipmentTransferSourcesProperty = DependencyProperty.Register(
         nameof(EquipmentTransferSources), typeof(IEnumerable<LayoutItem>), typeof(MachineScene3DViewport), new PropertyMetadata(null, OnSceneInputChanged));
 
@@ -110,6 +116,28 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         nameof(ArmFixRequestedCommand), typeof(ICommand), typeof(MachineScene3DViewport), new PropertyMetadata(null));
 
     /// <summary>고른 부품(2D 뷰와 같은 값에 바인딩). 고르면 SetCurrentValue로 쓴다.</summary>
+    public static readonly DependencyProperty ArchivedProductPathProperty = DependencyProperty.Register(
+        nameof(ArchivedProductPath), typeof(ArchivedProductPath), typeof(MachineScene3DViewport),
+        new PropertyMetadata(null, (owner, _) => ((MachineScene3DViewport)owner)._pickLayer.InvalidateVisual()));
+
+    public ArchivedProductPath? ArchivedProductPath
+    {
+        get => (ArchivedProductPath?)GetValue(ArchivedProductPathProperty);
+        set => SetValue(ArchivedProductPathProperty, value);
+    }
+
+    public static readonly DependencyProperty EditGuidesProperty = DependencyProperty.Register(
+        nameof(EditGuides), typeof(LayoutSceneGuides), typeof(MachineScene3DViewport),
+        new PropertyMetadata(null, (owner, _) => ((MachineScene3DViewport)owner)._pickLayer.InvalidateVisual()));
+
+    public LayoutSceneGuides? EditGuides
+    {
+        get => (LayoutSceneGuides?)GetValue(EditGuidesProperty);
+        set => SetValue(EditGuidesProperty, value);
+    }
+
+    public static readonly DependencyProperty TeachingTargetProperty = DependencyProperty.Register(
+        nameof(TeachingTarget), typeof(IStudioAxisTargetPreview), typeof(MachineScene3DViewport), new PropertyMetadata(null, OnTeachingTargetChanged));
     public static readonly DependencyProperty SelectedItemProperty = DependencyProperty.Register(
         nameof(SelectedItem), typeof(LayoutItem), typeof(MachineScene3DViewport), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSceneInputChanged));
 
@@ -238,6 +266,12 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         set => SetValue(IsDesignModeProperty, value);
     }
 
+    public IStudioAxisTargetPreview? TeachingTarget
+    {
+        get => (IStudioAxisTargetPreview?)GetValue(TeachingTargetProperty);
+        set => SetValue(TeachingTargetProperty, value);
+    }
+
     public bool IsArchivedEventScene { get; set; }
 
     public bool IsPlacementMoveEnabled
@@ -259,6 +293,20 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     }
 
     /// <summary>부품 이름·상태 글자 표시 여부. false여도 고른 부품의 이름표는 남는다.</summary>
+    public static readonly DependencyProperty SequenceLabelFocusProperty = DependencyProperty.Register(
+        nameof(SequenceLabelFocus), typeof(SequenceSceneLabelFocus), typeof(MachineScene3DViewport), new PropertyMetadata(null, OnLabelInputChanged));
+
+    public SequenceSceneLabelFocus? SequenceLabelFocus
+    {
+        get => (SequenceSceneLabelFocus?)GetValue(SequenceLabelFocusProperty);
+        set => SetValue(SequenceLabelFocusProperty, value);
+    }
+
+    private static readonly DependencyPropertyKey IsCompactLabelAreaPropertyKey = DependencyProperty.RegisterReadOnly(
+        nameof(IsCompactLabelArea), typeof(bool), typeof(MachineScene3DViewport), new PropertyMetadata(false));
+    public static readonly DependencyProperty IsCompactLabelAreaProperty = IsCompactLabelAreaPropertyKey.DependencyProperty;
+    public bool IsCompactLabelArea => (bool)GetValue(IsCompactLabelAreaProperty);
+
     public static readonly DependencyProperty AreLabelsVisibleProperty = DependencyProperty.Register(
         nameof(AreLabelsVisible), typeof(bool), typeof(MachineScene3DViewport), new PropertyMetadata(true, OnLabelInputChanged));
 
@@ -351,6 +399,10 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private double _targetX, _targetY, _targetZ;
     private Point _lastMouse;
     private MouseButton? _dragButton;
+    private sealed record TargetDrag(IStudioAxisTargetPreview Owner, Scene3DTeachingTravel Travel, Point Start, Vector Span, double Initial, string Original);
+    private TargetDrag? _targetDrag;
+    private double? _dragPreview;
+    private (string Original, string Last)? _keyboardTarget;
     private bool _dragPans;
     // 왼쪽 단추: 누른 자리에서 끌기 기준 거리를 넘기 전에는 고르기 후보이고, 넘으면 그때부터 회전·이동이다.
     private Point _pressPoint;
@@ -478,6 +530,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         Children.Add(_focusBorder);
         IsKeyboardFocusedChanged += (_, _) =>
         {
+            if (!IsKeyboardFocused) _keyboardTarget = null;
             _focusBorder.BorderBrush = _accentBrush;
             _focusBorder.Visibility = IsKeyboardFocused ? Visibility.Visible : Visibility.Collapsed;
         };
@@ -487,6 +540,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         IsVisibleChanged += (_, _) => UpdateActive();
         SizeChanged += (_, _) =>
         {
+            SetValue(IsCompactLabelAreaPropertyKey, ActualWidth < 720 || ActualHeight < 420);
             // 시점을 건드리지 않았다면 창 크기에 맞춰 다시 맞춘다.
             if (!_cameraMoved && _model.Shapes.Count > 0) FitCamera(restRange: ActiveObservedSequenceRunId is not null);
             RequestRender();
@@ -497,6 +551,12 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     {
         get => (IEnumerable<LayoutItem>?)GetValue(ItemsSourceProperty);
         set => SetValue(ItemsSourceProperty, value);
+    }
+
+    public int PlacementRevision
+    {
+        get => (int)GetValue(PlacementRevisionProperty);
+        set => SetValue(PlacementRevisionProperty, value);
     }
 
     public IEnumerable<LayoutItem>? ReferenceUnitFrames
@@ -1066,7 +1126,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         }
         else LastLabelLayoutMilliseconds = 0;
         bool showObserved = HasObservedSequenceOverlay;
-        if (PickSession is not null || showObserved || _hadObservedSequenceOverlay) _pickLayer.InvalidateVisual();
+        if (PickSession is not null || TeachingTarget is not null || showObserved || _hadObservedSequenceOverlay || EditGuides is not null || ArchivedProductPath is not null) _pickLayer.InvalidateVisual();
         _hadObservedSequenceOverlay = showObserved;
         return true;
     }
@@ -1220,11 +1280,13 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     /// <summary>[이 공정 시점 기억]에 남길 궤도 값(yaw·pitch 도, 거리, 대상점 GL 좌표).</summary>
     internal (double Yaw, double Pitch, double Distance, double X, double Y, double Z) GetCameraView() => (_yaw, _pitch, _distance, _targetX, _targetY, _targetZ);
 
+    internal bool HasMovedCamera => _cameraMoved;
+
     /// <summary>기억한 궤도 값을 그대로 쓴다. 크기 변경 때 다시 맞추지 않도록 사용자가 옮긴 시점으로 표시한다.</summary>
-    internal void SetCameraView(double yaw, double pitch, double distance, double x, double y, double z)
+    internal void SetCameraView(double yaw, double pitch, double distance, double x, double y, double z, bool moved = true)
     {
         NoteUserView();
-        _cameraMoved = true;
+        _cameraMoved = moved;
         _needsFit = false;
         _yaw = (yaw % 360 + 360) % 360;
         _pitch = Math.Clamp(pitch, -80, 85);
@@ -2029,7 +2091,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         base.OnMouseDown(e);
         Focus();
         if (UsesSimulationSelectionStyle && e.ChangedButton != MouseButton.Left) return;
-        if (!UsesSimulationSelectionStyle && e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
+        if (!UsesSimulationSelectionStyle && e.ChangedButton == MouseButton.Left && e.ClickCount == 2 && !IsTargetHit(e.GetPosition(this)))
         {
             ResetCamera();
             return;
@@ -2044,7 +2106,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         }
 
         PressButton(e.ChangedButton, e.GetPosition(this));
-        if (_dragButton is not null) CaptureMouse();
+        if (_dragButton is not null && !CaptureMouse()) CancelTargetDrag();
     }
 
     // 2D MachineSceneViewport.OnKeyDown과 같은 키: Alt+방향 궤도 회전, Ctrl+방향 화면 이동, F 맞춤(맞춤 단추와 같이 ResetCamera), Home 기본 시점.
@@ -2053,8 +2115,28 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         base.OnKeyDown(e);
         if (!e.Handled && e.Key == Key.Escape && HandleEscape()) e.Handled = true;
         if (e.Handled || !IsKeyboardFocused || _dragButton is not null) return;
-        if (HandleCameraKey(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)
+        if (HandleTargetKey(e.Key, Keyboard.Modifiers)
+            || HandleCameraKey(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)
             || RequestKeyboardMove(e.Key, Keyboard.Modifiers)) e.Handled = true;
+    }
+
+    private bool HandleTargetKey(Key key, ModifierKeys modifiers)
+    {
+        if (ActiveTravel is null || TeachingTarget is not { } target || (modifiers & ~ModifierKeys.Shift) != 0) return false;
+        if (key == Key.Enter && _keyboardTarget is not null)
+        {
+            _keyboardTarget = null;
+            return true;
+        }
+
+        if (key is not (Key.Left or Key.Right or Key.Up or Key.Down)) return false;
+        // 목표 입력이 잘못되어도 방향키가 장비 배치 이동으로 넘어가면 안 된다.
+        var original = _keyboardTarget is { } prior && prior.Last == target.AxisTargetPositionText
+            ? prior.Original : target.AxisTargetPositionText;
+        double step = modifiers == ModifierKeys.Shift ? 1 : 0.1;
+        if (target.TryNudgeTarget(key is Key.Left or Key.Down ? -step : step))
+            _keyboardTarget = (original, target.AxisTargetPositionText);
+        return true;
     }
 
     internal bool HandleCameraKey(Key key, ModifierKeys modifiers)
@@ -2121,7 +2203,8 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private void UpdateHoverToolTip(Point point)
     {
         string? text = null;
-        if (ItemsSource?.Any(item => item.Component?.Kind == LayoutComponentKind.DigitalIo) == true
+        if (IsTargetHit(point)) text = OpenVisionLanguageService.T("Teaching.TargetGripHelp");
+        else if (ItemsSource?.Any(item => item.Component?.Kind == LayoutComponentKind.DigitalIo) == true
             && ItemAt(point)?.Component?.Kind == LayoutComponentKind.DigitalIo)
             text = OpenVisionLanguageService.T("Scene3D.IoPointTip", "조명 · 트리거 입력 · 타워램프처럼 입력 · 출력 신호 점을 묶은 장치", "A device that groups input/output signal points, such as a light, trigger input, or tower lamp");
         if (!Equals(ToolTip, text)) ToolTip = text;
@@ -2141,6 +2224,16 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
 
     internal void PressButton(MouseButton button, Point point, ModifierKeys modifiers)
     {
+        _keyboardTarget = null;
+        if (button == MouseButton.Left && IsTargetHit(point)
+            && TeachingTarget is { TargetFraction: double fraction } owner && _model.TeachingTravel is { } travel
+            && ProjectTravel(travel) is { } track)
+        {
+            _dragButton = button;
+            _targetDrag = new(owner, travel, point, track.Span, travel.Min + fraction * (travel.Max - travel.Min), owner.AxisTargetPositionText);
+            _pickLayer.InvalidateVisual();
+            return;
+        }
         if (UsesSimulationSelectionStyle)
         {
             if (button != MouseButton.Left || SelectAt(point)) return;
@@ -2194,6 +2287,14 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     internal void MoveMouse(Point point, bool shift)
     {
         if (_dragButton is null) return;
+        if (_targetDrag is { } drag)
+        {
+            if (_dragPreview is null && !MachineSceneViewport.IsPastDragStart(point - drag.Start)) return;
+            double travelDelta = Vector.Multiply(point - drag.Start, drag.Span) / drag.Span.LengthSquared * (drag.Travel.Max - drag.Travel.Min);
+            _dragPreview = Math.Clamp(Math.Round(drag.Initial + Math.Round(travelDelta, 1), 6), drag.Travel.Min, drag.Travel.Max);
+            _pickLayer.InvalidateVisual();
+            return;
+        }
         if (_transforming)
         {
             UpdateTransform(point);
@@ -2273,6 +2374,17 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     internal void ReleaseButton(MouseButton button, Point point)
     {
         if (button != _dragButton) return;
+        if (_targetDrag is { } drag)
+        {
+            MoveMouse(point, false);
+            var value = _dragPreview;
+            CancelTargetDrag();
+            if (TeachingTarget == drag.Owner && drag.Original == drag.Owner.AxisTargetPositionText && ActiveTravel == drag.Travel
+                && new Rect(RenderSize).Contains(point)
+                && value is double target && Math.Abs(target - drag.Initial) > 0.000001)
+                drag.Owner.TrySetTargetText(target.ToString("0.######", CultureInfo.InvariantCulture));
+            return;
+        }
         _dragButton = null;
         if (_transforming)
         {
@@ -2397,6 +2509,19 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     // 선택·배치 제스처를 먼저 취소한다. 화면 회전·이동은 현재 시점을 유지한 채 끌기를 끝낸다.
     internal bool HandleEscape()
     {
+        if (_targetDrag is not null)
+        {
+            CancelTargetDrag();
+            ReleaseMouseCapture();
+            return true;
+        }
+        if (_keyboardTarget is { } edit)
+        {
+            _keyboardTarget = null;
+            if (ActiveTravel is not null && TeachingTarget is { } target && target.AxisTargetPositionText == edit.Last)
+                target.TrySetTargetText(edit.Original);
+            return true;
+        }
         if (PickSession is { } picking)
         {
             if (_pickMenu is not null) { picking.CloseMenu(); Focus(); }
@@ -2431,6 +2556,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
+        CancelTargetDrag();
         CancelTransform();
         CancelMarquee();
         CancelMove();
@@ -2552,9 +2678,9 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     };
 
     // 핸들 커서를 켜고 끈다. 켤 때 원래 커서 값을 기억하고 끌 때 되돌린다(이동 · 사각형 선택과 같은 _cursorBeforeMove, 둘은 동시에 일어나지 않는다).
-    private void SetHandleCursor(LayoutTransformHandle? handle)
+    private void SetHandleCursor(LayoutTransformHandle? handle, bool overTarget = false)
     {
-        if (handle is not { } value)
+        if (!overTarget && handle is null)
         {
             if (!_handleCursorActive) return;
             _handleCursorActive = false;
@@ -2568,14 +2694,15 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             _cursorBeforeMove = ReadLocalValue(CursorProperty);
         }
 
-        Cursor = GetTransformCursor(value);
+        Cursor = handle is { } value ? GetTransformCursor(value) : Cursors.Hand;
     }
 
     // 제스처가 없을 때 마우스가 핸들 위면 그 방향 커서, 벗어나면 되돌린다.
     internal void UpdateTransformHandleHover(Point point)
     {
         if (_dragButton is not null) return;
-        SetHandleCursor(TryHitTransformHandle(point, out var handle, out _) ? handle : null);
+        if (IsTargetHit(point)) SetHandleCursor(null, overTarget: true);
+        else SetHandleCursor(TryHitTransformHandle(point, out var handle, out _) ? handle : null);
     }
 
     // 클릭 위치의 광선이 맞은 모든 부품(고를 수 없는 것 포함)을 (PickRank, 거리) 순으로 돌려준다.
@@ -2890,8 +3017,99 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         popup.IsOpen = true;
     }
 
+    private static void OnTeachingTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var scene = (MachineScene3DViewport)d;
+        scene._keyboardTarget = null;
+        if (scene.Cursor == Cursors.Hand)
+        {
+            scene.SetHandleCursor(null);
+            scene.ToolTip = null;
+        }
+        if (e.OldValue is IStudioAxisTargetPreview oldTarget)
+            PropertyChangedEventManager.RemoveHandler(oldTarget, scene.OnTargetPositionChanged, string.Empty);
+        if (e.NewValue is IStudioAxisTargetPreview newTarget)
+            PropertyChangedEventManager.AddHandler(newTarget, scene.OnTargetPositionChanged, string.Empty);
+        if (scene._targetDrag is not null) scene.HandleEscape();
+        scene._pickLayer.InvalidateVisual();
+        scene.RequestRender();
+    }
+
+    private void OnTargetPositionChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(IStudioAxisTargetPreview.TargetFraction) or nameof(IStudioAxisTargetPreview.AxisId))
+            _pickLayer.InvalidateVisual();
+    }
+
+    private void CancelTargetDrag()
+    {
+        if (_targetDrag is null) return;
+        _targetDrag = null;
+        _dragButton = null;
+        _dragPreview = null;
+        _pickLayer.InvalidateVisual();
+    }
+
+    private Scene3DTeachingTravel? ActiveTravel =>
+        IsDesignMode && UseEquipmentPresentation && !UsesSimulationSelectionStyle && PickSession is null
+        && _model.TeachingTravel is { } travel && SelectedItem?.Id == travel.PartId
+        && TeachingTarget?.AxisId == travel.AxisId ? travel : null;
+
+    private (Point Start, Vector Span)? ProjectTravel(Scene3DTeachingTravel travel)
+    {
+        Point? Project(double value) => ProjectToScreen(travel.X + travel.DirectionX * value, travel.Y + travel.DirectionY * value, travel.Z);
+        if (Project(travel.Min) is not { } start || Project(travel.Max) is not { } end || (end - start).Length < 32) return null;
+        return (start, end - start);
+    }
+
+    internal Point? TeachingGripCenter => ActiveTravel is { } travel && TeachingTarget?.TargetFraction is double fraction
+        && ProjectTravel(travel) is { } track
+        ? track.Start + track.Span * (_dragPreview is double target ? (target - travel.Min) / (travel.Max - travel.Min) : fraction)
+        : null;
+
+    private bool IsTargetHit(Point point) => TeachingGripCenter is { } grip && (point - grip).Length <= 16;
+
+    internal Rect? TeachingTargetLabelBounds { get; private set; }
+
+    private void DrawTeachingTarget(DrawingContext context)
+    {
+        TeachingTargetLabelBounds = null;
+        if (TeachingGripCenter is not { } grip || ActiveTravel is not { } travel || ProjectTravel(travel) is not { } track) return;
+        var face = new SolidColorBrush(_haloColor);
+        var outline = new Pen(_accentBrush, 2);
+        var end = track.Start + track.Span;
+        context.DrawLine(new Pen(face, 4), track.Start, end);
+        context.DrawLine(new Pen(_accentBrush, 2) { DashStyle = DashStyles.Dash }, track.Start, end);
+        context.DrawEllipse(face, outline, grip, 16, 16);
+        var unit = track.Span / track.Span.Length;
+        var normal = new Vector(-unit.Y, unit.X);
+        context.DrawLine(outline, grip - unit * 10, grip + unit * 10);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var tip = grip + side * unit * 10;
+            context.DrawLine(outline, tip, tip - side * unit * 5 + normal * 5);
+            context.DrawLine(outline, tip, tip - side * unit * 5 - normal * 5);
+        }
+        var value = (_dragPreview ?? travel.Min + TeachingTarget!.TargetFraction!.Value * (travel.Max - travel.Min)).ToString("0.######", CultureInfo.CurrentCulture);
+        var text = new FormattedText($"◇ {value} mm", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 13, _textBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var label = new Rect(grip.X - text.Width / 2 - 7, grip.Y + 21, text.Width + 14, text.Height + 6);
+        if (label.Bottom > ActualHeight) label.Y = grip.Y - 21 - label.Height;
+        label.X = Math.Clamp(label.X, 0, Math.Max(0, ActualWidth - label.Width));
+        TeachingTargetLabelBounds = label;
+        context.DrawRoundedRectangle(face, outline, label, 4, 4);
+        context.DrawText(text, label.TopLeft + new Vector(7, 3));
+    }
+
     private void DrawPickOverlay(DrawingContext context)
     {
+        DrawTeachingTarget(context);
+        if (IsArchivedEventScene) ArchivedProductPath?.Draw(this, context);
+        if (EditGuides is { } guides && IsDesignMode && UseEquipmentPresentation && PickSession is null && ItemsSource is { } items)
+        {
+            SceneEditGuides.Draw(this, context, guides, items, (x, y) => ProjectToScreen(x, y, 0),
+                id => _model.GetPartBounds(id) is { } box ? ProjectToScreen(box.CenterX, box.CenterY, box.MaxZ) : null, _placedLabels, plan: false);
+        }
         if (HasObservedSequenceOverlay && SnapshotSource?.Latest is { } snapshot)
         {
             ObservedSequenceConnectionOverlay.Draw(this, context, snapshot, IsArchivedEventScene ? null : ActiveObservedSequenceRunId, (id, deviceId, unitId) =>
@@ -2920,6 +3138,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
+        if (_targetDrag is not null) { e.Handled = true; return; }
         if (UsesSimulationSelectionStyle)
         {
             if (_dragButton is not null) return;
@@ -2979,6 +3198,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         public bool Material;
         public Scene3DStatusTone Tone;
         public bool Selected;
+        public bool Alarm;
         public bool Applied;
         public bool Used;
         public bool Shown;
@@ -3016,6 +3236,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         _faultBrush = Freeze(Read("State.Fault", 0xD6, 0x45, 0x45));
         var accent = Read("Accent.Primary", 0x0E, 0x9F, 0x8E);
         _accentBrush = Freeze(accent);
+        _focusBorder.BorderBrush = _accentBrush;
         _accentColor = [accent.R / 255f, accent.G / 255f, accent.B / 255f];
         // 실행 표시: 원 채움 Ovl.n2 · 불투명도 .22, 글자 후광 Ovl.n0, 글자색은 어두운 후광이면 밝힌다(SceneExecutionMarks.ResolveTextColor).
         _executionHaloColor = Read(SceneExecutionMarks.HaloTokenKey, 0xFF, 0xFF, 0xFF);
@@ -3363,19 +3584,21 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             _ => _sceneTextBrush
         };
 
-    private void ApplyLabelText(LabelVisual visual, Scene3DPart part, bool selected, string code)
+    private void ApplyLabelText(LabelVisual visual, Scene3DPart part, bool selected, string code, bool alarm)
     {
         if (!selected) code = string.Empty;
         var largePresentation = UseEquipmentPresentation || UsesSimulationSelectionStyle;
         var fontSize = largePresentation ? selected ? 18 : 14 : selected ? SelectedLabelFontSize : UnselectedLabelFontSize;
         bool material = !selected && _lastSnapshot is SimulationSnapshot snapshot && snapshot.MaterialPositions.Any(position =>
             position.Id == part.Id || IsProduct(part) && position.UnitId == part.UnitId);
-        if (visual.Applied && visual.NameRun.FontSize == fontSize && visual.Selected == selected && visual.Code == code && visual.Tone == part.Tone && visual.Name == part.Name && visual.Status == part.Status && visual.Note == part.Note && visual.StatusHidden == HideStatusText && visual.Material == material) return;
+        if (visual.Applied && visual.NameRun.FontSize == fontSize && visual.Selected == selected && visual.Alarm == alarm && visual.Code == code && visual.Tone == part.Tone && visual.Name == part.Name && visual.Status == part.Status && visual.Note == part.Note && visual.StatusHidden == HideStatusText && visual.Material == material) return;
         visual.Material = material;
+        visual.Alarm = alarm;
         (visual.Applied, visual.Selected, visual.Code, visual.Tone, visual.Name, visual.Status, visual.Note, visual.StatusHidden) = (true, selected, code, part.Tone, part.Name, part.Status, part.Note, HideStatusText);
         // 선택 이름표는 "{이름} · {화면 태그}"만(시안 "검사 컨베이어 · CV-01"). 태그는 장치 목록 줄과 같은 ChannelCodeResolver 값이고, 태그가 없는 종류(프레임 · 조명 · 옛 형식 등)는
         // 부품 ID를 쓰지 않고 이름만 보인다(사용자 지시 2026-12-03). 테두리는 강조색 1.5 px다. 그 밖에는 이름 + 상태(굵게, 톤 색). 고정 글자(Note)는 이름 뒤 상태 앞에 둔다.
-        visual.NameRun.Text = selected && code.Length > 0 ? $"{part.Name} · {code}" : part.Name;
+        var name = alarm ? $"{OpenVisionLanguageService.T("Runtime.Alarm")} · {part.Name}" : part.Name;
+        visual.NameRun.Text = selected && code.Length > 0 ? $"{name} · {code}" : name;
         visual.NoteRun.Text = string.IsNullOrEmpty(part.Note) ? string.Empty : " " + part.Note;
         visual.StatusRun.Text = !selected && !HideStatusText && !string.IsNullOrEmpty(part.Status) ? " " + part.Status : string.Empty;
         visual.StatusRun.Foreground = part.Tone switch
@@ -3388,7 +3611,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         };
         // 시안(A2 S2 · S3): 고른 이름표는 13/SemiBold Ovl.n9이고 투입 · OK 배출 · NG 배출 · 푸셔 방향 · 유닛 이름만 종류색이다. 테두리는 없다.
         // 고르지 않은 장치 이름표는 12/Medium이다(사용자 결정 D3 = c, 2026-12-05. 예전 11/400). 큰 표시(장비 배치 · 시뮬레이션 14/18)의 굵기는 그대로 둔다.
-        visual.NameRun.Foreground = selected ? _selectedTextBrush : GetLabelBrush(part);
+        visual.NameRun.Foreground = alarm ? _faultBrush : selected ? _selectedTextBrush : GetLabelBrush(part);
         visual.NameRun.FontWeight = selected ? FontWeights.SemiBold : largePresentation ? FontWeights.Normal : FontWeights.Medium;
         visual.NameRun.FontSize = fontSize;
         visual.NoteRun.FontSize = visual.StatusRun.FontSize = fontSize;
@@ -3868,6 +4091,15 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         var selectedCode = SelectedItem is { } selectedItem && ChannelCodeResolver is { } resolveCode ? resolveCode(selectedItem) : string.Empty;
         var camera = GetCameraFrame();
         var control = new Rect(0, 0, ActualWidth, ActualHeight);
+        // 끄는 동안 안내가 따라 움직이지 않도록 손잡이와 목표 숫자가 지나는 자리를 미리 비운다.
+        var teachingBand = Rect.Empty;
+        if (ActiveTravel is { } travel && ProjectTravel(travel) is { } track)
+        {
+            teachingBand = new Rect(track.Start, track.Start + track.Span);
+            teachingBand.Inflate(60, 19);
+            teachingBand.Height += 34;
+            _placedLabels.Add(teachingBand);
+        }
         _labelAvoid.Clear();
         AddAvoidRect(LabelHeaderElement);
         AddAvoidRect(LabelFooterElement);
@@ -3881,6 +4113,8 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         _selectionEdgesAvoided = false;
         AddGuideAvoidRects();
         CollectSupportBoxes(UsesSimulationSelectionStyle, camera);
+        var context = IsCompactLabelArea ? SequenceLabelFocus : null;
+        var focus = context is { ShowAll: false } ? context : null;
         _labelCandidates.Clear();
         _topRects.Clear();
         _bodyHulls.Clear();
@@ -3890,7 +4124,16 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             if (part.PickRank == 0 && part.IsSelectable) AddTopRect(part.Id, bounds, camera);
             if (AvoidsDeviceBodies && part.IsSelectable && SceneLabelPlacement.IsBodyObstacle(part.Kind) && TryGetScreenHull(bounds, camera, out var hull, out var hullBox))
                 _bodyHulls.Add((part.Id, hull, hullBox));
+            // 스텝 번호와 편집 연필은 장치 위쪽에 그린다. 먼저 번호와 몸체를 피해 이름을 양옆에 둔다.
+            if (context is not null && part.IsSelectable && TryGetScreenBox(part.Id, camera, out var body))
+            {
+                _softAvoid.Add(new Rect(body.Left - 6, body.Top - 38, body.Width + 12, body.Height + 44));
+                _softAvoidActive = true;
+            }
             var isSelected = part.Id == selectedId;
+            if (focus is not null && !isSelected && part.Tone != Scene3DStatusTone.Fault &&
+                !focus.PartIds.Contains(part.Id) && !(IsProduct(part) && (focus.UnitId is null || part.UnitId == focus.UnitId)))
+                continue;
             // 실제 제품은 현재 유닛·벨트 잔류·버퍼·트레이 어느 소유 상태든 고를 수 없어도 이름표를 단다.
             // 시안 08(시뮬레이션 장면)은 고른 장치 이름표만 달고 센서·카메라·축 같은 장치 이름표는 달지 않는다(바닥판 · 투입/배출 · 제품 표지는 그대로).
             if (!isSelected && UsesSimulationSelectionStyle && part.Kind is LayoutItemKind.Axis or LayoutItemKind.LinearStage or LayoutItemKind.RotaryStage or LayoutItemKind.DigitalSensor
@@ -3908,6 +4151,11 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         // 고른 장치에 따라 켜지는 표지(치수 이름표 · 푸셔 선택 글자, R495)는 이름표 보기를 꺼도 보인다. 푸셔 선택 글자는 경고 표식처럼 순위 0이라 자리가 없어도 숨기지 않고, 치수 이름표는 순위 3이라 자리가 없으면 숨는다.
         foreach (var marker in _model.Markers)
         {
+            // 전체 이름에서도 푸셔의 방향 설명은 해당 작업에만 표시한다. 경고와 선택 표시는 유지한다.
+            bool direction = marker.Key.EndsWith(Scene3DModelBuilder.PusherDirectionMarkerSuffix, StringComparison.Ordinal);
+            if (context is not null && (!context.ShowAll || direction) && !IsWarningMarkerKey(marker.Key)
+                && !Scene3DModelBuilder.IsSelectionMarkerKey(marker.Key) && !context.PartIds.Contains(marker.PartId)
+                && marker.PartId != selectedId) continue;
             if (HideEquipmentText ? !IsWarningMarkerKey(marker.Key) : !AreLabelsVisible && !Scene3DModelBuilder.IsSelectionMarkerKey(marker.Key)) continue;
             if (!TryProject(marker.X, marker.Y, marker.Z, camera, out var anchor, out var depth) || !control.Contains(anchor)) continue;
             // 경고 표식(오프셋 범위 밖 · 컨베이어 없음)은 순위 0으로 앞에 놓고, 자리가 없어도 숨기지 않는다(아래 선택 이름표와 같은 처리).
@@ -3925,7 +4173,8 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             // 장비 배치 화면: 선택 이름표를 놓은 뒤에만 선택 사각형 테두리를 피할 요소로 더한다(선택 이름표 자리는 그대로, 다른 이름표가 테두리에 걸치지 않게, 시각 QA E-08).
             if (!_selectionEdgesAvoided && !candidate.IsSelected) AddSelectionEdgeAvoidRects();
             var visual = GetLabelVisual(candidate.Part.Id);
-            ApplyLabelText(visual, candidate.Part, candidate.IsSelected, selectedCode);
+            bool alarm = context?.AlarmPartId == candidate.Part.Id;
+            ApplyLabelText(visual, candidate.Part, candidate.IsSelected, selectedCode, alarm);
             var plate = candidate.Part.Kind == LayoutItemKind.MachineFrame;
             var anchor = candidate.Anchor;
             var ownBox = TryGetScreenBox(candidate.OwnerId, camera, out var ownerBox) ? ownerBox : Rect.Empty;
@@ -3937,9 +4186,9 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             var softStrict = _softAvoidActive;
             // 장비 배치 화면의 제품 이름표는 첫 회차에 노랑 선택 윤곽(선택 범위 상자 모서리)도 피한다(시각 QA N-03). 제품 이름표만 그렇게 해 다른 장치 이름표 자리는 예전과 같다.
             var outlineStrict = _outlineLines.Count > 0 && IsProduct(candidate.Part);
-            var priority = candidate.IsSelected || IsProduct(candidate.Part) || candidate.Part.Id.EndsWith(Scene3DModelBuilder.PusherDirectionMarkerSuffix, StringComparison.Ordinal);
+            var priority = context is not null || candidate.IsSelected || IsProduct(candidate.Part) || candidate.Part.Id.EndsWith(Scene3DModelBuilder.PusherDirectionMarkerSuffix, StringComparison.Ordinal);
             // 고른 장치가 아닌 우선 이름표(제품 · 푸셔 방향)는 기준점에서 먼 옆 자리를 쓰지 않는다(시각 QA S-02). 고른 장치 이름표의 옆 자리 규칙(시안 R447)은 그대로다.
-            var maxSideGap = candidate.IsSelected ? double.PositiveInfinity : SceneLabelPlacement.MaxPriorityLabelGap;
+            var maxSideGap = context is not null || candidate.IsSelected ? double.PositiveInfinity : SceneLabelPlacement.MaxPriorityLabelGap;
             for (var round = softStrict || outlineStrict ? 0 : 1; round < 2 && option < 0; round++)
             {
                 _softAvoidActive = round == 0 && softStrict;
@@ -3952,6 +4201,20 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                 // 다른 장치 몸체를 피하는 자리(가운데 → 양 끝 → 자기 몸체 아래 · 위 · 옆)를 먼저 찾고, 없으면 몸체 겹침을 허용하는 예전 자리(가운데 → 양 끝)로 돌아간다.
                 if (option < 0 && candidate.Part.PickRank == 1) (option, rect) = TryPlaceAtLongAxisEnds(candidate, visual.Size, plate, labelControl, camera, avoidBodies: true, ref anchor);
                 if (option < 0) (option, rect) = TryPlaceAtOwnBody(ownBox, visual.Size, candidate.Part.Id, labelControl, candidate.OwnerId);
+                // 세로로 긴 시퀀스 창은 좌우가 막혀도 스텝 번호 위쪽에 여백이 남는다.
+                if (option < 0 && round == 0 && context is not null)
+                {
+                    anchor = candidate.Anchor;
+                    rect = GetLabelRect(10, anchor, visual.Size);
+                    while (rect.Top >= 22)
+                    {
+                        rect.Offset(0, -22);
+                        if (!FitsLabel(rect, candidate.Part.Id, labelControl) || HitsOtherBody(rect, candidate.OwnerId)
+                            || LeaderCrossesPlaced(anchor, new Point(anchor.X, rect.Bottom))) continue;
+                        option = 10;
+                        break;
+                    }
+                }
                 if (round == 0) continue;
                 if (option < 0) (option, rect) = TryPlaceLabel(anchor, visual.Size, plate, candidate.Part.Id, labelControl, null);
                 if (option < 0 && candidate.Part.PickRank == 1) (option, rect) = TryPlaceAtLongAxisEnds(candidate, visual.Size, plate, labelControl, camera, avoidBodies: false, ref anchor);
@@ -3962,8 +4225,10 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
 
             if (option < 0)
             {
+                if (context is not null && candidate.Part.Id.EndsWith(Scene3DModelBuilder.PusherDirectionMarkerSuffix, StringComparison.Ordinal))
+                    continue;
                 // 제품 이름표는 검사 상태를 읽어야 하므로(위 정렬 주석) 11곳이 다 막혀도 숨기지 않고 선택 이름표처럼 ①(가운데) 자리에 남긴다. 제품은 선택 다음 순위라 다른 이름표와는 겹치지 않는다.
-                if (!candidate.IsSelected && !IsPriorityMarkerKey(candidate.Part.Id) && !IsProduct(candidate.Part)
+                if (!alarm && !candidate.IsSelected && !IsPriorityMarkerKey(candidate.Part.Id) && !IsProduct(candidate.Part)
                     && !candidate.Part.Id.StartsWith("__unit-piece-", StringComparison.Ordinal))
                 {
                     if (candidate.Part.PickRank < 3)
@@ -3976,6 +4241,9 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                 }
 
                 (option, rect) = (0, GetLabelRect(0, candidate.Anchor, visual.Size));
+                // 푸셔 방향 등 필수 안내도 원래 자리로 돌아가기 전에 이동 구간 양쪽의 빈 줄을 찾는다.
+                if (rect.IntersectsWith(teachingBand) && TryPlaceBesideTravel(rect, teachingBand, labelControl) is { } free)
+                    rect = free;
             }
 
             Canvas.SetLeft(visual.Box, rect.X);
@@ -4292,6 +4560,24 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             2 => new Rect(anchor.X + 12 - size.Width, top, size.Width, size.Height),
             _ => new Rect(anchor.X - size.Width / 2, top, size.Width, size.Height)
         };
+    }
+
+    private Rect? TryPlaceBesideTravel(Rect label, Rect travel, Rect control)
+    {
+        if (label.Width > control.Width) return null;
+        double x = Math.Clamp(label.X, control.Left, control.Right - label.Width);
+        double above = travel.Top - label.Height - 5, below = travel.Bottom + 5;
+        bool preferBelow = Math.Abs(label.Y - below) <= Math.Abs(label.Y - above);
+        while (above >= control.Top || below + label.Height <= control.Bottom)
+        {
+            var first = new Rect(new Point(x, preferBelow ? below : above), label.Size);
+            var second = new Rect(new Point(x, preferBelow ? above : below), label.Size);
+            if (FitsExecutionText(first, control, bodies: false)) return first;
+            if (FitsExecutionText(second, control, bodies: false)) return second;
+            above -= label.Height + 5;
+            below += label.Height + 5;
+        }
+        return null;
     }
 
     private bool FitsLabel(Rect rect, string partId, Rect control)

@@ -19,9 +19,11 @@ internal sealed partial class IndustrialSamplePickerWindow : Window
             new Binding(nameof(IndustrialSamplePickerViewModel.Surface)) { Source = model });
     }
 
-    internal void FocusIndustry()
+    internal void FocusInitialChoice()
     {
         if (IndustryComboBox.IsEnabled) IndustryComboBox.Focus();
+        else if (RetryButton.IsVisible && RetryButton.IsEnabled) RetryButton.Focus();
+        else ChooseSampleFolderButton.Focus();
     }
 
     private void OnSampleSelectionChanged(object sender, SelectionChangedEventArgs e) => BringSelectedSampleIntoView();

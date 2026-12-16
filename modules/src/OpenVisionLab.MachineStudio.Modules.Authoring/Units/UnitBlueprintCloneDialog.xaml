@@ -6,7 +6,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
         FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
-        AutomationProperties.Name="{loc:Tr 현재 유닛 복제}">
+        AutomationProperties.Name="{Binding DialogTitle}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
         <Style x:Key="FieldLabel" TargetType="TextBlock">
@@ -37,10 +37,15 @@
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
-                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Tr 현재 유닛 복제}" />
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding DialogTitle}" />
                 </Border>
                 <ScrollViewer Grid.Row="1" MaxHeight="560" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="16">
+                    <StackPanel Visibility="{Binding IsTemplate, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Loc Key=ProcessTemplate.Choose}" />
+                        <ComboBox x:Name="ProcessTemplateBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding TemplateNames}"
+                                  SelectedIndex="{Binding SelectedTemplateIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=ProcessTemplate.Choose}" />
+                    </StackPanel>
                     <TextBlock Text="{Binding IntroText}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" />
                     <Grid Margin="0,12,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -56,16 +61,21 @@
                     <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Loc Key=Blueprint.NewUnitName}" />
+                            <TextBox x:Name="CloneNameBox" Style="{StaticResource Ovl.TextBox}" Text="{Binding NewUnitName, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Key=Blueprint.NewUnitName}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
                             <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Tr 스테이션}" />
                             <ComboBox x:Name="CloneStationBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Stations}" DisplayMemberPath="Value" SelectedItem="{Binding SelectedStation}" AutomationProperties.Name="{loc:Tr 스테이션}" />
                         </StackPanel>
                     </Grid>
                     <StackPanel x:Name="ClonePreview" Margin="0,14,0,0" Visibility="{Binding HasPlan, Converter={StaticResource BoolToVis}}">
-                        <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{Binding SummaryText}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{Binding SummaryText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                         <ToggleButton x:Name="RemapToggle" Style="{StaticResource SummaryToggle}" Margin="0,3,0,0" HorizontalAlignment="Left" IsChecked="{Binding IsRemapOpen}"
                                       Content="{Binding RemapHeaderText}" AutomationProperties.Name="{Binding RemapHeaderText}" />
                         <ScrollViewer MaxHeight="150" Margin="18,4,0,0" VerticalScrollBarVisibility="Auto" Visibility="{Binding IsRemapOpen, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="{Binding RemapText}" FontFamily="{DynamicResource Ovl.Font.Mono}" FontSize="{DynamicResource Ovl.FontSize.12}" />
+                            <TextBlock Text="{Binding RemapText}" TextWrapping="Wrap" FontFamily="{DynamicResource Ovl.Font.Mono}" FontSize="{DynamicResource Ovl.FontSize.12}" />
                         </ScrollViewer>
                         <StackPanel Margin="0,10,0,0" Visibility="{Binding HasExternal, Converter={StaticResource BoolToVis}}">
                             <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Text="{loc:Loc Key=Blueprint.ExternalLinks}" />
@@ -84,6 +94,7 @@
                             </ItemsControl>
                         </StackPanel>
                         <TextBlock Margin="0,6,0,0" Text="{loc:Tr 이 유닛 밖을 가리키는 연결이 없습니다.}" Visibility="{Binding HasNoExternal, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Margin="0,6,0,0" Text="{Binding TemplateNote}" TextWrapping="Wrap" Visibility="{Binding IsTemplate, Converter={StaticResource BoolToVis}}" />
                     </StackPanel>
                     <TextBlock x:Name="CloneErrorText" Margin="0,10,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.bad}" TextWrapping="Wrap" Text="{Binding ErrorText}"
                                Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" AutomationProperties.LiveSetting="Assertive" />
@@ -92,7 +103,7 @@
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
                         <Button Content="{loc:Tr 취소}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}" IsCancel="True" Click="OnCancelClick" />
-                        <Button x:Name="CloneApplyButton" Content="{loc:Tr 복제}" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True" Command="{Binding ApplyCommand}" />
+                        <Button x:Name="CloneApplyButton" Content="{Binding ApplyText}" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Margin="6,0,0,0" IsDefault="True" Command="{Binding ApplyCommand}" />
                     </StackPanel>
                 </Border>
             </Grid>

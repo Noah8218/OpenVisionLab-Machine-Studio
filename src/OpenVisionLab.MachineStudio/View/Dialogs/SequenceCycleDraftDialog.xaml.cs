@@ -17,6 +17,7 @@ public partial class SequenceCycleDraftDialog : Window
             {
                 Width = Math.Min(owner.ActualWidth - 52, owner.ActualWidth >= 1600 ? 1100 : 812);
                 Height = Math.Min(Height, Math.Max(MinHeight, owner.ActualHeight - 48));
+                WindowWorkArea.CenterOnOwnerAfterLayout(this);
             }
             UpdateRoleColumns();
         };

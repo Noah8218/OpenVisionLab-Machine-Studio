@@ -170,10 +170,12 @@ public sealed class ManualEquipmentCommissioningViewModel : ViewModelBase, IDisp
 
     internal Task ExecuteInspectorActionAsync(string action) => _commandWorkflow.ExecuteInspectorActionAsync(action);
 
-    internal async Task PauseInspectorControlAsync()
+    internal async Task<bool> PauseInspectorControlAsync()
     {
         var result = await _commandWorkflow.PauseManualControlAsync(_lastProjection?.SelectedComponentKind);
-        if (result.IsAccepted && !_disposed && !_sessionCloseRequested) _markManualControlPaused?.Invoke();
+        if (!result.IsAccepted || _disposed || _sessionCloseRequested) return false;
+        _markManualControlPaused?.Invoke();
+        return true;
     }
 
     internal void ApplyProjection(

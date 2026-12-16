@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using OpenVisionLab.Machine.Core.Axes;
+
 namespace OpenVisionLab.Machine.Simulation.Axis;
 
 public sealed class AxisConfiguration
@@ -11,6 +14,7 @@ public sealed class AxisConfiguration
     public double Acceleration { get; set; } = 500.0;
     public double Deceleration { get; set; } = 500.0;
     public double FollowingErrorLimit { get; set; } = 0.05;
+    public ImmutableDictionary<string, TeachingMotionProfile>? TeachingProfiles { get; set; }
     public AxisDriveSignalConfiguration? DriveSignals { get; set; }
 }
 

@@ -418,6 +418,7 @@ public sealed class AlarmBandViewModel : RuntimeAlarmBandViewModel
             var causeLines = new List<string>();
             // 대기 스텝이 시간 안에 바뀌지 않은 알람은 기다린 장치 · 신호와 기대 상태를 먼저 적는다.
             if (project is not null && _location is not null && WaitCauseLine(project, _location.Error) is { } waitLine) causeLines.Add(waitLine);
+            if (_location?.SensorStop is { } observed) causeLines.Add(BuildCauseLine(observed, screenName));
             if (_location?.Error.ContextError?.HeightAcquisitionFault is { HasValidityMask: true })
                 causeLines.Add(OpenVisionLanguageService.T("Alarm.BandHeightMaskPath"));
             if (item is not null) causeLines.AddRange(item.Notes.Select(key => OpenVisionLanguageService.T(key)));

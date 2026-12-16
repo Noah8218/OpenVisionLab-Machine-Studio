@@ -1,3 +1,5 @@
+using OpenVisionLab.Machine.Simulation.Snapshots;
+
 namespace OpenVisionLab.Machine.Simulation.Commands;
 
 public sealed class SetSequenceBreakpointCommand : SimulationCommand
@@ -14,4 +16,6 @@ public sealed class SetSequenceBreakpointCommand : SimulationCommand
     public string StepId { get; }
 
     public bool IsEnabled { get; }
+
+    public BreakpointCondition Condition { get; init; } = new(BreakpointTrigger.Always);
 }

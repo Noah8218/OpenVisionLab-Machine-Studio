@@ -15,16 +15,25 @@ namespace OpenVisionLab.MachineStudio.View.Dialogs;
 /// </summary>
 internal sealed class MainMessageDialogHost
 {
-    internal bool ConfirmSequenceGeneration(UnitSequenceGenerationPreview preview) =>
-        Show(new WpfMessageDialogOptions
+    internal bool ConfirmSequenceGeneration(UnitSequenceGenerationPreview preview)
+    {
+        var message = LayoutAuthoringWorkspace.FormatSequenceGenerationConfirm(preview);
+        if (preview.ValueReview is { } review)
+        {
+            review.ConfirmationText = message;
+            var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(window => window.IsActive) ?? Application.Current?.MainWindow;
+            return new SequenceValueReviewDialog(review) { Owner = owner }.ShowDialog() == true;
+        }
+        return Show(new WpfMessageDialogOptions
         {
             Title = OpenVisionLanguageService.T("Seq.GenConfirmTitle"),
-            Message = LayoutAuthoringWorkspace.FormatSequenceGenerationConfirm(preview),
+            Message = message,
             Kind = WpfMessageDialogKind.Question,
             DefaultResult = WpfMessageDialogResult.No,
             PrimaryButtonText = OpenVisionLanguageService.T("Seq.GenReplace"),
             SecondaryButtonText = OpenVisionLanguageService.T("Project.Cancel")
         }) == WpfMessageDialogResult.Yes;
+    }
 
     // 시안 v21: 기본(강조) 단추는 지우지 않는 [지금 순서에 붙이기]다. [다시 만들기…]는 손댄 스텝을 지우므로 지워질 수를 보여 주는 확인을 한 번 더 거치고,
     // 그 확인을 취소하면 [닫기]와 같다(장치만 넣고 스텝은 넣지 않음). 단추 순서: [닫기] · [다시 만들기…] · [지금 순서에 붙이기](오른쪽, 강조).
@@ -64,6 +73,85 @@ internal sealed class MainMessageDialogHost
             _ => UnsavedProjectDecision.Cancel
         };
     }
+
+    internal PlacementDecision ChoosePlacement(PlacementReview review) =>
+        ChoosePlacement(review, "Equipment.PlacementDraftApply", "Layout.Suggest.Next");
+
+    internal PlacementDecision ChooseReplacement(PlacementReview review) =>
+        ChoosePlacement(review, "Layout.Replace.Apply", "Layout.Replace.Next");
+
+    private PlacementDecision ChoosePlacement(PlacementReview review, string applyKey, string nextKey)
+    {
+        var result = Show(new WpfMessageDialogOptions
+        {
+            Title = review.Title,
+            Message = review.Message,
+            Kind = review.Count > 0 ? WpfMessageDialogKind.Question : WpfMessageDialogKind.Info,
+            DefaultResult = review.Count > 0 ? WpfMessageDialogResult.Cancel : WpfMessageDialogResult.OK,
+            PrimaryButtonText = OpenVisionLanguageService.T(review.Count > 0 ? applyKey : "MessageBox.OK"),
+            SecondaryButtonText = review.Count > 1 ? OpenVisionLanguageService.T(nextKey) : string.Empty,
+            TertiaryButtonText = review.Count > 0 ? OpenVisionLanguageService.T("MessageBox.Cancel") : string.Empty
+        });
+        return result switch
+        {
+            WpfMessageDialogResult.Yes when review.Count > 0 => PlacementDecision.Apply,
+            WpfMessageDialogResult.No when review.Count > 1 => PlacementDecision.Next,
+            _ => PlacementDecision.Cancel
+        };
+    }
+
+    internal bool ConfirmAlignment(LayoutAlignmentReview review) => Show(new WpfMessageDialogOptions
+    {
+        Title = review.Title,
+        Message = review.Message,
+        Kind = review.CanApply ? WpfMessageDialogKind.Question : WpfMessageDialogKind.Info,
+        DefaultResult = review.CanApply ? WpfMessageDialogResult.Cancel : WpfMessageDialogResult.OK,
+        PrimaryButtonText = OpenVisionLanguageService.T(review.CanApply ? "Equipment.PlacementDraftApply" : "MessageBox.OK"),
+        TertiaryButtonText = review.CanApply ? OpenVisionLanguageService.T("MessageBox.Cancel") : string.Empty
+    }) == WpfMessageDialogResult.Yes;
+
+    internal int ChooseEquipmentStep(string device, IReadOnlyList<string> rows)
+    {
+        var options = new WpfMessageDialogOptions
+        {
+            Title = OpenVisionLanguageService.T("Layout.Impact.StepTitle"),
+            Message = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.Impact.Choose"), device),
+            Kind = WpfMessageDialogKind.Info,
+            StepRows = rows,
+            StepRowButtonText = OpenVisionLanguageService.T("Layout.Impact.Go"),
+            DefaultResult = WpfMessageDialogResult.OK,
+            PrimaryButtonText = OpenVisionLanguageService.T("R24.Close")
+        };
+        Show(options);
+        return options.PressedStepRowIndex;
+    }
+
+    internal void ShowPlacementImpact(string message) => Show(new WpfMessageDialogOptions
+    {
+        Title = OpenVisionLanguageService.T("Layout.Impact.Menu"),
+        Message = message,
+        Kind = WpfMessageDialogKind.Info,
+        DefaultResult = WpfMessageDialogResult.OK,
+        PrimaryButtonText = OpenVisionLanguageService.T("R24.Close")
+    });
+
+    internal void ShowLayoutClearance(string message) => Show(new WpfMessageDialogOptions
+    {
+        Title = OpenVisionLanguageService.T("Layout.Clearance.Title"),
+        Message = message,
+        Kind = WpfMessageDialogKind.Info,
+        DefaultResult = WpfMessageDialogResult.OK,
+        PrimaryButtonText = OpenVisionLanguageService.T("MessageBox.OK")
+    });
+
+    internal void ShowConveyorTransfer(string message, bool transferred) => Show(new WpfMessageDialogOptions
+    {
+        Title = OpenVisionLanguageService.T(transferred ? "Layout.Transfer.Success" : "Layout.Transfer.Unconfirmed"),
+        Message = message,
+        Kind = transferred ? WpfMessageDialogKind.Info : WpfMessageDialogKind.Warning,
+        DefaultResult = WpfMessageDialogResult.OK,
+        PrimaryButtonText = OpenVisionLanguageService.T("MessageBox.OK")
+    });
 
     internal void ShowSimulationReadinessResult(string status, string details, bool passed) =>
         Show(CreateSimulationReadinessDialogOptions(status, details, passed));
@@ -113,17 +201,20 @@ internal sealed class MainMessageDialogHost
 
     internal static WpfMessageDialogOptions CreateConveyorSnapDialogOptions(ConveyorSnapCandidate plan)
     {
-        string title = plan.AxisId is not null ? "MountTitle" : plan.Anchor is not null ? "RailTitle" : "FreeTitle";
+        string title = plan.AlignsEnds ? "LineTitle" : plan.AxisId is not null ? "MountTitle" : plan.Anchor is not null ? "RailTitle" : "FreeTitle";
+        // Match the conveyor start coordinate in DraftEquipmentXText. The layout stores the center.
+        double xOffset = plan.AlignsEnds ? plan.Item.Width / 2 : 0;
         string position = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.ConveyorSnap.Position"),
-            plan.Item.Name, plan.StartX, plan.X, plan.StartY, plan.Y).Replace("\\n", Environment.NewLine);
+            plan.Item.Name, plan.StartX - xOffset, plan.X - xOffset, plan.StartY, plan.Y).Replace("\\n", Environment.NewLine);
         string? anchor = plan.Anchor is null ? null : string.Format(CultureInfo.CurrentCulture,
-            OpenVisionLanguageService.T(plan.AxisId is null ? "Layout.ConveyorSnap.RailAnchor" : "Layout.ConveyorSnap.MountAnchor"),
+            OpenVisionLanguageService.T(plan.AlignsEnds ? "Layout.ConveyorSnap.LineAnchor" :
+                plan.AxisId is null ? "Layout.ConveyorSnap.RailAnchor" : "Layout.ConveyorSnap.MountAnchor"),
             plan.Anchor.Name, plan.RailOffset);
+        string hint = OpenVisionLanguageService.T(plan.AlignsEnds ? "Layout.ConveyorSnap.LineHint" : "Layout.ConveyorSnap.ApplyHint");
         return new WpfMessageDialogOptions
         {
             Title = OpenVisionLanguageService.T("Layout.ConveyorSnap." + title),
-            Message = string.Join(Environment.NewLine + Environment.NewLine,
-                new[] { position, anchor, OpenVisionLanguageService.T("Layout.ConveyorSnap.ApplyHint") }.OfType<string>()),
+            Message = string.Join(Environment.NewLine + Environment.NewLine, new[] { position, anchor, hint }.OfType<string>()),
             Kind = WpfMessageDialogKind.Question,
             DefaultResult = WpfMessageDialogResult.Cancel,
             PrimaryButtonText = OpenVisionLanguageService.T("Equipment.PlacementDraftApply"),
@@ -152,6 +243,25 @@ internal sealed class MainMessageDialogHost
 
         return confirmed;
     }
+
+    internal bool ConfirmStepRange(string message) => Show(new WpfMessageDialogOptions
+    {
+        Title = OpenVisionLanguageService.T("Sequence.Range.Title"),
+        Message = message,
+        Kind = WpfMessageDialogKind.Question,
+        DefaultResult = WpfMessageDialogResult.No,
+        PrimaryButtonText = OpenVisionLanguageService.T("Sequence.Range.Start"),
+        SecondaryButtonText = OpenVisionLanguageService.T("MessageBox.Cancel")
+    }) == WpfMessageDialogResult.Yes;
+
+    internal void ShowStepRangeResult(string message) => Show(new WpfMessageDialogOptions
+    {
+        Title = OpenVisionLanguageService.T("Sequence.Range.Result"),
+        Message = message,
+        Kind = WpfMessageDialogKind.Info,
+        DefaultResult = WpfMessageDialogResult.OK,
+        PrimaryButtonText = OpenVisionLanguageService.T("MessageBox.OK")
+    });
 
     internal bool ConfirmStepDelete(StepDeletePrompt prompt) =>
         Show(CreateStepDeleteDialogOptions(prompt)) == WpfMessageDialogResult.Yes;

@@ -58,6 +58,7 @@ public partial class RunHistoryViewModel
             RefreshNgCause();
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelectedProductRow));
+            OnPropertyChanged(nameof(HasProductExitStep));
         }
     }
 
@@ -125,6 +126,7 @@ public partial class RunHistoryViewModel
         finally { _suppressProductRowWrite = false; }
         OnPropertyChanged(nameof(SelectedProductRow));
         OnPropertyChanged(nameof(HasSelectedProductRow));
+        OnPropertyChanged(nameof(HasProductExitStep));
         NotifyProductTrace();
     }
 

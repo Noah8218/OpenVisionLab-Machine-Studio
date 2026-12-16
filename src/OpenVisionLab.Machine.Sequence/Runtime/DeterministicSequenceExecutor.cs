@@ -154,6 +154,7 @@ public sealed class DeterministicSequenceExecutor
         activeFrame.ElapsedInStep += elapsed;
         var execution = step switch
         {
+            { Signals: { Count: > 0 } signals } => TickSignals(step, signals, context),
             WaitSignalStep waitSignal => waitSignal.Condition?.Tick(waitSignal, new StepExecution(this, activeFrame, elapsed), context)
                 ?? TickWaitSignal(waitSignal, context),
             SetSignalStep setSignal => TickSetSignal(setSignal, context),
@@ -284,6 +285,26 @@ public sealed class DeterministicSequenceExecutor
     }
 
     // 조건 분기: 신호를 한 번만 읽는다(기다리지 않음). 기대값과 같으면 OK(NextStepId), 다르면 NG(FailureStepId).
+    private SequenceExecutionResult TickSignals(CompiledSequenceStep step, IReadOnlyList<ProcessSignal> signals, ISequenceRuntimeContext context)
+    {
+        bool matched = !step.AnySignal;
+        foreach (var signal in signals)
+        {
+            var read = context.ReadSignal(signal.SignalId);
+            if (!read.IsSuccess) return RouteOrFault(step, Error(SequenceExecutionErrorCode.SignalReadFailed, "Signal read failed.", read.Error));
+            if (context.ReadSignalSourceFault(signal.SignalId) is { } fault)
+                return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisFaulted, "Signal source axis is faulted.", fault));
+            bool equal = read.Value == signal.ExpectedValue;
+            matched = step.AnySignal ? matched || equal : matched && equal;
+        }
+        return step switch
+        {
+            LoopStep loop => TickLoop(loop, matched),
+            IfSignalStep branch => Advance(matched ? branch : branch with { NextStepId = branch.FailureStepId }),
+            _ => matched ? Advance(step) : CheckTimeout(step)
+        };
+    }
+
     private SequenceExecutionResult TickIfSignal(IfSignalStep step, ISequenceRuntimeContext context)
     {
         var read = context.ReadSignal(step.SignalId);
@@ -292,12 +313,12 @@ public sealed class DeterministicSequenceExecutor
     }
 
     // 반복: 도착 횟수 n이 Count보다 작으면 앞쪽 스텝으로 되돌아가고, 같아지면 횟수를 지우고 다음으로 간다(몸통 총 Count회, 되돌아가는 횟수 Count-1).
-    private SequenceExecutionResult TickLoop(LoopStep step)
+    private SequenceExecutionResult TickLoop(LoopStep step, bool exit = false)
     {
         var frame = CurrentFrame!;
         frame.LoopArrivals.TryGetValue(step.Id, out int arrivals);
         arrivals++;
-        if (arrivals < step.Count)
+        if (!exit && arrivals < step.Count)
         {
             frame.LoopArrivals[step.Id] = arrivals;
             return Advance(step with { NextStepId = step.LoopToStepId });
@@ -368,6 +389,12 @@ public sealed class DeterministicSequenceExecutor
         if (!frame.AxisMoveRequested)
         {
             var target = step.TargetPosition;
+            if (step.ArrayMove is { } grid)
+            {
+                target += grid.Offset(frame.LoopArrivals.GetValueOrDefault(grid.LoopId));
+                if (!double.IsFinite(target))
+                    return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisMoveFailed, "Array position is not finite."));
+            }
             if (step.MaterialPositionId is { } materialPositionId)
             {
                 var resolved = context.ResolveMaterialPosition(materialPositionId, out _, out _, out target);
@@ -378,7 +405,7 @@ public sealed class DeterministicSequenceExecutor
                 if (!double.IsFinite(target))
                     return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisMoveFailed, "Material position is not finite."));
             }
-            var move = context.RequestAxisMove(step.AxisId, target);
+            var move = context.RequestAxisMove(step.AxisId, target, step.TeachingPositionName);
             if (!move.IsSuccess) return RouteOrFault(step, Error(SequenceExecutionErrorCode.AxisMoveFailed, "Axis move request failed.", move.Error));
             frame.AxisMoveRequested = true;
         }

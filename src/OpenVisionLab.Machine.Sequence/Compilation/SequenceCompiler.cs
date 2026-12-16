@@ -118,10 +118,49 @@ public sealed class SequenceCompiler
             }
 
             ValidateExpectedStateCheckpoint(source, errors);
+            if (source.ArrayMove is { } grid)
+            {
+                int loopIndex = sourceSteps.FindIndex(s => s?.Id == grid.LoopId && s.Action == SequenceStepAction.Loop);
+                int first = loopIndex > index ? sourceSteps.FindIndex(s => s?.Id == sourceSteps[loopIndex].FailureStepId) : -1;
+                if (source.Action != SequenceStepAction.MoveAxis || source.MaterialPositionId is not null ||
+                    first < 0 || first > index || grid.Columns is < 1 or > 1000 || !double.IsFinite(grid.Pitch) ||
+                    !int.TryParse(sourceSteps[loopIndex].Parameter, out int count) || count % grid.Columns != 0)
+                    AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "Array motion requires a containing loop and a complete grid.");
+            }
 
             var compiled = CompileStep(source, actionName, nextStepId, errorStepId, failureStepId, targets, errors, definition.UnitId);
             if (compiled is not null)
             {
+                if (source.AdditionalSignals is { Count: > 0 } conditions)
+                {
+                    var signals = new List<ProcessSignal>();
+                    switch (compiled)
+                    {
+                        case WaitSignalStep wait when !Extensions.SequenceStepHandlers.HasWaitOptions(source):
+                            signals.Add(new(wait.SignalId, wait.ExpectedValue));
+                            break;
+                        case IfSignalStep branch:
+                            signals.Add(new(branch.SignalId, branch.ExpectedValue));
+                            break;
+                        case LoopStep:
+                            break;
+                        default:
+                            AddError(errors, SequenceCompilationErrorCode.UnexpectedParameter, source.Id, "This step cannot combine signal conditions.");
+                            break;
+                    }
+                    var ids = signals.Select(signal => signal.SignalId).ToHashSet(StringComparer.Ordinal);
+                    foreach (var signal in conditions)
+                    {
+                        if (string.IsNullOrWhiteSpace(signal?.SignalId) || !ids.Add(signal.SignalId))
+                        {
+                            AddError(errors, SequenceCompilationErrorCode.UnknownSignal, source.Id, "Each condition requires a distinct signal.");
+                            continue;
+                        }
+                        ValidateReadableDigitalSignal(source.Id, signal.SignalId, targets, errors);
+                        signals.Add(signal);
+                    }
+                    compiled = compiled with { Signals = signals.AsReadOnly(), AnySignal = source.AnySignal };
+                }
                 compiledSteps.Add(compiled);
             }
         }
@@ -345,7 +384,8 @@ public sealed class SequenceCompiler
         }
 
         return targetId is not null && targetPosition.HasValue && timeout.HasValue && (source.WaitForAxisCompletion || source.TimeoutMs == 0)
-            ? new MoveAxisStep(source.Id, name, targetId, targetPosition.Value, nextStepId, errorStepId, source.WaitForAxisCompletion, timeout.Value) { MaterialPositionId = materialPositionId }
+            ? new MoveAxisStep(source.Id, name, targetId, targetPosition.Value, nextStepId, errorStepId, source.WaitForAxisCompletion, timeout.Value)
+                { MaterialPositionId = materialPositionId, TeachingPositionName = materialPositionId is null ? source.TeachingPositionName : null, ArrayMove = source.ArrayMove }
             : null;
     }
 

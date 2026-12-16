@@ -89,3 +89,124 @@ Blueprint.KeepLink	기존 대상 유지	Keep current destination
 Blueprint.NoCompatibleTarget	연결할 수 있는 대상이 없습니다.	No compatible destination is available.
 Blueprint.WriteLink	다른 스텝에서 쓰는 대상은 목록에 나오지 않습니다.	Destinations written by other steps are unavailable.
 Blueprint.ReadLink	기존 입력을 함께 쓰거나 다른 대상을 고를 수 있습니다.	Share the existing input or select another destination.
+ProcessTemplate.Title	공정 템플릿	Process templates
+ProcessTemplate.Layout	기본 배치	Default layout
+ProcessTemplate.Choose	공정 선택	Select process
+ProcessTemplate.Place	배치	Place
+ProcessTemplate.Placed	공정을 배치했습니다 · 실행 취소 가능	Process placed · Undo available
+ProcessTemplate.Inspection	검사	Inspection
+ProcessTemplate.Sorting	분류	Sorting
+ProcessTemplate.Transfer	이송	Transfer
+ProcessTemplate.Assembly	조립	Assembly
+ProcessTemplate.Inspection.Help	감지한 제품을 촬영하고 내장 간이 판정 후 배출합니다.	Capture the detected product, check it with the built-in inspection and eject it.
+ProcessTemplate.Sorting.Help	상면 카메라로 검사하고 NG 제품을 푸셔로 분리합니다.	Inspect with the top camera and divert NG products with the pusher.
+ProcessTemplate.Transfer.Help	컨베이어를 구동하고 도착 신호에서 멈춘 뒤 제품을 배출합니다.	Run the conveyor, stop at the arrival signal and eject the product.
+ProcessTemplate.Assembly.Help	제품을 고정하고 클립 압입 실린더가 복귀하면 클램프를 풉니다.	Clamp the product, press the clip into place and release the clamp when the cylinder returns.
+ProcessTemplate.Name	{0} 공정	{0} process
+ProcessTemplate.Edit	배치한 뒤 장치 위치와 스텝을 편집할 수 있습니다.	You can edit device positions and steps after placement.
+ProcessTemplate.Empty	배치하면 기본 스테이션과 배치도가 생기고 제품 이송이 켜집니다.	Placement creates the default station and layout and enables product transfer.
+ProcessTemplate.First	기존 스테이션에 새 유닛을 배치하고 제품 이송을 켭니다. 배치도가 없으면 새로 만듭니다.	Place a new unit in the existing station and enable product transfer. A layout is created if needed.
+ProcessTemplate.Flow	제품·자리에서 제품 이송 사용을 켠 뒤 다시 여세요.	Enable product transfer in Products and slots, then reopen this window.
+ProcessTemplate.Changed	레시피가 바뀌었습니다. 창을 닫고 공정 템플릿을 다시 여세요.	The recipe changed. Close this window and reopen Process templates.
+ProcessTemplate.Invalid	공정을 배치할 수 없습니다. 장치 배치와 제품 이송 설정을 확인하세요.	Cannot place this process. Check the device layout and product transfer settings.
+ProcessTemplate.Clamp	지그 클램프	Jig clamp
+ProcessTemplate.Press	클립 압입 실린더	Clip press cylinder
+ProcessTemplate.Semiconductor	반도체 · IC 패키지	Semiconductor · IC package
+ProcessTemplate.Automotive	자동차 · 휠 베어링	Automotive · Wheel bearing
+ProcessTemplate.Electronics	전장 · 회로 기판	Electronics · Circuit board
+ProcessTemplate.Battery	배터리 · 단자 높이	Battery · Terminal height
+ProcessTemplate.Display	디스플레이 · 패널 표면과 단차	Display · Panel surface and height
+ProcessTemplate.Food	식품 · 포장 이송	Food · Package transfer
+ProcessTemplate.Semiconductor.Help	서로 다른 두 위치에서 IC 마킹과 리드를 촬영합니다.	Inspect IC markings and leads with two cameras at separate stops.
+ProcessTemplate.Automotive.Help	회전 테이블을 90°씩 돌려 베어링을 촬영하고 배출합니다.	Index the table in 90° steps to inspect and discharge the bearing.
+ProcessTemplate.Electronics.Help	기판을 감지해 2D로 촬영하고 판정에 따라 배출합니다.	Detect the board, capture a 2D image and sort it by verdict.
+ProcessTemplate.Battery.Help	단자 높이를 3D로 측정하고 판정에 따라 배출합니다.	Measure terminal height in 3D and sort the cell by verdict.
+ProcessTemplate.Display.Help	첫 위치에서 패널 표면을 2D로 촬영하고 다음 위치에서 단차를 3D로 측정합니다.	Capture the panel surface in 2D, then measure the height profile in 3D at the next stop.
+ProcessTemplate.Food.Help	투입과 출하 위치에서 포장된 제품을 감지하고 이송을 멈춥니다.	Detect the package and stop the conveyor at both infeed and dispatch.
+ProcessTemplate.PanelBelt	패널 컨베이어	Panel conveyor
+ProcessTemplate.PanelInlet	패널 투입 위치	Panel infeed
+ProcessTemplate.PanelArrival	표면 검사 위치 센서	Surface inspection sensor
+ProcessTemplate.PanelCamera	패널 표면 카메라	Panel surface camera
+ProcessTemplate.PanelHeightArrival	단차 검사 위치 센서	Profile inspection sensor
+ProcessTemplate.PanelHeight	패널 단차 높이 센서	Panel profile sensor
+ProcessTemplate.PanelExit	패널 배출 위치	Panel discharge
+ProcessTemplate.PanelDispatch	패널 배출 센서	Panel discharge sensor
+ProcessTemplate.PackBelt	포장 이송 컨베이어	Package conveyor
+ProcessTemplate.PackInlet	포장 투입 위치	Package infeed
+ProcessTemplate.PackArrival	포장 투입 센서	Package infeed sensor
+ProcessTemplate.PackDispatch	포장 출하 센서	Package dispatch sensor
+ProcessTemplate.PackExit	포장 출하 위치	Package dispatch
+ProcessTemplate.Forward	{0} 구동	{0} run
+ProcessTemplate.Reverse	{0} 역구동	{0} reverse
+ProcessTemplate.Lesson.Bearingcamera	베어링 카메라	Bearing camera
+ProcessTemplate.Lesson.Bearingdischarge	베어링 배출 위치	Bearing discharge
+ProcessTemplate.Lesson.Bearingindextable	베어링 회전 테이블	Bearing index table
+ProcessTemplate.Lesson.Bearinginfeed	베어링 투입 위치	Bearing infeed
+ProcessTemplate.Lesson.Boardcamera	기판 카메라	Board camera
+ProcessTemplate.Lesson.Cellconveyor	배터리 셀 컨베이어	Cell conveyor
+ProcessTemplate.Lesson.Cellinfeed	배터리 셀 투입 위치	Cell infeed
+ProcessTemplate.Lesson.Cellsensor	배터리 셀 센서	Cell sensor
+ProcessTemplate.Lesson.Checkverdict	판정 확인	Check verdict
+ProcessTemplate.Lesson.Circuitboardconveyor	기판 컨베이어	Circuit board conveyor
+ProcessTemplate.Lesson.Circuitboardinfeed	기판 투입 위치	Circuit board infeed
+ProcessTemplate.Lesson.Circuitboardsensor	기판 센서	Circuit board sensor
+ProcessTemplate.Lesson.Clearindexcommand	테이블 회전 명령 해제	Clear index command
+ProcessTemplate.Lesson.Conveyor1Reverse	컨베이어 역구동	Conveyor 1 Reverse
+ProcessTemplate.Lesson.Conveyor1Run	컨베이어 구동	Conveyor 1 Run
+ProcessTemplate.Lesson.Dischargebearing	베어링 배출	Discharge bearing
+ProcessTemplate.Lesson.DivertNGproduct	NG 제품 분류	Divert NG product
+ProcessTemplate.Lesson.DivertNGproductLeadcameraNGbin	NG 제품 분류 (리드 카메라 · NG 배출구)	Divert NG product (Lead camera · NG bin)
+ProcessTemplate.Lesson.FeedBatterycell	배터리 셀 투입	Feed Battery cell
+ProcessTemplate.Lesson.FeedCircuitboard	기판 투입	Feed Circuit board
+ProcessTemplate.Lesson.FeedICpackage	IC 패키지 투입	Feed IC package
+ProcessTemplate.Lesson.FeedWheelbearing	휠 베어링 투입	Feed Wheel bearing
+ProcessTemplate.Lesson.Finishcycle	사이클 완료	Finish cycle
+ProcessTemplate.Lesson.ICpackageconveyor	IC 패키지 컨베이어	IC package conveyor
+ProcessTemplate.Lesson.ICpackageinfeed	IC 패키지 투입 위치	IC package infeed
+ProcessTemplate.Lesson.ICpackagesensor	IC 패키지 센서	IC package sensor
+ProcessTemplate.Lesson.Indexaxis	테이블 회전축	Index axis
+ProcessTemplate.Lesson.Indexby90degrees	테이블 90° 회전	Index by 90 degrees
+ProcessTemplate.Lesson.Leadcamera	리드 카메라	Lead camera
+ProcessTemplate.Lesson.Markcamera	마킹 카메라	Mark camera
+ProcessTemplate.Lesson.MovetoLeadcamera	리드 카메라로 이송	Move to Lead camera
+ProcessTemplate.Lesson.MovetoNGbin	NG 배출구로 이송	Move to NG bin
+ProcessTemplate.Lesson.MovetoOKexit	OK 배출구로 이송	Move to OK exit
+ProcessTemplate.Lesson.NGbin	NG 배출구	NG bin
+ProcessTemplate.Lesson.OKexit	OK 배출구	OK exit
+ProcessTemplate.Lesson.ReleaseOKproduct	OK 제품 배출	Release OK product
+ProcessTemplate.Lesson.Rotaryindextable1	베어링 회전 테이블	Rotary index table 1
+ProcessTemplate.Lesson.Rotaryindextable1Home	테이블 원점	Rotary index table 1 Home
+ProcessTemplate.Lesson.Rotaryindextable1InPosition	테이블 회전 완료	Rotary index table 1 In Position
+ProcessTemplate.Lesson.Rotaryindextable1IndexCommand	테이블 회전 명령	Rotary index table 1 Index Command
+ProcessTemplate.Lesson.RotationAxis1Homed	회전축 원점 복귀 완료	Rotation Axis 1 Homed
+ProcessTemplate.Lesson.RotationAxis1InPosition	회전축 이동 완료	Rotation Axis 1 In Position
+ProcessTemplate.Lesson.RotationAxis1ServoAlarm	회전축 서보 알람	Rotation Axis 1 Servo Alarm
+ProcessTemplate.Lesson.RotationAxis1ServoOn	회전축 서보 ON	Rotation Axis 1 Servo On
+ProcessTemplate.Lesson.Startconveyor	컨베이어 구동	Start conveyor
+ProcessTemplate.Lesson.Stopconveyor	컨베이어 정지	Stop conveyor
+ProcessTemplate.Lesson.Terminalheightsensor	단자 높이 센서	Terminal height sensor
+ProcessTemplate.Lesson.TriggerBearingcamera	베어링 촬영	Trigger Bearing camera
+ProcessTemplate.Lesson.TriggerBoardcamera	기판 촬영	Trigger Board camera
+ProcessTemplate.Lesson.TriggerLeadcamera	리드 촬영	Trigger Lead camera
+ProcessTemplate.Lesson.TriggerMarkcamera	마킹 촬영	Trigger Mark camera
+ProcessTemplate.Lesson.TriggerTerminalheightsensor	단자 높이 측정	Trigger Terminal height sensor
+ProcessTemplate.Lesson.WaitforBearingcamera	베어링 검사 대기	Wait for Bearing camera
+ProcessTemplate.Lesson.WaitforBoardcamera	기판 검사 대기	Wait for Board camera
+ProcessTemplate.Lesson.WaitforCellsensor	배터리 셀 감지 대기	Wait for Cell sensor
+ProcessTemplate.Lesson.WaitforCircuitboardsensor	기판 감지 대기	Wait for Circuit board sensor
+ProcessTemplate.Lesson.WaitforICpackagesensor	IC 패키지 감지 대기	Wait for IC package sensor
+ProcessTemplate.Lesson.WaitforLeadcamera	리드 검사 대기	Wait for Lead camera
+ProcessTemplate.Lesson.WaitforMarkcamera	마킹 검사 대기	Wait for Mark camera
+ProcessTemplate.Lesson.WaitforTerminalheightsensor	단자 높이 판정 대기	Wait for Terminal height sensor
+ProcessTemplate.Lesson.Waitforthetabletosettle	테이블 회전 완료 대기	Wait for the table to settle
+Blueprint.NewUnitName	새 유닛 이름	New unit name
+Blueprint.SourceUnit	원본 유닛 · {0}	Source unit · {0}
+Blueprint.CopyName	{0} 복제	{0} copy
+Blueprint.Summary	{0} · 장치 {1} · 축 {2} · 신호 {3} · 시퀀스 {4} · 스텝 {5}	{0} · Devices {1} · Axes {2} · Signals {3} · Sequences {4} · Steps {5}
+Blueprint.DuplicateName	이미 사용 중인 유닛 이름입니다. 다른 이름을 입력하세요.	This unit name is already in use. Enter another name.
+Blueprint.Changed	레시피가 바뀌었습니다. 창을 닫고 복사할 유닛을 다시 선택하세요.	The recipe changed. Close this window and select the unit to copy again.
+Blueprint.InvalidLayout	{0}의 배치나 장치 연결을 확인한 뒤 다시 복사하세요.	Check the placement and connections for {0}, then try copying again.
+Blueprint.InvalidSequence	시퀀스 설정을 확인한 뒤 다시 복사하세요.	Check the sequence settings, then try copying again.
+Blueprint.InvalidStep	스텝 {0}의 연결과 설정을 확인한 뒤 다시 복사하세요.	Check the connections and settings for step {0}, then try copying again.
+Blueprint.SensorCenterRange	센서 감지 중심 Y가 ±1000 mm를 벗어납니다. Y 편차를 조정하세요.	The sensor detection center would be outside ±1000 mm. Adjust the Y offset.
+Blueprint.CameraCenterRange	카메라 시야 중심 Y가 ±1000 mm를 벗어납니다. Y 편차를 조정하세요.	The camera field-of-view center would be outside ±1000 mm. Adjust the Y offset.

@@ -14,7 +14,10 @@ public enum RunStartKind { OneCycle, AsConfigured, RecordTiming, NewCycleAfterRe
 public enum RunStartChoiceKind { Cancel, AsRequested, Alternate, FixedThenRun, ChangeSettings }
 
 /// <summary>"자세히" 안의 한 줄(항목 이름 · 실제 값 · 선택 설명).</summary>
-public sealed record RunStartDetailRow(string Label, string Value, string? Note = null);
+public sealed record RunStartDetailRow(string Label, string Value, string? Note = null)
+{
+    internal bool IsRecipeChange { get; init; }
+}
 
 /// <summary>NG를 낼 카메라 후보(값 = 카메라 Id, 표시 = 이름).</summary>
 public sealed record RunStartCameraOption(string Id, string Name);
@@ -308,6 +311,10 @@ public sealed class RunStartDialogViewModel : ViewModelBase, IDisposable
             if (HasConditions && _request.CheckList is not { HasErrors: true })
                 return string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.Dialog.CondHeadline"),
                     (_request.CheckList is { } rows ? rows.Rows.Count : checkHeadline is null ? 0 : 1) + 1);
+            // 단일 흐름 경고의 원인과 수정 안내는 바로 아래의 점검 행에서 한 번만 보여 준다.
+            if (CheckList is { Mode: RunCheckListMode.Confirm, HasErrors: false, HasFoldedWarnings: false, Rows.Count: 1 } checks
+                && checks.Rows[0].Item.Code.StartsWith("FlowReadiness.", StringComparison.Ordinal))
+                return string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.Dialog.CondHeadline"), 1);
             if (checkHeadline is not null) return checkHeadline;
             var ready = string.Join(" · ", OpenVisionLanguageService.T("RunCheck.Headline.None"), _request.TargetText, _request.MethodText);
             return _request.ConditionLines is null ? ready : ready + " · " + OpenVisionLanguageService.T("Shell.Run.Dialog.CondNone");
@@ -322,6 +329,7 @@ public sealed class RunStartDialogViewModel : ViewModelBase, IDisposable
         {
             _details = details;
             OnPropertyChanged(nameof(Details));
+            OnPropertyChanged(nameof(DetailsText));
         }
     }
 
@@ -329,10 +337,14 @@ public sealed class RunStartDialogViewModel : ViewModelBase, IDisposable
     public string NgSampleText => OpenVisionLanguageService.T("Shell.Run.Dialog.NgSample");
     public string NgCameraLabelText => OpenVisionLanguageService.T("Shell.Run.Dialog.NgCamera");
     public IReadOnlyList<string> NgCameraOptions => [OpenVisionLanguageService.T("Shell.Run.Dialog.NgCameraAll"), .. (_request.NgCameras ?? []).Select(camera => string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R5ZK7.CameraOnly"), camera.Name))];
-    public string SkipNextText => OpenVisionLanguageService.T("Shell.Run.Dialog.SkipNextCheck");
+    public string SkipNextText => SkipNextNameText;
     public string SkipNextNameText => OpenVisionLanguageService.T("Shell.Run.Dialog.SkipNextName");
     public string SkipNextTooltip => OpenVisionLanguageService.T("Shell.Run.Dialog.SkipNextTooltip");
-    public string DetailsText => OpenVisionLanguageService.T("Shell.Run.Dialog.Details");
+    public string DetailsText => Details.Count(row => row.IsRecipeChange) switch
+    {
+        0 => OpenVisionLanguageService.T("Shell.Run.Dialog.Details"),
+        var count => string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.Dialog.DetailsChanged"), count)
+    };
     public string CancelText => IsCheckOnly ? OpenVisionLanguageService.T("Seq.StepTest.Close") : OpenVisionLanguageService.T("Project.Cancel", "취소", "Cancel");
 
     public bool IsChangeSettingsEnabled => _request.AllowSettingsChange && !IsBlocking;

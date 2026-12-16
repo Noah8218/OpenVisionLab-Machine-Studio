@@ -176,6 +176,8 @@ internal sealed class ProjectLifecycleCoordinator
 
     internal bool AcceptAsSaved() => _projectSession.AcceptAsSaved();
 
+    internal MachineProjectDocument? ReadSavedRecipe(bool includeUnchanged = false) => _projectSession.ReadSavedRecipe(includeUnchanged);
+
     internal bool TryApplySave(ProjectDocumentSaveReceipt receipt) => _projectSession.TryApplySave(receipt);
 
     /// <summary>

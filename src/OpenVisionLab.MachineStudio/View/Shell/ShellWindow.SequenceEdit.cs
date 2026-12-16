@@ -22,6 +22,7 @@ public partial class ShellWindow
     private FrameworkElement? _editCard;
     private string? _editStepId;
     private IInputElement? _editReturnFocus;
+    private UIElement? _editFocusBeforePalette;
     private MainViewModel? _editOwner;
 
     internal bool IsSequenceStepEditorOpen => _editCard is { Visibility: Visibility.Visible };
@@ -48,13 +49,14 @@ public partial class ShellWindow
             card.CloseRequested += (_, _) => CloseSequenceStepEditor(restoreFocus: true);
             card.MoveRequested += (_, delta) => MoveEditCard(delta);
             _editCard = (FrameworkElement)card;
+            _editCard.SizeChanged += (_, _) => MoveEditCard(default);
             SequenceEditOverlay.Children.Add(_editCard);
         }
         _editStepId = stepId;
         _editReturnFocus = returnFocus;
         _editCard.DataContext = main;
         // 고른 자리 옆에 들어가도록 높이를 묶고 넘치면 칸 안에서 스크롤한다.
-        _editCard.MaxHeight = Math.Max(240, Math.Min(560, SequenceEditOverlay.ActualHeight - 96));
+        _editCard.MaxHeight = GetEditCardMaxHeight();
         _editCard.Visibility = Visibility.Visible;
         _editCard.Measure(new Size(_editCard.Width, double.PositiveInfinity));
         PlaceEditCard(anchor, region, sideFirst);
@@ -66,6 +68,7 @@ public partial class ShellWindow
         if (_editCard is null || _editCard.Visibility != Visibility.Visible) return;
         _editCard.Visibility = Visibility.Collapsed;
         _editStepId = null;
+        _editFocusBeforePalette = null;
         if (restoreFocus && _editReturnFocus is UIElement { IsVisible: true } target) Keyboard.Focus(target);
         _editReturnFocus = null;
     }
@@ -74,6 +77,7 @@ public partial class ShellWindow
     {
         if (_editCard is null) return;
         double width = _editCard.Width, height = Math.Min(_editCard.DesiredSize.Height, _editCard.MaxHeight);
+        var cardSize = new Size(width, height);
         double viewWidth = SequenceEditOverlay.ActualWidth, viewHeight = SequenceEditOverlay.ActualHeight;
         var candidates = new Dictionary<string, Point>
         {
@@ -98,22 +102,41 @@ public partial class ShellWindow
             foreach (var key in order)
             {
                 var c = candidates[key];
-                var p = new Point(Clamp(c.X, area.Left, area.Right), Clamp(c.Y, area.Top, area.Bottom));
+                var candidate = new Point(Math.Round(Clamp(c.X, area.Left, area.Right)), Math.Round(Clamp(c.Y, area.Top, area.Bottom)));
+                var p = ConstrainEditCardPosition(candidate, cardSize);
                 if (!Hits(p)) { best = p; break; }
                 best ??= p;
             }
             if (best is { } found && !Hits(found)) break;
         }
-        Canvas.SetLeft(_editCard, Math.Round(best!.Value.X));
-        Canvas.SetTop(_editCard, Math.Round(best.Value.Y));
+        Canvas.SetLeft(_editCard, best!.Value.X);
+        Canvas.SetTop(_editCard, best.Value.Y);
+    }
+
+    private double GetEditCardMaxHeight() => Math.Clamp(SequenceEditOverlay.ActualHeight - 96, 0, 560);
+
+    private void OnSequenceEditOverlaySizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_editCard is not { Visibility: Visibility.Visible } card) return;
+        card.MaxHeight = GetEditCardMaxHeight();
+        MoveEditCard(default);
     }
 
     private void MoveEditCard(Vector delta)
     {
-        if (_editCard is null) return;
-        double left = Canvas.GetLeft(_editCard) + delta.X, top = Canvas.GetTop(_editCard) + delta.Y;
-        Canvas.SetLeft(_editCard, Math.Max(0, Math.Min(SequenceEditOverlay.ActualWidth - _editCard.ActualWidth, left)));
-        Canvas.SetTop(_editCard, Math.Max(40, Math.Min(SequenceEditOverlay.ActualHeight - 60, top)));
+        if (_editCard is not { Visibility: Visibility.Visible } card) return;
+        var requested = new Point(Canvas.GetLeft(card), Canvas.GetTop(card)) + delta;
+        var size = new Size(card.ActualWidth, Math.Min(card.ActualHeight, card.MaxHeight));
+        var position = ConstrainEditCardPosition(requested, size);
+        Canvas.SetLeft(card, position.X);
+        Canvas.SetTop(card, position.Y);
+    }
+
+    private Point ConstrainEditCardPosition(Point position, Size size)
+    {
+        double right = Math.Max(0, SequenceEditOverlay.ActualWidth - size.Width);
+        double bottom = Math.Max(0, SequenceEditOverlay.ActualHeight - size.Height);
+        return new Point(Math.Clamp(position.X, 0, right), Math.Clamp(position.Y, Math.Min(40, bottom), bottom));
     }
 
     private void AttachSequenceEditOwner(MainViewModel main)
@@ -133,7 +156,22 @@ public partial class ShellWindow
 
     private void OnSequenceEditSourceChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!IsSequenceStepEditorOpen || _editOwner is not { } main) return;
+        if (_editCard is not { Visibility: Visibility.Visible } card || _editOwner is not { } main) return;
+        if (e.PropertyName == nameof(ShellNavigationViewModel.IsCommandPaletteOpen))
+        {
+            if (main.Navigation.IsCommandPaletteOpen)
+            {
+                _editFocusBeforePalette = card.IsKeyboardFocusWithin ? Keyboard.FocusedElement as UIElement : null;
+                if (card.IsMouseCaptureWithin) Mouse.Capture(null);
+            }
+            else
+            {
+                var target = _editFocusBeforePalette;
+                _editFocusBeforePalette = null;
+                if (target is { IsVisible: true, IsEnabled: true }) Keyboard.Focus(target);
+            }
+            return;
+        }
         var close = e.PropertyName switch
         {
             nameof(SequenceEditorViewModel.SelectedStep) => main.SequenceEditor.SelectedStep?.Id != _editStepId,

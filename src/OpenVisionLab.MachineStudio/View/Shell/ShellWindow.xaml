@@ -15,6 +15,7 @@
         xmlns:dock="clr-namespace:OpenVisionLab.Wpf.Docking;assembly=OpenVisionLab.Wpf.Docking"
         xmlns:sequence="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
         Title="{Binding Title}"
+        behavior:WorkspaceRowSpacing.Density="{Binding WorkspaceMemory.Density}"
         MinWidth="1000"
         MinHeight="720"
         Background="{DynamicResource Ovl.bg}"
@@ -663,11 +664,51 @@
                                    TextWrapping="Wrap" />
                     </Border>
                     <StackPanel Grid.Row="1" Margin="16">
-                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}"
-                                   Foreground="{DynamicResource Ovl.muted}"
-                                   LineHeight="19" LineStackingStrategy="BlockLineHeight"
-                                   Text="{loc:Loc Key=Equipment.BulkMoveHint}"
-                                   TextWrapping="Wrap" />
+                        <Grid Margin="0,0,0,12" Visibility="{Binding CanChooseBulkMoveMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Margin="0,0,0,3" Style="{StaticResource Ovl.Text.Label}" Text="{loc:Loc Key=Layout.Relative.Mode}" />
+                                <ComboBox x:Name="BulkMoveModeSelector" SelectedIndex="{Binding BulkMoveModeIndex, Mode=TwoWay}"
+                                          AutomationProperties.Name="{loc:Loc Key=Layout.Relative.Mode}">
+                                    <ComboBoxItem Content="{loc:Loc Key=Layout.Relative.Delta}" />
+                                    <ComboBoxItem Content="{loc:Loc Key=Layout.Relative.Position}" />
+                                    <ComboBoxItem Content="{loc:Loc Key=Layout.Relative.Horizontal}" />
+                                    <ComboBoxItem Content="{loc:Loc Key=Layout.Relative.Vertical}" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Visibility="{Binding UsesBulkMoveAnchor, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Margin="0,0,0,3" Style="{StaticResource Ovl.Text.Label}" Text="{loc:Loc Key=Layout.Relative.Anchor}" />
+                                <ComboBox x:Name="BulkMoveAnchorSelector" ItemsSource="{Binding BulkMoveAnchorNames}"
+                                          SelectedIndex="{Binding BulkMoveAnchorIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Layout.Relative.Anchor}"
+                                          ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.muted}"
+                                   LineHeight="19" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="{loc:Loc Key=Equipment.BulkMoveHint}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding UsesBulkMoveAnchor}" Value="True">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Layout.Relative.PositionHint}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding UsesBulkMoveGap}" Value="True">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Layout.Relative.GapHint}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <Grid Margin="0,12,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -675,25 +716,61 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel>
-                                <TextBlock Margin="0,0,0,3"
-                                           Style="{StaticResource Ovl.Text.Label}"
-                                           LineHeight="18" LineStackingStrategy="BlockLineHeight"
-                                           Text="{loc:Loc Key=Equipment.BulkMoveX}" />
+                                <TextBlock x:Name="BulkMoveXLabel" Margin="0,0,0,3" LineHeight="18" LineStackingStrategy="BlockLineHeight">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Equipment.BulkMoveX}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding UsesBulkMoveAnchor}" Value="True">
+                                                    <Setter Property="Text" Value="{loc:Loc Key=Layout.Relative.X}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding UsesBulkMoveGap}" Value="True">
+                                                    <Setter Property="Text" Value="{loc:Loc Key=Layout.Relative.Gap}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <TextBox x:Name="BulkMoveXNumberBox"
                                          Style="{StaticResource Ovl.TextBox}"
-                                         AutomationProperties.Name="{loc:Loc Key=Equipment.BulkMoveX}"
+                                         AutomationProperties.Name="{Binding Text, ElementName=BulkMoveXLabel}"
                                          Text="{Binding BulkMoveXText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Margin="0,0,0,3"
-                                           Style="{StaticResource Ovl.Text.Label}"
-                                           LineHeight="18" LineStackingStrategy="BlockLineHeight"
-                                           Text="{loc:Loc Key=Equipment.BulkMoveZ}" />
-                                <TextBox Style="{StaticResource Ovl.TextBox}"
-                                         AutomationProperties.Name="{loc:Loc Key=Equipment.BulkMoveZ}"
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding UsesBulkMoveGap}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock x:Name="BulkMoveYLabel" Margin="0,0,0,3" LineHeight="18" LineStackingStrategy="BlockLineHeight">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Equipment.BulkMoveZ}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding UsesBulkMoveAnchor}" Value="True">
+                                                    <Setter Property="Text" Value="{loc:Loc Key=Layout.Relative.Y}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBox x:Name="BulkMoveYNumberBox" Style="{StaticResource Ovl.TextBox}"
+                                         AutomationProperties.Name="{Binding Text, ElementName=BulkMoveYLabel}"
                                          Text="{Binding BulkMoveZText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             </StackPanel>
                         </Grid>
+                        <StackPanel Margin="0,12,0,0" Visibility="{Binding UsesBulkMoveAnchor, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock Style="{StaticResource Ovl.Text.Label}" Text="{loc:Loc Key=Layout.Relative.Preview}" />
+                            <ScrollViewer Margin="0,4,0,0" MaxHeight="172" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          AutomationProperties.Name="{loc:Loc Key=Layout.Relative.Preview}">
+                                <TextBlock x:Name="BulkMovePreview" Text="{Binding BulkMovePreviewText}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Ovl.text}" />
+                            </ScrollViewer>
+                        </StackPanel>
                         <TextBlock Margin="0,10,0,0"
                                    Foreground="{DynamicResource Ovl.bad}"
                                    Text="{Binding BulkMoveValidationText}"
@@ -763,7 +840,7 @@
                 </Style>
             </Button.Style>
         </Button>
-        <shell:CommandPaletteView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="140" />
+        <shell:CommandPaletteView Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="155" KeyboardNavigation.TabNavigation="Cycle" />
         <Border x:Name="ShellToast" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="150"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,34"
                 Padding="15.7,7.8" CornerRadius="{DynamicResource Ovl.Radius.Field}" BorderThickness="1"
@@ -832,7 +909,7 @@
         </Border>
         <shellmod:ModuleSlot Slot="recipe.connections" x:Name="RecipeConnectionsOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="130" />
         <!-- 시안 v24 2. 시퀀스 편집의 고른 자리 편집 칸이 뜨는 층(ShellWindow.SequenceEdit.cs). 빈 곳은 클릭을 막지 않는다. -->
-        <Canvas x:Name="SequenceEditOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="150" />
+        <Canvas x:Name="SequenceEditOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="150" SizeChanged="OnSequenceEditOverlaySizeChanged" />
         <!-- 시안 v26 L01 · 사용자 승인 2026-12-05 "A — 한 조각": 1. 장비 배치에서 목록 열과 [속성] 열 사이 경계(분할선)를 속성 열과 같은 흰색으로 덮고,
              고른 행 위 · 아래 오른쪽에 오목한 이음을 그려 고른 행이 속성 열로 열린 세로 탭처럼 보이게 하는 층(ShellWindow.EquipmentLink.cs). 클릭은 받지 않아 분할선 끌기는 그대로다. -->
         <Canvas x:Name="EquipmentLinkOverlay" Grid.Row="0" Grid.RowSpan="4" Panel.ZIndex="30" IsHitTestVisible="False" />

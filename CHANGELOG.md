@@ -4,6 +4,27 @@ Releases use plain version numbers from 0.2.0 on; earlier entries keep their
 development labels. The entries below record versions delivered to the public
 source repository; older history remains in Git.
 
+## [0.4.0] - 2026-12-16
+
+### Added
+
+- Teach several axes together. Preview approach, inspection and return moves, then review which positions and move targets will change.
+- Save groups of steps as process blocks and map their devices when reusing them in another recipe.
+- Align conveyors in plan view and test a handoff with one product.
+- Trace a product through a recorded run, compare the first differing result and review cycle times by unit.
+- Use Ctrl+K to find devices, steps, taught positions, signals and alarms. Save row spacing with each workspace layout.
+
+### Changed
+
+- Show the selected device and related equipment in the sequence editor’s 3D view. Switch to all names without resetting the camera.
+- When you regenerate a robot transfer sequence, the discharge target now follows the receiving conveyor. Regenerate existing sequences to update their targets.
+
+### Fixed
+
+- Select the pusher aligned with the NG exit and preserve manually added pusher steps when regenerating a sequence.
+- Suggest a conveyor delay correction when a product stops short of the NG exit.
+- Keep dialogs and popups in view and distinguish an alarm stop from a product rejection.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

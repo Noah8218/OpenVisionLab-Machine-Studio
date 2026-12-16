@@ -89,6 +89,9 @@ public sealed class SequenceStepEditorItem : ViewModelBase
         _definition.Name = draft.Name;
         _definition.NameMode = generatedMoveGoalChanged ? SequenceStepNameMode.Auto : draft.NameMode;
         _definition.Action = draft.Action;
+        _definition.AdditionalSignals = draft.AdditionalSignals?.ToList();
+        _definition.AnySignal = draft.AnySignal;
+        _definition.ArrayMove = draft.ArrayMove;
         _definition.TargetId = draft.TargetId;
         _definition.Parameter = draft.Parameter;
         _analogMinimumText = _analogMaximumText = null;
@@ -467,6 +470,9 @@ public sealed class SequenceStepEditorItem : ViewModelBase
             }
 
             _definition.Action = value;
+            _definition.AdditionalSignals = null;
+            _definition.ArrayMove = null;
+            _definition.AnySignal = false;
             _analogMinimumText = _analogMaximumText = null;
             _invalidRoutes.Clear();
             SetInputError(timeout: false, delay: false);

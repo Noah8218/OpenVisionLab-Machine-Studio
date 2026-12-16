@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Simulation.Axis;
 
@@ -40,6 +41,9 @@ internal sealed class MachineProjectRuntimeAxisCompiler
                 MaximumPosition = definition.SoftLimitMax ?? 300,
                 HomePosition = definition.HomePosition,
                 MaximumVelocity = definition.MaxVelocity,
+                TeachingProfiles = definition.TeachingProfiles?
+                    .Where(pair => definition.TeachingPositions?.ContainsKey(pair.Key) == true)
+                    .ToImmutableDictionary(StringComparer.Ordinal),
                 Acceleration = definition.MaxAcceleration,
                 Deceleration = definition.MaxDeceleration ?? definition.MaxAcceleration,
                 FollowingErrorLimit = definition.FollowingErrorLimit ??
@@ -49,7 +53,8 @@ internal sealed class MachineProjectRuntimeAxisCompiler
                     : null
             };
 
-            if (!IsValidAxis(axis))
+            if (!IsValidAxis(axis) || axis.TeachingProfiles?.Values.Any(profile =>
+                profile is null || !profile.IsValidFor(axis.MaximumVelocity, axis.Acceleration)) == true)
             {
                 errors.Add(Error(
                     MachineProjectRuntimeCompilationErrorCode.AxisConfigurationInvalid,
