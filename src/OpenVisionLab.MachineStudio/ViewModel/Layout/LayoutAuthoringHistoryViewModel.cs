@@ -268,9 +268,11 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
     }
 
     internal void CommitPaletteGeneration(LayoutAuthoringState before, string sequenceBefore, string? unitId,
-        Func<string?> towerNoticeAfterCommit, string? automaticPaletteUnitId = null)
+        Func<string?> towerNoticeAfterCommit, string? automaticPaletteUnitId = null, LayoutComponentDefinition? firstAxis = null)
     {
-        CommitCore(before, unitId, sequenceBefore, noticeAfterCommit: towerNoticeAfterCommit,
+        CommitCore(before, unitId, sequenceBefore,
+            generate: firstAxis is null ? null : () => UnitSequenceGenerationWorkflow.Apply(_projectProvider(), unitId, firstAxis: firstAxis),
+            noticeAfterCommit: towerNoticeAfterCommit,
             showPaletteNotice: true, automaticPaletteUnitId: automaticPaletteUnitId, afterConfirmedGeneration: CompleteGeneration);
         _notifyHostCommandsChanged();
     }
@@ -287,6 +289,18 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         _skipGeneration = true;
         try { Commit(before); }
         finally { _skipGeneration = false; }
+    }
+
+    internal void ApplyAlignment(LayoutAlignmentReview review) => ApplyPlacement(review.Title, () => _layout.ApplyAlignment(review));
+
+    internal void ApplyPlacement(string title, Action apply)
+    {
+        var priorName = PendingEditName;
+        var skipBefore = _skipGeneration;
+        PendingEditName = title;
+        _skipGeneration = true;
+        try { apply(); }
+        finally { PendingEditName = priorName; _skipGeneration = skipBefore; }
     }
 
     internal void CommitWithoutGeneration(LayoutAuthoringState before, string sequenceBefore, EquipmentMenuAddState? menuAdd = null)
@@ -335,7 +349,19 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         if (!CanEdit) return false;
         var skipBefore = _skipGeneration;
         _skipGeneration = true;
-        try { return TryCommitSequenceStateChange(change); }
+        try
+        {
+            var project = _projectProvider();
+            if (project.Sequences.Count != 0 || CompleteGeneration is null) return TryCommitSequenceStateChange(change);
+            // 자동 연결을 끈 새 레시피에서 위치 티칭으로 처음 만든 시퀀스도 실행 대상과 함께 되돌린다.
+            var before = CaptureCurrentState(refresh: true) with { AutomaticRunJson = LayoutEditHistory.CaptureAutomaticRun(project) };
+            var sequenceBefore = _history.CaptureSequences(project);
+            change();
+            if (project.Sequences is [{ UnitId: { } unitId }]) CompleteGeneration(new([unitId], []));
+            CommitCore(before, explicitUnitId: null, sequenceBefore);
+            _notifyHostCommandsChanged();
+            return true;
+        }
         finally { _skipGeneration = skipBefore; }
     }
 

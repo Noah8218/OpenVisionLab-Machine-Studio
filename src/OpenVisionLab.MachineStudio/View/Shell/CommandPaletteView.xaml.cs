@@ -61,7 +61,10 @@ public partial class CommandPaletteView : UserControl
             if (section is not null && ReferenceEquals(section, menu.ThemeMenuItem))
                 themes.Add(new(label, string.Empty, item.IsEnabled, command, item.CommandParameter, section.Header as string ?? string.Empty));
             else
-                entries.Add(new(label, item.InputGestureText ?? string.Empty, item.IsEnabled, command, item.CommandParameter, TopHeader(item)));
+                entries.Add(new(label, item.InputGestureText ?? string.Empty, item.IsEnabled, command, item.CommandParameter, TopHeader(item))
+                {
+                    MenuPath = MenuPath(item)
+                });
         }
         Palette.Open(main, entries, themes);
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () => SearchBox.Focus());
@@ -75,6 +78,17 @@ public partial class CommandPaletteView : UserControl
     }, useCommandManagerRequery: false);
 
     /// <summary>항목이 속한 최상위 메뉴의 머리글(그룹 이름). 문자열이 아니면 빈 문자열.</summary>
+    private static string MenuPath(MenuItem item)
+    {
+        var path = new Stack<string>();
+        while (LogicalTreeHelper.GetParent(item) is MenuItem parent)
+        {
+            if (parent.Header is string title) path.Push(title);
+            item = parent;
+        }
+        return string.Join(" › ", path);
+    }
+
     private static string TopHeader(MenuItem item)
     {
         var top = item;
@@ -140,7 +154,20 @@ public partial class CommandPaletteView : UserControl
         }
     }
 
-    private void OnPreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = HandleKey(e.Key);
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (ShortcutSettings.IsKeyboardFocusWithin &&
+            (e.Key != Key.Escape || ShortcutTarget.IsDropDownOpen || ShortcutGesture.IsDropDownOpen)) return;
+        if (e.Key == Key.Enter && e.OriginalSource is Button) return;
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (Palette.ToggleFavoriteCommand.CanExecute(Palette.Selected))
+                Palette.ToggleFavoriteCommand.Execute(Palette.Selected);
+            e.Handled = true;
+            return;
+        }
+        e.Handled = HandleKey(e.Key);
+    }
 
     private void OnBackdropMouseDown(object sender, MouseButtonEventArgs e) => Close();
 
@@ -150,6 +177,7 @@ public partial class CommandPaletteView : UserControl
     {
         for (var d = e.OriginalSource as DependencyObject; d is not null; d = VisualTreeHelper.GetParent(d))
         {
+            if (d is Button) return;
             if (d is ListBoxItem { DataContext: CommandPaletteEntry entry })
             {
                 e.Handled = Execute(entry);

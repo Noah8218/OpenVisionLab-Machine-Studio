@@ -4,6 +4,11 @@ Diagnostics.TimingChartEmpty	파형 기록 없음 · 실행을 시작하면 여�
 Diagnostics.TimingChartSamplesFormat	관측 샘플 {0} · 가감속/settling 모델 없음	Observed samples {0} · no accel/decel or settling model
 Diagnostics.TimingChartLimitReached	△ 기록 상한 이후 미기록	△ Not recorded after the record limit
 Diagnostics.TimingChartUnrecordedTagsFormat	{0} 태그 미기록	{0} tags not recorded
+Seq.Trace.SelectedSignal	분석할 신호	Signal to inspect
+Seq.Trace.PreviousEdge	이전 변화	Previous edge
+Seq.Trace.NextEdge	다음 변화	Next edge
+Seq.Trace.Interval	지속 {0}	Duration {0}
+Seq.Trace.IntervalHelp	기록된 신호 변화와 다음 변화 사이의 시간입니다. 시작이나 끝을 확인할 수 없으면 —로 표시합니다.	Time between two recorded signal transitions. A dash indicates a missing start or end.
 Seq.Trace.Record	기록	Record
 Seq.Trace.Latest	현재/최근 실행	Current/latest run
 Seq.Trace.Clock	시간축	Time axis

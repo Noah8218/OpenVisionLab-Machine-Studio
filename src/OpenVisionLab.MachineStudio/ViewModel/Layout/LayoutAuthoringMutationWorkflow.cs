@@ -346,7 +346,10 @@ internal sealed class LayoutAuthoringMutationWorkflow
             if (paletteUnit.SequenceGeneration?.Enabled == true)
                 _history.CommitPaletteGeneration(before, sequenceBefore, null, TowerBranchNotice, autoUnitId);
             else if (unitSequence?.Steps.Any(step => step.Action != SequenceStepAction.Complete) != true)
-                _history.CommitPaletteGeneration(before, sequenceBefore, autoUnitId, TowerBranchNotice);
+                _history.CommitPaletteGeneration(before, sequenceBefore, autoUnitId, TowerBranchNotice,
+                    firstAxis: kind == LayoutComponentKind.LinearStage && unitSequence is null && paletteUnit.SequenceGeneration is null
+                        && _projectAccessor().Sequences.Count == 0 && _projectAccessor().Stations is [{ Units.Count: 1 }]
+                        && _layout.Definition?.Components.Count(item => item.Kind != LayoutComponentKind.MachineFrame) == 1 ? component : null);
             else
             {
                 var choice = _history.ChoosePaletteSequenceEdit(autoUnitId, component.Name);
@@ -947,7 +950,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
             // spec5 R5Q0b ①: A축 위에 같은 유닛의 축이 (여러 단) 얹혀 있으면 카메라도 축도 안 얹힌 끝 축으로 장착을 바꾼다(offX 60 그대로).
             stage = ChainEndStage(components, stage, camera) ?? stage;
             camera.MountedOnComponentId = stage.Id;
-            SetGeometry(device, stage.BehaviorBindingId, 60, dropCenterY);
+            SetGeometry(device, stage.BehaviorBindingId, LibraryAutoPlacement.CameraMountOffset, dropCenterY);
             return OpenVisionLab.Localization.KoreanJosa.Resolve(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.CameraMountedStatus"), camera.Name, stage.Name));
         }
 

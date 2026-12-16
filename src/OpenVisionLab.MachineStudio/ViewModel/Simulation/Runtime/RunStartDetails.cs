@@ -9,6 +9,16 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// <summary>Builds the read-only settings rows for one run confirmation from its current document.</summary>
 internal static class RunStartDetails
 {
+    internal static IEnumerable<RunStartDetailRow> RecipeChanges(MachineProjectDocument? saved, MachineProjectDocument current)
+    {
+        if (saved is null) yield break;
+        var changes = RevisionChange.Compare(saved, current, forRunStart: true);
+        if (changes.Count == 0) yield break;
+        yield return new(T("Shell.Run.Dialog.RecipeChanges"), T("Shell.Run.Dialog.RecipeBasis"));
+        foreach (var change in changes)
+            yield return new(change.Item, $"{change.Before} → {change.Current}", change.Impact) { IsRecipeChange = true };
+    }
+
     internal static IReadOnlyList<RunStartDetailRow> Build(MachineProjectDocument project, string? sequenceId,
         string revision, string saveState, IReadOnlyList<string> faults, bool automaticExternalSelected)
     {

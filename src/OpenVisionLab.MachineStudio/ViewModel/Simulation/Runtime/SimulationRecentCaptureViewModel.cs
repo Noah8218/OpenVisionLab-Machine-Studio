@@ -39,7 +39,7 @@ public sealed class SimulationRecentCaptureViewModel : ViewModelBase
     public bool HasCameraChoices => _choices.Count > 1;
     public RunCaptureDisplay? Displayed => _displayed;
     public bool CanOpenResult => _archived is not null && _displayedRecord is not null;
-    public string VerdictText => Displayed?.Record is { VerdictSource: "builtIn" or "external", Verdict: "OK" or "NG" } record
+    public string VerdictText => Displayed?.Record is { VerdictSource: "builtIn" or "external" or "forced", Verdict: "OK" or "NG" } record
         ? record.Verdict! : OpenVisionLanguageService.T("Camera.FrameNoVerdict");
 
     public string Caption

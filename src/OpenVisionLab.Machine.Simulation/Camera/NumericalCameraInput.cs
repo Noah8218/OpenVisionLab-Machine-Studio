@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using OpenVisionLab.Machine.Core.Devices;
+using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Vision.Contracts;
 
 namespace OpenVisionLab.Machine.Simulation.Camera;
@@ -151,9 +152,11 @@ public sealed class NumericalCameraInput
         string cameraId, string acquisitionId, long ordinal, double axisOffset = 0, bool externalInspection = false,
         VirtualCameraCaptureInput? captureInput = null, double? scanRange = null, double? heightNominal = null,
         double? heightTolerance = null, double? maxHeightInvalidRatio = null, double? maxDefectAreaSquareMillimeters = null,
-        bool inspectPartialField = false)
+        bool inspectPartialField = false, int? productFeedOrdinal = null)
     {
         if (settings.Validate() is { } error) throw new ArgumentException(error, nameof(settings));
+        var specimen = settings.Specimens?.ForFeed(productFeedOrdinal is > 0 ? productFeedOrdinal.Value : (int)Math.Clamp(ordinal, 1, int.MaxValue));
+        if (specimen is not null) settings = settings with { Defect = specimen.Kind != SpecimenKind.Normal };
         inspectPartialField &= captureInput is { Mode: VirtualCameraCaptureMode.Scene };
         if (maxDefectAreaSquareMillimeters is { } areaLimit && !(double.IsFinite(areaLimit) && areaLimit > 0))
             throw new ArgumentOutOfRangeException(nameof(maxDefectAreaSquareMillimeters));
@@ -199,9 +202,16 @@ public sealed class NumericalCameraInput
             double u = x * Math.Cos(yaw) + y * Math.Sin(yaw);
             double v = -x * Math.Sin(yaw) + y * Math.Cos(yaw);
             bool inside = Math.Abs(u) <= 20 && Math.Abs(v) <= 12;
-            double profile = inside && settings.Defect && surface is not null ? SampleFlawProfile(u, v) : 0;
+            double profile = !inside || !settings.Defect ? 0 : specimen?.Kind switch
+            {
+                SpecimenKind.Scratch => Math.Abs(v - .38 * u) <= .55 && Math.Abs(u) <= 12 ? 1 : 0,
+                SpecimenKind.Missing => u >= 7 && u <= 15 && v >= -7 && v <= 1 ? 1 : 0,
+                SpecimenKind.Contamination => (u + 5) * (u + 5) + (v - 2) * (v - 2) <= 13
+                    || (u + 10) * (u + 10) + v * v <= 3 ? 1 : 0,
+                _ => surface is null ? 0 : SampleFlawProfile(u, v)
+            };
             double flawCoverage = Math.Clamp(profile / .48, 0, 1);
-            bool flaw = inside && settings.Defect && (surface is null ? u > 0 && v > 0 : flawCoverage > 0);
+            bool flaw = inside && settings.Defect && (surface is null && specimen is null ? u > 0 && v > 0 : flawCoverage > 0);
             visibleFlaw |= flaw;
             double surfaceValue;
             if (heightMap)
@@ -229,6 +239,9 @@ public sealed class NumericalCameraInput
                         surfaceValue += (surface.Brightness(u, v, defect: true) - surfaceValue) * flawCoverage;
                 }
             }
+            if (flaw && specimen is not null)
+                surfaceValue = heightMap ? specimen.Kind == SpecimenKind.Missing ? 0 : 8
+                    : specimen.Kind == SpecimenKind.Missing ? 25 : specimen.Kind == SpecimenKind.Contamination ? 75 : DefectGray;
             double value = heightMap ? tilt * x + surfaceValue + (random.NextDouble() * 2 - 1) * .02 / Math.Max(.1, settings.Light)
                 : Math.Clamp((surface is null ? surfaceValue * settings.Light : SampleSurface.Expose(surfaceValue, settings.Light))
                     + (settings.NoiseSigma is { } sigma ? sigma * Gaussian(random) : random.NextDouble() * 2), 0, 255);
@@ -344,7 +357,9 @@ public sealed class NumericalCameraInput
         var frame = new VirtualCameraFrameEvidence(acquisitionId, sourcePath, hash, evidenceBytes.Length, width, height,
             heightMap ? "HeightMapFloat32LE" : "Gray8") with
         {
-            Truth = (inspectPartialField ? visibleFlaw : settings.Defect) ? "NG" : "OK",
+            Truth = specimen?.Expected ?? ((inspectPartialField ? visibleFlaw : settings.Defect) ? "NG" : "OK"),
+            ProductSample = specimen is null ? null : new ProductSampleObservation(specimen.Feed, specimen.Kind.ToString(), specimen.Name,
+                !settings.Defect ? ProductSampleVisibility.Normal : visibleFlaw ? ProductSampleVisibility.Visible : ProductSampleVisibility.Hidden),
             IndustrialSampleKey = surface?.IndustrialSampleKey
         };
         var metrics = new Dictionary<string, double>

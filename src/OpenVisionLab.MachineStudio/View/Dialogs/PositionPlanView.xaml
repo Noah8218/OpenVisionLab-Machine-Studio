@@ -1,0 +1,192 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.PositionPlanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             xmlns:scene="clr-namespace:OpenVisionLab.MachineStudio.View.Scene"
+             Foreground="{DynamicResource Ovl.text}">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox.Interactive}">
+            <Setter Property="Margin" Value="0,2,5,2" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style x:Key="AxisUnit" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="MaxWidth" Value="54" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,6,0,4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <DataTemplate x:Key="Choice">
+            <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}" TextTrimming="CharacterEllipsis" MaxWidth="430" />
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="57*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="43*" /></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid IsEnabled="{Binding Editing}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel>
+                <Button x:Name="CapturePosition" DockPanel.Dock="Right">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                            <Setter Property="Content" Value="{loc:Loc Key=PositionPlan.Capture}" />
+                            <Setter Property="Command" Value="{Binding CaptureCommand}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Manual}" Value="True">
+                                    <Setter Property="Content" Value="{loc:Loc Key=PositionPlan.RecordAndEdit}" />
+                                    <Setter Property="Command" Value="{Binding RecordAndEditCommand}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <Button Margin="6,0" DockPanel.Dock="Right" Content="{loc:Loc Key=PositionPlan.Load}"
+                        Style="{StaticResource Ovl.Button}" Command="{Binding LoadCommand}" />
+                <ComboBox x:Name="PositionChoice" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Registered}"
+                          SelectedItem="{Binding ExistingPosition}" ToolTip="{Binding ExistingPosition}"
+                          AutomationProperties.Name="{loc:Loc Key=PositionPlan.Registered}" />
+            </DockPanel>
+            <UniformGrid Grid.Row="1" Columns="3" Margin="0,8,0,0">
+                <StackPanel IsEnabled="{Binding InsertPath}">
+                    <TextBlock Text="{loc:Loc Key=PositionPlan.Approach}" />
+                    <TextBox x:Name="ApproachName" Style="{StaticResource Field}" Text="{Binding Approach, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Approach}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{loc:Loc Key=PositionPlan.Inspect}" />
+                    <TextBox x:Name="InspectionName" Style="{StaticResource Field}" Text="{Binding Position, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Inspect}" />
+                </StackPanel>
+                <StackPanel IsEnabled="{Binding InsertPath}">
+                    <TextBlock Text="{loc:Loc Key=PositionPlan.Retract}" />
+                    <TextBox x:Name="RetractName" Style="{StaticResource Field}" Text="{Binding Retract, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Retract}" />
+                </StackPanel>
+            </UniformGrid>
+            <WrapPanel Grid.Row="2" Margin="0,6,0,6">
+                <CheckBox x:Name="InsertPath" Style="{StaticResource Ovl.CheckBox}" Margin="0,0,12,3" Content="{loc:Loc Key=PositionPlan.Path}" IsChecked="{Binding InsertPath}" />
+                <CheckBox x:Name="UpdateMoves" Style="{StaticResource Ovl.CheckBox}" Content="{loc:Loc Key=PositionPlan.Update}" IsChecked="{Binding UpdateMoves}" />
+            </WrapPanel>
+            <StackPanel Grid.Row="3">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding InsertPath}" Value="False"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{loc:Loc Key=PositionPlan.Sequence}" Margin="0,0,0,3" />
+                        <ComboBox x:Name="PlanSequence" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Sequences}" SelectedItem="{Binding Sequence}"
+                                  ItemTemplate="{StaticResource Choice}" ToolTip="{Binding Sequence.Label}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Sequence}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{loc:Loc Key=PositionPlan.After}" Margin="0,0,0,3" />
+                        <ComboBox x:Name="InsertAfter" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Anchors}" SelectedItem="{Binding Anchor}"
+                                  ItemTemplate="{StaticResource Choice}" ToolTip="{Binding Anchor.Label}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.After}" />
+                    </StackPanel>
+                </UniformGrid>
+                <CheckBox x:Name="Concurrent" Margin="0,8,0,4" Style="{StaticResource Ovl.CheckBox}" Content="{loc:Loc Key=PositionPlan.Together}" IsChecked="{Binding Concurrent}" />
+            </StackPanel>
+            <StackPanel Grid.Row="4">
+                <TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Key=PositionPlan.Axes}" />
+                <UniformGrid Columns="5" Margin="0,0,18,4" TextBlock.Foreground="{DynamicResource Ovl.muted}">
+                    <TextBlock /><TextBlock Text="{loc:Loc Key=PositionPlan.Goal}" /><TextBlock Text="{loc:Loc Key=PositionPlan.Speed}" />
+                    <TextBlock Text="{loc:Loc Key=PositionPlan.Acceleration}" /><TextBlock Text="{loc:Loc Key=PositionPlan.Tolerance}" />
+                </UniformGrid>
+            </StackPanel>
+            <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Axes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,1,0,0" Padding="0,6">
+                                <StackPanel>
+                                    <CheckBox Style="{StaticResource Ovl.CheckBox}" Margin="0,0,0,4" IsChecked="{Binding Included}" AutomationProperties.Name="{Binding Name}">
+                                        <TextBlock Text="{Binding Caption}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                    <ItemsControl IsEnabled="{Binding Included}">
+                                        <ItemsControl.Style>
+                                            <Style TargetType="ItemsControl">
+                                                <Setter Property="ItemsSource" Value="{Binding Points}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DataContext.InsertPath, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="False">
+                                                        <Setter Property="ItemsSource" Value="{Binding InspectionOnly}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ItemsControl.Style>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <UniformGrid Columns="5">
+                                                    <TextBlock VerticalAlignment="Center" Text="{Binding Role}" TextWrapping="Wrap" />
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource AxisUnit}" Text="{Binding LengthUnit}" />
+                                                        <TextBox x:Name="PlanTarget" Style="{StaticResource Field}" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Goal}" AutomationProperties.HelpText="{Binding LengthUnit}" />
+                                                    </DockPanel>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource AxisUnit}" Text="{Binding VelocityUnit}" />
+                                                        <TextBox x:Name="PlanVelocity" Style="{StaticResource Field}" Text="{Binding Velocity, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Speed}" AutomationProperties.HelpText="{Binding VelocityUnit}" />
+                                                    </DockPanel>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource AxisUnit}" Text="{Binding AccelerationUnit}" />
+                                                        <TextBox x:Name="PlanAcceleration" Style="{StaticResource Field}" Text="{Binding Acceleration, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Acceleration}" AutomationProperties.HelpText="{Binding AccelerationUnit}" />
+                                                    </DockPanel>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource AxisUnit}" Text="{Binding LengthUnit}" />
+                                                        <TextBox x:Name="PlanTolerance" Style="{StaticResource Field}" Text="{Binding Tolerance, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Tolerance}" AutomationProperties.HelpText="{Binding LengthUnit}" />
+                                                    </DockPanel>
+                                                </UniformGrid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+        <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="2*" />
+                <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /><RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Key=PositionPlan.Frame}" />
+            <ComboBox x:Name="PlanFrame" Grid.Row="1" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Frames}" SelectedItem="{Binding Frame}"
+                      ItemTemplate="{StaticResource Choice}" ToolTip="{Binding Frame.Label}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Frame}" />
+            <Border Grid.Row="2" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line}" Margin="0,6,0,0">
+                <scene:MachineScene3DViewport x:Name="PositionScene" IsDesignMode="False" UseEquipmentPresentation="True"
+                                             IsHitTestVisible="False" Focusable="False" UseApplicationTheme="True" AreLabelsVisible="False"
+                                             ItemsSource="{Binding Main.Layout.SceneItems}" ReferenceUnitFrames="{Binding Main.Layout.ReferenceUnitFrames}"
+                                             EquipmentAxes="{Binding Main.ProjectAxes}" EquipmentDevices="{Binding Main.ProjectDevices}" EquipmentUnits="{Binding Main.ProjectUnits}"
+                                             SnapshotSource="{Binding Preview}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Frame}" />
+            </Border>
+            <TextBlock x:Name="PlanImpactHeading" Grid.Row="3" Style="{StaticResource Heading}"
+                       Text="{Binding ImpactHeading}" AutomationProperties.LiveSetting="Polite" />
+            <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="PlanImpact" Text="{Binding Impact}" TextWrapping="Wrap" />
+            </ScrollViewer>
+            <TextBlock Grid.Row="5" Style="{StaticResource Heading}" Text="{Binding ReadinessHeading}" />
+            <ScrollViewer Grid.Row="6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <TextBlock Text="{Binding Readiness}" TextWrapping="Wrap" />
+            </ScrollViewer>
+        </Grid>
+        <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,10,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="PlanReview" Margin="6,0,0,0" Style="{Binding IsReviewSuggested, Converter={StaticResource Ovl.PrimaryButtonStyle}}"
+                        Content="{loc:Loc Key=PositionPlan.Review}" Command="{Binding ReviewCommand}" IsEnabled="{Binding Editing}" />
+                <Button x:Name="PlanCancel" Margin="6,0,0,0" Style="{StaticResource Ovl.Button}" Content="{loc:Loc Key=Project.Cancel}" Command="{Binding CancelCommand}" IsEnabled="{Binding Editing}" />
+                <Button x:Name="PlanUndo" Margin="6,0,0,0" Style="{StaticResource Ovl.Button}" Content="{loc:Loc Key=Layout.DeleteToastUndo}" Command="{Binding UndoCommand}" />
+                <Button x:Name="PlanApply" Margin="6,0,0,0" Style="{StaticResource Ovl.Button.Primary}" Content="{loc:Loc Key=Equipment.PlacementDraftApply}" Command="{Binding ApplyCommand}" />
+            </StackPanel>
+            <TextBlock VerticalAlignment="Center" Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</UserControl>

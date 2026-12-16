@@ -6,7 +6,7 @@ internal sealed class GuideViewModel : ViewModelBase
 {
     private static readonly string[][] Topics =
     [
-        ["Start", "Edit", "Results"],
+        ["Start", "Teach", "TeachTimeout", "Edit", "Results"],
         ["Parcel", "Board", "Chip", "Battery", "Bearing"],
         ["Recipe", "Signal", "Verdict", "Alarm"]
     ];

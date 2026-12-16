@@ -19,6 +19,7 @@ public partial class SequenceDraftReviewDialog : Window
                 {
                     Width = Math.Min(owner.ActualWidth - 36, 940);
                     Height = Math.Min(Height, Math.Max(MinHeight, owner.ActualHeight - 30));
+                    WindowWorkArea.CenterOnOwnerAfterLayout(this);
                 }
                 Steps.Tag = ActualWidth >= 720 ? 2 : 1;
             };

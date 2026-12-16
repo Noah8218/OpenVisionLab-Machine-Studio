@@ -10,6 +10,8 @@ using OpenVisionLab.MachineStudio.Model;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
+public sealed record SequenceSceneLabelFocus(string? UnitId, IReadOnlySet<string> PartIds, string? AlarmPartId, bool ShowAll);
+
 /// <summary>
 /// Owns the selection contract between the project tree, scene, property
 /// panel, authoring editors, and camera/sequence views. The shell supplies
@@ -167,6 +169,44 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
             _ => false
         }).Take(2).ToArray();
         return matches.Length == 1 ? matches[0].Id : null;
+    }
+
+    internal SequenceSceneLabelFocus GetSequenceSceneLabels()
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        string? alarmPartId = null;
+        var steps = _sequenceEditor.Steps;
+        var unit = _sequenceEditor.SelectedSequence?.UnitId;
+        foreach (var step in steps)
+        {
+            if (step != _sequenceEditor.SelectedStep && step.Id != _sequenceEditor.PlayheadStepId &&
+                !step.IsExecuting && !step.IsAlarm) continue;
+
+            var target = step.Action is SequenceStepAction.EjectUnitWorkpiece or SequenceStepAction.EjectWorkpiece
+                ? step.TargetId : FindSequenceStepSceneItemId(step);
+            if (!string.IsNullOrEmpty(target)) ids.Add(target);
+            if (!string.IsNullOrEmpty(step.WorkpieceComponentId)) ids.Add(step.WorkpieceComponentId);
+            if (!string.IsNullOrEmpty(step.MaterialPositionId)) ids.Add(step.MaterialPositionId);
+            if (step.IsAlarm) alarmPartId = target ?? step.WorkpieceComponentId;
+            if (step.Action is SequenceStepAction.FeedUnitWorkpiece or SequenceStepAction.FeedWorkpiece)
+            {
+                foreach (var feed in _layout.Items.Where(item => item.Kind == LayoutItemKind.FeedPosition &&
+                    (item.Id == step.TargetId || item.UnitId == (string.IsNullOrEmpty(step.TargetId) ? unit : step.TargetId))))
+                {
+                    ids.Add(feed.Id);
+                    if (feed.Component?.MaterialConveyorId is { } conveyor) ids.Add(conveyor);
+                }
+            }
+
+            // 연결된 스텝만 본다. 목록에서 나란히 놓인 다른 분기의 센서는 포함하지 않는다.
+            if (!string.IsNullOrEmpty(step.NextStepId) &&
+                steps.FirstOrDefault(candidate => candidate.Id == step.NextStepId) is
+                    { Action: SequenceStepAction.WaitSignal or SequenceStepAction.IfSignal } next &&
+                FindSequenceStepSceneItemId(next) is { } sensor &&
+                _layout.Items.Any(item => item.Id == sensor && item.Kind == LayoutItemKind.DigitalSensor))
+                ids.Add(sensor);
+        }
+        return new(unit, ids, alarmPartId, _sequenceEditor.ShowAllSceneNames);
     }
 
     internal void ClearAnalogEditor() => SetAnalogIoAuthoring(null);

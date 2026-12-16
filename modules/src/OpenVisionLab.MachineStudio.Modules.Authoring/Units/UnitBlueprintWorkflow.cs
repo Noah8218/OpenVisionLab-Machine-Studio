@@ -1,6 +1,7 @@
 using System.Globalization;
 using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Sequence.Compilation;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -17,18 +18,20 @@ internal sealed record FloorZonePreview(double X0, double X1, double Y0, double 
 internal sealed class UnitBlueprintWorkflow
 {
     private readonly Func<MachineProjectDocument> _project;
+    private readonly Func<long> _revision;
     private readonly Func<string?> _preferredUnitId;
     private readonly Func<bool> _canEdit;
     private readonly Func<string, Action, bool> _applyStationChange;
-    private readonly Action<string?> _afterChange;
+    private readonly Action<string?, bool> _afterChange;
     private readonly Action<string> _toast;
     private readonly Action<string> _log;
 
-    internal UnitBlueprintWorkflow(Func<MachineProjectDocument> project, Func<string?> preferredUnitId, Func<bool> canEdit,
-        Func<string, Action, bool> applyStationChange, Action<string?> afterChange, Action<string> toast, Action<string> log,
+    internal UnitBlueprintWorkflow(Func<MachineProjectDocument> project, Func<long> revision, Func<string?> preferredUnitId, Func<bool> canEdit,
+        Func<string, Action, bool> applyStationChange, Action<string?, bool> afterChange, Action<string> toast, Action<string> log,
         UnitBlueprintLibraryStore? store = null)
     {
         _project = project;
+        _revision = revision;
         _preferredUnitId = preferredUnitId;
         _canEdit = canEdit;
         _applyStationChange = applyStationChange;
@@ -41,8 +44,9 @@ internal sealed class UnitBlueprintWorkflow
     public UnitBlueprintLibraryStore Store { get; }
 
     public MachineProjectDocument Project => _project();
+    public long Revision => _revision();
 
-    /// <summary>복제 · 보관 대상 유닛: 공정 라인에서 고른 유닛, 없으면 고른 장치의 유닛, 유닛이 하나뿐이면 그 유닛.</summary>
+    /// <summary>복제 · 보관 대상은 장치 한 대의 유닛 또는 공정 라인에서 고른 유닛이다. 유닛이 하나뿐이면 그 유닛을 쓴다.</summary>
     public MachineUnitDefinition? CurrentUnit
     {
         get
@@ -63,7 +67,7 @@ internal sealed class UnitBlueprintWorkflow
         UnitBlueprintCloner.Plan(Project, source, unitId, dx, dy, stationId, blueprintExternalIds, blueprintExternalTargets, externalMappings);
 
     /// <summary>[청사진 명시 복제]: 확인 · 검증을 모두 통과하면 편집 이력 한 건으로 넣는다. 실패하면 레시피를 바꾸지 않고 error에 원인 · 조치를 담는다.</summary>
-    public bool TryApplyClone(UnitClonePlan plan, bool externalConfirmed, out string? error)
+    public bool TryApplyClone(UnitClonePlan plan, bool externalConfirmed, out string? error, MachineProjectDocument? templateTarget = null, bool fromLibrary = false)
     {
         error = EditBlockedReason;
         if (error is not null) return false;
@@ -79,7 +83,7 @@ internal sealed class UnitBlueprintWorkflow
         }
 
         var project = Project;
-        var (conflict, ruleError) = UnitBlueprintCloner.Validate(project, plan);
+        var (conflict, ruleError) = UnitBlueprintCloner.Validate(templateTarget ?? project, plan, out var preview);
         if (conflict)
         {
             error = OpenVisionLanguageService.Tr("레시피가 바뀌었습니다. 다시 미리보기 하세요.");
@@ -87,20 +91,42 @@ internal sealed class UnitBlueprintWorkflow
         }
         if (ruleError is not null)
         {
-            error = OpenVisionLanguageService.Tr("복제 결과가 배치 규칙에 맞지 않아 취소했습니다. 원본은 그대로입니다.") + " " + ruleError.Message;
+            var device = plan.Components.FirstOrDefault(part => part.Id == ruleError.ComponentId)?.Name ?? plan.Unit.Name;
+            error = templateTarget is null ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Blueprint.InvalidLayout"), device)
+                : OpenVisionLanguageService.T("ProcessTemplate.Invalid");
             _log($"Unit blueprint clone rejected · {ruleError.Code}: {ruleError.Message}");
             return false;
         }
 
-        if (!_applyStationChange(OpenVisionLanguageService.Tr("유닛 청사진 복제"), () => UnitBlueprintCloner.Apply(project, plan)))
+        var targets = new SequenceAuthoringTargetCatalog().BuildCompilationTargets(preview!);
+        var compiler = new SequenceCompiler();
+        foreach (var sequence in plan.Sequences.Where(sequence => sequence.Steps.Count > 0))
         {
-            error = OpenVisionLanguageService.Tr("복제를 적용하지 못했습니다. 원본은 유지됩니다.");
+            var issue = compiler.Compile(sequence, targets, plan.Unit.RepeatCount).Errors.FirstOrDefault();
+            if (issue is null) continue;
+            int step = sequence.Steps.FindIndex(item => item.Id == issue.StepId);
+            error = templateTarget is not null ? OpenVisionLanguageService.T("ProcessTemplate.Invalid")
+                : step < 0 ? OpenVisionLanguageService.T("Blueprint.InvalidSequence")
+                : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Blueprint.InvalidStep"), step + 1);
+            _log($"Unit blueprint clone rejected · {issue.Code}: {issue.Message}");
             return false;
         }
 
-        _afterChange(plan.Unit.Id);
+        var title = fromLibrary ? OpenVisionLanguageService.T("ProcessLibrary.Place") : templateTarget is null ? OpenVisionLanguageService.Tr("유닛 청사진 복제") : OpenVisionLanguageService.T("ProcessTemplate.Title");
+        if (!_applyStationChange(title, () =>
+        {
+            if (templateTarget is not null && ProcessTemplates.IsEmpty(project)) ProcessTemplates.PrepareEmpty(project);
+            UnitBlueprintCloner.Apply(project, plan);
+        }))
+        {
+            error = templateTarget is null ? OpenVisionLanguageService.Tr("복제를 적용하지 못했습니다. 원본은 유지됩니다.")
+                : OpenVisionLanguageService.T("ProcessTemplate.Invalid");
+            return false;
+        }
+
+        _afterChange(plan.Unit.Id, templateTarget is not null);
         _log($"Unit blueprint cloned · {plan.Unit.Id} · {plan.Components.Count} components · {plan.StepCount} steps · {plan.IdMap.Count} ids · external {string.Join(",", plan.ExternalReferences)}");
-        _toast(OpenVisionLanguageService.Tr("유닛을 복제했습니다 · 실행 취소 가능"));
+        _toast(templateTarget is null && !fromLibrary ? OpenVisionLanguageService.Tr("유닛을 복제했습니다 · 실행 취소 가능") : OpenVisionLanguageService.T("ProcessTemplate.Placed"));
         return true;
     }
 
@@ -123,12 +149,12 @@ internal sealed class UnitBlueprintWorkflow
 
         if (Store.Add(snapshot, Project.Name, out var writeError) is not { } entry)
         {
-            _toast(OpenVisionLanguageService.Tr("청사진을 보관하지 못했습니다. 설정 폴더에 쓸 수 있는지 확인한 뒤 다시 시도하세요.") + " " + writeError);
+            _toast(writeError ?? OpenVisionLanguageService.T("ProcessLibrary.WriteFailed"));
             return false;
         }
 
         _log($"Unit blueprint stored · {entry.Id} · {unit.Id} · {Store.FilePath}");
-        _toast(OpenVisionLanguageService.Tr("청사진 보관됨 · 스탬프 메뉴에서 재사용 · 이 PC에 보관"));
+        _toast(OpenVisionLanguageService.T("ProcessLibrary.Saved"));
         return true;
     }
 
@@ -209,7 +235,7 @@ internal sealed class UnitBlueprintWorkflow
             return false;
         }
 
-        _afterChange(null);
+        _afterChange(null, false);
         _log($"Floor zone applied as station · {stationId} · units {string.Join(",", unitIds)}");
         _toast(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("새 스테이션 {0}에 유닛 {1}개를 옮겼습니다 · 실행 취소 가능"), name, unitIds.Count));
         return true;

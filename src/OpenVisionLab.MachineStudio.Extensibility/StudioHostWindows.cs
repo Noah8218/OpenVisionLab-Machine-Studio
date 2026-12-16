@@ -2,6 +2,7 @@ using System.Windows;
 using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Simulation.Commands;
 using OpenVisionLab.Machine.Simulation.Engine;
 using OpenVisionLab.Machine.Simulation.Snapshots;
@@ -84,6 +85,12 @@ public interface IStudioCommands
     /// </summary>
     Task PauseManualControlAsync();
 
+    /// <summary>멈춘 축의 현재 위치를 지정된 티칭 행의 값 초안에 넣을 수 있는지 확인한다.</summary>
+    bool CanStageManualAxisTeaching(VirtualAxisDefinition axis, string name) => false;
+
+    /// <summary>수동 조작을 끝내고 기존 위치 티칭 표에 정지 위치의 초안을 연다.</summary>
+    Task StageManualAxisTeachingAsync(VirtualAxisDefinition axis, string name, Func<bool> isSelectionCurrent) => Task.CompletedTask;
+
     /// <summary>모듈 명령에서 난 예외를 셸의 오류 표시로 넘긴다.</summary>
     void ReportException(Exception exception);
 }
@@ -103,6 +110,12 @@ public interface IStudioEditing
 {
     /// <summary>실행 중 · 적용 중 등으로 편집을 막는 동안 false.</summary>
     bool CanEdit { get; }
+
+    /// <summary>현재 축에서 고른 위치와 목표를 기준값 확인 후 되돌리기 한 건으로 반영한다.</summary>
+    bool TryApplyTeachingBatch(TeachingBatchSelection selection) => false;
+
+    bool TryConnectTeachingMove(OpenVisionLab.Machine.Sequence.Authoring.TeachingMoveConnection move, bool wait) => false;
+    bool TryOpenTeachingMove(string componentId, string sequenceId, string stepId) => false;
 
     /// <summary>
     /// 셸이 변경 전 상태를 담고 → change를 지금 레시피에 적용하고 → 참이면 되돌리기 한 건으로 기록하고 변경 표시 · 화면 갱신까지 한다.
@@ -194,6 +207,20 @@ public interface IStudioAxisTeachingContribution
     IStudioAxisTeachingEditor? Create(IStudioHost host, StudioAxisTeachingTarget target);
 }
 
+/// <summary>선택한 축의 이동 전 목표 위치를 조회하고 조정한다.</summary>
+public interface IStudioAxisTargetPreview : System.ComponentModel.INotifyPropertyChanged
+{
+    string AxisId { get; }
+    string AxisTargetPositionText { get; }
+    double? TargetFraction { get; }
+
+    /// <summary>정지한 축의 유효한 목표값을 입력 칸에 반영한다.</summary>
+    bool TrySetTargetText(string text);
+
+    /// <summary>정지한 축의 목표값을 지정한 양만큼 조정하되 소프트 리밋에서 멈춘다.</summary>
+    bool TryNudgeTarget(double delta);
+}
+
 /// <summary>
 /// 위치 티칭 표 하나. 표는 "teach" 칸 값("이름=값; 이름=값")을 행으로 펼쳐 보이고, 행을 고치면 같은 칸 값을 다시 쓴다.
 /// IsRangeMode가 바뀌면 PropertyChanged를 올린다(셸은 이때 범위 · 속도 칸을 보이거나 숨긴다).
@@ -209,7 +236,22 @@ public interface IStudioAxisTeachingEditor : System.ComponentModel.INotifyProper
     /// <summary>표 본문(행 · 안내 · 쪽 넘김 · 범위 보기 안내). 처음 읽을 때 UI 스레드에서 만든다.</summary>
     FrameworkElement BodyView { get; }
 
+    IStudioAxisTargetPreview? TargetPreview => null;
+
     void Attach(IStudioTextDraft draft);
+
+    /// <summary>정지한 축에서 읽은 값을 기존 위치 행의 초안에만 기록한다. 지원하지 않는 모듈은 거부한다.</summary>
+    bool TryStageRecordedPosition(string name, double position) => false;
+
+    bool TrySelectPosition(string name) => false;
+
+    void ReviewStep(SequenceDefinition sequence, string stepId, Func<bool> isCurrent) { }
+
+    TeachingStepTarget? PendingStepTarget => null;
+
+    bool IsBatchReview => false;
+    bool CanApplySelection => true;
+    bool TryApplyBatch() => false;
 
     void Detach();
 

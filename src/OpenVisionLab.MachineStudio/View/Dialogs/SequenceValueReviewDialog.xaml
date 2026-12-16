@@ -1,0 +1,73 @@
+<Window x:Class="OpenVisionLab.MachineStudio.View.Dialogs.SequenceValueReviewDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+        xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+        Title="{loc:Loc Seq.GenConfirmTitle}" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False" SizeToContent="WidthAndHeight"
+        FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
+        AutomationProperties.AutomationId="SequenceValueReviewDialog">
+    <Window.Resources>
+        <Style x:Key="ValueText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="6,5" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ResultText" TargetType="TextBlock" BasedOn="{StaticResource ValueText}">
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+        </Style>
+    </Window.Resources>
+    <Border Margin="14">
+        <Border Width="946" Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
+            <StackPanel>
+                <Border Style="{StaticResource Ovl.Dialog.Header}">
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Loc Seq.GenConfirmTitle}" />
+                </Border>
+                <Border Style="{StaticResource Ovl.Dialog.Body}">
+                    <StackPanel>
+                        <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock x:Name="GenerationSummary" Text="{Binding ConfirmationText}" TextWrapping="Wrap" Margin="0,0,10,0" />
+                        </ScrollViewer>
+                        <TextBlock Text="{loc:Loc Seq.GenManualValues}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Margin="0,16,0,4" />
+                        <TextBlock Text="{loc:Loc Seq.GenChoiceHint}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,0,0,10" />
+                        <DataGrid x:Name="GenerationReviewGrid" Style="{StaticResource MachineReadOnlyDataGridStyle}" ItemsSource="{Binding Rows}"
+                                  RowHeight="NaN" MinRowHeight="36" MaxHeight="228" AutoGenerateColumns="False"
+                                  CanUserReorderColumns="False" CanUserSortColumns="False" CanUserResizeRows="False"
+                                  VirtualizingPanel.ScrollUnit="Pixel" SelectionMode="Single" SelectionUnit="FullRow"
+                                  AutomationProperties.Name="{loc:Loc Seq.GenManualValues}">
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell" BasedOn="{StaticResource MachineDataGridCellStyle}">
+                                    <Setter Property="IsTabStop" Value="False" />
+                                </Style>
+                            </DataGrid.CellStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{loc:Loc Sequence.Step}" Binding="{Binding Step}" Width="2.2*" ElementStyle="{StaticResource ValueText}" />
+                                <DataGridTextColumn Header="{loc:Loc Revision.Item}" Binding="{Binding Field}" Width="1.1*" ElementStyle="{StaticResource ValueText}" />
+                                <DataGridTextColumn Header="{loc:Loc Seq.GenPreviousValue}" Binding="{Binding Previous}" Width="1.2*" ElementStyle="{StaticResource ValueText}" />
+                                <DataGridTextColumn Header="{loc:Loc Seq.GenCurrentValue}" Binding="{Binding Current}" Width="1.1*" ElementStyle="{StaticResource ValueText}" />
+                                <DataGridTextColumn Header="{loc:Loc Seq.GenNewValue}" Binding="{Binding Generated}" Width="1.1*" ElementStyle="{StaticResource ValueText}" />
+                                <DataGridTemplateColumn x:Name="UseGeneratedColumn" Header="{loc:Loc Seq.GenUseNew}" Width="1.2*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox x:Name="UseGeneratedValue" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      IsChecked="{Binding UseGenerated, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      AutomationProperties.Name="{Binding Step}" AutomationProperties.HelpText="{loc:Loc Seq.GenUseNew}" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{loc:Loc Seq.GenResult}" Binding="{Binding Result, Mode=OneWay}" Width="1.2*" ElementStyle="{StaticResource ResultText}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Ovl.Dialog.Footer}">
+                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                        <Button x:Name="CancelGeneration" Content="{loc:Loc Project.Cancel}" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}" />
+                        <Button x:Name="GenerateWithSelection" Content="{loc:Loc Seq.GenWithChoices}" Command="{Binding ConfirmCommand}"
+                                Margin="6,0,0,0" Style="{StaticResource Ovl.Button.Primary}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Border>
+</Window>

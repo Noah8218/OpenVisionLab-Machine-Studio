@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media.Animation;
 using OpenVisionLab.MachineStudio.Theme;
 
@@ -57,6 +55,7 @@ public partial class GlobalCommandBarView : UserControl
     public GlobalCommandBarView()
     {
         InitializeComponent();
+        OvlAnchoredPopup.Attach(RunOptionsPopup, restoreFocusOnClose: true);
     }
 
     /// <summary>시안 r81Pulse: 실행이 시작될 때 [실행] 단추 둘레 링이 .6s ease-out으로 0 → 10px 퍼지며 투명해진다(1회). 동작 줄이기이면 재생하지 않는다. 호출은 StudioTitleBar가 IsRunning 변화로 한다.</summary>
@@ -79,10 +78,6 @@ public partial class GlobalCommandBarView : UserControl
         RunStartPulseRing.BeginAnimation(OpacityProperty, fade);
     }
 
-    private void OnPopupOpened(object? sender, EventArgs e) => ((Popup)sender!).Child.Focus();
-
-    private void OnPopupClosed(object? sender, EventArgs e) => ((Popup)sender!).PlacementTarget.Focus();
-
     private void OnRunOptionsCloseClick(object sender, RoutedEventArgs e) => RunOptionsButton.IsChecked = false;
 
     private void OnSimulationRunOptionClick(object sender, RoutedEventArgs e)
@@ -90,10 +85,4 @@ public partial class GlobalCommandBarView : UserControl
         if (sender is Button { Tag: true }) RunOptionsButton.IsChecked = false;
     }
 
-    private void OnPopupKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Escape || sender is not FrameworkElement { Parent: Popup popup }) return;
-        popup.SetCurrentValue(Popup.IsOpenProperty, false);
-        e.Handled = true;
-    }
 }

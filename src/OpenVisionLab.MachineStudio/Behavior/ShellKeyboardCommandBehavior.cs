@@ -131,6 +131,13 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
             return;
         }
 
+        // Dismiss contextual help before Escape can clear a selection or prompt about a draft.
+        if (e.Key == Key.Escape && ContextHelpBehavior.Dismiss(AssociatedObject))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (AssociatedObject.DataContext is ViewModel.MainViewModel appearanceOwner
             && TryHandleAppearanceShortcut(appearanceOwner, e, Keyboard.Modifiers)) return;
 
@@ -214,6 +221,14 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
             return;
         }
 
+        if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)
+            && AssociatedObject.DataContext is ViewModel.MainViewModel owner
+            && TryExecuteUserShortcut(owner, e.Key, e.IsRepeat, Keyboard.FocusedElement, e.OriginalSource))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (AssociatedObject.DataContext is ViewModel.MainViewModel { Navigation.IsProcessWorkspace: true } main)
         {
             var editor = main.SequenceEditor;
@@ -280,6 +295,10 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
             e.Handled = true;
             return;
         }
+
+        // 미니맵 안에서는 Home과 Esc가 각각 전체 라인과 닫기다.
+        if (equipmentWorkspace && e.Key is Key.Home or Key.Escape
+            && AssociatedObject.FindName("SceneDocumentView") is View.Scene.SceneDocumentView { LineMapPanel.IsKeyboardFocusWithin: true }) return;
 
         // spec5:652 Esc = 신호 목록 닫기 → 고르기 취소 → 끌기 · 회전 취소 → 선택 해제. 뷰포트에 포커스가 없어도 동작하도록 창에서 받는다.
         if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None
@@ -362,6 +381,16 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
         var parameter = e.Key == Key.D ? (OvlTheme.Applied == OvlThemeMode.Dark ? "Light" : "Dark") : null;
         if (!e.IsRepeat && command.CanExecute(parameter)) command.Execute(parameter);
         e.Handled = true;
+        return true;
+    }
+
+    internal static bool TryExecuteUserShortcut(ViewModel.MainViewModel main, Key key, bool repeat, object? focus, object? source)
+    {
+        if (repeat || Mouse.Captured is not null || main.IsStartupChoiceVisible || main.IsEditLockedByRun
+            || main.Navigation.IsCommandPaletteOpen || main.Navigation.IsModalOverlayOpen || main.RecipeGallery?.IsOpen == true
+            || OwnsSelectionHistoryInput(focus) || OwnsSelectionHistoryInput(source)
+            || main.UserShortcuts.Resolve(key) is not { } command || !command.CanExecute(null)) return false;
+        command.Execute(null);
         return true;
     }
 

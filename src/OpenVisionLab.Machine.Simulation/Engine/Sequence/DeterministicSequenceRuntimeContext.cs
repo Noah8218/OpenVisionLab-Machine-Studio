@@ -174,7 +174,10 @@ internal sealed class DeterministicSequenceRuntimeContext : ISequenceRuntimeCont
 
     private string? CurrentProduct() => _unitId is { } unitId ? _unitMaterialFlow?.InstanceId(unitId) : null;
 
-    public SequenceContextOperationResult RequestAxisMove(string axisId, double targetPosition)
+    public SequenceContextOperationResult RequestAxisMove(string axisId, double targetPosition) =>
+        RequestAxisMove(axisId, targetPosition, null);
+
+    public SequenceContextOperationResult RequestAxisMove(string axisId, double targetPosition, string? teachingPositionName)
     {
         var axis = _axes.FirstOrDefault(candidate =>
             string.Equals(candidate.Id, axisId, StringComparison.Ordinal));
@@ -186,7 +189,7 @@ internal sealed class DeterministicSequenceRuntimeContext : ISequenceRuntimeCont
         }
 
         _executionConditions?.ApplyOriginOffset(axis, targetPosition, _location, CurrentProduct());
-        var move = axis.MoveAbsolute(targetPosition);
+        var move = axis.MoveToTeachingPosition(targetPosition, teachingPositionName);
         if (!move.IsAccepted)
         {
             return SequenceContextOperationResult.Failure(
@@ -234,7 +237,7 @@ internal sealed class DeterministicSequenceRuntimeContext : ISequenceRuntimeCont
         return axis.State switch
         {
             AxisState.Moving => SequenceAxisMotionReadResult.Success(SequenceAxisMotionState.Moving),
-            AxisState.Idle => SequenceAxisMotionReadResult.Success(SequenceAxisMotionState.Completed),
+            AxisState.Idle when axis.IsWithinTargetTolerance => SequenceAxisMotionReadResult.Success(SequenceAxisMotionState.Completed),
             _ => SequenceAxisMotionReadResult.Success(SequenceAxisMotionState.Faulted)
         };
     }

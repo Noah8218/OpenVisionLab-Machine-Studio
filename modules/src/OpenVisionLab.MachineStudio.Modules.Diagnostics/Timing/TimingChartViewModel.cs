@@ -33,6 +33,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
     private double _axisEnd;
     private double _scrubFraction = 1;
     private TimingTraceSample? _jumpSample;
+    private long? _focusedTick;
     private TimingTraceSample? _firstCursor;
     private TimingTraceSample? _secondCursor;
     private IReadOnlyList<TimingChartJump> _jumps = [];
@@ -43,6 +44,10 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
     private TimingChartRecord _selectedRecord;
     private SimulationTimingTrace? _latestTrace;
     private bool _followBeforeRecord = true;
+    private SignalChoice? _selectedSignal;
+    private int[] _edges = [];
+    private int _edge = -1;
+    private int _previous = -1;
 
     // 줄 이름 · 풀이는 Rebuild 때 만든 문구라, 언어가 바뀌면 보관한 기록으로 다시 만든다.
     // 정적 이벤트에 직접 걸면 이 VM이 수거되지 않으므로 약한 참조로 걸고, Dispose나 수거 후 첫 알림에서 해제한다.
@@ -56,6 +61,8 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         LatestRecord = new TimingChartRecord(string.Empty, null, null, null);
         _records = [LatestRecord];
         _selectedRecord = LatestRecord;
+        PreviousEdgeCommand = new RelayCommand(_ => SelectEdge(_previous), _ => _previous >= 0);
+        NextEdgeCommand = new RelayCommand(_ => SelectEdge(_edge + 1), _ => _edge + 1 < _edges.Length);
         PinCursorCommand = new RelayCommand(PinCursor);
         JumpToSampleCommand = new RelayCommand(JumpToSample, parameter => parameter is TimingChartJump { Sample: not null });
         SaveJsonCommand = new RelayCommand(_ => SaveJson());
@@ -142,7 +149,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
             {
                 _followLatest = _followBeforeRecord;
                 OnPropertyChanged(nameof(FollowLatest));
-                ApplyCore(_latestTrace);
+                ApplyCore(_latestTrace, recordChanged: true);
                 return;
             }
 
@@ -150,7 +157,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
             if (leavingLatest) _followBeforeRecord = _followLatest;
             _followLatest = false;
             OnPropertyChanged(nameof(FollowLatest));
-            ApplyCore(value.Trace);
+            ApplyCore(value.Trace, recordChanged: true);
             if (value.FocusTick is { } tick) FocusOnTick(tick);
         }
     }
@@ -191,20 +198,129 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         while (_records.Count > 1) _records.RemoveAt(1);
     }
 
-    // 실패 시각이 속한 표본(그 틱 이하에서 가장 늦은 표본)에 시간 커서를 둔다.
+    // 실패 틱 이하의 마지막 표본을 찾는다. 그 뒤의 표본은 실패 시각의 값으로 보여 주지 않는다.
     private void FocusOnTick(long tick)
     {
         if (LastTrace?.Samples is not { Count: > 0 } samples) return;
-        var target = samples[0];
+        TimingTraceSample? target = null;
         foreach (var sample in samples)
         {
             if (sample.TickIndex > tick) break;
             target = sample;
         }
-        SetScrubPosition(CursorLineX(target) / ChartWidth, target);
+        SetScrubPosition(CursorLineX(target) / ChartWidth, target, tick);
     }
 
     public bool HasTrace { get => _hasTrace; private set => SetProperty(ref _hasTrace, value); }
+
+    public sealed record SignalChoice(int Column, string Tag, string Name);
+    public IReadOnlyList<SignalChoice> DigitalSignals { get; private set; } = [];
+    public bool HasDigitalSignals => DigitalSignals.Count > 0;
+    public RelayCommand PreviousEdgeCommand { get; }
+    public RelayCommand NextEdgeCommand { get; }
+    public SignalChoice? SelectedSignal
+    {
+        get => _selectedSignal;
+        set
+        {
+            if (value is null || !DigitalSignals.Contains(value) || !SetProperty(ref _selectedSignal, value)) return;
+            ReadEdges();
+            if (_edges.Length > 0) SelectEdge(0);
+        }
+    }
+
+    public string EdgeText { get; private set; } = string.Empty;
+
+    private void UpdateSignals()
+    {
+        var choices = Rows.Select((row, i) => (row, i)).Where(pair => pair.row.IsDigital)
+            .Select(pair =>
+            {
+                var name = Host?.SignalDisplayName(pair.row.Tag);
+                if (string.IsNullOrWhiteSpace(name) || name == pair.row.Tag) name = pair.row.NameText;
+                return new SignalChoice(pair.i, pair.row.Tag, $"{pair.i + 1:00} · {(!string.IsNullOrWhiteSpace(name) ? name : OpenVisionLanguageService.T("Debugger.Kind.Signal"))}");
+            }).ToArray();
+        if (!DigitalSignals.SequenceEqual(choices))
+        {
+            DigitalSignals = choices;
+            _selectedSignal = choices.FirstOrDefault(choice => choice.Tag == _selectedSignal?.Tag) ?? choices.FirstOrDefault();
+            OnPropertyChanged(nameof(DigitalSignals));
+            OnPropertyChanged(nameof(HasDigitalSignals));
+            OnPropertyChanged(nameof(SelectedSignal));
+        }
+        ReadEdges();
+    }
+
+    private void ReadEdges()
+    {
+        _edges = [];
+        _edge = -1;
+        if (LastTrace?.Samples is { Count: > 0 } samples && SelectedSignal is { } signal)
+        {
+            var edges = new List<int>();
+            for (int i = 1; i < samples.Count; i++)
+            {
+                var previous = BitAt(samples[i - 1], signal.Column);
+                var current = BitAt(samples[i], signal.Column);
+                if (previous.HasValue && current.HasValue && previous != current) edges.Add(i);
+            }
+            _edges = edges.ToArray();
+        }
+        RefreshEdges();
+    }
+
+    private static bool? BitAt(TimingTraceSample sample, int index) =>
+        index < sample.Values.Count ? sample.Values[index] switch { 0 => false, 1 => true, _ => null } : null;
+
+    private void SelectEdge(int index)
+    {
+        if (LastTrace is not { } trace || index < 0 || index >= _edges.Length) return;
+        var sample = trace.Samples[_edges[index]];
+        if (XOf(sample) < _axisStart) FollowLatest = false;
+        SetScrubPosition(CursorLineX(sample) / ChartWidth, sample);
+    }
+
+    private void RefreshEdges()
+    {
+        bool couldGoBack = _previous >= 0;
+        bool couldGoForward = _edge + 1 < _edges.Length;
+        var text = string.Empty;
+        _edge = -1;
+        _previous = -1;
+        if (SelectedSignal is { } signal && LastTrace is { Samples.Count: > 0 } trace && ScrubSample is { } cursor)
+        {
+            var samples = trace.Samples;
+            int lo = 0, hi = _edges.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (samples[_edges[mid]].TickIndex <= cursor.TickIndex) lo = mid + 1;
+                else hi = mid;
+            }
+            _edge = lo - 1;
+            _previous = _edge >= 0 && samples[_edges[_edge]].TickIndex == cursor.TickIndex ? _edge - 1 : _edge;
+            var bit = BitAt(cursor, signal.Column);
+            text = bit is null ? OpenVisionLanguageService.T("Shell.Unavailable") : bit.Value ? "ON" : "OFF";
+            if (_edge >= 0 && bit.HasValue)
+            {
+                int first = _edges[_edge], end = first + 1;
+                while (end < samples.Count && BitAt(samples[end], signal.Column) == bit) end++;
+                var start = samples[first];
+                if (BitAt(start, signal.Column) == bit && (end == samples.Count || samples[end].TickIndex > cursor.TickIndex))
+                {
+                    var width = end < samples.Count && BitAt(samples[end], signal.Column).HasValue
+                        ? XOf(samples[end]) - XOf(start) : double.NaN;
+                    string Time(double n) => ClockIsReal ? $"{n:0.###} ms" : $"{n:0.######} s";
+                    var steps = start.StepIndexes.Count > 0 ? string.Join(" / ", start.StepIndexes.Select(n => n < 0 ? "—" : $"#{n + 1:00}")) : "—";
+                    text += $" · {Time(XOf(start) - XOf(samples[0]))} · {steps} · " + string.Format(CultureInfo.CurrentCulture,
+                        OpenVisionLanguageService.T("Seq.Trace.Interval"), double.IsFinite(width) && width >= 0 ? Time(width) : "—");
+                }
+            }
+        }
+        if (EdgeText != text) { EdgeText = text; OnPropertyChanged(nameof(EdgeText)); }
+        if (couldGoBack != (_previous >= 0) || couldGoForward != (_edge + 1 < _edges.Length))
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+    }
 
     public RelayCommand PinCursorCommand { get; }
 
@@ -223,6 +339,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         get
         {
             if (LastTrace?.Samples is not { Count: > 0 } samples) return null;
+            if (_focusedTick is not null) return _jumpSample;
             if (_jumpSample is { } jump) return jump;
             var x = _axisStart + (_axisEnd - _axisStart) * ScrubFraction;
             var lo = 0;
@@ -241,12 +358,16 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
     {
         get
         {
-            if (ScrubSample is not { } sample) return string.Empty;
+            if (ScrubSample is not { } sample)
+                return _focusedTick is null ? string.Empty : OpenVisionLanguageService.T("Seq.Trace.FocusUnrecorded");
             var steps = sample.StepIndexes.Count == 0 ? "—" : string.Join(" / ",
                 sample.StepIndexes.Select(step => step < 0 ? "—" : (step + 1).ToString("00", CultureInfo.CurrentCulture)));
-            return string.Format(OpenVisionLanguageService.T("Seq.Trace.ScrubReadout"),
+            var readout = string.Format(OpenVisionLanguageService.T("Seq.Trace.ScrubReadout"),
                 FormatTime(XOf(sample) - XOf(LastTrace!.Samples[0])), FormatTime(_axisEnd - XOf(LastTrace.Samples[0])),
                 steps);
+            return _focusedTick is { } tick && sample.TickIndex < tick
+                ? string.Format(OpenVisionLanguageService.T("Seq.Trace.FocusPrevious"), readout)
+                : readout;
         }
     }
 
@@ -256,7 +377,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         ? "Δt = " + FormatTime(Math.Abs(XOf(second) - XOf(first)))
         : "Δt = —";
 
-    public double ScrubLineX => ScrubFraction * ChartWidth;
+    public double ScrubLineX => _focusedTick is not null ? CursorLineX(_jumpSample) : ScrubFraction * ChartWidth;
     public double FirstCursorLineX => CursorLineX(_firstCursor);
     public double SecondCursorLineX => CursorLineX(_secondCursor);
 
@@ -275,10 +396,11 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         SetScrubPosition(CursorLineX(sample) / ChartWidth, sample);
     }
 
-    private void SetScrubPosition(double fraction, TimingTraceSample? jump)
+    private void SetScrubPosition(double fraction, TimingTraceSample? jump, long? focusedTick = null)
     {
-        var sampleChanged = !ReferenceEquals(_jumpSample, jump);
+        var sampleChanged = !ReferenceEquals(_jumpSample, jump) || _focusedTick != focusedTick;
         _jumpSample = jump;
+        _focusedTick = focusedTick;
         if (SetProperty(ref _scrubFraction, Math.Clamp(fraction, 0, 1), nameof(ScrubFraction)) || sampleChanged)
             RefreshCursors();
     }
@@ -303,7 +425,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
             {
                 foreach (var i in tags)
                 {
-                    if (samples[sampleIndex - 1].Values[i] != 0 || samples[sampleIndex].Values[i] != 1) continue;
+                    if (BitAt(samples[sampleIndex - 1], i) != false || BitAt(samples[sampleIndex], i) != true) continue;
                     return samples[sampleIndex];
                 }
             }
@@ -337,6 +459,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
 
     private void RefreshCursors()
     {
+        RefreshEdges();
         OnPropertyChanged(nameof(ScrubReadout));
         OnPropertyChanged(nameof(FirstCursorText));
         OnPropertyChanged(nameof(SecondCursorText));
@@ -403,17 +526,18 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
     public void Apply(SimulationTimingTrace? trace)
     {
         _latestTrace = trace;
-        if (!ReferenceEquals(_selectedRecord, LatestRecord))
+        var recordChanged = !ReferenceEquals(_selectedRecord, LatestRecord);
+        if (recordChanged)
         {
             _selectedRecord = LatestRecord;
             _followLatest = _followBeforeRecord;
             OnPropertyChanged(nameof(SelectedRecord));
             OnPropertyChanged(nameof(FollowLatest));
         }
-        ApplyCore(trace);
+        ApplyCore(trace, recordChanged);
     }
 
-    private void ApplyCore(SimulationTimingTrace? trace)
+    private void ApplyCore(SimulationTimingTrace? trace, bool recordChanged)
     {
         var resetCursors = trace?.Samples is not { Count: > 0 } samples
             || LastTrace?.Samples is not { Count: > 0 } previous
@@ -421,7 +545,13 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
         if (resetCursors)
         {
             _firstCursor = _secondCursor = _jumpSample = null;
+            _focusedTick = null;
             _scrubFraction = 1;
+        }
+        else if (recordChanged && _focusedTick is not null)
+        {
+            _focusedTick = null;
+            _jumpSample = null;
         }
         LastTrace = trace;
         Rebuild();
@@ -462,8 +592,9 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
             _axisEnd = lastX;
             if (_jumpSample is { } jump)
             {
-                if (XOf(jump) < _axisStart) _jumpSample = null;
-                else SetProperty(ref _scrubFraction, CursorLineX(jump) / ChartWidth, nameof(ScrubFraction));
+                var cursorX = CursorLineX(jump);
+                if (cursorX < 0 && _focusedTick is null) _jumpSample = null;
+                else SetProperty(ref _scrubFraction, Math.Max(0, cursorX) / ChartWidth, nameof(ScrubFraction));
             }
             var selected = new List<TimingTraceSample>(all.Count - firstIndex);
             var xs = new List<double>(all.Count - firstIndex);
@@ -487,6 +618,7 @@ public sealed class TimingChartViewModel : ViewModelBase, IStudioTimingChart
             HasTrace = true;
         }
 
+        UpdateSignals();
         OnPropertyChanged(nameof(CaptionText));
         RefreshCursors();
     }

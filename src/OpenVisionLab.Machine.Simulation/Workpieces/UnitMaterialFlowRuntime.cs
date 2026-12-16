@@ -487,6 +487,23 @@ public class UnitMaterialFlowRuntime
         return SequenceUnitOperationResult.Complete();
     }
 
+    private bool HasRequiredExitResults(string unitId, IReadOnlyList<string> required, IReadOnlyDictionary<string, bool> results, out bool hasNg)
+    {
+        hasNg = required.Any(id => results.TryGetValue(id, out var passed) && !passed);
+        return required.All(results.ContainsKey) || hasNg && !IsShuttleUnit(unitId);
+    }
+
+    // 먼저 실패한 검사에서 NG 경로로 분기하면 뒤의 검사는 실행하지 않을 수 있다.
+    // 배출에서 인정하는 현재 제품의 실제 실패만 읽고, 대기 중인 다른 카메라의 결과는 채우지 않는다.
+    internal bool HasConfirmedExitNg(string unitId, string instanceId)
+    {
+        if (!Enabled || !_slots.TryGetValue(unitId, out var slot) || slot.Piece is not { } piece || piece.Id != instanceId) return false;
+        var required = UsesIndependentFeed ? UnitCameraIds(unitId) : _requiredCameras;
+        return HasRequiredExitResults(unitId, required, piece.Results, out bool hasNg) && hasNg
+            && _configuration.InspectionCameraIds.TryGetValue(unitId, out var cameras)
+            && cameras.Any(id => piece.Results.TryGetValue(id, out var passed) && !passed);
+    }
+
     private SequenceUnitOperationResult Eject(UnitOperationStep step, Slot slot, TimeSpan elapsed)
     {
         var placement = slot.Piece is { } seated ? Placement(seated.Id) : default;
@@ -495,9 +512,7 @@ public class UnitMaterialFlowRuntime
         IReadOnlyList<string> required = UsesIndependentFeed ? UnitCameraIds(step.UnitId)
             : Enabled ? _requiredCameras : _configuration.InspectionCameraIds.GetValueOrDefault(step.UnitId) ?? [];
         if (results is null) return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
-        bool hasNg = required.Any(id => results.TryGetValue(id, out var passed) && !passed);
-        bool shuttle = IsShuttleUnit(step.UnitId);
-        if (required.Any(id => !results.ContainsKey(id)) && (!hasNg || shuttle))
+        if (!HasRequiredExitResults(step.UnitId, required, results, out var hasNg))
             return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
         bool uninspected = step.Route == "uninspected";
         if (uninspected && (!Enabled || slot.Piece is null || required.Count != 0 || results.Count != 0 || step.ExitId is null))

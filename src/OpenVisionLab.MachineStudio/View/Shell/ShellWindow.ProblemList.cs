@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using OpenVisionLab.MachineStudio.Theme;
 using OpenVisionLab.MachineStudio.ViewModel;
 
 namespace OpenVisionLab.MachineStudio.View.Shell;
@@ -26,10 +28,14 @@ public partial class ShellWindow
             existing.IsOpen = false;
             return;
         }
-        if (_problemPopup is null)
+        if (_problemPopup is null || _problemPopup.IsOpen)
         {
-            _problemPopup = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.None, Child = new ShellProblemListView() };
+            CloseProblemList();
+            var content = new ShellProblemListView { Focusable = true };
+            KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Cycle);
+            _problemPopup = new Popup { StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.None, Child = content };
             _problemPopup.Closed += (_, _) => _problemPopupClosedAt = DateTime.UtcNow;
+            OvlAnchoredPopup.Attach(_problemPopup);
         }
         // 행 상태(문제 있음 · 적용하면 해결 · 해결됨)는 지금 장비 속성 초안과 비교해 열 때마다 다시 만든다(E17). 팝업은 다른 곳을 누르면 닫히므로 열린 동안 초안이 바뀌지 않는다.
         main.RefreshProblemListRows();
@@ -37,7 +43,6 @@ public partial class ShellWindow
         _problemPopup.PlacementTarget = anchor;
         _problemPopup.Placement = placement;
         _problemPopup.IsOpen = true;
-        _problemPopup.Child.Focus();
     }
 
     internal void CloseProblemList()

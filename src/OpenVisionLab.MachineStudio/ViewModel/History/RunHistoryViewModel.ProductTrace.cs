@@ -1,5 +1,7 @@
 using System.Globalization;
 using OpenVisionLab.Machine.Core.History;
+using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Sequences;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -9,8 +11,10 @@ public partial class RunHistoryViewModel
     internal string? _traceProductId;
     internal RelayCommand? _clearProductTraceCommand;
     private RelayCommand? _openSelectedProductTraceCommand;
+    private RelayCommand? _openProductExitCommand;
     private RelayCommand? _openOutcomeProductTraceCommand;
     internal Action? ProductTraceFocusRequested { get; set; }
+    internal Func<string, string, bool>? OpenProductExitStep { get; set; }
 
     public RunOutcomePresentation? OutcomeSummary { get; private set; }
     public bool IsProductTraceFiltered => _traceProductIds is not null;
@@ -56,6 +60,38 @@ public partial class RunHistoryViewModel
     {
         if (SelectedProductRow is { } row) OpenProductTraceAndFocus([row.Record.Id]);
     });
+
+    public bool HasProductExitStep => RecordedExit() is not null;
+    public RelayCommand OpenProductExitCommand => _openProductExitCommand ??= new(_ =>
+    {
+        if (IsBusy || !_canApply() || RecordedExit() is not { } exit || Selected?.AppliedRecipe is not { } applied) return;
+        // 같은 ID를 다시 쓴 다른 레시피나 변경된 스텝에는 이전 실행을 연결하지 않는다.
+        var store = new ProjectDocumentStore();
+        if (store.SerializeForEvidence(applied) != store.SerializeForEvidence(_project())
+            || OpenProductExitStep?.Invoke(exit.SequenceId, exit.StepId) != true)
+            StatusText = T("Revision.TargetUnavailable");
+    }, _ => !_disposed && !IsBusy && _canApply() && HasProductExitStep);
+
+    private RunStepRecord? RecordedExit()
+    {
+        if (_disposed || OpenProductExitStep is null || Selected is not { } entry || !ReferenceEquals(entry, SessionRun)
+            || entry.AppliedRecipe is not { } recipe || recipe.Id != entry.Record.RecipeId || recipe.Id != _project().Id
+            || SelectedProductRow?.Record is not { State: "Exited", UnitId: { Length: > 0 } unit,
+                ExitPositionId: { Length: > 0 } position, ExitedSimulationSeconds: double time } product
+            || entry.Record.Steps is not { Count: > 0 } steps
+            || !double.IsFinite(time) || entry.Record.Products.Count(item => item.Id == product.Id) != 1) return null;
+
+        RunStepRecord? match = null;
+        foreach (var row in steps)
+        {
+            if (row.EndSeconds != time || recipe.Sequences.Where(s => s.Id == row.SequenceId).Take(2).ToArray() is not [var sequence]
+                || sequence.UnitId != unit || sequence.Steps.Where(item => item.Id == row.StepId).Take(2).ToArray()
+                    is not [{ Action: SequenceStepAction.EjectUnitWorkpiece } step] || step.TargetId != position) continue;
+            if (match is not null) return null;
+            match = row;
+        }
+        return match;
+    }
 
     public RelayCommand OpenOutcomeProductTraceCommand => _openOutcomeProductTraceCommand ??= new(item =>
     {

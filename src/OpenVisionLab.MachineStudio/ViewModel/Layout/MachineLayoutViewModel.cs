@@ -7,6 +7,7 @@ using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Sequences;
+using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.MachineStudio.Model;
@@ -20,7 +21,11 @@ public enum LayoutSelectionAlignment
     Right,
     Top,
     VerticalCenter,
-    Bottom
+    Bottom,
+    HorizontalSpacing,
+    VerticalSpacing,
+    SensorFlow,
+    RelativePosition
 }
 
 public enum LayoutLayerOrder
@@ -62,7 +67,9 @@ public sealed record EquipmentOutlinePartItem(LayoutItem Item, string KindText) 
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public string DisplayName => Item.Component?.Kind == LayoutComponentKind.Workpiece
+    public bool IsPlacementLocked { get; init; }
+    public string DisplayName => IsPlacementLocked ? Item.CurrentName + " · " + OpenVisionLanguageService.T("Layout.Lock.Mark")
+        : Item.Component?.Kind == LayoutComponentKind.Workpiece
         ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Equipment.OutlineProductModelName"), Item.CurrentName)
         : Item.CurrentName;
     public string Symbol { get; init; } = "□";
@@ -95,7 +102,7 @@ public sealed record EquipmentOutlinePartItem(LayoutItem Item, string KindText) 
 
     internal void UpdateKindSummary(string summary)
     {
-        if (_kindSummary == summary) return;
+        if (_kindSummary == summary && summary.Length > 0) return;
         _kindSummary = summary;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SummaryText)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowSubtitle)));
@@ -255,6 +262,8 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     private int _equipmentOutlineMatchedDeviceCount;
     private int _equipmentOutlineMatchCount;
     private bool _isEditable = true;
+    private readonly HashSet<string> _placementLocks = new(StringComparer.Ordinal);
+    private int _connectionFilter;
     private bool _isObliqueView = true;
     private bool _is3DFallback;
     private bool _isScene3DLabelsVisible = true;
@@ -283,6 +292,9 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     private readonly StudioUiPreferenceStore _uiPreferences;
     private int _snapStepIndex;
     private bool _isConveyorSnapEnabled;
+    private bool? _lineAlignmentFrom3D;
+    private bool _isLineMapOpen;
+    private LineAlignmentPreview? _linePreview;
 
     // preferences: 테스트가 사용자 PC 설정 폴더를 건드리지 않게 경로를 바꾸는 자리. 없으면 설정 폴더 규칙대로 쓴다.
     public MachineLayoutViewModel(Func<bool>? resolvePendingPlacementDraft = null, StudioUiPreferenceStore? preferences = null)
@@ -295,7 +307,14 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         ViewOptions = new SceneViewOptionsViewModel(this, _uiPreferences);
         _selectionEditingWorkflow.SensorResolver = ResolveSensorDefinition;
         _selectionEditingWorkflow.CameraResolver = ResolveCameraDefinition;
-        DefinitionChanged += (_, _) => EditRevision++;
+        DefinitionChanged += (_, _) =>
+        {
+            EditRevision++;
+            OnPropertyChanged(nameof(SceneGuides));
+            if (_connectionFilter != 0) RefreshEquipmentOutline();
+            if (IsNudgeInProgress) PreviewSelectedConveyor();
+            else LinePreview = null;
+        };
         foreach (var chip in _equipmentOutlineKindChips) chip.Owner = this;
         _clearLibrarySearchCommand = new RelayCommand(
             _ => LibrarySearchText = string.Empty,
@@ -304,7 +323,11 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             _ => EquipmentOutlineSearchText = string.Empty,
             _ => _equipmentOutlineSearchText.Length > 0);
         SelectAllCommand = new RelayCommand(_ => SelectAllDevices());
+        SelectMatchesCommand = new RelayCommand(_ => SelectMatches(), _ => !_disposed && _equipmentOutlineMatchedDeviceCount > 0);
+        TogglePlacementLockCommand = new RelayCommand(_ => TogglePlacementLock(), _ => CanToggleLock);
         ToggleSceneViewCommand = new RelayCommand(_ => IsObliqueView = !IsObliqueView);
+        ToggleLineMapCommand = new RelayCommand(_ => IsLineMapOpen = !IsLineMapOpen, _ => !_disposed && (IsLineMapOpen || Items.Count > 0));
+        ToggleLineAlignmentCommand = new RelayCommand(_ => ToggleLineAlignment(), _ => !_disposed && IsEditable && Definition is not null);
         ClearSelectionCommand = new RelayCommand(_ => SelectedItem = null, _ => HasSelection);
         ShowObliqueViewCommand = new RelayCommand(_ => IsObliqueView = true);
         ShowTopViewCommand = new RelayCommand(_ => IsObliqueView = false);
@@ -390,7 +413,9 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public void ApplySceneLayers(IEnumerable<string> hiddenLayers, bool isolate)
     {
+        if (IsLineAlignmentActive) CancelSelectionDrag();
         _sceneLayers[_project?.Id ?? string.Empty] = (new HashSet<string>(hiddenLayers, StringComparer.Ordinal), isolate);
+        ViewOptions.UpdateSimulationViewScope(_project);
         OnPropertyChanged(nameof(HiddenSceneLayers));
         OnPropertyChanged(nameof(IsSceneIsolated));
         OnPropertyChanged(nameof(SceneItems));
@@ -450,6 +475,19 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     public bool HasEquipmentScopeSelection => HasEquipmentUnitScopeSelection || HasEquipmentStationScopeSelection;
     public string EquipmentScopeName => HasEquipmentScopeSelection ? SceneTitleText : string.Empty;
     public string EquipmentScopeId => HasEquipmentUnitScopeSelection ? _activeUnitId! : HasEquipmentStationScopeSelection ? _activeStationId! : string.Empty;
+    public string? EquipmentScopeIdTip => ScreenNames.IdTip(EquipmentScopeId);
+    public string EquipmentScopeNumber
+    {
+        get
+        {
+            if (_project is null || !HasEquipmentScopeSelection) return string.Empty;
+            var ids = HasEquipmentUnitScopeSelection
+                ? _project.Stations.SelectMany(station => station.Units).Select(unit => unit.Id)
+                : _project.Stations.Select(station => station.Id);
+            string selected = EquipmentScopeId;
+            return $"#{ids.TakeWhile(id => id != selected).Count() + 1}";
+        }
+    }
     public string EquipmentScopeSymbol => HasEquipmentUnitScopeSelection ? "▣" : "▤";
     public string EquipmentScopeNameCaption => HasEquipmentUnitScopeSelection
         ? OpenVisionLanguageService.T("R24.Scope.UnitName", "유닛 이름", "Unit name")
@@ -463,7 +501,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     public string EquipmentScopeDeviceCountText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Count"),
         _items.Count(item => item.Component is not null && item.Component.Kind != LayoutComponentKind.Workpiece && item.UnitId == _activeUnitId));
     public string EquipmentScopeStepCountText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Count"),
-        _project?.Sequences.Where(sequence => sequence.UnitId == _activeUnitId).Sum(sequence => sequence.Steps.Count) ?? 0);
+        _project is null ? 0 : Machine.Core.Projects.UnitBlueprintCloner.CountSteps(_project.Sequences.Where(sequence => sequence.UnitId == _activeUnitId)));
     public bool HasEquipmentPartSelection => HasSelection && SelectedItem?.Kind != LayoutItemKind.Workpiece;
     public string EquipmentOverviewUnitCountText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Count"), EquipmentOverviewUnitCount);
     public string EquipmentOverviewDeviceCountText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Count"), EquipmentOverviewDeviceCount);
@@ -594,6 +632,8 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     public string? ActiveUnitId => _activeUnitId;
     public string? ActiveStationId => _activeStationId;
     public bool IsUnitView => _activeUnitId is not null;
+    // 장치를 선택해 속성 패널의 유닛 정보가 접혀도 장면의 관찰 범위는 그대로다.
+    public bool HasSceneScope => _activeUnitId is not null || _activeStationId is not null;
     public bool IsLargeOverview => _activeUnitId is null && _activeStationId is null && _items.Count > 100;
     public string LargeOverviewTitleText => string.Format(
         CultureInfo.CurrentCulture,
@@ -653,6 +693,40 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     public int SelectionCount => _items.Count(item => item.IsSelected);
     public bool HasSelection => SelectionCount > 0;
     public bool HasMultipleSelection => SelectionCount > 1;
+    public LayoutBatchEditViewModel? BatchEdit { get; private set; }
+    public bool HasBatchEdit => BatchEdit is not null;
+    public RelayCommand TogglePlacementLockCommand { get; }
+    public RelayCommand SelectMatchesCommand { get; }
+    public int ConnectionFilter
+    {
+        get => _connectionFilter;
+        set
+        {
+            if (value is >= 0 and <= 2 && SetProperty(ref _connectionFilter, value)) RefreshEquipmentOutline();
+        }
+    }
+
+    public bool HasLockedSelection => _selectionOrder.Any(item => _placementLocks.Contains(item.Id));
+    public string LockSummary => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.Lock.Count"),
+        _selectionOrder.Count, _selectionOrder.Count(item => _placementLocks.Contains(item.Id)));
+    public string LockAction => OpenVisionLanguageService.T(_selectionOrder.All(item => _placementLocks.Contains(item.Id))
+        ? "Layout.Lock.Off" : "Layout.Lock.On");
+    private bool CanToggleLock => !_disposed && IsEditable && HasSelection && !_selectionEditingWorkflow.HasActiveGesture &&
+        SelectedComponentEditor?.HasPendingInspectorDraft != true && !IsHintPicking;
+
+    public LayoutSceneGuides? SceneGuides
+    {
+        get
+        {
+            if (_disposed || !IsEditable || _project is null || !HasSelection || IsHintPicking) return null;
+            if (IsHintDragging) return new(true, [], string.Empty);
+            if (SelectionCount != 1 || SelectedItem is not { } selected) return null;
+            var links = LayoutPlacementImpact.Connections(_project, _items, selected: selected.Id);
+            var paths = LayoutPlacementImpact.SignalPaths(_project, this, selected).ToArray();
+            var signal = paths.FirstOrDefault(path => path.Contains('→')) ?? paths.FirstOrDefault() ?? string.Empty;
+            return links.Count == 0 && signal.Length == 0 ? null : new(false, links, signal);
+        }
+    }
     public string EquipmentSelectionNameText => SelectionCount == 1 ? SelectedItem?.CurrentName ?? string.Empty : SelectionNamesText;
     // 시안 꼴: "3개 — 이름 · 이름 · …", 4개를 넘으면 앞 4개 뒤에 "외 n개". 오른쪽 패널의 SelectionSummaryText는 그대로 둔다.
     public string SelectionNamesText
@@ -672,6 +746,30 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             ? $" · {unitName}"
             : string.Empty;
 
+    internal string? DescribeSceneSelection(IReadOnlyList<AxisSnapshot>? axes)
+    {
+        if (SelectionCount != 1 || SelectedItem is not { } item || string.IsNullOrEmpty(item.BehaviorBindingId)) return null;
+
+        if (item.Kind is LayoutItemKind.LinearStage or LayoutItemKind.RotaryStage &&
+            _project?.Axes.FirstOrDefault(value => value.Id == item.BehaviorBindingId) is { } axis)
+        {
+            var current = axes?.FirstOrDefault(value => value.Id == axis.Id);
+            string position = current is not null && double.IsFinite(current.Position) ? $"{current.Position:0.###} {axis.Unit}" : "—";
+            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Scene.AxisPosition"), position)
+                + Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Scene.AxisTravel"),
+                    axis.SoftLimitMin ?? 0, axis.SoftLimitMax ?? 300, axis.Unit);
+        }
+
+        if (ResolveSensorDefinition(item) is not { } sensor) return null;
+        // EvaluateSensors uses an axis-aligned zone at an explicit center, otherwise the rotated sensor's bounding box.
+        double centerY = sensor.DetectionCenterY ?? item.CurrentY;
+        var (halfX, halfY) = LayoutSelectionEditingWorkflow.GetRotatedHalfExtents(
+            item.Width, item.Height, sensor.DetectionCenterY.HasValue ? 0 : item.RotationDegrees);
+        return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Scene.SensorMount"), item.CurrentX, item.CurrentY)
+            + Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Scene.SensorRange"),
+                item.CurrentX - halfX, item.CurrentX + halfX, centerY - halfY, centerY + halfY);
+    }
+
     public string EquipmentSelectionIdText => SelectionCount == 1 ? SelectedItem?.Id ?? string.Empty : string.Empty;
     public string EquipmentSelectionDetailText
     {
@@ -687,26 +785,26 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             return tag.Length > 0 ? $"{tag} · {kind}" : kind;
         }
     }
-    public IReadOnlyList<(string SequenceId, string StepId)> EquipmentSelectionStepReferences
+    public IReadOnlyList<(string SequenceId, string StepId)> EquipmentSelectionStepReferences => StepReferencesFor(SelectedItems);
+
+    internal IReadOnlyList<(string SequenceId, string StepId)> StepReferencesFor(IReadOnlyList<LayoutItem> items)
     {
-        get
+        var ids = items.SelectMany(item => new[] { item.Id, item.BehaviorBindingId })
+            .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).ToHashSet(StringComparer.Ordinal);
+        foreach (var item in items.Where(item => item.Component is not null && !string.IsNullOrWhiteSpace(item.BehaviorBindingId)))
         {
-            var ids = SelectedItems.SelectMany(item => new[] { item.Id, item.BehaviorBindingId })
-                .Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => id!).ToHashSet(StringComparer.Ordinal);
-            foreach (var item in SelectedItems.Where(item => item.Component is not null && !string.IsNullOrWhiteSpace(item.BehaviorBindingId)))
+            var devices = _project?.Devices.Where(device => string.Equals(device.Id, item.BehaviorBindingId, StringComparison.Ordinal)).Take(2).ToArray() ?? [];
+            if (devices.Length != 1) continue;
+            foreach (var channelId in devices[0].ChannelIds.Where(id => !string.IsNullOrWhiteSpace(id)))
             {
-                var devices = _project?.Devices.Where(device => string.Equals(device.Id, item.BehaviorBindingId, StringComparison.Ordinal)).Take(2).ToArray() ?? [];
-                if (devices.Length != 1) continue;
-                foreach (var channelId in devices[0].ChannelIds.Where(id => !string.IsNullOrWhiteSpace(id)))
-                {
-                    if (_project!.Devices.Count(device => device.ChannelIds.Contains(channelId, StringComparer.Ordinal)) == 1) ids.Add(channelId);
-                }
+                if (_project!.Devices.Count(device => device.ChannelIds.Contains(channelId, StringComparer.Ordinal)) == 1) ids.Add(channelId);
             }
-            return _project?.Sequences.SelectMany(sequence => sequence.Steps.Where(step =>
-                    ReferencesOwnedItem(step.TargetId, ids) || ReferencesOwnedItem(step.WorkpieceComponentId, ids) || ReferencesOwnedItem(step.ExpectedTargetId, ids))
-                .Select(step => (sequence.Id, step.Id))).ToArray() ?? [];
         }
+        return _project?.Sequences.SelectMany(sequence => sequence.Steps.Where(step =>
+                ReferencesOwnedItem(step.TargetId, ids) || ReferencesOwnedItem(step.WorkpieceComponentId, ids) || ReferencesOwnedItem(step.ExpectedTargetId, ids))
+            .Select(step => (sequence.Id, step.Id))).ToArray() ?? [];
     }
+
     public string EquipmentSelectionStepsText => string.Format(CultureInfo.CurrentCulture,
         OpenVisionLanguageService.T("Scene.EquipmentSteps"), EquipmentSelectionStepReferences.Count);
 
@@ -754,7 +852,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     /// 목록 위에 "선택한 장치(이름)가 필터 밖에 있습니다 · [필터 해제]"를 보인다.
     /// </summary>
     public bool IsSelectedDeviceOutsideFilter => SelectionCount == 1 && SelectedItem is { Component: not null } selected
-        && (_equipmentOutlineSearchText.Length > 0 || _equipmentOutlineKindFilter != EquipmentOutlineKindChip.AllKey || _equipmentOutlineUnitFilterId.Length > 0)
+        && (_connectionFilter != 0 || _equipmentOutlineSearchText.Length > 0 || _equipmentOutlineKindFilter != EquipmentOutlineKindChip.AllKey || _equipmentOutlineUnitFilterId.Length > 0)
         && !_equipmentOutlineDevices.Any(part => ReferenceEquals(part.Item, selected));
 
     public string SelectedDeviceOutsideFilterText => SelectedItem is { } selected
@@ -765,6 +863,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         EquipmentOutlineSearchText = string.Empty;
         EquipmentOutlineKindFilter = EquipmentOutlineKindChip.AllKey;
         EquipmentOutlineUnitFilterId = string.Empty;
+        ConnectionFilter = 0;
     });
     private ICommand? _clearEquipmentOutlineFiltersCommand;
 
@@ -832,6 +931,8 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public ICommand SelectAllCommand { get; }
     public ICommand ToggleSceneViewCommand { get; }
+    public ICommand ToggleLineAlignmentCommand { get; }
+    public ICommand ToggleLineMapCommand { get; }
     public ICommand ClearSelectionCommand { get; }
     public ICommand ShowObliqueViewCommand { get; }
     public ICommand ShowTopViewCommand { get; }
@@ -861,6 +962,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         {
             if (SetProperty(ref _isObliqueView, value))
             {
+                if (value) EndLineAlignment();
                 OnPropertyChanged(nameof(IsTopView));
                 OnPropertyChanged(nameof(SceneViewToggleText));
                 OnPropertyChanged(nameof(EquipmentSceneTitleText));
@@ -872,6 +974,11 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     }
 
     public bool IsTopView => !IsObliqueView;
+    public bool IsLineMapOpen
+    {
+        get => _isLineMapOpen;
+        private set => SetProperty(ref _isLineMapOpen, value);
+    }
 
     /// <summary>시뮬레이션 개요의 3D 뷰(GL)를 쓰는지. 3D 뷰가 켜져 있고 GL이 실패하지 않았을 때 참. 저장하지 않는 화면 상태.</summary>
     public bool IsScene3DPreview => IsObliqueView && !_is3DFallback;
@@ -966,10 +1073,16 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         {
             if (!value)
             {
+                EndLineAlignment();
                 CancelSelectionDrag();
                 CancelSelectionTransform();
             }
-            SetProperty(ref _isEditable, value);
+            if (SetProperty(ref _isEditable, value))
+            {
+                OnPropertyChanged(nameof(SceneGuides));
+                TogglePlacementLockCommand.RaiseCanExecuteChanged();
+                BatchEdit?.Refresh();
+            }
         }
     }
 
@@ -977,6 +1090,48 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     {
         get => _isConveyorSnapEnabled;
         set => SetProperty(ref _isConveyorSnapEnabled, value);
+    }
+
+    public bool IsSingleConveyorSelected => SelectedItem?.Component?.Kind == LayoutComponentKind.Conveyor && SelectionCount == 1;
+    internal bool CanCheckClearance => !_selectionEditingWorkflow.HasActiveGesture && SelectionCount == 1 &&
+        SelectedItem?.Component is { } part && LayoutClearance.IsDevice(part) && Definition?.Components.Contains(part) == true;
+    public bool IsLineAlignmentActive => _lineAlignmentFrom3D.HasValue;
+    internal bool IsLineAnchorSelected => IsLineAlignmentActive && IsSingleConveyorSelected &&
+        _project is not null && Definition is not null && SelectedItem?.Component is { } part &&
+        LayoutSelectionEditingWorkflow.IsLineAnchor(_project, Definition, part);
+
+    public bool ReturnsTo3D => _lineAlignmentFrom3D == true;
+    public LineAlignmentPreview? LinePreview
+    {
+        get => _linePreview;
+        private set => SetProperty(ref _linePreview, value);
+    }
+
+    private void ToggleLineAlignment()
+    {
+        if (IsLineAlignmentActive)
+        {
+            EndLineAlignment();
+            return;
+        }
+        if (_disposed || !IsEditable || Definition is null) return;
+
+        // 화면 상태만 바꾼다. 보기 전환은 위치 초안 확정이나 스냅 설정 변경이 아니다.
+        _lineAlignmentFrom3D = IsObliqueView;
+        OnPropertyChanged(nameof(ReturnsTo3D));
+        OnPropertyChanged(nameof(IsLineAlignmentActive));
+        IsObliqueView = false;
+        PreviewSelectedConveyor();
+    }
+
+    internal void EndLineAlignment()
+    {
+        if (_lineAlignmentFrom3D is not { } from3D) return;
+        CancelSelectionDrag();
+        _lineAlignmentFrom3D = null;
+        if (from3D) IsObliqueView = true;
+        OnPropertyChanged(nameof(ReturnsTo3D));
+        OnPropertyChanged(nameof(IsLineAlignmentActive));
     }
 
     public double GridSize => _definition?.GridSize ?? 10.0;
@@ -1030,6 +1185,12 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         DetachItemHandlers();
 
         ArgumentNullException.ThrowIfNull(project);
+        if (!ReferenceEquals(_project, project))
+        {
+            EndLineAlignment();
+            _placementLocks.Clear();
+            IsLineMapOpen = false;
+        }
         var keepActiveUnit = ReferenceEquals(_project, project)
             && _activeUnitId is not null
             && project.Stations.SelectMany(station => station.Units)
@@ -1245,6 +1406,51 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     /// <summary>시안 R6.selectAll: 현재 유닛 필터의 장치를 모두 고른 뒤 작업 영역 전환 · 토스트는 AllDevicesSelected 구독자가 한다.</summary>
     public event EventHandler<int>? AllDevicesSelected;
 
+    private void SelectMatches()
+    {
+        var matches = _equipmentOutlineDevices.Where(row => row.Item.Component?.Kind != LayoutComponentKind.Workpiece)
+            .Select(row => row.Item).ToArray();
+        if (matches.Length != 0) SetSelection(matches, matches[0], resetOrder: true);
+    }
+
+    private void TogglePlacementLock()
+    {
+        if (!CanToggleLock) return;
+        if (_selectionOrder.All(item => _placementLocks.Contains(item.Id)))
+            _placementLocks.ExceptWith(_selectionOrder.Select(item => item.Id));
+        else _placementLocks.UnionWith(_selectionOrder.Select(item => item.Id));
+        LinePreview = null;
+        NotifyPlacementLock();
+        RefreshEquipmentOutline();
+    }
+
+    private void NotifyPlacementLock()
+    {
+        OnPropertyChanged(nameof(HasLockedSelection));
+        OnPropertyChanged(nameof(LockAction));
+        OnPropertyChanged(nameof(LockSummary));
+        TogglePlacementLockCommand.RaiseCanExecuteChanged();
+    }
+
+    internal bool CanApplyBatchSettings => !_disposed && IsEditable && !_selectionEditingWorkflow.HasActiveGesture;
+
+    internal void ApplyBatchSettings(Action update)
+    {
+        ApplyDefinitionUpdate(update);
+        DefinitionChanged?.Invoke(this, EventArgs.Empty);
+        _inspectorItem = null;
+        RefreshSelectedComponentEditor();
+        RefreshBatchEdit();
+        RefreshEquipmentOutline();
+    }
+
+    private void RefreshBatchEdit()
+    {
+        BatchEdit = LayoutBatchEditViewModel.Create(this, _project, _selectionOrder);
+        OnPropertyChanged(nameof(BatchEdit));
+        OnPropertyChanged(nameof(HasBatchEdit));
+    }
+
     private void SelectAllDevices()
     {
         var targets = SceneItems.Where(item => _itemMembership.Contains(item)
@@ -1297,7 +1503,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         SelectedItem is { } primary && LayoutSelectionEditingWorkflow.IsXLockedMountedCamera(primary, SelectedItems, Definition?.Components);
 
     public bool BeginSelectionDrag() =>
-        _selectionEditingWorkflow.BeginSelectionDrag(SelectedItems, IsEditable, Definition?.Components);
+        _selectionEditingWorkflow.BeginSelectionDrag(SelectedItems, IsEditable && !HasLockedSelection, Definition?.Components);
 
     public bool UpdateSelectionDrag(double deltaX, double deltaY)
     {
@@ -1359,7 +1565,11 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     private void SetDragHintActive(bool active)
     {
-        _isDragHintActive = active;
+        if (_isDragHintActive != active)
+        {
+            _isDragHintActive = active;
+            OnPropertyChanged(nameof(SceneGuides));
+        }
         OnPropertyChanged(nameof(HintDraggingText));
         NotifyHintStateChanged();
     }
@@ -1382,15 +1592,60 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             ? (item.Name, count, dx, dy)
             : null;
 
-    internal ConveyorSnapCandidate? PlanConveyorSnap(LayoutItem item, double startX, double startY, double dropX, double dropY) =>
-        _project is not null && Definition is not null && _selectionEditingWorkflow.GetSelectionDragMove(item) is { Count: 1 }
-            ? LayoutSelectionEditingWorkflow.PlanConveyorSnap(_project, Definition, item, startX, startY, dropX, dropY, item.CurrentX, item.CurrentY)
-            : null;
+    private void PreviewSelectedConveyor()
+    {
+        if (!IsLineAlignmentActive) return;
+        if (IsSingleConveyorSelected && SelectedItem is { } item)
+            PreviewLineEnds(item, item.CurrentX, item.CurrentY, item.CurrentX, item.CurrentY);
+        else LinePreview = null;
+    }
+
+    internal void PreviewLineEnds(LayoutItem item, double startX, double startY, double dropX, double dropY)
+    {
+        var choices = PlanConveyorSnaps(item, startX, startY, dropX, dropY);
+        if (choices.Length == 0)
+        {
+            LinePreview = null;
+            return;
+        }
+
+        // 순위가 달라져도 직접 고른 기준과 끝이 범위 안에 있는 동안은 유지한다.
+        var pinned = LinePreview is { Pinned: true } previous && previous.Candidate.Item == item
+            ? Array.FindIndex(choices, plan => plan.Anchor == previous.Candidate.Anchor && plan.RailOffset == previous.Candidate.RailOffset)
+            : -1;
+        LinePreview = new LineAlignmentPreview(choices, Math.Max(0, pinned), pinned >= 0);
+    }
+
+    internal void CycleLineAnchor(int step)
+    {
+        if (LinePreview is not { Choices.Length: > 1 } current) return;
+        var count = current.Choices.Length;
+        LinePreview = new LineAlignmentPreview(current.Choices, (current.Index + step + count) % count, true);
+    }
+
+    internal ConveyorSnapCandidate[] PlanConveyorSnaps(LayoutItem item, double startX, double startY, double dropX, double dropY)
+    {
+        if (_project is null || Definition is null || !IsEditable || _disposed || _placementLocks.Contains(item.Id)) return [];
+        var drag = _selectionEditingWorkflow.GetSelectionDragMove(item);
+        // ‘끝 맞춤’과 적용 직전 재확인은 마우스 끌기가 없어도 선택한 한 대만 검사한다.
+        if (drag is { Count: not 1 }) return [];
+        if (drag is null && (!IsLineAlignmentActive || !IsSingleConveyorSelected || !ReferenceEquals(item, SelectedItem) ||
+            !SceneItems.Contains(item))) return [];
+        return LayoutSelectionEditingWorkflow.PlanConveyorSnaps(_project, Definition, item, startX, startY,
+            dropX, dropY, item.CurrentX, item.CurrentY, IsLineAlignmentActive);
+    }
+
+    internal ConveyorSnapCandidate[] SuggestPlacements()
+    {
+        if (_disposed || !IsEditable || HasLockedSelection || _project is null || Definition is null || IsHintPicking || IsHintDragging ||
+            SelectedComponentEditor?.HasPendingInspectorDraft == true || SelectionCount != 1 || SelectedItem is not { } item) return [];
+        return _selectionEditingWorkflow.SuggestPlacements(_project, Definition, SceneItems, item);
+    }
 
     internal bool ApplyConveyorSnap(ConveyorSnapCandidate plan)
     {
         var item = plan.Item;
-        if (_disposed || !IsEditable || _project is null || !ReferenceEquals(SelectedItem, item) ||
+        if (_disposed || !IsEditable || HasLockedSelection || _project is null || !ReferenceEquals(SelectedItem, item) ||
             item.Component is not { } component || item.CurrentX != plan.StartX || item.CurrentY != plan.StartY) return false;
         var device = _project.Devices.FirstOrDefault(device => device.Id == component.BehaviorBindingId);
         var rail = plan.AxisId is null ? plan.Anchor : null;
@@ -1426,7 +1681,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
                 }
             }
         });
-        DefinitionChanged?.Invoke(this, EventArgs.Empty);
+        NotifyPlacementApplied();
         return true;
     }
 
@@ -1449,7 +1704,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     /// </summary>
     internal bool RestoreDragAxis(IEnumerable<(LayoutItem Item, double X, double Y)> starts, bool restoreX)
     {
-        if (!IsEditable) return false;
+        if (!IsEditable || starts.Any(start => _placementLocks.Contains(start.Item.Id))) return false;
         var changed = false;
         ApplyDefinitionUpdate(() =>
         {
@@ -1473,12 +1728,13 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public void CancelSelectionDrag()
     {
+        LinePreview = null;
         ApplyDefinitionUpdate(_selectionEditingWorkflow.CancelSelectionDrag);
         if (_isDragHintActive) SetDragHintActive(false);
     }
 
     public bool BeginSelectionTransform(LayoutTransformHandle handle) =>
-        _selectionEditingWorkflow.BeginSelectionTransform(SelectedItems, handle, IsEditable);
+        _selectionEditingWorkflow.BeginSelectionTransform(SelectedItems, handle, IsEditable && !HasLockedSelection);
 
     public bool UpdateSelectionTransform(
         double pointerX,
@@ -1517,6 +1773,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public bool NudgeSelection(string direction)
     {
+        if (!IsEditable || HasLockedSelection) return false;
         var changed = ApplyDefinitionUpdate(() => _selectionEditingWorkflow.NudgeSelection(
             SelectedItems,
             direction,
@@ -1533,6 +1790,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public bool MoveSelectionBy(double deltaX, double deltaY)
     {
+        if (!IsEditable || HasLockedSelection) return false;
         var changed = ApplyDefinitionUpdate(() => _selectionEditingWorkflow.MoveSelectionBy(
             SelectedItems,
             deltaX,
@@ -1547,7 +1805,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     internal bool ApplySelectedPlacementDraft(LayoutItem item, LayoutPlacementDraft draft)
     {
-        if (!IsEditable || !ReferenceEquals(_inspectorItem, item) || item.Component is null)
+        if (!IsEditable || HasLockedSelection || !ReferenceEquals(_inspectorItem, item) || item.Component is null)
         {
             return false;
         }
@@ -1631,7 +1889,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     private bool ApplySelectedSettingsDraft(LayoutItem item, Action update)
     {
-        if (!IsEditable || _disposed || !ReferenceEquals(_inspectorItem, item)) return false;
+        if (!IsEditable || HasLockedSelection || _disposed || !ReferenceEquals(_inspectorItem, item)) return false;
         ApplyDefinitionUpdate(update);
         DefinitionChanged?.Invoke(this, EventArgs.Empty);
         return true;
@@ -1639,6 +1897,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public bool AlignSelection(LayoutSelectionAlignment alignment)
     {
+        if (!IsEditable || HasLockedSelection) return false;
         var changed = ApplyDefinitionUpdate(() => _selectionEditingWorkflow.AlignSelection(
             SelectedItems,
             SelectedItem,
@@ -1648,6 +1907,33 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             DefinitionChanged?.Invoke(this, EventArgs.Empty);
         }
         return changed;
+    }
+
+    internal LayoutAlignmentReview? PlanAlignment(LayoutSelectionAlignment alignment, LayoutAlignmentInput? input = null)
+    {
+        if (_disposed || !IsEditable || HasLockedSelection || _project is null || Definition is null || IsHintPicking ||
+            SelectedComponentEditor?.HasPendingInspectorDraft == true) return null;
+        var review = _selectionEditingWorkflow.PlanAlignment(_project, Definition, SceneItems, SelectedItems, SelectedItem, alignment, input);
+        if (review is not { CanApply: true }) return review;
+        var moved = review.Rows.Where(row => row.StartX != row.X || row.StartY != row.Y).Select(row => row.Item).ToArray();
+        return review with { Message = review.Message + "\n\n" + LayoutPlacementImpact.Relationships(_project, this, moved) };
+    }
+
+    internal void ApplyAlignment(LayoutAlignmentReview review)
+    {
+        if (review.Rows.Any(row => _placementLocks.Contains(row.Item.Id))) return;
+        ApplyDefinitionUpdate(() => _selectionEditingWorkflow.ApplyAlignment(review));
+        NotifyPlacementApplied();
+    }
+
+    // 같은 장치 묶음에서 위치만 확정하면 시점을 다시 맞추지 않고 3D 모델을 한 번 갱신한다.
+    public int PlacementRevision { get; private set; }
+
+    private void NotifyPlacementApplied()
+    {
+        DefinitionChanged?.Invoke(this, EventArgs.Empty);
+        PlacementRevision++;
+        OnPropertyChanged(nameof(PlacementRevision));
     }
 
     public bool CanChangeSelectionLayerOrder(LayoutLayerOrder order) =>
@@ -1668,6 +1954,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     public void RefreshSequenceReferences()
     {
+        OnPropertyChanged(nameof(SceneGuides));
         OnPropertyChanged(nameof(EquipmentOutlineStepTotal));
         OnPropertyChanged(nameof(EquipmentSelectionStepReferences));
         OnPropertyChanged(nameof(EquipmentSelectionStepsText));
@@ -1700,6 +1987,8 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         NotifyEquipmentScopeChanged();
         RebuildUnitOverviewItems();
         SelectedComponentEditor?.RefreshLocalization();
+        NotifyPlacementLock();
+        BatchEdit?.RaiseAllPropertiesChanged();
         // 종류 칩 글(전체 · 센서 · 축 …)은 칩이 읽을 때 현재 언어로 만들므로 칩마다 다시 읽게 알린다.
         foreach (var chip in _equipmentOutlineKindChips) chip.RaiseAllPropertiesChanged();
     }
@@ -1912,10 +2201,10 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(EquipmentSelectionNameText));
         }
         else if (args.PropertyName is nameof(LayoutItem.CurrentX) or nameof(LayoutItem.CurrentWidth)
-            && sender is LayoutItem { Component.Kind: LayoutComponentKind.Conveyor } conveyor)
+            && sender is LayoutItem { Component.Kind: LayoutComponentKind.Conveyor or LayoutComponentKind.DigitalSensor or LayoutComponentKind.DigitalIo } item)
         {
-            var row = _equipmentOutlineDevices.FirstOrDefault(part => ReferenceEquals(part.Item, conveyor));
-            row?.UpdateKindSummary(BuildOutlineKindSummary(conveyor, LayoutComponentKind.Conveyor));
+            var row = _equipmentOutlineDevices.FirstOrDefault(part => ReferenceEquals(part.Item, item));
+            row?.UpdateKindSummary(BuildOutlineKindSummary(item, item.Component.Kind));
         }
 
         if (_isUpdatingSelection || args.PropertyName != nameof(LayoutItem.IsSelected))
@@ -1973,7 +2262,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
                 _definition,
                 first,
                 OnSelectedComponentDefinitionChanged,
-                () => IsEditable && !_disposed && ReferenceEquals(_inspectorItem, first),
+                () => IsEditable && !_disposed && !HasLockedSelection && ReferenceEquals(_inspectorItem, first),
                 ApplySelectedPlacementDraft,
                 ApplySelectedAxisDriveDraft,
                 update => ApplySelectedSettingsDraft(first, update),
@@ -1988,7 +2277,16 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
     // 고르기 시작 · 끝은 편집기의 PickSession 변경으로만 알 수 있다(안내 줄 고르는 중 문구, spec5:660).
     private void OnSelectedEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(LayoutComponentEditorViewModel.PickSession)) NotifyHintStateChanged();
+        if (e.PropertyName == nameof(LayoutComponentEditorViewModel.PickSession))
+        {
+            NotifyHintStateChanged();
+            OnPropertyChanged(nameof(SceneGuides));
+        }
+        if (e.PropertyName == nameof(LayoutComponentEditorViewModel.HasPendingInspectorDraft))
+        {
+            BatchEdit?.Refresh();
+            TogglePlacementLockCommand.RaiseCanExecuteChanged();
+        }
         // 시안 v26 L03: 속성 칸 초안이 바뀌면 목록의 고른 행 아래 줄(청록 초안 값)도 바로 바뀐다.
         if (e.PropertyName is nameof(LayoutComponentEditorViewModel.DraftSummaryText) or nameof(LayoutComponentEditorViewModel.SettingsFields) or null)
             NotifySelectedRowDraft();
@@ -2046,6 +2344,8 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasEquipmentScopeSelection));
         OnPropertyChanged(nameof(EquipmentScopeName));
         OnPropertyChanged(nameof(EquipmentScopeId));
+        OnPropertyChanged(nameof(EquipmentScopeNumber));
+        OnPropertyChanged(nameof(EquipmentScopeIdTip));
         OnPropertyChanged(nameof(EquipmentScopeSymbol));
         OnPropertyChanged(nameof(EquipmentScopeNameCaption));
         OnPropertyChanged(nameof(EquipmentScopeStationCaption));
@@ -2060,11 +2360,18 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     private void NotifySelectionChanged()
     {
+        if (IsLineAlignmentActive && _selectionEditingWorkflow.GetSelectionDragMove(SelectedItem) is { } drag &&
+            (drag.Item != SelectedItem || drag.Count != SelectionCount)) CancelSelectionDrag();
+        PreviewSelectedConveyor();
         RefreshSelectedComponentEditor();
+        RefreshBatchEdit();
+        NotifyPlacementLock();
+        OnPropertyChanged(nameof(SceneGuides));
         NotifyOutsideFilter();
         OnPropertyChanged(nameof(SelectedDeviceUnitSuffix));
         OnPropertyChanged(nameof(SelectedItems));
         OnPropertyChanged(nameof(SelectionCount));
+        OnPropertyChanged(nameof(IsSingleConveyorSelected));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasEquipmentPartSelection));
         OnPropertyChanged(nameof(HasMultipleSelection));
@@ -2086,11 +2393,14 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
 
     private void NotifySceneScopeChanged()
     {
+        if (IsLineAlignmentActive) CancelSelectionDrag();
+        ViewOptions.UpdateSimulationViewScope(_project);
         OnPropertyChanged(nameof(ActiveUnitId));
         OnPropertyChanged(nameof(ActiveStationId));
         OnPropertyChanged(nameof(IsEquipmentOverviewActive));
         NotifyEquipmentScopeChanged();
         OnPropertyChanged(nameof(IsUnitView));
+        OnPropertyChanged(nameof(HasSceneScope));
         OnPropertyChanged(nameof(IsLargeOverview));
         OnPropertyChanged(nameof(SceneItems));
         OnPropertyChanged(nameof(SceneTitleText));
@@ -2242,6 +2552,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
                 libraryItem = libraryItem with { CameraInputKind = heightMap ? NumericalCameraInputKind.HeightMap3D : NumericalCameraInputKind.Image2D };
             return new EquipmentOutlinePartItem(item, kindText)
             {
+                IsPlacementLocked = _placementLocks.Contains(item.Id),
                 Symbol = kind == LayoutComponentKind.Workpiece ? "◆" : libraryItem?.Symbol ?? "□",
                 IsHeightMapCamera = heightMap,
                 IsGrouped = _definition is not null && LayoutGroupNormalizer.GroupOf(_definition, item.Id) is not null,
@@ -2273,7 +2584,12 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         bool PassesOutlineFilters(EquipmentOutlinePartItem part) => part.Item.Component!.Kind == LayoutComponentKind.Workpiece
             ? _equipmentOutlineKindFilter == EquipmentOutlineKindChip.AllKey && _equipmentOutlineUnitFilterId.Length == 0
             : scopedDevices.Contains(part) && (_equipmentOutlineKindFilter == EquipmentOutlineKindChip.AllKey || EquipmentOutlineKindChip.KeyOf(part.Item.Component!.Kind) == _equipmentOutlineKindFilter);
-        var matches = parts.Where(PassesOutlineFilters).Where(part => query.Length == 0
+        var connected = new HashSet<string>(StringComparer.Ordinal);
+        if (_connectionFilter != 0 && _project is not null) LayoutPlacementImpact.Connections(_project, _items, connected);
+        var matches = parts.Where(PassesOutlineFilters)
+            .Where(part => _connectionFilter == 0 || part.Item.Component?.Kind != LayoutComponentKind.Workpiece &&
+                connected.Contains(part.Item.Id) == (_connectionFilter == 1))
+            .Where(part => query.Length == 0
             || part.ChannelCode.Contains(query, StringComparison.OrdinalIgnoreCase)
             || part.DisplayTag.Contains(query, StringComparison.OrdinalIgnoreCase)
             || MatchesEquipmentQuery(query, part.Item.CurrentName, part.Item.Id, part.KindText, part.Item.Component!.Kind.ToString(),
@@ -2290,6 +2606,7 @@ public sealed class MachineLayoutViewModel : ViewModelBase, IDisposable
         var matchedDevices = matches.Where(part => part.Item.Component!.Kind != LayoutComponentKind.Workpiece)
             .ToLookup(part => part.Item.UnitId is { } id && unitLookup.ContainsKey(id) ? id : null);
         _equipmentOutlineMatchedDeviceCount = matches.Length - _equipmentOutlineProducts.Count;
+        SelectMatchesCommand.RaiseCanExecuteChanged();
         var stationCounts = _unitOverviewItems.GroupBy(unit => unit.StationId, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => devices.Count(part => group.Any(unit => unit.UnitId == part.Item.UnitId)), StringComparer.Ordinal);
         var duplicateUnitNames = _unitOverviewItems.GroupBy(unit => unit.UnitName, StringComparer.Ordinal)

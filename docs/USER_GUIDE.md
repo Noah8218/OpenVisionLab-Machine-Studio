@@ -5,7 +5,7 @@
 ## Start with an example
 
 1. Choose **File → Example library (5)… → Automotive · Wheel bearings**. Pick a location for your copy.
-2. In **File → Follow along**, select **Table return**. Leave the NG sample off and choose **Run 1 cycle**.
+2. In **File → Follow along…**, select **Table return**. Leave the NG sample off and choose **Run 1 cycle**.
 3. Let the table stop. Choose **View results**. With the default input, expect **1 OK, 0 NG** and a pass in **Table return**.
 
 **Apply changes** updates the working recipe. **Save** writes it to disk.
@@ -16,9 +16,9 @@
 
 ![The virtual rotary table carries a wheel bearing to the camera and the exit, then finishes one turn](images/simulation-cycle.gif)
 
-The table moves the part to the camera at 90°, unloads it at 180° and stops at 360°. All 16 steps finish, yet the imported image gives **1 NG**. Open the run record to see why.
+The table moves the part to the camera at 90°, unloads it at 180° and stops at 360°. The sequence finishes normally, but the bearing fails inspection with the imported image (**1 NG**). Open the run record to see why.
 
-*Virtual equipment in Machine Studio Community. Selected steps with motion at approximately 1.5× speed.*
+*Recorded with virtual equipment in Machine Studio Community 0.3.0. Selected steps with motion at approximately 1.5× speed.*
 
 ## Equipment setup
 
@@ -58,7 +58,17 @@ Open **View results → Products** and select the rejected bearing. The explanat
 
 ## Practice with the Community edition
 
-Open **File → Example library (5)…** and save a working copy. Select **File → Follow along** to open the exercise for the active recipe. Follow the prompts in order. The exercises use the active recipe and simulation results. A satisfied condition advances the exercise. Read the feedback and retry the current step if the condition is unmet.
+### Change one camera position
+
+Open the **Conveyor inspection cell** example and save a copy. In **Sequence Edit** select step 05, then **Open axis position settings**.
+Change the inspection position from 150 to 152 mm. Check the two values before applying.
+The step still targets 150 mm. Select **Update the target of step 05 too**.
+Apply the changes and return to the sequence. Verify 152 mm on step 05 and 0 mm on step 08.
+Run one cycle. Compare the recorded capture and exit with the original run, then reopen the saved copy without saving the edit to restore the earlier values.
+
+For recipes with multiple axes, use **Build → Multi-axis teaching**. Select **Review path** to compare positions and move targets. Clear **Update linked move targets** to leave the existing step targets unchanged, then review again before applying.
+
+Open **File → Example library (5)…** and save a working copy. Select **File → Follow along…** to open the exercise for the active recipe. Follow the prompts in order. The exercises use the active recipe and simulation results. A satisfied condition advances the exercise. Read the feedback and retry the current step if the condition is unmet.
 
 | Example | What to inspect |
 |---|---|

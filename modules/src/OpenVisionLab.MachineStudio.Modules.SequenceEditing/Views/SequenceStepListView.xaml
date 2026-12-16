@@ -166,7 +166,7 @@
         </ListBox.Style>
         <ListBox.ItemTemplate><DataTemplate>
             <StackPanel>
-                <Grid MinHeight="32" Margin="10,0" Background="Transparent" PreviewMouseLeftButtonDown="OnStepRowPressed" MouseLeftButtonUp="OnStepRowReleased">
+                <Grid MinHeight="{DynamicResource Ovl.Size.Row}" Margin="10,0" Background="Transparent" PreviewMouseLeftButtonDown="OnStepRowPressed" MouseLeftButtonUp="OnStepRowReleased">
                     <Grid.ContextMenu><seq:SequenceStepContextMenu Style="{StaticResource Ovl.ContextMenu}" /></Grid.ContextMenu>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <!-- 시안 #17: 펼침 화살표 14x14(줄 왼쪽 끝에서 14, 이름과 8). 접힘 = 오른쪽(-90도), 펼침 = 아래.

@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Windows;
 using System.Windows.Input;
+using OpenVisionLab.Machine.Core.Layouts;
+using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -11,6 +14,9 @@ public sealed record SceneViewPresetOption(string Kind, string? UnitId, string T
     // 화면 읽기 프로그램은 목록 항목 이름을 ToString으로 읽는다.
     public override string ToString() => Text;
 }
+
+internal readonly record struct SimulationSceneView(double Zoom, Vector Pan,
+    (double Yaw, double Pitch, double Distance, double X, double Y, double Z, bool Moved)? Camera = null);
 
 /// <summary>
 /// 역할: 장비 배치 장면의 [보기 설정] 상태(시안 sceneViewOptions). 공정 시점 기억·지우기, 촬영·감지 범위 표시, 보기 초기화의 값과 안내 문구를 가진다.
@@ -24,6 +30,10 @@ public sealed class SceneViewOptionsViewModel : ViewModelBase
     private bool _areRegionsVisible = true;
     private string? _notice;
     private IReadOnlyList<SceneViewPresetOption> _presets = [];
+    private (MachineProjectDocument? Project, MachineLayoutDefinition? Layout, string? Station, string? Unit, bool Isolated) _simulationViewScope;
+    private SimulationSceneView? _simulationObliqueView;
+    private SimulationSceneView? _simulationPlanView;
+    internal int SimulationViewScopeVersion { get; private set; }
 
     internal SceneViewOptionsViewModel(MachineLayoutViewModel layout, StudioUiPreferenceStore store)
     {
@@ -75,6 +85,22 @@ public sealed class SceneViewOptionsViewModel : ViewModelBase
     public bool CanRemember => CurrentUnitId is not null;
 
     public bool CanForget => CurrentUnitId is { } unitId && Find(unitId) is not null;
+
+    internal void UpdateSimulationViewScope(MachineProjectDocument? project)
+    {
+        var scope = (project, _layout.Definition, _layout.ActiveStationId, _layout.ActiveUnitId, _layout.IsSceneIsolated);
+        if (scope == _simulationViewScope) return;
+        _simulationViewScope = scope;
+        _simulationObliqueView = _simulationPlanView = null;
+        SimulationViewScopeVersion++;
+    }
+
+    internal SimulationSceneView SwitchSimulationView(bool fromOblique, SimulationSceneView current)
+    {
+        if (fromOblique) _simulationObliqueView = current;
+        else _simulationPlanView = current;
+        return (fromOblique ? _simulationPlanView : _simulationObliqueView) ?? (current with { Camera = null });
+    }
 
     /// <summary>[이 공정 시점 기억]이 꺼진 이유와 고치는 방법. 켜져 있으면 null.</summary>
     public string? RememberDisabledReason => CanRemember ? null

@@ -33,6 +33,7 @@ public partial class RecipeStartView : UserControl
             frames[index].Child = pictures is not null && index < pictures.Count
                 ? new Viewbox { Stretch = Stretch.Uniform, Margin = new Thickness(2), Child = pictures[index] }
                 : null;
+            frames[index].Visibility = frames[index].Child is null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 
@@ -70,11 +71,9 @@ public partial class RecipeStartView : UserControl
         StartupContent.Margin = new Thickness(side, top, side, 24);
         StartTopLine.Padding = new Thickness(0, 0, 0, short820 ? 16 : 22);
         StartTitleRow.Margin = new Thickness(0, gap, 0, 0);
-        StartFirstUseBand.Margin = new Thickness(0, gap, 0, 16);
-        StartFirstUseBand.Padding = new Thickness(narrow1400 ? 16 : 20);
+        StartFirstUseBand.Margin = new Thickness(0, gap, 0, 0);
+        StartFirstUseBand.Padding = new Thickness(narrow1400 ? 12 : 16, 10, narrow1400 ? 12 : 16, 10);
         StartFirstUseButton.Margin = new Thickness(narrow1400 ? 14 : 20, 0, 0, 0);
-        FirstUseTitleText.FontSize = narrow1400 ? 17 : 20;
-        FirstUseTitleText.LineHeight = narrow1400 ? 25.5 : 30;
 
         // 카드 Button의 사방 Margin 7을 패널 Margin으로 상쇄해 띠 사이 간격이 gap과 같게 한다.
         StartupCardsPanel.Margin = new Thickness(-7, gap - 7, -7, -7);

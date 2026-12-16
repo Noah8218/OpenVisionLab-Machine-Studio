@@ -156,8 +156,8 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         _applyAxisDriveDraftCommand = new RelayCommand(_ => TryApplyAxisDriveDraft(), _ => HasPendingAxisDriveDraft, useCommandManagerRequery: false);
         _discardAxisDriveDraftCommand = new RelayCommand(_ => DiscardAxisDriveDraft(), _ => HasPendingAxisDriveDraft, useCommandManagerRequery: false);
         DiscardAxisDriveDraft();
-        _applyEquipmentPlacementDraftCommand = new RelayCommand(_ => TryApplyInspectorDraft(), _ => !_disposed && _canEditDefinition());
-        _applySettingsDraftCommand = new RelayCommand(_ => TryApplySettingsDraft(), _ => !_disposed && _canEditDefinition(), useCommandManagerRequery: true);
+        _applyEquipmentPlacementDraftCommand = new RelayCommand(_ => TryApplyInspectorDraft(), _ => CanApplySettings());
+        _applySettingsDraftCommand = new RelayCommand(_ => TryApplySettingsDraft(), _ => CanApplySettings(), useCommandManagerRequery: true);
         _applyCalculatedFovCommand = new RelayCommand(_ => ApplyCalculatedFov(), _ => CanApplyCalculatedFov());
         _discardSettingsDraftCommand = new RelayCommand(_ => DiscardSettingsDraft(), _ => HasPendingSettingsDraft || SettingsDraftError.Length > 0, useCommandManagerRequery: false);
         _discardInspectorDraftCommand = new RelayCommand(_ => DiscardInspectorDraft(), _ => HasPendingInspectorDraft || HasPlacementValidationErrors || SettingsDraftError.Length > 0, useCommandManagerRequery: true);
@@ -339,6 +339,17 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     public bool ShowFeedPositionProperties => _component.Kind == LayoutComponentKind.FeedPosition;
     public bool ShowNoManualCommand => _component.Kind is not (LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage or LayoutComponentKind.PneumaticCylinder or LayoutComponentKind.Conveyor or LayoutComponentKind.DigitalSensor or LayoutComponentKind.Camera or LayoutComponentKind.DigitalIo or LayoutComponentKind.FeedPosition);
     public bool ShowCameraProperties => _component.Kind == LayoutComponentKind.Camera;
+    public CameraExitSummary? CameraExits { get; private set; }
+
+    internal void RefreshCameraExits()
+    {
+        if (!ShowCameraProperties || _disposed) return;
+        var summary = CameraExitSummary.Read(_project, _layoutDefinition, _component);
+        if (CameraExits == summary) return;
+        CameraExits = summary;
+        OnPropertyChanged(nameof(CameraExits));
+    }
+
     public CameraSideDiagramModel? CameraSideDiagram => LinkedDevice is { Camera: not null } device ? CameraSideDiagramModel.Build(device, _project) : null;
     public string CameraCaptureSummary
     {
@@ -578,6 +589,15 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         return true;
     }
 
+    // 영향 보기에서는 오류 표시나 초안 상태를 바꾸지 않고 속성 열에 보이는 좌표만 읽는다.
+    internal bool TryReadPlacementCoordinates(out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        return (!ShowEquipmentPlacementX || TryParseCoordinate(DraftEquipmentXText, out x) && x is >= -5000 and <= 5000)
+            && TryParseCoordinate(DraftDepthText, out y) && y is >= -5000 and <= 5000
+            && (!ShowCameraProperties || TryParseCoordinate(DraftInstallationHeightText, out z) && (!IsZDraft || z is >= 50 and <= 2000));
+    }
+
     private bool TryValidatePlacementDraft(out LayoutPlacementDraft draft)
     {
         draft = default;
@@ -681,9 +701,12 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     public ICommand ApplyAxisDriveDraftCommand => _applyAxisDriveDraftCommand;
     public ICommand DiscardAxisDriveDraftCommand => _discardAxisDriveDraftCommand;
 
+    private bool CanApplySettings() => !_disposed && _canEditDefinition() && _teaching?.CanApplySelection != false;
+
     public bool TryApplyInspectorDraft()
     {
         if (_disposed || !_canEditDefinition()) return false;
+        if (_teaching?.IsBatchReview == true) return _teaching.TryApplyBatch();
         var placementPending = HasPendingPlacementDraft;
         var axisPending = HasPendingAxisDriveDraft;
         var settingsPending = HasPendingSettingsDraft;
@@ -930,7 +953,16 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         {
             if (_axis is null || _createAxisTeaching?.Invoke(new(_project, _axis, _component.Id, () => !_disposed && _canEditDefinition())) is not { } created) return false;
             _teaching = created;
-            _teaching.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(_teaching.IsRangeMode)) OnPropertyChanged(nameof(ShowSettingsFieldRows)); };
+            _teaching.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(_teaching.IsRangeMode)) OnPropertyChanged(nameof(ShowSettingsFieldRows));
+                if (e.PropertyName == nameof(_teaching.PendingStepTarget)) OnSettingsDraftChanged();
+                if (e.PropertyName == nameof(_teaching.CanApplySelection))
+                {
+                    _applyEquipmentPlacementDraftCommand.RaiseCanExecuteChanged();
+                    _applySettingsDraftCommand.RaiseCanExecuteChanged();
+                }
+            };
             OnPropertyChanged(nameof(Teaching)); OnPropertyChanged(nameof(ShowAxisTeaching)); OnPropertyChanged(nameof(ShowSettingsFieldRows));
         }
         _teaching.Attach(teachField);
@@ -1009,7 +1041,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         get => ExpandedAdvancedComponents.Contains(_component.Id);
         set { if (value ? ExpandedAdvancedComponents.Add(_component.Id) : ExpandedAdvancedComponents.Remove(_component.Id)) OnPropertyChanged(); }
     }
-    public bool HasPendingSettingsDraft =>SettingsFields.Any(field => !field.IsToggle && field.Value != field.Baseline);
+    public bool HasPendingSettingsDraft => _teaching?.PendingStepTarget is not null || SettingsFields.Any(field => !field.IsToggle && field.Value != field.Baseline);
 
     /// <summary>
     /// 시안 v26 L03: 적용 전 초안 값을 목록의 고른 행 아래 줄에 청록으로 보이는 짧은 요약("시야 가로 150 mm · X 400").
@@ -1026,6 +1058,8 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
             foreach (var field in SettingsFields.Where(field => !field.IsToggle && field.Value != field.Baseline))
                 parts.Add(field.Id == "teach" ? TeachingDraftSummary(field.Value)
                     : (field.CaptionText + " " + field.DisplayValue + (field.UnitText.Length > 0 ? " " + field.UnitText.Trim(' ', '(', ')') : string.Empty)).Trim());
+            if (_teaching?.PendingStepTarget is { } pending)
+                parts.Add(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.IncludeStep"), pending.Number));
             return string.Join(" · ", parts);
         }
     }
@@ -1252,6 +1286,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     public bool TryApplySettingsDraft()
     {
         if (_disposed || !_canEditDefinition()) return false;
+        if (_teaching?.IsBatchReview == true) return _teaching.TryApplyBatch();
         if (!HasPendingSettingsDraft) { SettingsDraftError = string.Empty; return true; }
         if (!TryValidateSettingsDraft(out var update)) return false;
         // 적용 중 스텝 이름도 바뀔 수 있으므로 변경 전 시퀀스 조각을 기록에 넘긴다(기록은 변경 뒤에 만들어져 이 값이 없으면 되돌려도 이름이 안 돌아온다).
@@ -1385,11 +1420,18 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
                     NotifyInspectorErrors();
                     return false;
                 }
+                var stepTarget = _teaching?.PendingStepTarget;
+                if (stepTarget is not null && (!stepTarget.IsCurrent(_project, _axis) || !teaching.ContainsKey(stepTarget.PositionName)))
+                {
+                    SettingsDraftError = OpenVisionLanguageService.T("Teaching.ReviewChanged");
+                    return false;
+                }
                 var table = RotaryTable();
                 update = () =>
                 {
                     _axis.SoftLimitMin = V("min"); _axis.SoftLimitMax = V("max"); _axis.HomePosition = V("home"); _axis.MaxVelocity = V("speed");
                     if (_teaching is not null) _axis.TeachingPositions = new Dictionary<string, double>(teaching, StringComparer.Ordinal);
+                    if (stepTarget is not null) stepTarget.Step.Parameter = teaching[stepTarget.PositionName].ToString("R", CultureInfo.InvariantCulture);
                     if (table is null) return;
                     // S1: 분할 수 · 반지름은 같은 적용(편집 1건)으로 바꾸고, 원판 크기는 만들 때와 같은 2 × (반지름 + 40 mm)로 맞춘다.
                     table.StationCount = (int)V("stations");
@@ -2304,6 +2346,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
 
     public void RefreshLocalization()
     {
+        RefreshCameraExits();
         OnPropertyChanged(nameof(KindText));
         OnPropertyChanged(nameof(PaneTitle));
         OnPropertyChanged(nameof(KindDescription));

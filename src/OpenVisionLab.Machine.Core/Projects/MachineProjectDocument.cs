@@ -103,6 +103,14 @@ public sealed class MachineProjectDocument
     [JsonPropertyName("history")]
     public List<ProjectRevisionSnapshot>? History { get; set; }
 
+    [JsonPropertyName("productProfiles")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ProductProfile>? ProductProfiles { get; set; }
+
+    [JsonPropertyName("qualification")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RecipeQualification? Qualification { get; set; }
+
     /// <summary>
     /// 확장 모듈 전용 값. 키는 모듈 ID, 값은 그 모듈이 정한 JSON이다. 코어는 값을 해석하지 않고 읽은 그대로 저장한다
     /// (모듈이 없는 공개판에서 열고 저장해도 사라지지 않는다). null이면 쓰지 않으며 옛 파일은 null로 읽는다.

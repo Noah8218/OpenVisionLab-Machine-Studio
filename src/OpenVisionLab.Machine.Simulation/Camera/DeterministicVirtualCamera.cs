@@ -225,13 +225,16 @@ public sealed class DeterministicVirtualCamera
             if (!builtIn && settings.InvalidSamplePercent != 0) settings = settings with { InvalidSamplePercent = 0 };
             bool sampleOneField = _configuration.SamplesFixedJigFieldOfView && workpieceInstanceId is not null
                 && captureInput is { Mode: VirtualCameraCaptureMode.Scene };
-            numerical = NumericalCameraInput.GenerateForCamera(surface, CaptureConditionCameraSettings.Apply(ngSample && !settings.Defect ? settings with { Defect = true } : settings, captureCondition, placementX, placementY), Id, nextAcquisitionId, nextOrdinal,
+            // The explicit NG test in the run dialog overrides a recipe's normal specimen schedule.
+            if (ngSample) settings = settings with { Defect = true, Specimens = null };
+            numerical = NumericalCameraInput.GenerateForCamera(surface, CaptureConditionCameraSettings.Apply(settings, captureCondition, placementX, placementY), Id, nextAcquisitionId, nextOrdinal,
                 axisOffset * (pixelRecipe?.XDirection ?? 1), waitForExternalResult, captureInput,
                 !sampleOneField && _configuration.ScanLength > 0 && (_configuration.ScanAxisId is not null || _configuration.ScanConveyorId is { Length: > 0 })
                     ? _configuration.ScanLength : null,
                 _configuration.ImageJudgment?.HeightNominalMillimeters, _configuration.ImageJudgment?.HeightToleranceMillimeters,
                 builtIn ? _configuration.ImageJudgment?.MaxInvalidRatio : null, _configuration.ImageJudgment?.MaxDefectAreaSquareMillimeters,
-                inspectPartialField: _configuration.InspectPartialField && captureInput is { Mode: VirtualCameraCaptureMode.Scene });
+                inspectPartialField: _configuration.InspectPartialField && captureInput is { Mode: VirtualCameraCaptureMode.Scene },
+                productFeedOrdinal: productFeedOrdinal);
             frameEvidence = numerical.Frame;
             inspectionEvidence = waitForExternalResult ? null : numerical.Inspection;
         }
@@ -418,6 +421,8 @@ public sealed class DeterministicVirtualCamera
                         NumericalInput: _numericalInput,
                         CaptureInput: _captureInput)
                     {
+                        ForcedDecision = _configuration.PixelInspection is null
+                            && _responseConditions?.Mode is VirtualCameraResponseMode.AlwaysOk or VirtualCameraResponseMode.AlwaysNg,
                         PoseMeasurement = _poseMeasurement,
                         TextReading = _textReading
                     };

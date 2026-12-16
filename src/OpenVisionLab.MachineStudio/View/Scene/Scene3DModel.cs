@@ -80,6 +80,9 @@ internal sealed record SequenceRejectBinDrawing(MachineSceneViewport.LayoutRende
 /// <summary>세계 좌표 (X, Y, Z)에 붙는 작은 글자 표지(인덱스 테이블 칸 번호). 부품이 아니라 이름표 맨 뒤 순위로만 놓이고 겹치면 숨는다. Key는 표지마다 유일하다.</summary>
 internal sealed record Scene3DMarker(string Key, string PartId, string Text, double X, double Y, double Z);
 
+/// <summary>축 위치 0에서의 캐리지 평면 중심, 윗면 높이와 양의 이동 방향. 위치와 한계는 mm다.</summary>
+internal sealed record Scene3DTeachingTravel(string PartId, string AxisId, double Min, double Max, double X, double Y, double Z, double DirectionX, double DirectionY);
+
 /// <summary>깊이 시험 없이 마지막에 겹쳐 그리는 반투명 상자(가려지는 부품 표시용). 중심은 (X, Y, Elevation)이고 회전은 없다.</summary>
 internal sealed record Scene3DOverlayBox(string PartId, double X, double Y, double Elevation, double SizeX, double SizeY, double SizeZ, Scene3DColor Color, float Alpha);
 
@@ -125,7 +128,10 @@ internal readonly record struct Scene3DBounds(double MinX, double MinY, double M
 /// - MachineScene3DViewport: 이 모델을 OpenGL로 그리고, 광선 고르기와 이름표 자리에 부품 범위를 쓴다.
 /// 부품 모델(Meshes)은 그리기에만 쓴다. 고르기 · 범위 · 이름표는 코드 도형(IsModelCovered 포함)으로 정하므로 모델이 있든 없든 같다.
 /// </summary>
-internal sealed class Scene3DModel(IReadOnlyList<Scene3DShape> shapes, IReadOnlyList<Scene3DLine> lines, IReadOnlyList<Scene3DQuad>? quads = null, IReadOnlyList<Scene3DPart>? parts = null, IReadOnlyList<Scene3DOverlayBox>? overlayBoxes = null, IReadOnlyList<Scene3DMarker>? markers = null, IReadOnlyList<(double X, double Y, double Z)>? fitPoints = null, IReadOnlyList<Scene3DArmOverlap>? armOverlaps = null, IReadOnlyList<Scene3DMotionSource>? motions = null, IReadOnlyList<Scene3DMeshInstance>? meshes = null)
+internal sealed class Scene3DModel(IReadOnlyList<Scene3DShape> shapes, IReadOnlyList<Scene3DLine> lines, IReadOnlyList<Scene3DQuad>? quads = null,
+    IReadOnlyList<Scene3DPart>? parts = null, IReadOnlyList<Scene3DOverlayBox>? overlayBoxes = null, IReadOnlyList<Scene3DMarker>? markers = null,
+    IReadOnlyList<(double X, double Y, double Z)>? fitPoints = null, IReadOnlyList<Scene3DArmOverlap>? armOverlaps = null,
+    IReadOnlyList<Scene3DMotionSource>? motions = null, IReadOnlyList<Scene3DMeshInstance>? meshes = null, Scene3DTeachingTravel? teachingTravel = null)
 {
     private Scene3DBounds? _bounds;
     private Dictionary<string, Scene3DBounds>? _partBounds;
@@ -289,6 +295,8 @@ internal sealed class Scene3DModel(IReadOnlyList<Scene3DShape> shapes, IReadOnly
 
     /// <summary>Blender 부품 모델과 코드 세부(롤러 · 끝막이 · 레일 홈 · 모서리) 인스턴스. 그리기 순서대로다.</summary>
     public IReadOnlyList<Scene3DMeshInstance> Meshes { get; } = meshes ?? [];
+
+    public Scene3DTeachingTravel? TeachingTravel { get; } = teachingTravel;
 
     public Scene3DBounds Bounds => _bounds ??= ComputeBounds();
 
@@ -534,6 +542,19 @@ internal static class Scene3DModelBuilder
         // 기존 개요 화면(IsFollowEnabled)처럼 부품이 없는 유닛의 받침대는 그리지 않는다.
         var frames = (referenceUnitFrames ?? []).Where(frame => authored.Any(item => item.UnitId == frame.UnitId));
         var geometry = MachineSceneViewport.CreateRenderItems(frames.Concat(authored).ToArray(), snapshot, isDesignMode: false);
+        // 편집 중 실행 스냅샷이 남아 있어도 배치한 장치의 기준 위치는 현재 편집값이다. 축·실린더·감지 상태는 유지한다.
+        if (isDesignMode && snapshot is not null)
+        {
+            for (int index = 0; index < geometry.Length; index++)
+            {
+                var part = geometry[index];
+                var item = part.Item;
+                if (item.Kind is LayoutItemKind.Conveyor or LayoutItemKind.DigitalSensor or LayoutItemKind.Camera
+                    or LayoutItemKind.PneumaticCylinder or LayoutItemKind.DigitalIo
+                    && (part.X != item.CurrentX || part.Y != item.CurrentY))
+                    geometry[index] = part with { X = item.CurrentX, Y = item.CurrentY };
+            }
+        }
         var all = geometry.Concat(MachineSceneViewport.CreateUnitWorkpieceVisuals(geometry, snapshot, isDesignMode, useRejectChuteHeight: viewerDetails, units: units)).ToArray();
         if (snapshot is not null && geometry.FirstOrDefault(item => item.Item.Kind == LayoutItemKind.Workpiece) is { } workpieceModel)
             all = AddManualSampleVisuals(all, workpieceModel, snapshot);
@@ -560,7 +581,8 @@ internal static class Scene3DModelBuilder
         // [보기 설정] → 촬영·감지 범위 표시를 끄면 카메라 시야를 그리지 않는다. 센서 감지 영역은 AddPart가 같은 값(ShowRegions)으로 거른다.
         if (showRegions) AddCameraViews(emit, all, context);
         foreach (var item in all.Where(item => item.Item.Kind == LayoutItemKind.Camera)) AddCameraFitPoints(emit, item, context);
-        return new Scene3DModel(emit.Shapes, context.ViewerDetails ? emit.Lines : CreateFloorGrid(emit.Shapes, emit.Lines), emit.Quads, parts, emit.Overlays, emit.Markers, emit.FitPoints, emit.ArmOverlaps, emit.Motions, emit.Meshes);
+        return new Scene3DModel(emit.Shapes, context.ViewerDetails ? emit.Lines : CreateFloorGrid(emit.Shapes, emit.Lines), emit.Quads, parts,
+            emit.Overlays, emit.Markers, emit.FitPoints, emit.ArmOverlaps, emit.Motions, emit.Meshes, emit.TeachingTravel);
     }
 
     private static MachineSceneViewport.LayoutRenderItem[] AddManualSampleVisuals(MachineSceneViewport.LayoutRenderItem[] all,
@@ -1085,12 +1107,24 @@ internal static class Scene3DModelBuilder
                 double originX = stageDefinition.Transform.X, originY = stageDefinition.Transform.Y;
                 // 레일은 작성 자리에서 스테이지 방향(0° = +X)으로, 캐리지는 ResolveWorldPosition(부모 스테이지 이동 포함)에서 같은 방향으로 놓는다. 레일 로컬 틀(방향 = +x)로 옮겨 그려 임의 각도에서도 같은 모양이다.
                 var direction = LayoutMountResolver.StageDirection(stageDefinition.Transform.RotationDegrees);
-                var carriage = LayoutMountResolver.ResolveWorldPosition(GetComponents(context), GetAxisPositions(context), stageDefinition.Id);
+                var axisPositions = GetAxisPositions(context);
+                var carriage = LayoutMountResolver.ResolveWorldPosition(GetComponents(context), axisPositions, stageDefinition.Id);
                 double offsetX = carriage.X - originX, offsetY = carriage.Y - originY;
                 double along = offsetX * direction.X + offsetY * direction.Y, across = offsetY * direction.X - offsetX * direction.Y;
                 // 부모 스테이지(XY 스테이지, p2e C2)가 있으면 부모 윗면에서 3 mm 띄워 올리고 부모 캐리지와 연결판으로 잇는다.
                 var parentStage = GetMountParent(item, context);
                 var lift = GetStageLift(item, context);
+                if (item.Item.Id == context.SelectedId && axis is { Kind: AxisKind.Linear, Unit: "mm" })
+                {
+                    double min = axis.SoftLimitMin ?? 0, max = axis.SoftLimitMax ?? 300;
+                    if (double.IsFinite(min) && double.IsFinite(max) && min < max)
+                    {
+                        var zeroCenterOffset = 30 - (axisPositions(axis.Id) ?? 0);
+                        emit.TeachingTravel = new Scene3DTeachingTravel(item.Item.Id, axis.Id, min, max,
+                            carriage.X + zeroCenterOffset * direction.X, carriage.Y + zeroCenterOffset * direction.Y,
+                            lift + 52, direction.X, direction.Y);
+                    }
+                }
                 if (parentStage is { } parentInfo)
                 {
                     if (parentInfo.Parent.Item.Kind == LayoutItemKind.LinearStage)
@@ -2362,6 +2396,7 @@ internal static class Scene3DModelBuilder
         public List<Scene3DArmOverlap> ArmOverlaps { get; } = [];
         public List<Scene3DMotionSource> Motions { get; } = [];
         public List<Scene3DMeshInstance> Meshes { get; } = [];
+        public Scene3DTeachingTravel? TeachingTravel { get; set; }
 
         /// <summary>부품 모델 · 코드 세부를 놓을지(GL 장면 Build만 true). false면 Mesh · Detail은 아무것도 하지 않고 false다.</summary>
         public bool AllowMeshes { get; init; }

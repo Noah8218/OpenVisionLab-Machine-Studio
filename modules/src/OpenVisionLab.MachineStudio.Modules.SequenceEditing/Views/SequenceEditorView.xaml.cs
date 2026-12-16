@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.TextFormatting;
 using System.Windows.Threading;
@@ -192,7 +193,54 @@ public partial class SequenceEditorView : UserControl
     // 고칠 단추는 그 명령을 지금 실행할 수 있을 때만 둔다(실행 중 잠금 · 장치 없음이면 설명과 [닫기]만). Enter는 [닫기]다.
     private void OnGenerationStateChipClick(object sender, RoutedEventArgs e)
     {
-        if (DataContext is SequenceEditorViewModel && Window.GetWindow(this) is { DataContext: MainViewModel main } owner) Dialogs.SequenceGenerationInfo.Show(owner, main);
+        if (DataContext is not SequenceEditorViewModel || Window.GetWindow(this) is not { DataContext: MainViewModel main } owner) return;
+        bool fromMenu = ProcessFlowTools.IsOverflowOpen;
+        ProcessFlowTools.IsOverflowOpen = false;
+        Dialogs.SequenceGenerationInfo.Show(owner, main);
+        if (fromMenu && FlowMoreButton.IsVisible && owner.IsActive) FlowMoreButton.Focus();
+    }
+
+    private void OnFlowMoreInitialized(object sender, EventArgs e)
+    {
+        var popup = (Popup)sender;
+        popup.Placement = PlacementMode.Custom;
+        popup.CustomPopupPlacementCallback = (size, target, _) =>
+            [new CustomPopupPlacement(Common.WindowBoundPopupPlacement.Place((FrameworkElement)popup.PlacementTarget, size, target), PopupPrimaryAxis.Horizontal)];
+        Theme.OvlAnchoredPopup.Attach(popup);
+    }
+
+    private ToggleButton FlowMoreButton => (ToggleButton)ProcessFlowTools.Template.FindName("FlowMoreButton", ProcessFlowTools);
+
+    private void OnFlowToolsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // ToolBarPanel은 항상 표시할 항목의 너비를 무제한으로 잰다. 남은 폭 안에서만 줄바꿈한다.
+        FlowMainTools.MaxWidth = Math.Max(0, e.NewSize.Width - FlowMoreButton.DesiredSize.Width);
+    }
+
+    private void OnFlowToolVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not false || sender is not ButtonBase { IsKeyboardFocused: true } tool) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            // 도구가 다른 패널로 옮겨지는 동안 WPF가 초점을 원래 단추, 도구 모음, 또는 창에 잠시 둔다.
+            if (!IsVisible || Window.GetWindow(this) is not { IsActive: true } owner) return;
+            var focused = Keyboard.FocusedElement;
+            if (focused is not null && focused != tool && focused != ProcessFlowTools && focused != owner) return;
+            if (tool.IsVisible) tool.Focus();
+            else if (FlowMoreButton.IsVisible) FlowMoreButton.Focus();
+            else if (DockedStepOnceButton.IsVisible && DockedStepOnceButton.IsEnabled) DockedStepOnceButton.Focus();
+            else if (GenerationStateChip.IsVisible) GenerationStateChip.Focus();
+        }, DispatcherPriority.Input);
+    }
+
+    private void OnFlowMoreOpened(object sender, EventArgs e)
+    {
+        var popup = (Popup)sender;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (popup.IsOpen)
+                FindVisualChildren<Button>(popup.Child).FirstOrDefault(button => button.IsEnabled && button.IsVisible)?.Focus();
+        }, DispatcherPriority.Input);
     }
 
     // 드롭다운 목록의 유닛 항목을 눌렀을 때만(닫힌 상자의 표시값은 제외) 선택 변경이 끝난 뒤 3D 장면을 그 유닛 장치로 옮긴다.
@@ -468,16 +516,24 @@ public partial class SequenceEditorView : UserControl
             return;
         }
 
-        var menu = new ContextMenu { PlacementTarget = button };
-        foreach (var route in routes)
-            menu.Items.Add(new MenuItem { Header = route.Caption, Command = editor.OpenTableRouteCommand, CommandParameter = route });
-        menu.IsOpen = true;
+        Common.WindowBoundPopupPlacement.Attach(ProcessRoutesPopup, button);
+        ProcessRoutes.ItemsSource = routes;
+        ProcessRoutesPopup.IsOpen = true;
     }
+
+    private void OnRouteChosen(object sender, RoutedEventArgs e) => ProcessRoutesPopup.IsOpen = false;
 
     public SequenceEditorView()
     {
         InitializeComponent();
         Common.WindowBoundPopupPlacement.Attach(UnitSettingsPopup, UnitSettingsButton);
+        Theme.OvlAnchoredPopup.Attach(ProcessRoutesPopup);
+        ProcessRoutesPopup.Opened += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            if (ProcessRoutesPopup.IsOpen)
+                FindVisualChildren<Button>(ProcessRoutes).FirstOrDefault(option => option.IsEnabled)?.Focus();
+        }, DispatcherPriority.Input);
+        ProcessRoutesPopup.Closed += (_, _) => ProcessRoutes.ItemsSource = null;
         // 탭 머리(TabPanel)는 템플릿이 적용된 뒤에 생기므로 처음 보일 때 한 번 더 맞춘다.
         Loaded += (_, _) => ApplyDockedPart();
         StepViewTabs.Loaded += (_, _) => ApplyDockedPart();

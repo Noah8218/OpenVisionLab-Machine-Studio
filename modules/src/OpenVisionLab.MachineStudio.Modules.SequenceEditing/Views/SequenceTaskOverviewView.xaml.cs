@@ -147,21 +147,38 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         {
             if (args.OldValue is SequenceEditorViewModel oldEditor) oldEditor.StepInsertRequested -= OnStepInsertRequested;
             if (args.NewValue is SequenceEditorViewModel newEditor) newEditor.StepInsertRequested += OnStepInsertRequested;
-            if (IsLoaded) Actions.AttachEditor(args.NewValue as SequenceEditorViewModel);
+            if (args.OldValue is SequenceEditorViewModel oldFlow) oldFlow.BranchExitRevealRequested -= OnBranchExitRevealRequested;
+            if (IsLoaded) AttachFlow(args.NewValue as SequenceEditorViewModel);
         };
         Loaded += (_, _) =>
         {
-            Actions.AttachEditor(DataContext as SequenceEditorViewModel);
+            AttachFlow(DataContext as SequenceEditorViewModel);
             if (Window.GetWindow(this) is { } window) { window.SizeChanged += UpdateCompactWidth; UpdateCompactWidth(null, null); }
         };
         Unloaded += (_, _) =>
         {
+            if (DataContext is SequenceEditorViewModel editor) editor.BranchExitRevealRequested -= OnBranchExitRevealRequested;
             Actions.AttachEditor(null);
             if (Window.GetWindow(this) is { } window) window.SizeChanged -= UpdateCompactWidth;
         };
     }
 
     public SequenceFlowActions Actions { get; }
+
+    private void AttachFlow(SequenceEditorViewModel? editor)
+    {
+        Actions.AttachEditor(editor);
+        if (editor is null) return;
+        editor.BranchExitRevealRequested -= OnBranchExitRevealRequested;
+        editor.BranchExitRevealRequested += OnBranchExitRevealRequested;
+    }
+
+    // 같은 배출 스텝을 다시 찾을 때는 선택 알림이 없으므로 이미 선택된 카드도 화면에 돌려놓는다.
+    private void OnBranchExitRevealRequested(object? sender, EventArgs e)
+    {
+        if (IsVisible && _selectedCards.FirstOrDefault(candidate => candidate.IsVisible && candidate.Tag is true) is { } card)
+            RevealCard(card);
+    }
 
     // spec5:876 "장치 → 동작 · 여기에 스텝 추가". 창 소유자가 없으면(화면에 올리기 전) 열지 않는다.
     // 흐름도 · 스텝 표의 두 보기가 같은 요청을 받으므로 요청을 먼저 가져간 보기 하나만 연다(SequenceEditorViewModel.ClaimStepInsertRequest).
@@ -567,7 +584,7 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         bool linear = false, horizontal = true;
         var sizes = cards.ToDictionary(card => (SequenceTaskGroupViewModel)card.DataContext, card => new Size(card.ActualWidth, card.ActualHeight));
         // 단계 컬럼 배치(시안 상태 20): 깊이별로 가로, 같은 깊이는 세로로 쌓고 노드는 두 하위 열에 열 우선으로 채운다.
-        const double pad = 10, headerHeight = 26, gap = 24, stackGap = 10, nodeGap = 28, rowGap = 9;
+        const double pad = 10, headerHeight = 26, gap = 24, stackGap = 10, nodeGap = 28, rowGap = 16;
         double nodeWidth = sizes.Values.Max(size => size.Width);
         double FrameWidth(SequenceFlowColumn column) => 2 * pad + (column.SubColumns - 1) * (nodeWidth + nodeGap) + nodeWidth;
         var rowTops = new Dictionary<SequenceFlowColumn, double[]>();
@@ -700,9 +717,12 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
                 bool sameRow = Math.Abs(from.Top - to.Top) < 2;
                 bool adjacent = route.Target is { } next && ReferenceEquals(orderedGroups.ElementAtOrDefault(order[group] + 1), next);
                 bool nextRank = route.Target is { } targetGroup && ranks[targetGroup] == ranks[group] + 1;
+                bool labeledAtPort = false;
                 if (offset != 0 && Math.Abs(from.Left - to.Left) < 2 && to.Top > from.Bottom)
                 {
-                    double sourceY = from.Top + from.Height / 2 + offset / 2;
+                    // 같은 열의 세로 배선에는 연결점 옆의 OK/NG를 다시 쓰지 않는다.
+                    labeledAtPort = branchPorts.TryGetValue(route, out var stackedPort) && double.IsFinite(stackedPort.CenterY);
+                    double sourceY = labeledAtPort ? stackedPort.CenterY : from.Top + from.Height / 2 + offset / 2;
                     double targetY = to.Top + to.Height / 2;
                     double gutter = from.Right + nodeGap * (failure ? 0.75 : 0.25);
                     points = [new(from.Right, sourceY), new(gutter, sourceY), new(gutter, targetY), new(to.Right, targetY)];
@@ -761,7 +781,7 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
                 }
                 bool plainNext = route.PropertyName == nameof(SequenceStepEditorItem.NextStepId) && !route.Source.HasFailureRoute
                     && route.Target is { } destination && order[destination] > order[group];
-                Draw(points, route.IsTerminal || converges || plainNext && !route.IsBackwardDisplay ? string.Empty : route.DisplayLabel,
+                Draw(points, route.IsTerminal || converges || labeledAtPort || plainNext && !route.IsBackwardDisplay ? string.Empty : route.DisplayLabel,
                     failure || route.IsBackwardDisplay, group.IsSelected, route);
             }
         }

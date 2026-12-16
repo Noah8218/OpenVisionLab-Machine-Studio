@@ -5,7 +5,65 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" SizeToContent="WidthAndHeight" UseLayoutRounding="False"
         FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}" Foreground="{DynamicResource Ovl.text}"
-        Title="{loc:Loc Key=Revision.Title}" AutomationProperties.Name="{loc:Loc Key=Revision.Title}" AutomationProperties.AutomationId="RevisionHistoryDialog">
+        AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource Self}}" AutomationProperties.AutomationId="RevisionHistoryDialog">
+    <Window.Style>
+        <Style TargetType="Window">
+            <Setter Property="Title" Value="{loc:Loc Key=Revision.Title}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChangeover}" Value="True">
+                    <Setter Property="Title" Value="{loc:Loc Key=Changeover.Title}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Style>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+        <Style x:Key="RevisionCell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="6,4" />
+        </Style>
+        <Style x:Key="RevisionCurrentCell" TargetType="TextBlock" BasedOn="{StaticResource RevisionCell}">
+            <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+        </Style>
+        <Style x:Key="ChangeoverColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource MachineDataGridColumnHeaderStyle}">
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Item">
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Item}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Before">
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Saved}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Current">
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Current}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Impact">
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Steps}" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.TeachingPositionsOnly, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True" />
+                        <Condition Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Before" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.AxisAtOpen}" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding DataContext.TeachingPositionsOnly, RelativeSource={RelativeSource AncestorType=DataGrid}}" Value="True" />
+                        <Condition Binding="{Binding Column.SortMemberPath, RelativeSource={RelativeSource Self}}" Value="Current" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Registered}" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Border Margin="14">
         <!-- 시안 dialog.wide: 공통 틀에서 폭만 900 -->
         <Border Style="{StaticResource Ovl.Dialog.Card}" Width="900" ovl:OvlMotion.Enter="r85DlgIn">
@@ -13,60 +71,192 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
-                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Loc Key=Revision.Title}" />
+                    <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Border>
 
                 <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}">
                     <StackPanel>
-                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" Margin="0,0,0,12" Style="{StaticResource Ovl.Text.Muted.Wrap}"
-                                   Text="{loc:Loc Key=Revision.CounterNote}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="260" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <ComboBox x:Name="RevisionCombo" Style="{StaticResource Ovl.ComboBox}" Width="260" VerticalAlignment="Top"
+                        <DockPanel Margin="0,0,0,12" Visibility="{Binding IsChangeover, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <CheckBox x:Name="TeachingPositionsOnly" Style="{StaticResource Ovl.CheckBox}" Margin="0,0,16,0"
+                                      Visibility="{Binding HasTeachingPositions, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                      IsChecked="{Binding TeachingPositionsOnly}" Content="{loc:Loc Key=Changeover.TeachingOnly}"
+                                      AutomationProperties.AutomationId="TeachingPositionsOnly" />
+                            <CheckBox x:Name="ReviewOnly" Style="{StaticResource Ovl.CheckBox}" Margin="0,0,16,0"
+                                      Visibility="{Binding TeachingPositionsOnly, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                      IsChecked="{Binding ReviewOnly}" IsEnabled="{Binding CanFilterReview}" Content="{Binding ReviewFilterText}"
+                                      AutomationProperties.AutomationId="ReviewOnly" AutomationProperties.Name="{Binding ReviewFilterText}"
+                                      AutomationProperties.HelpText="{loc:Loc Key=Changeover.ReviewHint}" ToolTip="{loc:Loc Key=Changeover.ReviewHint}"
+                                      ToolTipService.ShowOnDisabled="True" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,12,0"
+                                        Visibility="{Binding TeachingPositionsOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <Button x:Name="TeachingPrevious" Style="{StaticResource Ovl.Button}" Command="{Binding PreviousReviewCommand}"
+                                        Content="{loc:Loc Key=TeachReview.Previous}" AutomationProperties.AutomationId="TeachingPrevious" />
+                                <Button x:Name="TeachingNext" Style="{StaticResource Ovl.Button}" Command="{Binding NextReviewCommand}" Margin="6,0,0,0"
+                                        Content="{loc:Loc Key=TeachReview.Next}" AutomationProperties.AutomationId="TeachingNext" />
+                            </StackPanel>
+                            <TextBlock VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted.Wrap}">
+                                        <Setter Property="Text" Value="{loc:Loc Key=Changeover.Guidance}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TeachingPositionsOnly}" Value="True">
+                                                <Setter Property="Text" Value="{loc:Loc Key=Changeover.AxisGuidance}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </DockPanel>
+                        <DockPanel Margin="0,0,0,12" Visibility="{Binding IsHistory, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ComboBox x:Name="RevisionCombo" Style="{StaticResource Ovl.ComboBox}" Width="310"
                                       ItemsSource="{Binding Revisions}" DisplayMemberPath="Text"
                                       SelectedItem="{Binding SelectedRevision, Mode=TwoWay}"
                                       AutomationProperties.AutomationId="RevisionHistoryCombo" AutomationProperties.Name="{loc:Loc Key=Revision.Label}" />
-                            <StackPanel Grid.Column="2">
-                                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Text="{loc:Loc Key=Revision.CurrentNote}"
-                                           AutomationProperties.AutomationId="RevisionHistoryCurrentText">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
+                            <TextBlock Text="{loc:Loc Key=Revision.CounterNote}" Margin="14,0,0,0" VerticalAlignment="Center"
+                                       Style="{StaticResource Ovl.Text.Muted.Wrap}" />
+                        </DockPanel>
+                        <TextBlock Margin="0,0,0,10" Visibility="{Binding IsReadOnly, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Muted.Wrap}">
+                                    <Setter Property="Text" Value="{loc:Loc Key=Revision.ReadOnly}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChangeover}" Value="True">
+                                            <Setter Property="Text" Value="{loc:Loc Key=Changeover.ReadOnly}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Grid MinHeight="144">
+                            <TextBlock Text="{loc:Loc Key=Revision.CurrentNote}" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                       AutomationProperties.AutomationId="RevisionHistoryCurrentText"
+                                       Visibility="{Binding SelectedRevision.IsCurrent, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <StackPanel>
+                                <DataGrid x:Name="RevisionChangesGrid" AutomationProperties.AutomationId="RevisionChangesGrid"
+                                          PreviewKeyDown="OnChangeGridKeyDown" SelectionChanged="OnChangeSelection" Loaded="OnChangeSelection"
+                                          MinRowHeight="34" RowHeight="NaN"
+                                          EnableRowVirtualization="{Binding VirtualizeChanges}"
+                                          AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                          CanUserSortColumns="False" CanUserReorderColumns="False" CanUserResizeRows="False"
+                                          ItemsSource="{Binding ComparisonRows}" SelectedItem="{Binding SelectedChange, Mode=TwoWay}"
+                                          Visibility="{Binding HasChanges, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                          VirtualizingPanel.ScrollUnit="Pixel" Margin="0,0,0,10">
+                                    <DataGrid.Style>
+                                        <Style TargetType="DataGrid" BasedOn="{StaticResource MachineReadOnlyDataGridStyle}">
+                                            <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Revision.Impact}" />
+                                            <Setter Property="MaxHeight" Value="204" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedRevision.IsCurrent}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
+                                                <DataTrigger Binding="{Binding IsChangeover}" Value="True">
+                                                    <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=Changeover.Title}" />
+                                                    <Setter Property="MaxHeight" Value="340" />
+                                                    <Setter Property="ColumnHeaderStyle" Value="{StaticResource ChangeoverColumnHeader}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding HasMoveReview}" Value="True">
+                                                    <Setter Property="MaxHeight" Value="156" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <ScrollViewer MaxHeight="235" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ScrollViewer.Style>
-                                        <Style TargetType="ScrollViewer">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedRevision.IsCurrent}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ScrollViewer.Style>
-                                    <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="19.5" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                                               Text="{Binding SelectedRevision.Comparison}"
+                                    </DataGrid.Style>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="{loc:Loc Key=Revision.Item}" Binding="{Binding Item}" SortMemberPath="Item" Width="2.4*" ElementStyle="{StaticResource RevisionCell}" />
+                                        <DataGridTextColumn Header="{loc:Loc Key=Revision.Before}" Binding="{Binding Before}" SortMemberPath="Before" Width="1.2*" ElementStyle="{StaticResource RevisionCell}" />
+                                        <DataGridTextColumn Header="{loc:Loc Key=Revision.After}" Binding="{Binding Current}" SortMemberPath="Current" Width="1.2*" ElementStyle="{StaticResource RevisionCurrentCell}" />
+                                        <DataGridTextColumn Header="{loc:Loc Key=Revision.Impact}" Binding="{Binding Impact}" SortMemberPath="Impact" Width="3.3*" ElementStyle="{StaticResource RevisionCell}" />
+                                    </DataGrid.Columns>
+                                    <DataGrid.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding OpenTargetCommand}" />
+                                    </DataGrid.InputBindings>
+                                </DataGrid>
+                                <ScrollViewer MaxHeight="108" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <TextBlock Text="{Binding SelectedRevision.Summary}" TextWrapping="Wrap" Margin="0,0,10,0"
                                                AutomationProperties.AutomationId="RevisionHistoryComparison" />
                                 </ScrollViewer>
                             </StackPanel>
                         </Grid>
+                        <Border Visibility="{Binding HasMoveReview, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel DataContext="{Binding MoveReview}">
+                                <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                                <DockPanel Margin="0,6,0,0">
+                                    <ComboBox x:Name="TeachingExisting" DockPanel.Dock="Right" Style="{StaticResource Ovl.ComboBox}"
+                                              ItemsSource="{Binding ExistingNames}" SelectedItem="{Binding Existing, Mode=TwoWay}"
+                                              IsSynchronizedWithCurrentItem="False" Width="290" Margin="8,0,0,0"
+                                              Visibility="{Binding ChooseExisting, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                              AutomationProperties.Name="{loc:Loc Key=TeachReview.Existing}" AutomationProperties.AutomationId="TeachingExisting" />
+                                    <ComboBox x:Name="TeachingMethod" Style="{StaticResource Ovl.ComboBox}" DisplayMemberPath="Label"
+                                              ItemsSource="{Binding Methods}" SelectedItem="{Binding Method, Mode=TwoWay}"
+                                              IsSynchronizedWithCurrentItem="False"
+                                              AutomationProperties.Name="{loc:Loc Key=TeachReview.Method}" AutomationProperties.AutomationId="TeachingMethod" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Impact}" TextWrapping="Wrap" Margin="0,6,0,6" AutomationProperties.AutomationId="TeachingImpact" />
+                                <DockPanel>
+                                    <Button Style="{StaticResource Ovl.Button}" Command="{Binding RetestCommand}" Content="{loc:Loc Key=TeachReview.Retest}"
+                                            AutomationProperties.AutomationId="TeachingRetest" ToolTip="{loc:Loc Key=TeachReview.Scope}" ToolTipService.ShowOnDisabled="True" />
+                                    <Button Style="{StaticResource Ovl.Button}" Command="{Binding ApplyCommand}" Content="{loc:Loc Key=TeachReview.Apply}"
+                                            AutomationProperties.AutomationId="TeachingApply" Margin="8,0,12,0" />
+                                    <TextBlock Text="{Binding Result}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="TeachingTrialResult" AutomationProperties.LiveSetting="Polite" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
-
-                <!-- 팝업 QA P2-25: 동작 단추([이 리비전으로 복원])는 설명 글 밑이 아니라 아래 띠에 [닫기]와 함께 둔다. -->
+                <!-- 현재 항목으로 이동하는 동작과 리비전 전체 복원을 분리한다. -->
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
-                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button Command="{Binding RestoreCommand}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}"
-                                Content="{loc:Tr 이 리비전으로 복원}" AutomationProperties.AutomationId="RevisionHistoryRestoreButton" AutomationProperties.Name="{loc:Tr 이 리비전으로 복원}" />
-                        <Button Margin="6,0,0,0" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
-                                Content="{loc:Tr 닫기}" AutomationProperties.AutomationId="RevisionHistoryCloseButton" AutomationProperties.Name="{loc:Tr 닫기}" />
-                    </StackPanel>
+                    <DockPanel>
+                        <Button x:Name="RevisionOpenTarget" DockPanel.Dock="Left" HorizontalAlignment="Left"
+                                Command="{Binding OpenTargetCommand}" AutomationProperties.AutomationId="RevisionOpenTarget"
+                                Visibility="{Binding HasChanges, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Primary}">
+                                    <Setter Property="Content" Value="{loc:Loc Key=Revision.OpenTarget}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding TeachingPositionsOnly}" Value="True">
+                                            <Setter Property="Content" Value="{loc:Loc Key=Changeover.OpenAxis}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Grid DockPanel.Dock="Left" Margin="12,0,0,0" Width="400"
+                              Visibility="{Binding HasMultipleMoves, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <ComboBox x:Name="TeachingMoveChoice" Style="{StaticResource Ovl.ComboBox}"
+                                      ItemsSource="{Binding MoveOptions}" SelectedItem="{Binding SelectedMove, Mode=TwoWay}"
+                                      IsSynchronizedWithCurrentItem="False" MaxDropDownHeight="220"
+                                      AutomationProperties.AutomationId="TeachingMoveChoice"
+                                      AutomationProperties.Name="{loc:Loc Key=Changeover.PickMove}">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Text}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" MaxWidth="350" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Margin="12,0,34,0" Text="{loc:Loc Key=Changeover.PickMove}"
+                                       VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource Ovl.muted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedMove}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <Button x:Name="OpenTeachingMove" DockPanel.Dock="Left" Margin="8,0,0,0"
+                                Content="{loc:Loc Key=Changeover.OpenMove}" Command="{Binding OpenTeachingMoveCommand}"
+                                ToolTip="{loc:Loc Key=Changeover.MoveHelp}" ToolTipService.ShowOnDisabled="True"
+                                Style="{StaticResource Ovl.Button}" AutomationProperties.AutomationId="OpenTeachingMove"
+                                Visibility="{Binding TeachingPositionsOnly, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                            <Button Command="{Binding RestoreCommand}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}"
+                                    Visibility="{Binding IsHistory, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Content="{loc:Loc Key=Revision.RestoreAll}" AutomationProperties.AutomationId="RevisionHistoryRestoreButton" AutomationProperties.Name="{loc:Loc Key=Revision.RestoreAll}" />
+                            <Button x:Name="RevisionClose" Margin="6,0,0,0" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
+                                    Content="{loc:Tr 닫기}" AutomationProperties.AutomationId="RevisionHistoryCloseButton" AutomationProperties.Name="{loc:Tr 닫기}" />
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
             </Grid>
         </Border>

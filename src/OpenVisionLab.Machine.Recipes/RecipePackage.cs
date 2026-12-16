@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OpenVisionLab.Machine.Core.History;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Infrastructure.Vision;
 using OpenVisionLab.Machine.Persistence.Projects;
@@ -21,12 +22,18 @@ public static class RecipePackage
 
     private sealed record PackageFile(string Name, long Length, string Sha256);
     private sealed record Manifest(int Version, PackageFile[] Files);
+    private static readonly JsonSerializerOptions RecordJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static bool IsPackage(string path) => string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Creates a new package. Neither the supplied document nor an existing file is replaced.</summary>
-    public static async Task ExportAsync(MachineProjectDocument document, string? sourcePath, string packagePath,
+    public static Task ExportAsync(MachineProjectDocument document, string? sourcePath, string packagePath,
         string? protectedDirectory = null, Action<MachineProjectDocument>? prepareCopy = null, CancellationToken cancellationToken = default)
+        => ExportWithRunsAsync(document, sourcePath, packagePath, [], protectedDirectory, prepareCopy, cancellationToken);
+
+    public static async Task ExportWithRunsAsync(MachineProjectDocument document, string? sourcePath, string packagePath,
+        IReadOnlyList<MachineRunRecord> records, string? protectedDirectory = null,
+        Action<MachineProjectDocument>? prepareCopy = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string target = Path.GetFullPath(packagePath);
@@ -42,7 +49,17 @@ public static class RecipePackage
             var json = Encoding.UTF8.GetBytes(store.SerializeForSave(snapshot, DateTimeOffset.UtcNow));
             var files = new List<PackageFile> { new(DocumentName, json.Length, Convert.ToHexString(SHA256.HashData(json))) };
             foreach (var (name, file) in assets) files.Add(new(name, file.Length, file.Hash));
-            var manifest = new Manifest(1, files.ToArray());
+            var runs = new Dictionary<string, MachineRunRecord>(StringComparer.OrdinalIgnoreCase);
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                record.ValidateForRecipe(snapshot.Id);
+                string name = $"runs/{record.Id}.json";
+                runs.Add(name, record);
+                byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(record, RecordJson);
+                files.Add(new(name, bytes.Length, Convert.ToHexString(SHA256.HashData(bytes))));
+            }
+            var manifest = new Manifest(runs.Count == 0 ? 1 : 2, files.ToArray());
             CheckManifest(manifest);
             byte[] metadata = JsonSerializer.SerializeToUtf8Bytes(manifest);
             if (metadata.Length > MaxManifestBytes) throw new RecipeCopyException(RecipeCopyError.PackageManifestTooLarge);
@@ -61,6 +78,7 @@ public static class RecipePackage
                     foreach (var file in files)
                     {
                         await using Stream input = file.Name == DocumentName ? new MemoryStream(json, writable: false)
+                            : runs.TryGetValue(file.Name, out var run) ? new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(run, RecordJson), writable: false)
                             : File.OpenRead(resolver!.ResolveExistingFile(file.Name).FullPath);
                         await using var entry = zip.CreateEntry(file.Name, CompressionLevel.Fastest).Open();
                         await CopyVerifiedAsync(input, entry, file, cancellationToken).ConfigureAwait(false);
@@ -133,8 +151,22 @@ public static class RecipePackage
             }
             var document = store.Load(json);
             var assets = await CollectAsync(store, document, staged.DocumentPath, staged.DocumentPath, cancellationToken).ConfigureAwait(false);
-            if (assets.Count != manifest.Files.Length - 1 || manifest.Files.Skip(1).Any(file => !assets.ContainsKey(file.Name)))
-                throw new InvalidDataException("The archive includes files outside the recipe.");
+            int runs = 0;
+            foreach (var file in manifest.Files.Skip(1))
+            {
+                if (manifest.Version == 2 && IsRecord(file.Name))
+                {
+                    await using var stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(staged.DocumentPath)!, file.Name));
+                    var run = await JsonSerializer.DeserializeAsync<MachineRunRecord>(stream, RecordJson, cancellationToken).ConfigureAwait(false);
+                    if (run is null || file.Name != $"runs/{run.Id}.json") throw new InvalidDataException("Invalid run file.");
+                    run.ValidateForRecipe(document.Id);
+                    runs++;
+                }
+                else if (!assets.ContainsKey(file.Name))
+                    throw new InvalidDataException("The archive includes files outside the recipe.");
+            }
+            if (assets.Count + runs != manifest.Files.Length - 1 || (manifest.Version == 2 && runs == 0))
+                throw new InvalidDataException("The archive does not match the recipe.");
             cancellationToken.ThrowIfCancellationRequested();
             var result = staged;
             staged = null;
@@ -154,6 +186,13 @@ public static class RecipePackage
             staged?.Dispose();
         }
     }
+
+    public static Task<IReadOnlyDictionary<string, (long Length, string Hash)>> InspectAssetsAsync(
+        MachineProjectDocument project, string? source, CancellationToken cancellationToken = default) =>
+        CollectAsync(new ProjectDocumentStore(), project, source, source ?? Path.GetFullPath(DocumentName), cancellationToken);
+
+    private static bool IsRecord(string name) => name.Length == 42 && name.StartsWith("runs/", StringComparison.Ordinal)
+        && name.EndsWith(".json", StringComparison.Ordinal) && Guid.TryParseExact(name.AsSpan(5, 32), "N", out _);
 
     private static async Task<IReadOnlyDictionary<string, (long Length, string Hash)>> CollectAsync(
         ProjectDocumentStore store, MachineProjectDocument document, string? source, string destination, CancellationToken token)
@@ -178,7 +217,7 @@ public static class RecipePackage
 
     private static void CheckManifest(Manifest? manifest)
     {
-        if (manifest is not { Version: 1, Files.Length: > 0 } ||
+        if (manifest is not { Version: 1 or 2, Files.Length: > 0 } ||
             manifest.Files[0] is not { Name: DocumentName, Length: > 0 })
             throw new InvalidDataException("Unsupported recipe package.");
         if (manifest.Files.Length > MaxFiles) throw new RecipeCopyException(RecipeCopyError.PackageFileCountExceeded);
@@ -191,7 +230,7 @@ public static class RecipePackage
                 file.Length < 0 || file.Sha256 is not { Length: 64 })
                 throw new InvalidDataException("Invalid recipe package file.");
             if (file.Length > remaining) throw new RecipeCopyException(RecipeCopyError.PackageContentTooLarge);
-            if (file.Name != DocumentName) ValidateAssetName(file.Name);
+            if (file.Name != DocumentName && !(manifest.Version == 2 && IsRecord(file.Name))) ValidateAssetName(file.Name);
             remaining -= file.Length;
         }
     }

@@ -24,8 +24,8 @@ public sealed partial class RunAnalysisViewModel
             MutualSignalWaitPresentation.TitleText(wait.First.TimeoutStepId, wait.Second.TimeoutStepId,
                 wait.First.RemainingSeconds is not null || wait.Second.RemainingSeconds is not null),
             string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.ObservedAt"), wait.SecondsSinceRunStart),
-            RecordedPath(run.Record.Id, _appliedRecipe, wait.First, wait.Second.UnitId),
-            RecordedPath(run.Record.Id, _appliedRecipe, wait.Second, wait.First.UnitId))).ToArray() : [];
+            RecordedPath(run.Record, _appliedRecipe, wait, wait.First, wait.Second.UnitId),
+            RecordedPath(run.Record, _appliedRecipe, wait, wait.Second, wait.First.UnitId))).ToArray() : [];
 
     public string RecordedWaitStatus => Selected?.Record.SignalWaits switch
     {
@@ -74,12 +74,28 @@ public sealed partial class RunAnalysisViewModel
     private static SequenceStepDefinition? FindWaitStep(MachineProjectDocument? project, RecordedWaitDetail detail) =>
         project?.Sequences.FirstOrDefault(sequence => sequence.Id == detail.SequenceId)?.Steps.FirstOrDefault(step => step.Id == detail.StepId);
 
-    private static RecordedWaitPath RecordedPath(string runId, MachineProjectDocument? recipe, RunSignalWaitDependency edge, string peer) => new(
+    private static RecordedWaitPath RecordedPath(MachineRunRecord run, MachineProjectDocument? recipe,
+        RunSignalWaitRecord observation, RunSignalWaitDependency edge, string peer) => new(
         MutualSignalWaitPresentation.PathText(recipe, edge.UnitId, edge.SequenceId, edge.WaitStepId, edge.SignalId,
             edge.ObservedValue, edge.ExpectedValue, peer, edge.WriterSequenceId, edge.WriterStepId),
-        edge.RemainingSeconds is { } remaining ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.TimeLimit"), remaining) : string.Empty,
-        new(runId, edge.SequenceId, edge.WaitStepId, null), new(runId, null, null, edge), new(runId, edge.WriterSequenceId, edge.WriterStepId, null),
-        edge.TimeoutStepId is { } timeout ? new(runId, edge.SequenceId, timeout, null) : null);
+        RecordedWaitTiming(run, observation, edge),
+        new(run.Id, edge.SequenceId, edge.WaitStepId, null), new(run.Id, null, null, edge), new(run.Id, edge.WriterSequenceId, edge.WriterStepId, null),
+        edge.TimeoutStepId is { } timeout ? new(run.Id, edge.SequenceId, timeout, null) : null);
+
+    private static string RecordedWaitTiming(MachineRunRecord run, RunSignalWaitRecord observation, RunSignalWaitDependency edge)
+    {
+        // 관측은 실행 시작 기준이고, 스텝 방문의 StartTime/EndTime은 시뮬레이션 시계 원값이다.
+        double observed = run.StartedSimulationSeconds + observation.SecondsSinceRunStart;
+        var candidates = run.ConditionSteps?.Where(step => step.SequenceId == edge.SequenceId && step.StepId == edge.WaitStepId
+            && step.StartTime.TotalSeconds >= run.StartedSimulationSeconds && step.StartTime.TotalSeconds <= observed
+            && (step.EndTime is null || observed < step.EndTime.Value.TotalSeconds)).Take(2).ToArray();
+        string timing = double.IsFinite(observed) && candidates is [var step] && !string.IsNullOrWhiteSpace(step.ProductId)
+            ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.ElapsedAtObservation"), observed - step.StartTime.TotalSeconds)
+            : T("RunHistory.SignalWait.StartUnrecorded");
+        return edge.RemainingSeconds is { } remaining
+            ? timing + " · " + string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.TimeLimit"), remaining)
+            : timing;
+    }
 
     private static string OnOff(bool value) => T(value ? "Shell.SignalOn" : "Shell.SignalOff");
 

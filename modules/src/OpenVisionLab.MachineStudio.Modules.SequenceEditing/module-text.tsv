@@ -155,4 +155,6 @@ Seq.Minimap.Shrink	작게 보기	Shrink
 Seq.Minimap.Restore	원래 자리로	Back to its pane
 Seq.Minimap.BodyTip	누르면 3D를 원래 칸으로 되돌립니다	Click to put the 3D view back in its pane
 Seq.Minimap.DragTip	끌어서 옮기기	Drag to move
-Seq.Scene.BadgeHint	번호나 점을 누르면 그 스텝, 장치를 누르면 그 장치를 고릅니다 · 끌어서 돌리기	Click a number or dot to select its step, or a device to select it · drag to rotate
+Seq.Scene.AllNames	전체 이름	All names
+Seq.Scene.AllNamesTip	체크하면 모든 장치와 제품 이름을 표시합니다. 해제하면 현재 스텝과 관련된 이름을 우선 표시합니다.	Show all device and product names. Clear to focus on the current step and related items.
+Seq.Scene.BadgeHint	번호나 점으로 스텝 선택 · 끌어서 회전	Select a step by number or dot · Drag to rotate

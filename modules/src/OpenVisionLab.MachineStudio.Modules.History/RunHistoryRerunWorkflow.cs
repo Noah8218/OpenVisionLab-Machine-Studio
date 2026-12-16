@@ -19,6 +19,7 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 public sealed partial class RunAnalysisViewModel
 {
     private bool _retryChoiceOpen;
+    private string? _retryNoticeKey;
     private RunReplayPlan? _replayBlocked;
     private string? _sampleOrderErrorKey;
     private RelayCommand? _openRetryChoiceCommand;
@@ -36,6 +37,9 @@ public sealed partial class RunAnalysisViewModel
     internal Func<int?, RunReplayInput, Task>? RunReplay { get; set; }
 
     internal Func<RunSampleOrderInput, Task>? RunSampleOrder { get; set; }
+    internal Func<bool>? CanStartRerun { get; set; }
+    private bool CanRerun => !_disposed && !IsBusy && !HasUnfinishedChange && IsSameRecipe && _canApply()
+        && CanStartRerun?.Invoke() != false;
 
     /// <summary>지금 레시피 파일 경로. 재생 이미지 폴더(assets/image-sets)를 이 파일 옆에 만든다.</summary>
     internal Func<string?>? ProjectPath { get; set; }
@@ -43,10 +47,15 @@ public sealed partial class RunAnalysisViewModel
     public bool IsRetryChoiceOpen
     {
         get => _retryChoiceOpen;
-        private set { if (SetProperty(ref _retryChoiceOpen, value)) OnPropertyChanged(nameof(RetryChoiceTitle)); }
+        private set
+        {
+            if (!value) _retryNoticeKey = null;
+            if (SetProperty(ref _retryChoiceOpen, value)) OnPropertyChanged(nameof(RetryChoiceTitle));
+        }
     }
 
-    public string RetryChoiceTitle => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Retry.Title"), SelectedRunLabel);
+    public string RetryChoiceTitle => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Retry.Title"), SelectedRunLabel)
+        + (_retryNoticeKey is { } key ? Environment.NewLine + T(key) : string.Empty);
     public bool HasSavedCaptures => Selected?.Record.Captures.Count > 0;
     public bool HasSampleOrder => RunSampleOrderInput.HasRandomSamples(Selected?.AppliedRecipe);
 
@@ -64,8 +73,8 @@ public sealed partial class RunAnalysisViewModel
 
     public RelayCommand CloseRetryChoiceCommand => _closeRetryChoiceCommand ??= new(_ => IsRetryChoiceOpen = false);
 
-    public AsyncRelayCommand RerunNewCommand => _rerunNewCommand ??= new(_ => RerunNewAsync(),
-        _ => Selected is not null && !IsBusy && _canApply(), ReportError);
+    public AsyncRelayCommand RerunNewCommand => _rerunNewCommand ??= new(_ => RerunRecordedConditionsAsync(newImages: true),
+        _ => CanRerun && (RunWithRecordedConditions is not null || RunAgain is not null), ReportError);
 
     public AsyncRelayCommand RerunReplayCommand => _rerunReplayCommand ??= new(_ => RerunReplayAsync(),
         _ => HasSavedCaptures && !IsBusy && _canApply(), ReportError);
@@ -109,14 +118,6 @@ public sealed partial class RunAnalysisViewModel
         var input = RunSampleOrderInput.Create(entry, _project(), SelectedRunLabel, out var errorKey);
         SetReplayBlocked(null, errorKey);
         return input is null ? Task.CompletedTask : run(input);
-    }
-
-    private async Task RerunNewAsync()
-    {
-        CloseRerunCards();
-        if (Selected is not { } entry || !_canApply()) return;
-        if (RunWithRecordedConditions is { } conditioned) await conditioned(entry.Record.TargetFeedCount, entry.Record.GetExecutionConditions());
-        else if (RunAgain is { } run) await run(entry.Record.TargetFeedCount);
     }
 
     internal async Task RerunReplayAsync()

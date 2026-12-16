@@ -1,0 +1,19 @@
+<ovl:OvlIconButton x:Class="OpenVisionLab.MachineStudio.View.Common.ContextHelpButton"
+                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
+                   xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior"
+                   xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
+                   Width="24" Height="24" Padding="0" Focusable="True" IsTabStop="True" ToolTipService.IsEnabled="False">
+    <b:Interaction.Behaviors><behavior:ContextHelpBehavior /></b:Interaction.Behaviors>
+    <ovl:OvlIconButton.ToolTip>
+        <ToolTip Placement="Top" MaxWidth="320">
+            <TextBlock Text="{Binding PlacementTarget.(AutomationProperties.HelpText), RelativeSource={RelativeSource AncestorType=ToolTip}}"
+                       MaxWidth="285" TextWrapping="Wrap" />
+        </ToolTip>
+    </ovl:OvlIconButton.ToolTip>
+    <Border Width="16" Height="16" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Ovl.muted}">
+        <TextBlock Text="?" FontSize="11" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="{DynamicResource Ovl.muted}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Border>
+</ovl:OvlIconButton>

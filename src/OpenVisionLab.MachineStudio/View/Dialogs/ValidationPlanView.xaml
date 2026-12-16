@@ -1,0 +1,105 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.ValidationPlanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
+             Foreground="{DynamicResource Ovl.text}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Body}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid Margin="0,0,0,12" IsEnabled="{Binding IsIdle}">
+            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                <TextBlock Text="{loc:Loc Validation.Before}" Margin="0,0,0,4" />
+                <ComboBox x:Name="ValidationBefore" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Runs}" DisplayMemberPath="RunLabel"
+                          SelectedItem="{Binding Before}" AutomationProperties.Name="{loc:Loc Validation.Before}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                <TextBlock Text="{loc:Loc Validation.After}" Margin="0,0,0,4" />
+                <ComboBox x:Name="ValidationAfter" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Runs}" DisplayMemberPath="RunLabel"
+                          SelectedItem="{Binding After}" AutomationProperties.Name="{loc:Loc Validation.After}" />
+            </StackPanel>
+        </Grid>
+        <TabControl Grid.Row="1" Style="{StaticResource Ovl.TabControl.Underline}">
+            <TabItem x:Name="ValidationResultsTab" Header="{loc:Loc Validation.Results}">
+                <Grid Margin="2,10,0,0">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
+                    <Grid IsEnabled="{Binding IsIdle}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Text="{loc:Loc Validation.Time}" Margin="0,0,0,4" />
+                            <TextBox x:Name="ValidationSeconds" Style="{StaticResource Ovl.TextBox.Interactive}" Text="{Binding Seconds, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Validation.Time}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                            <TextBlock Text="{loc:Loc Validation.Exits}" Margin="0,0,0,4" />
+                            <TextBox x:Name="ValidationQuantity" Style="{StaticResource Ovl.TextBox.Interactive}" Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Validation.Exits}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                            <TextBlock Text="{loc:Loc Validation.Rate}" Margin="0,0,0,4" />
+                            <TextBox x:Name="ValidationPercent" Style="{StaticResource Ovl.TextBox.Interactive}" Text="{Binding Percent, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{loc:Loc Validation.Rate}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button x:Name="ValidationSave" Content="{loc:Loc Validation.Apply}" Style="{StaticResource Ovl.Button.Primary}" Command="{Binding SaveCommand}" />
+                            <Button x:Name="ValidationReset" Content="{loc:Loc Validation.Revert}" Style="{StaticResource Ovl.Button}" Command="{Binding ResetCommand}" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+                    <DockPanel Grid.Row="1" Margin="0,12">
+                        <Button x:Name="ValidationFind" DockPanel.Dock="Right" Margin="18,0,0,0" Style="{StaticResource Ovl.Button}" Content="{loc:Loc Validation.FirstFailed}" Command="{Binding FirstFailureCommand}" />
+                        <TextBlock Text="{loc:Loc Validation.Scope}" Style="{StaticResource Ovl.Text.Muted.Wrap}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DataGrid x:Name="ValidationChecks" Grid.Row="2" Style="{StaticResource MachineReadOnlyDataGridStyle}" AutoGenerateColumns="False"
+                              SelectionMode="Single" SelectionUnit="FullRow" IsReadOnly="True" ItemsSource="{Binding Checks}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                              RowHeight="NaN" MinRowHeight="36" CanUserSortColumns="False" AutomationProperties.Name="{loc:Loc Validation.Results}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{loc:Loc Validation.Check}" Binding="{Binding Label, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="{loc:Loc Validation.Before}" Binding="{Binding Before, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="{loc:Loc Validation.After}" Binding="{Binding After, Mode=OneWay}" Width="*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+            <TabItem x:Name="ValidationPathsTab" Header="{loc:Loc Validation.Paths}">
+                <DockPanel Margin="0,10,0,0">
+                    <TextBlock DockPanel.Dock="Top" Text="{loc:Loc Validation.PathNote}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,0,0,8" />
+                    <ListBox x:Name="ValidationPaths" Style="{StaticResource Ovl.ListBox.Plain}" ItemsSource="{Binding Gaps}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:Loc Validation.Paths}">
+                        <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="4,6" /></DataTemplate></ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+            <TabItem x:Name="ValidationImpactTab" Header="{loc:Loc Validation.Impact}">
+                <DockPanel Margin="0,10,0,0">
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="ValidationRerun" Style="{StaticResource Ovl.Button.Primary}" Content="{loc:Loc Validation.Retest}" Command="{Binding RerunCommand}" />
+                        <Button x:Name="ValidationStop" Style="{StaticResource Ovl.Button}" Content="{loc:Loc Validation.Stop}" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Impact}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ScrollViewer DockPanel.Dock="Top" MaxHeight="80" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Changes}">
+                            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="2,2" /></DataTemplate></ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <ListBox x:Name="ValidationRecommendations" Style="{StaticResource Ovl.ListBox.Plain}" ItemsSource="{Binding Recommendations}"
+                             IsEnabled="{Binding IsIdle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{loc:Loc Validation.Impact}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox x:Name="ValidationChoose" Style="{StaticResource Ovl.CheckBox}" Content="{Binding Target.Title}" IsChecked="{Binding Chosen, Mode=TwoWay}" />
+                                        <TextBlock Text="{Binding Target.Status}" VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Target.Expected}" TextWrapping="Wrap" Margin="24,4,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <Button x:Name="ValidationExport" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Large}" Content="{loc:Loc Validation.Export}" Command="{Binding ExportCommand}" Margin="14,0,0,0" />
+            <TextBlock Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+    </Grid>
+</UserControl>

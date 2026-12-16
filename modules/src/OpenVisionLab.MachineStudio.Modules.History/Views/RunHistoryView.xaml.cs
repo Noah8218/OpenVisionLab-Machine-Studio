@@ -29,12 +29,14 @@ public partial class RunHistoryView : UserControl, IRunResultsView
                 if (ReferenceEquals(old.LabelingExportPrompt, _labelingExportPrompt)) old.LabelingExportPrompt = null;
                 if (old.ProductTraceFocusRequested == FocusProductTrace) old.ProductTraceFocusRequested = null;
                 if (old.ImageWipePrompt == ShowImageWipe) old.ImageWipePrompt = null;
+                if (old.ChooseRunHtmlPath == ChooseHtml) old.ChooseRunHtmlPath = null;
             }
             if (e.NewValue is RunAnalysisViewModel history)
             {
                 history.LabelingExportPrompt = _labelingExportPrompt;
                 history.ProductTraceFocusRequested = FocusProductTrace;
                 history.ImageWipePrompt = ShowImageWipe;
+                history.ChooseRunHtmlPath = ChooseHtml;
             }
             // [⋯] 메뉴는 시각 트리 밖이라 화면의 DataContext를 직접 넘긴다(메뉴를 열기 전에도 항목의 켜짐 · 꺼짐이 명령을 따르게).
             // 앱 시작 중 내용을 아직 만들지 않았으면 만들 때 넘긴다.
@@ -53,6 +55,21 @@ public partial class RunHistoryView : UserControl, IRunResultsView
     /// <summary>화면 안의 요소(증거 탭 등)를 이름으로 찾기 전에 부른다. 아직 만들지 않았으면 지금 만든다.</summary>
     public void EnsureContent() => _content.Ensure();
 
+    private string? ChooseHtml()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = OpenVisionLanguageService.T("RunReport.Save"),
+            FileName = "Machine-Studio-run.html",
+            DefaultExt = ".html",
+            Filter = "HTML (*.html)|*.html",
+            AddExtension = true,
+            OverwritePrompt = true,
+            RestoreDirectory = true
+        };
+        return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FileName : null;
+    }
+
     // 시안 C 머리 [⋯]: 덜 쓰는 동작 메뉴를 단추 아래에 연다. 키보드로 단추를 누르면(Enter · Space) 첫 항목에 포커스를 둔다. 메뉴 키(Shift+F10)는 ContextMenu 기본 동작으로 열린다.
     private void OnMoreClick(object sender, RoutedEventArgs e)
     {
@@ -69,6 +86,16 @@ public partial class RunHistoryView : UserControl, IRunResultsView
     {
         if (sender is not DataGrid { SelectedItem: { } item } grid) return;
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (ReferenceEquals(grid.SelectedItem, item)) grid.ScrollIntoView(item); });
+    }
+
+    private void OnTimingGridVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not DataGrid { IsVisible: true } grid) return;
+        // Tab activation restores the old scroll offset after the row selection has changed.
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+        {
+            if (grid.IsVisible && grid.SelectedItem is { } row) grid.ScrollIntoView(row);
+        });
     }
 
     private void OnClearProductTraceClick(object sender, RoutedEventArgs e) => FocusProductTrace();

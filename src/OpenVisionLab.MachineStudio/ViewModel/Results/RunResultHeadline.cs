@@ -150,6 +150,7 @@ public static class RunResultHeadline
     {
         if (PixelInspectionPresentation.Describe(capture) is { } pixelResult) return pixelResult;
         if (capture.VerdictSource == "external") return T("RunResult.Cause.External");
+        if (capture.VerdictSource == "forced") return T("Study.ForcedNg");
         if (string.IsNullOrEmpty(capture.ResultJson)) return T(capture.VerdictSource == "placeholder" ? "RunResult.Cause.Placeholder" : "RunResult.Cause.Unknown");
         try
         {

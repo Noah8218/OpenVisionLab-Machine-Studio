@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Projects;
@@ -8,6 +9,27 @@ namespace OpenVisionLab.Machine.Core.History;
 /// <summary>Persisted run evidence. Null means the producer did not record that information.</summary>
 public sealed record MachineRunRecord
 {
+    /// <summary>Validation shared by persistent history and verified recipe backups.</summary>
+    public void ValidateForRecipe(string recipeId)
+    {
+        if (SchemaVersion != 1 || RecipeId != recipeId || !Guid.TryParseExact(Id, "N", out _)
+            || EndedAtUtc < StartedAtUtc || Outcome is not ("Completed" or "Stopped" or "Faulted")
+            || Products is null || Captures is null || Inspections is null || Faults is null)
+            throw new InvalidDataException("Invalid or unsupported run record.");
+        var project = new ProjectDocumentStore().Load(AppliedRecipeJson);
+        if (project.Id != recipeId) throw new InvalidDataException("Applied recipe ID does not match the record.");
+        foreach (var capture in Captures)
+        {
+            if (capture is null || capture.Pixels is not null && capture.ContentSha256 is not null
+                && !Convert.ToHexString(SHA256.HashData(capture.Pixels)).Equals(capture.ContentSha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Captured image hash does not match.");
+            if (capture.RawRaster is { } raster &&
+                (capture is not { Pixels: not null, ContentSha256: { } sha256, Width: int width and > 0 and <= 4096,
+                        Height: int height and > 0 and <= 4096 } || !raster.MatchesSamples(sha256) || !raster.MatchesValidityMask(width * height)))
+                throw new InvalidDataException("Captured raw samples or validity mask do not match.");
+        }
+    }
+
     /// <summary>
     /// 이 판이 모르는 JSON 키를 읽은 그대로 보존해 다시 저장한다. 확장 모듈이 없는 판에서 열고 저장해도 모듈 값이 사라지지 않게 한다.
     /// 코어는 내용을 해석하지 않는다. 이 판이 아는 키는 여기에 들어오지 않는다.
@@ -58,6 +80,10 @@ public sealed record MachineRunRecord
     /// <summary>Observed device step occurrences. Null denotes unavailable history, including older records.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RunConditionStepRecord>? ConditionSteps { get; init; }
+
+    /// <summary>Completed step time on the execution clock, including its final tick. No inferred intervals.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RunStepDuration>? StepDurations { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, int>? AxisSequenceCycles { get; init; }
@@ -142,6 +168,8 @@ public sealed record RunUnitEventRange(string UnitId, RunSceneEvent First, RunSc
 
 /// <summary>스텝 하나가 끝난 시각. EndSeconds는 스냅숏 SimulationTime(초)이다.</summary>
 public sealed record RunStepRecord(string SequenceId, string StepId, double EndSeconds);
+
+public sealed record RunStepDuration(string SequenceId, string StepId, int Completions, TimeSpan Total);
 
 public enum RunConditionStepEnd { Unobserved, Completed, TimedOut, Faulted }
 
@@ -257,7 +285,7 @@ public sealed record RunCaptureRecord
     public int? ImageSetItemIndex { get; init; }
     /// <summary>"OK", "NG" or null when the capture had no ground truth.</summary>
     public string? Truth { get; init; }
-    /// <summary>"external", "builtIn", "placeholder" or null while the result is pending.</summary>
+    /// <summary>"external", "builtIn", "forced", "placeholder" or null while the result is pending.</summary>
     public string? VerdictSource { get; init; }
 
     /// <summary>촬영 당시 이미지 세트 이름(세트 이름이 나중에 바뀌어도 당시 값을 남긴다). 세트에서 온 촬영이 아니거나 옛 기록은 null.</summary>

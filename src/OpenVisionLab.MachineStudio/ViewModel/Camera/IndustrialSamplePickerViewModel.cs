@@ -23,6 +23,7 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
     private string? _expectedFingerprint;
     private SpecimenCatalog? _catalog;
     private string? _candidateFolder;
+    private string? _attemptedFolder;
     private bool _useDefaultFolder;
     private bool _folderChanged;
     private readonly bool _heightMap;
@@ -60,8 +61,8 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
         _isRandomMode = ReadRandomIndustry(currentKey) is not null;
         PreviousPageCommand = new RelayCommand(_ => GoToPage(_page - 1), _ => _page > 0);
         NextPageCommand = new RelayCommand(_ => GoToPage(_page + 1), _ => _page + 1 < PageCount);
-        RetryCommand = new AsyncRelayCommand(_ => RetryAsync(), _ => CanRetry);
-        ApplyCommand = new RelayCommand(_ => RequestApply(), _ => CanApply);
+        RetryCommand = new AsyncRelayCommand(_ => RetryAsync(), _ => !_catalogLoading && CanRetry);
+        ApplyCommand = new AsyncRelayCommand(_ => RequestApplyAsync(), _ => !_catalogLoading && CanApply);
     }
 
     internal event Action? ApplyRequested;
@@ -69,7 +70,7 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
     internal Func<string?>? ChooseFolder { get; set; }
     internal required Func<bool> CanCommit { get; init; }
     internal (string Key, string Fingerprint)? AppliedSelection { get; private set; }
-    public string Folder => _catalog?.Root ?? _candidateFolder ?? string.Empty;
+    public string Folder => _attemptedFolder ?? _candidateFolder ?? T("FolderNotResolved");
 
     public IReadOnlyList<IndustryOption> Industries { get; private set; } = [];
     public IReadOnlyList<SampleOption> PageItems { get; private set; } = [];
@@ -91,7 +92,8 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
     public bool IsSurfaceVisible => ShowSurface && CanShowSurface;
     public bool IsPhotoVisible => !IsSurfaceVisible;
     public bool CanApply => _canApply;
-    public bool CanRetry => _statusKey is "LibraryUnavailable" or "SampleUnavailable" or "SelectionMissing" or "Mismatch" or "OtherCameraMissing" or "FolderSaveFailed";
+    public bool CanRetry => _statusKey is "FolderUnavailable" or "LibraryUnavailable" or "SampleUnavailable"
+        or "SelectionMissing" or "Mismatch" or "OtherCameraMissing" or "FolderSaveFailed";
     public bool CanEditNumber => IsSingleMode && Industry is not null;
     public string Status => _statusKey switch
     {
@@ -190,35 +192,41 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
     public RelayCommand PreviousPageCommand { get; }
     public RelayCommand NextPageCommand { get; }
     public AsyncRelayCommand RetryCommand { get; }
-    public RelayCommand ApplyCommand { get; }
+    public AsyncRelayCommand ApplyCommand { get; }
 
     private int PageCount => ((Industry?.Samples.Count ?? 0) + PageSize - 1) / PageSize;
 
     internal Task ChangeFolderAsync(string? folder)
     {
         if (_catalogLoading || _lifetime.IsCancellationRequested) return Task.CompletedTask;
-        if (_catalog is { } catalog && _selectedSample is { } sample && Industry is { } industry)
-        {
-            var key = IsRandomMode ? SpecimenCatalog.RandomKey(industry.Id) : sample.Key;
-            if (_currentKey is null) _unsavedKey = key;
-            else
-            {
-                _currentKey = key;
-                _expectedFingerprint = catalog.FingerprintFor(key);
-            }
-        }
+        RememberSelection(preserveFingerprint: false);
+        if (_currentKey is null) _expectedFingerprint = null;
         _folderChanged = true;
-        _candidateFolder = folder;
+        _attemptedFolder = _candidateFolder = folder;
         _useDefaultFolder = folder is null;
         return InitializeAsync();
     }
 
-    internal async Task InitializeAsync()
+    private void RememberSelection(bool preserveFingerprint)
     {
-        if (_catalogLoading || _lifetime.IsCancellationRequested) return;
-        _catalogLoading = true;
+        if (_catalog is not { } catalog || _selectedSample is not { } sample || Industry is not { } industry) return;
+        var key = IsRandomMode ? SpecimenCatalog.RandomKey(industry.Id) : sample.Key;
+        if (_currentKey is null) _unsavedKey = key;
+        else _currentKey = key;
+        if (preserveFingerprint || _currentKey is not null) _expectedFingerprint = catalog.FingerprintFor(key);
+    }
+
+    private void SetCatalogLoading(bool loading)
+    {
+        _catalogLoading = loading;
         ChooseFolderCommand.RaiseCanExecuteChanged();
         DefaultFolderCommand.RaiseCanExecuteChanged();
+        RetryCommand.RaiseCanExecuteChanged();
+        ApplyCommand.RaiseCanExecuteChanged();
+    }
+
+    private void ClearCatalog(string status)
+    {
         _pageWork?.Cancel();
         _selectionWork?.Cancel();
         _catalog = null;
@@ -228,45 +236,49 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
         _page = 0;
         Industries = [];
         PageItems = [];
+        UpdatePreview(status);
         RaiseAllPropertiesChanged();
         NextPageCommand.RaiseCanExecuteChanged();
         PreviousPageCommand.RaiseCanExecuteChanged();
-        UpdatePreview("LoadingLibrary");
+    }
+
+    internal async Task InitializeAsync()
+    {
+        if (_catalogLoading || _lifetime.IsCancellationRequested) return;
+        SetCatalogLoading(true);
+        ClearCatalog("LoadingLibrary");
         try
         {
             var token = _lifetime.Token;
-            var (catalog, industries, conflict) = await Task.Run(() =>
+            var (folder, catalog, industries, failure) = await Task.Run(() =>
             {
-                var root = _candidateFolder ?? (_useDefaultFolder ? IndustrialSampleLibrary.DefaultRoot : IndustrialSampleLibrary.Root);
-                var current = new SpecimenCatalog(root);
-                var conflict = _folderChanged && IndustrialSampleRequirement.CheckFolder(current, _otherCameras, token) is not null;
-                return (current, ReadIndustries(current), conflict);
+                var (folder, current, error) = ReadCatalog(_candidateFolder, _useDefaultFolder);
+                IReadOnlyList<IndustryOption> options = current is null ? [] : ReadIndustries(current);
+                if (current is not null && _folderChanged && IndustrialSampleRequirement.CheckFolder(current, _otherCameras, token) is not null)
+                    error = "OtherCameraMissing";
+                return (folder, current, options, error);
             }, token);
-            if (_lifetime.IsCancellationRequested) return;
-            if (conflict)
+            if (token.IsCancellationRequested) return;
+            _attemptedFolder = folder;
+            OnPropertyChanged(nameof(Folder));
+            if (failure is not null || catalog is null || industries.Count == 0)
             {
-                UpdatePreview("OtherCameraMissing");
-                return;
-            }
-            if (industries.Count == 0)
-            {
-                UpdatePreview("LibraryUnavailable");
+                UpdatePreview(failure ?? "LibraryUnavailable");
                 return;
             }
 
             _catalog = catalog;
-            OnPropertyChanged(nameof(Folder));
             var requested = _currentKey ?? _unsavedKey;
             var industry = ReadRandomIndustry(requested) is { } randomIndustry
                 ? industries.FirstOrDefault(option => option.Id == randomIndustry)
                 : industries.FirstOrDefault(option => option.Samples.Any(sample => sample.Key == requested));
-            if (industry is null && _currentKey is null) industry = industries[0];
+            if (industry is null && _currentKey is null && _expectedFingerprint is null) industry = industries[0];
             if (industry is null)
             {
                 UpdatePreview("SelectionMissing");
                 return;
             }
-            if (_currentKey is not null && !IndustrialSampleLibrary.Matches(catalog, _currentKey, _expectedFingerprint))
+            if (requested is not null && _expectedFingerprint is not null && !IndustrialSampleLibrary.Matches(catalog, requested, _expectedFingerprint))
             {
                 UpdatePreview("Mismatch");
                 return;
@@ -289,9 +301,23 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
         }
         finally
         {
-            _catalogLoading = false;
-            ChooseFolderCommand.RaiseCanExecuteChanged();
-            DefaultFolderCommand.RaiseCanExecuteChanged();
+            SetCatalogLoading(false);
+        }
+    }
+
+    private static (string? Folder, SpecimenCatalog? Catalog, string? Failure) ReadCatalog(string? folder, bool useDefaultFolder = false)
+    {
+        try
+        {
+            folder ??= useDefaultFolder ? IndustrialSampleLibrary.DefaultRoot : IndustrialSampleLibrary.Root;
+            folder = SpecimenCatalog.LocalPath(folder);
+            if (!Directory.Exists(folder)) return (folder, null, "FolderUnavailable");
+            var catalog = new SpecimenCatalog(folder);
+            return (catalog.Root, catalog, null);
+        }
+        catch (Exception error) when (IsSampleFileError(error))
+        {
+            return (folder, null, folder is null || !Directory.Exists(folder) ? "FolderUnavailable" : "LibraryUnavailable");
         }
     }
 
@@ -431,7 +457,15 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
         }
         catch (Exception error) when (IsSampleFileError(error))
         {
-            if (!request.IsCancellationRequested) UpdatePreview("SampleUnavailable");
+            if (request.IsCancellationRequested) return;
+            bool folderAvailable = await Task.Run(() => Directory.Exists(catalog.Root));
+            if (request.IsCancellationRequested) return;
+            if (folderAvailable) UpdatePreview("SampleUnavailable");
+            else
+            {
+                RememberSelection(preserveFingerprint: true);
+                ClearCatalog("FolderUnavailable");
+            }
         }
         finally
         {
@@ -439,28 +473,76 @@ internal sealed class IndustrialSamplePickerViewModel : ViewModelBase, IDisposab
         }
     }
 
-    private Task RetryAsync() => SelectedSample is { } sample ? ValidateSelectionAsync(sample) : InitializeAsync();
-
-    private void RequestApply()
+    private Task RetryAsync()
     {
-        if (_lifetime.IsCancellationRequested || SelectedKey is not { } key || _catalog is not { } catalog) return;
+        RememberSelection(preserveFingerprint: true);
+        return InitializeAsync();
+    }
+
+    private async Task RequestApplyAsync()
+    {
+        if (_lifetime.IsCancellationRequested || SelectedKey is not { } key || _catalog is not { } catalog
+            || _selectedSample is not { } sample) return;
         if (!CanCommit())
         {
             ApplyRequested?.Invoke();
             return;
         }
+
+        var token = _lifetime.Token;
+        SetCatalogLoading(true);
         try
         {
-            var fingerprint = catalog.FingerprintFor(key);
+            var (fingerprint, failure) = await Task.Run(() => ValidateApply(catalog, key, sample.Key, token), token);
+            if (token.IsCancellationRequested || !ReferenceEquals(catalog, _catalog) || SelectedKey != key
+                || !ReferenceEquals(sample, _selectedSample)) return;
+            if (failure is not null || fingerprint is null)
+            {
+                RememberSelection(preserveFingerprint: true);
+                ClearCatalog(failure ?? "SampleUnavailable");
+                return;
+            }
+            if (!CanCommit())
+            {
+                ApplyRequested?.Invoke();
+                return;
+            }
             if (_folderChanged) IndustrialSampleLibrary.SavePreference(_useDefaultFolder ? null : catalog.Root);
             AppliedSelection = (key, fingerprint);
+            ApplyRequested?.Invoke();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
         }
         catch (Exception error) when (IsSampleFileError(error))
         {
-            UpdatePreview("FolderSaveFailed");
-            return;
+            if (!token.IsCancellationRequested) UpdatePreview("FolderSaveFailed");
         }
-        ApplyRequested?.Invoke();
+        finally
+        {
+            SetCatalogLoading(false);
+        }
+    }
+
+    private (string? Fingerprint, string? Failure) ValidateApply(SpecimenCatalog previous, string key, string sampleKey, CancellationToken token)
+    {
+        var (_, current, failure) = ReadCatalog(previous.Root);
+        if (current is null) return (null, failure);
+        token.ThrowIfCancellationRequested();
+
+        string fingerprint;
+        try { fingerprint = current.FingerprintFor(key); }
+        catch (InvalidDataException) { return (null, "SelectionMissing"); }
+        if (fingerprint != previous.FingerprintFor(key)) return (null, "Mismatch");
+        try { current.Load(sampleKey); }
+        catch (Exception error) when (IsSampleFileError(error))
+        {
+            return (null, Directory.Exists(current.Root) ? "SampleUnavailable" : "FolderUnavailable");
+        }
+
+        if (_folderChanged && IndustrialSampleRequirement.CheckFolder(current, _otherCameras, token) is not null)
+            return (null, Directory.Exists(current.Root) ? "OtherCameraMissing" : "FolderUnavailable");
+        return (fingerprint, null);
     }
 
     private void UpdatePreview(string statusKey, BitmapSource? preview = null, bool? measured = null, Model3D? surface = null)

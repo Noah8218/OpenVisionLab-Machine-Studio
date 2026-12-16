@@ -52,6 +52,12 @@ public static class RecipeDryRunLimits
 /// </summary>
 public interface IRecipeDryRun
 {
+    /// <summary>지정한 스텝에서 다음 스텝으로 넘어간 직후 멈춘다. 구간 시험이 없는 모듈은 전체 실행으로 대신하지 않는다.</summary>
+    Task<RecipeDryRunResult> RunThroughStepAsync(MachineProjectDocument project, string sequenceId, string lastStepId,
+        int maximumTicks, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new RecipeDryRunResult(RecipeDryRunOutcome.Rejected, sequenceId, string.Empty, 0, maximumTicks,
+            [], null, null, null, "This module does not support range tests."));
+
     Task<RecipeDryRunResult> RunAsync(
         MachineProjectDocument project,
         string sequenceId,

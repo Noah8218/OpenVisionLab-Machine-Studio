@@ -26,6 +26,7 @@ internal sealed record UnitSequenceGenerationOutcome(IReadOnlyList<string> Chang
     public DeviceStepMatrixTarget? UnusedTarget { get; init; }
     public string? CameraFixUnitId { get; init; }
     public IReadOnlyList<UnitSequencePlacementNotice> PlacementNotices { get; init; } = [];
+    public bool ExplicitGenerationSucceeded { get; init; }
 
     /// <summary>다시 만든 유닛 → 남지만 연결이 바뀐 사용자 스텝 표시 글("번호 이름", 다시 만들기 전 순서). 확인 창이 보인다.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> RelinkedManualSteps { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
@@ -51,11 +52,15 @@ internal sealed record UnitGuidanceFix(UnitGuidanceFixKind Kind, string UnitId, 
 /// <summary>UnitNames: 바뀔 유닛 이름(없으면 누른 유닛). RemovedStepNames: 다시 만들 때 지워질 기존 스텝 이름(기존 순서).</summary>
 internal sealed record UnitSequenceGenerationPreview(string UnitNames, IReadOnlyList<string> RemovedStepNames)
 {
+    public int UnchangedCount { get; init; }
+    public int AddedCount { get; init; }
+    public IReadOnlyList<string> ChangedStepNames { get; init; } = [];
     public int DuplicateStepCount { get; init; }
     public int RetainedRobotSteps { get; init; }
     public bool TableWithoutNgBranch { get; init; }
     public string? RejectionNotice { get; init; }
     public bool AddedNgBox { get; init; }
+    public SequenceValueReview? ValueReview { get; init; }
 
     /// <summary>다시 만들어도 남지만 연결(다음 · 실패 갈래)이 바뀌는 사용자 스텝("번호 이름"). 확인 창에 이름을 보인다.</summary>
     public IReadOnlyList<string> RelinkedManualStepNames { get; init; } = [];
@@ -79,7 +84,8 @@ internal static class UnitSequenceGenerationWorkflow
 
     /// <param name="explicitUnitId">사용자가 누른 유닛(없으면 null). 그 밖에 SequenceGeneration.Enabled인 유닛 전부를 다시 만든다.</param>
     /// <param name="skipUnit">true를 돌려주는 유닛은 건너뛰고 알림만 남긴다.</param>
-    public static UnitSequenceGenerationOutcome Apply(MachineProjectDocument project, string? explicitUnitId, Func<string, bool>? skipUnit = null, string? automaticUnitId = null)
+    public static UnitSequenceGenerationOutcome Apply(MachineProjectDocument project, string? explicitUnitId, Func<string, bool>? skipUnit = null,
+        string? automaticUnitId = null, LayoutComponentDefinition? firstAxis = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         var merges = new Dictionary<string, UnitMergeKeep>();
@@ -102,6 +108,7 @@ internal static class UnitSequenceGenerationWorkflow
         string? cameraFixUnitId = null;
         string? clippedUnitId = null, clippedNotice = null;
         UnitGuidanceFix? guidance = null;
+        bool explicitGenerationSucceeded = false;
         foreach (var unit in targets)
         {
             if (skipUnit?.Invoke(unit.Id) == true)
@@ -207,6 +214,8 @@ internal static class UnitSequenceGenerationWorkflow
                 continue;
             }
 
+            if (unit.Id == explicitUnitId && !ReferenceEquals(result.State, unit.SequenceGeneration)) explicitGenerationSucceeded = true;
+
             // spec5 R6A0: 점이 다 정해진 뒤 카메라 기둥이 로봇 팔 경로와 겹치면 카메라 Y만 비킨다(같은 편집이라 Ctrl+Z 한 번).
             foreach (var layout in project.Layouts)
             {
@@ -221,6 +230,12 @@ internal static class UnitSequenceGenerationWorkflow
             }
 
             var existing = project.Sequences.FirstOrDefault(sequence => sequence.UnitId == unit.Id);
+            if (firstAxis?.UnitId == unit.Id && firstAxis is not null && previousState is null && existing is null)
+            {
+                var first = new SequenceDefinition { UnitId = unit.Id, Steps = result.Steps.ToList() };
+                if (TeachingMoveConnection.TryInsertHome(project, firstAxis.Id, first, Format("Teaching.MoveTitle", firstAxis.Name)))
+                    result = result with { Steps = first.Steps };
+            }
             result.State.CreatedComponents.AddRange(createdMarkers);
             var removedMarkers = RemoveUnusedTablePlaceMarkers(project, unit, existing, result, ownedMarkers);
             foreach (var marker in removedMarkers)
@@ -234,6 +249,10 @@ internal static class UnitSequenceGenerationWorkflow
             bool tableWithoutNgBranch = TableWithoutNgBranch(project, unit.Id, result.Steps);
             var activeParts = (project.Layouts.FirstOrDefault(layout => layout.Id == project.Simulation.ActiveLayoutId)
                 ?? project.Layouts.FirstOrDefault())?.Components;
+            if (activeParts is not null && unusedComponents.Any(item => item.Reason == UnitSequenceUnusedReason.AxisWithoutCamera))
+                unusedComponents = unusedComponents.Where(item => item.Reason != UnitSequenceUnusedReason.AxisWithoutCamera
+                    || !result.Steps.Any(step => step.Action == SequenceStepAction.MoveAxis
+                        && step.TargetId == activeParts.FirstOrDefault(part => part.Id == item.ComponentId)?.BehaviorBindingId)).ToArray();
             if (guidance is null && activeParts is not null)
             {
                 foreach (var unused in unusedComponents)
@@ -351,7 +370,8 @@ internal static class UnitSequenceGenerationWorkflow
             UnusedTarget = unusedTarget,
             CameraFixUnitId = fixKind == LayoutComponentKind.Camera ? cameraFixUnitId : null,
             PlacementNotices = placements,
-            RelinkedManualSteps = relinkedManualSteps
+            RelinkedManualSteps = relinkedManualSteps,
+            ExplicitGenerationSucceeded = explicitGenerationSucceeded
         };
     }
 
@@ -573,9 +593,28 @@ internal static class UnitSequenceGenerationWorkflow
         var outcome = Apply(trial, explicitUnitId, skipUnit);
         var removed = new List<string>();
         var duplicateNames = new List<string>();
+        var changedNames = new List<string>();
+        int unchanged = 0, added = 0;
         int duplicateCount = 0;
         foreach (var unitId in outcome.ChangedUnitIds)
         {
+            // Compare with the original project, since Apply has already mutated the preview copy.
+            var previous = project.Sequences.Where(sequence => sequence.UnitId == unitId)
+                .SelectMany(sequence => sequence.Steps.Select((step, index) => (step, index))).ToLookup(item => item.step.Id, StringComparer.Ordinal);
+            foreach (var sequence in trial.Sequences.Where(sequence => sequence.UnitId == unitId))
+            {
+                for (int i = 0; i < sequence.Steps.Count; i++)
+                {
+                    var step = sequence.Steps[i];
+                    var matches = previous[step.Id];
+                    if (!matches.Any()) { added++; continue; }
+                    if (matches.Count() == 1 && matches.First().index == i &&
+                        JsonSerializer.Serialize(matches.First().step) == JsonSerializer.Serialize(step))
+                        unchanged++;
+                    else
+                        changedNames.Add(ScreenNames.Step(sequence, step.Id));
+                }
+            }
             if (!before.TryGetValue(unitId, out var oldSteps)) continue;
             var keptIds = trial.Sequences.Where(sequence => sequence.UnitId == unitId).SelectMany(sequence => sequence.Steps).Select(step => step.Id).ToHashSet(StringComparer.Ordinal);
             var duplicates = outcome.DuplicateStepIds?.GetValueOrDefault(unitId);
@@ -592,8 +631,13 @@ internal static class UnitSequenceGenerationWorkflow
         var unitNames = string.Join(", ", names.Select(id => units.FirstOrDefault(unit => unit.Id == id)?.Name ?? id));
         return new UnitSequenceGenerationPreview(unitNames, removed)
         {
+            AddedCount = added,
+            UnchangedCount = unchanged,
+            ChangedStepNames = changedNames,
             DuplicateStepCount = duplicateCount,
             RetainedRobotSteps = outcome.Merges?.Values.Sum(merge => merge.RetainedRobotSteps) ?? 0,
+            ValueReview = explicitUnitId is not null && change is null && outcome.ExplicitGenerationSucceeded
+                && !TableNgSlots.NeedsFirstPick(project, explicitUnitId) ? SequenceValueReview.Create(project, trial, explicitUnitId) : null,
             TableWithoutNgBranch = trial.Sequences.Any(sequence => sequence.UnitId is { } unitId
                 && names.Contains(unitId) && TableWithoutNgBranch(trial, unitId, sequence.Steps)),
             RejectionNotice = explicitUnitId is null ? null : outcome.RejectedUnits?.GetValueOrDefault(explicitUnitId),

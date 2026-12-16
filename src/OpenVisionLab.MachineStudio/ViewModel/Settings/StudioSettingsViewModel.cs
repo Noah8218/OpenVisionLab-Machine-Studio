@@ -133,6 +133,10 @@ public sealed class StudioSettingsViewModel : ViewModelBase, IStudioSettings
     public bool LayoutPerMode { get => _layoutPerMode; private set => Persist(ref _layoutPerMode, value, p => p with { LayoutPerMode = value }); }
     public int RecentRecipeCount { get => _recentRecipeCount; private set => Persist(ref _recentRecipeCount, value, p => p with { RecentRecipeCount = value }); }
     public int RunHistoryKeep { get => _runHistoryKeep; private set => Persist(ref _runHistoryKeep, value, p => p with { RunHistoryKeep = value }); }
+    internal void SetRunHistoryKeep(int count)
+    {
+        if (count is 0 or 10 or 20 or 50) RunHistoryKeep = count;
+    }
     public string StartScreen { get => _startScreen; private set => Persist(ref _startScreen, value, p => p with { StartScreen = value }); }
 
     private void Persist<T>(ref T field, T value, Func<StudioUiPreferences, StudioUiPreferences> change, [System.Runtime.CompilerServices.CallerMemberName] string name = "")

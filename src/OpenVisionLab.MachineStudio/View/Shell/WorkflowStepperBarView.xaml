@@ -14,11 +14,11 @@
         <Style x:Key="StepperRecordTimingStyle" TargetType="ButtonBase" BasedOn="{StaticResource StepperActionStyle}">
             <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsEquipmentTimingChartSelected}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
         </Style>
-        <Style x:Key="StepperPrimaryStyle" TargetType="ButtonBase" BasedOn="{StaticResource StepperActionStyle}">
-            <Setter Property="Tag" Value="Primary" />
-            <Setter Property="Foreground" Value="{DynamicResource Ovl.cta-fg}" />
-            <Setter Property="Background" Value="{DynamicResource Ovl.cta-bg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Ovl.cta-bg}" />
+        <Style x:Key="StepperNextStyle" TargetType="RadioButton" BasedOn="{StaticResource StepperActionStyle}">
+            <Setter Property="Tag" Value="Subtle" />
+            <Setter Property="Foreground" Value="{DynamicResource Ovl.text}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
         </Style>
         <Style x:Key="StepperGroupStyle" TargetType="StackPanel">
             <Setter Property="Orientation" Value="Horizontal" />
@@ -43,13 +43,13 @@
             <StackPanel.Style><Style TargetType="StackPanel" BasedOn="{StaticResource StepperGroupStyle}"><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
             <!-- 시안 v26 R11: 장치 추가는 [속성 | 장치 추가] 열의 탭 · 목록 [+ 추가] · 메뉴 '장비·공정'만 남긴다(x:Name · 명령 유지, 숨김). -->
             <Button x:Name="StepperAddDeviceButton" Visibility="Collapsed" Command="{Binding Navigation.ExpandEquipmentPaletteCommand}" Content="{loc:Tr + 장치 추가}" Style="{StaticResource StepperActionStyle}" />
-            <RadioButton x:Name="StepperNextToProcessButton" shellmod:ModuleGate.Module="sequenceediting" GroupName="StepperNextToProcess" IsChecked="{Binding Navigation.IsProcessWorkspace, Mode=TwoWay}" Content="{loc:Tr 다음: 2. 시퀀스 편집 →}" Style="{StaticResource StepperPrimaryStyle}" />
-            <RadioButton x:Name="StepperNextToVisionFromEquipmentButton" shellmod:ModuleGate.Without="sequenceediting" GroupName="StepperNextToVisionFromEquipment" IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}" Content="{loc:Tr 다음: 2. 비전 설정 →}" Style="{StaticResource StepperPrimaryStyle}" />
+            <RadioButton x:Name="StepperNextToProcessButton" shellmod:ModuleGate.Module="sequenceediting" GroupName="StepperNextToProcess" IsChecked="{Binding Navigation.IsProcessWorkspace, Mode=TwoWay}" Content="{loc:Loc Key=Shell.Stepper.GoToProcess}" Style="{StaticResource StepperNextStyle}" />
+            <RadioButton x:Name="StepperNextToVisionFromEquipmentButton" shellmod:ModuleGate.Without="sequenceediting" GroupName="StepperNextToVisionFromEquipment" IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}" Content="{loc:Loc Key=Shell.Stepper.GoToVision}" Style="{StaticResource StepperNextStyle}" />
         </StackPanel>
         <StackPanel x:Name="ProcessStepActions">
             <StackPanel.Style><Style TargetType="StackPanel" BasedOn="{StaticResource StepperGroupStyle}"><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsProcessWorkspace}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
             <Button x:Name="StepperGenerateSequenceButton" Command="{Binding GenerateUnitSequenceCommand}" Content="{loc:Tr 시퀀스 자동 생성}" Style="{StaticResource StepperActionStyle}" />
-            <RadioButton x:Name="StepperNextToVisionButton" GroupName="StepperNextToVision" IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}" Content="{loc:Tr 다음: 3. 비전 설정 →}" Style="{StaticResource StepperPrimaryStyle}" />
+            <RadioButton x:Name="StepperNextToVisionButton" GroupName="StepperNextToVision" IsChecked="{Binding Navigation.IsInspectionWorkspace, Mode=TwoWay}" Content="{loc:Loc Key=Shell.Stepper.GoToVision}" Style="{StaticResource StepperNextStyle}" />
         </StackPanel>
         <StackPanel x:Name="VisionStepActions">
             <StackPanel.Style><Style TargetType="StackPanel" BasedOn="{StaticResource StepperGroupStyle}"><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>

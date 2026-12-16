@@ -1,0 +1,136 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Inspector.RuntimeDebuggerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:OpenVisionLab.MachineStudio.View.Common"
+             xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization">
+    <StackPanel>
+        <TextBlock x:Name="RuntimeDebuggerSectionAnchor"
+                   Style="{StaticResource Ovl.Text.Section}"
+                   Text="{loc:Loc Key=Inspector.RuntimeDebugger}" />
+        <TextBlock FontSize="{DynamicResource Ovl.FontSize.Emphasis}"
+                   FontWeight="{DynamicResource Ovl.FontWeight.Strong}"
+                   Text="{Binding RuntimeDebugger.SequenceStateText}"
+                   TextWrapping="Wrap" />
+        <TextBlock Margin="0,2,0,0"
+                   Style="{StaticResource Ovl.Text.Mono}"
+                   Text="{Binding RuntimeDebugger.CurrentStepText}"
+                   TextWrapping="Wrap"
+                   ToolTip="{Binding RuntimeDebugger.CurrentStepText}" />
+        <Border Margin="0,7,0,0"
+                Padding="8,5"
+                Background="{DynamicResource Ovl.panel}"
+                BorderBrush="{DynamicResource Ovl.line}"
+                Style="{StaticResource Ovl.Card.Outline}"
+                CornerRadius="{DynamicResource Ovl.Radius.Control}">
+            <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}"
+                       Text="{Binding RuntimeDebugger.PauseReasonText}"
+                       TextWrapping="Wrap" />
+        </Border>
+        <TextBlock Margin="0,5,0,0"
+                   Foreground="{DynamicResource Ovl.muted}"
+                   Text="{Binding RuntimeDebugger.OperationStatusText}"
+                   TextWrapping="Wrap" />
+
+        <Expander x:Name="DebuggerBreakpointsExpander"
+                  Margin="0,8,0,0"
+                  Header="{loc:Loc Key=Debugger.Breakpoints}"
+                  IsExpanded="True">
+            <StackPanel Margin="0,5,0,0">
+                <ComboBox x:Name="DebuggerBreakpointComboBox" AutomationProperties.Name="{loc:Loc Key=Debugger.Breakpoints}"
+                          ItemsSource="{Binding RuntimeDebugger.Breakpoints}"
+                          SelectedItem="{Binding RuntimeDebugger.SelectedBreakpoint, Mode=TwoWay}"
+                          ToolTip="{loc:Loc Key=Debugger.BreakpointSelectionTooltip}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Margin="0,0,6,0"
+                                           Text="●">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsEnabled}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding DisplayText}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding DisplayText}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <DockPanel Margin="0,6,0,2">
+                    <common:ContextHelpButton x:Name="BreakpointHelp" DockPanel.Dock="Right"
+                            AutomationProperties.Name="{loc:Loc Key=Debugger.Condition.HelpName}"
+                            AutomationProperties.HelpText="{loc:Loc Key=Debugger.Condition.Help}" />
+                    <TextBlock Text="{loc:Loc Key=Debugger.Condition.Label}" VerticalAlignment="Center" />
+                </DockPanel>
+                <ComboBox x:Name="BreakpointConditionCombo" Style="{StaticResource Ovl.ComboBox}"
+                          ItemsSource="{Binding RuntimeDebugger.BreakpointChoices}"
+                          SelectedItem="{Binding RuntimeDebugger.SelectedBreakpointChoice, Mode=TwoWay}"
+                          DisplayMemberPath="Text" IsEnabled="{Binding RuntimeDebugger.CanSelectBreakpointCondition}"
+                          AutomationProperties.Name="{loc:Loc Key=Debugger.Condition.Label}"
+                          ToolTip="{loc:Loc Key=Debugger.Condition.Help}" />
+                <Button x:Name="ToggleSequenceBreakpointButton"
+                        Margin="0,6,0,0"
+                        HorizontalAlignment="Stretch"
+                        Command="{Binding RuntimeDebugger.ToggleBreakpointCommand}"
+                        Content="{Binding RuntimeDebugger.BreakpointActionText}"
+                        Style="{StaticResource Ovl.Button}"
+                        AutomationProperties.Name="{Binding RuntimeDebugger.BreakpointActionText}" />
+            </StackPanel>
+        </Expander>
+
+        <Expander x:Name="DebuggerWatchesExpander"
+                  Margin="0,7,0,0"
+                  Header="{loc:Loc Key=Debugger.StateWatches}">
+            <StackPanel Margin="0,5,0,0">
+                <ComboBox x:Name="DebuggerWatchTargetComboBox" AutomationProperties.Name="{loc:Loc Key=Debugger.StateWatches}"
+                          ItemsSource="{Binding RuntimeDebugger.WatchTargets}"
+                          SelectedItem="{Binding RuntimeDebugger.SelectedWatchTarget, Mode=TwoWay}"
+                          DisplayMemberPath="DisplayText"
+                          ToolTip="{loc:Loc Key=Debugger.WatchSelectionTooltip}" />
+                <WrapPanel Margin="0,6,0,0">
+                    <Button Margin="0,0,6,4"
+                            Command="{Binding RuntimeDebugger.AddWatchCommand}"
+                            Content="{loc:Loc Key=Debugger.AddWatch}"
+                            Style="{StaticResource Ovl.Button}" />
+                    <Button Command="{Binding RuntimeDebugger.RemoveWatchCommand}"
+                            Content="{loc:Loc Key=Debugger.RemoveWatch}"
+                            Style="{StaticResource Ovl.Button}" />
+                </WrapPanel>
+                <ListBox x:Name="DebuggerWatchList"
+                         Margin="0,5,0,0"
+                         MaxHeight="150"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         ItemsSource="{Binding RuntimeDebugger.Watches}"
+                         SelectedItem="{Binding RuntimeDebugger.SelectedWatch, Mode=TwoWay}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="3,2">
+                                <TextBlock
+                                           Text="{Binding Name}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Foreground="{DynamicResource Ovl.muted}"
+                                           Text="{Binding KindText}" />
+                                <TextBlock Style="{StaticResource Ovl.Text.Mono}"
+                                           Text="{Binding ValueText}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Expander>
+
+    </StackPanel>
+</UserControl>

@@ -65,6 +65,8 @@ public partial class RunPairReportActionsView : UserControl
         if (_viewer is not null)
         {
             _viewer.SetReport(preview);
+            if (_viewer.WindowState == WindowState.Minimized) _viewer.WindowState = WindowState.Normal;
+            _viewer.Activate();
             return;
         }
 

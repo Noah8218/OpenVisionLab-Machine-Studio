@@ -11,9 +11,9 @@ English | [한국어](README.ko.md)
 
 ![The virtual rotary table carries a wheel bearing to the camera and the exit, then finishes one turn](docs/images/simulation-cycle.gif)
 
-The table indexes in 90° increments. The camera captures the bearing at 90°, the station unloads it at 180° and the table stops at 360°. All 16 sequence steps completed successfully. The camera rejected the bearing (**1 NG**).
+The table indexes in 90° increments. The camera captures the bearing at 90°, the station unloads it at 180° and the table stops at 360°. The sequence finished normally, but the bearing failed inspection (**1 NG**).
 
-*Virtual equipment in Machine Studio Community. Selected steps with motion at approximately 1.5× speed.*
+*Virtual equipment recorded in Machine Studio Community. Selected steps with motion at approximately 1.5× speed.*
 
 [Equipment setup](#equipment-setup) · [Process and actions](#process-and-actions) · [Capture and inspection](#capture-and-inspection) · [Simulation](#simulation) · [Experiments and data](#experiments-and-data) · [Result analysis](#result-analysis)
 
@@ -21,7 +21,7 @@ The table indexes in 90° increments. The camera captures the bearing at 90°, t
 
 1. Clone `https://github.com/Noah8218/OpenVisionLab-Machine-Studio.git` and enter the repository directory.
 2. [Build and run Machine Studio](#build-from-source).
-3. Choose **File → Example library (5)… → Automotive · Wheel bearings** and save a copy. Open **File → Follow along → Table return**. Choose **Run 1 cycle** and leave **Feed this one as an NG sample (NG path test)** unchecked in the confirmation dialog.
+3. Choose **File → Example library (5)… → Automotive · Wheel bearings** and save a copy. Open **File → Follow along… → Table return**. Choose **Run 1 cycle** and leave **Feed this one as an NG sample (NG path test)** unchecked in the confirmation dialog.
 
 **Default image.** The result is **1 OK, 0 NG**. The **Table return** exercise passes when the station unloads an accepted bearing and the rotary axis stops at 360°.
 
@@ -31,7 +31,9 @@ The table indexes in 90° increments. The camera captures the bearing at 90°, t
 
 ## What it does
 
-Open an example and select **File → Follow along** to run the corresponding exercise.
+Teach positions on multiple axes and review the move targets before applying changes. Save steps you use often as a process block and reuse them in another recipe.
+
+Open an example and select **File → Follow along…** to run the corresponding exercise.
 
 | Example | What to check |
 |---|---|
@@ -52,6 +54,8 @@ Find the rotary axis and the camera in **Device Layout**. Locate the load, inspe
 ![Sequence for a single turn of the bearing table](docs/images/process-and-actions.png)
 
 In **Sequence Edit**, locate the four 90° indexing steps. The first positions the bearing for inspection and the second moves it to the unloading station. The last two return the empty fixture to the loading station.
+
+For a recipe with axis moves, open **Build → Multi-axis teaching**. Edit a target and select **Review path** to compare the old and new values. To keep the move targets in existing steps, clear **Update linked move targets** and review the path again.
 
 ## Capture and inspection
 
@@ -115,7 +119,9 @@ Choose **File → Save recipe file or share package…** and select **Share pack
 
 [User guide](docs/USER_GUIDE.md)
 
-Current version: `v0.3.0` · [Changelog](CHANGELOG.md)
+Current version: `v0.4.0` · [Changelog](CHANGELOG.md)
+
+The [Windows ZIP on GitHub](https://github.com/Noah8218/OpenVisionLab-Machine-Studio/releases/tag/v0.1.0-rc.4) predates this version. [Build from source](#build-from-source) to run 0.4.0.
 
 ## Development status
 

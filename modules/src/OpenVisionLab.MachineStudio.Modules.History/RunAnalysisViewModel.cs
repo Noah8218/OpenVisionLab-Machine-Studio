@@ -34,6 +34,41 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
         : base(store, project, canApply, dispatch, inspections, reportFailure, openCameraSettings, canOpenCameraSettings)
     {
         _applyDraft = applyDraft;
+        SaveRunHtmlCommand = new AsyncRelayCommand(_ => SaveRunHtmlAsync(), _ => !_disposed && !IsBusy && Selected is not null, ReportError);
+        OpenStepSceneCommand = new RelayCommand(_ =>
+        {
+            if (Selected is { } run && SelectedTimingStep is { } step &&
+                ArchivedScene.OpenStepScene(run.Record, step.Record)) SelectedEvidenceTabIndex = 6;
+        }, _ => TimingScene is not null);
+        ShowSceneTimingCommand = new RelayCommand(_ =>
+        {
+            if (SceneStep is not { } step) return;
+            SelectedTimingStep = step;
+            SelectedEvidenceTabIndex = 5;
+        }, _ => SceneStep is not null);
+        ArchivedScene.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName != nameof(ArchivedScene.SelectedEvent)) return;
+            OnPropertyChanged(nameof(SceneTimingText));
+            OnPropertyChanged(nameof(HasSceneTiming));
+            ShowSceneTimingCommand.RaiseCanExecuteChanged();
+        };
+        OpenProductPathCommand = new RelayCommand(_ =>
+        {
+            if (Selected is { } run && SelectedProductRow is { } product &&
+                ArchivedScene.OpenProductPath(run.Record, product.Record.Id)) SelectedEvidenceTabIndex = 6;
+        }, _ => Selected is { } run && SelectedProductRow is { } product &&
+            ArchivedScene.TimelineFor(run.Record)?.Observations(product.Record.Id).Count > 0);
+        OpenRoutePointCommand = new RelayCommand(OpenRoutePoint, point => !IsBusy && point is ProductRoutePoint { CanOpen: true });
+        PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(SelectedProductRow) or nameof(SelectedEvidenceTabIndex)) RefreshRoute();
+            if (args.PropertyName == nameof(SelectedEvidenceTabIndex))
+            {
+                OnPropertyChanged(nameof(FirstDifferenceText));
+                OnPropertyChanged(nameof(CycleBreakdownText));
+            }
+        };
         RecordCameraCommand = RecordNavigation(OpenCameraSettingsCommand);
         PrepareRerunCommand = new RelayCommand(_ => PrepareRerun(), _ => Selected is not null && !IsBusy && _canApply());
         ApplyDraftCommand = new AsyncRelayCommand(_ => ApplyDraftAsync(), _ => HasDraft && !IsBusy && _canApply(), ReportError);
@@ -56,10 +91,11 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
     internal override void OnRunSelecting(RunHistoryEntry? value)
     {
         _selectedWaitDetail = null;
+        SelectedTimingStep = null;
+        _steps = CreateStepRows(value?.Record.Steps, _appliedRecipe);
         ConditionReview.SelectRun(value);
         ArchivedScene.ProductRunNumber = value?.Number > 0 ? value.Number : null;
-        ArchivedScene.Load(_appliedRecipe, value?.Record.SceneEvents, value?.Record.Captures);
-        _steps = CreateStepRows(value?.Record.Steps, _appliedRecipe);
+        ArchivedScene.Load(_appliedRecipe, value?.Record.SceneEvents, value?.Record.Captures, value?.Record);
         _draft = null;
         _deleteId = null;
     }
@@ -83,7 +119,7 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
     internal override void OnSelectionNotified()
     {
         foreach (var name in new[] { nameof(SummaryText), nameof(AppliedSettingsText), nameof(AppliedRecipeJson), nameof(Captures), nameof(Inspections),
-                     nameof(InspectionItems), nameof(Steps), nameof(HasNoSteps), nameof(HasInspections), nameof(HasDraft), nameof(IsDeletePending) }) OnPropertyChanged(name);
+                     nameof(InspectionItems), nameof(Steps), nameof(CycleBreakdownText), nameof(HasNoSteps), nameof(HasInspections), nameof(HasDraft), nameof(IsDeletePending) }) OnPropertyChanged(name);
         NotifyRecordActions();
         SelectedExecutionCondition = null;
         OnPropertyChanged(nameof(ExecutionConditionRows));
@@ -101,6 +137,7 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
         // 본체 생성자가 목록을 준비하는 동안에는 명령이 아직 없다.
         foreach (var command in new[] { PrepareRerunCommand, DeleteCommand, CancelDraftCommand, CancelDeleteCommand }) command?.RaiseCanExecuteChanged();
         ApplyDraftCommand?.RaiseCanExecuteChanged();
+        SaveRunHtmlCommand?.RaiseCanExecuteChanged();
         ConfirmDeleteCommand?.RaiseCanExecuteChanged();
         _rerunExecutionConditionsCommand?.RaiseCanExecuteChanged();
         _rerunSampleOrderCommand?.RaiseCanExecuteChanged();
@@ -109,6 +146,9 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
     public override void RefreshLocalization()
     {
         ArchivedScene.RefreshLocalization();
+        OnPropertyChanged(nameof(RetryChoiceTitle));
+        OnPropertyChanged(nameof(SceneTimingText));
+        OnPropertyChanged(nameof(TimingSceneText));
         if (ComparedRun is { } compared)
         {
             var capture = _comparedCaptureThumbnail?.Record;
@@ -117,6 +157,8 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
         }
         base.RefreshLocalization();
         ConditionReview.RefreshTargets();
+        RefreshRoute();
+        OnPropertyChanged(nameof(FirstDifferenceText));
     }
 
     public override void Dispose()
@@ -144,6 +186,54 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
     private IReadOnlyList<RunStepDisplay> _steps = [];
     private string? _deleteId;
     public ArchivedRunSceneViewModel ArchivedScene { get; } = new();
+    public RelayCommand OpenProductPathCommand { get; }
+    public RelayCommand OpenRoutePointCommand { get; }
+    private bool _routeOpen;
+    private bool _differenceOpen;
+    private bool _cycleSummaryOpen;
+
+    public bool IsProductRouteOpen
+    {
+        get => _routeOpen;
+        set { if (SetProperty(ref _routeOpen, value)) RefreshRoute(); }
+    }
+    public bool IsFirstDifferenceOpen
+    {
+        get => _differenceOpen;
+        set { if (SetProperty(ref _differenceOpen, value)) OnPropertyChanged(nameof(FirstDifferenceText)); }
+    }
+    public string FirstDifferenceText => IsFirstDifferenceOpen && SelectedEvidenceTabIndex == 3 && HasComparison
+        ? RunHistoryEvidence.FirstDifference(ComparedRun!, Selected!, _comparisonCapturePairs) : string.Empty;
+    public IReadOnlyList<ProductRoutePoint> ProductRoute { get; private set; } = [];
+    public string ProductRouteHint => T(ProductRoute.Count == 0 ? "RunHistory.Route.Unavailable"
+        : Selected?.Record.TimingEvidence is not { Truncated: false } ? "RunHistory.Route.Partial" : "RunHistory.Route.Hint");
+
+    private void RefreshRoute()
+    {
+        ProductRoute = !_disposed && IsProductRouteOpen && SelectedEvidenceTabIndex == 0 && Selected is { } run
+            && SelectedProductRow?.Record is { } product && ArchivedScene.TimelineFor(run.Record) is { } timeline
+            ? RunHistoryEvidence.Route(run, product, timeline) : [];
+        OnPropertyChanged(nameof(ProductRoute));
+        OnPropertyChanged(nameof(ProductRouteHint));
+    }
+
+    private void OpenRoutePoint(object? parameter)
+    {
+        if (_disposed || IsBusy || parameter is not ProductRoutePoint point || !ProductRoute.Any(row => ReferenceEquals(row, point))
+            || Selected is not { } run || SelectedProductRow?.Record is not { } product) return;
+        if (point.Scene is { } scene && ArchivedScene.OpenProductPath(run.Record, product.Id))
+        {
+            ArchivedScene.SelectEventCommand.Execute(scene);
+            if (ReferenceEquals(ArchivedScene.SelectedEvent, scene)) SelectedEvidenceTabIndex = 6;
+        }
+        else if (point.Step is { } step && Steps.FirstOrDefault(row => ReferenceEquals(row.Record, step)) is { } matched)
+        {
+            SelectedTimingStep = matched;
+            SelectedEvidenceTabIndex = 5;
+        }
+        else if (point.Capture is { } capture && CaptureThumbnails.FirstOrDefault(row => ReferenceEquals(row.Record, capture)) is { } image
+            && OpenProductTrace([product.Id])) SelectedCaptureThumbnail = image;
+    }
 
     internal override bool TryOpenUnitEventRange(MachineRunRecord record, RunUnitEventRange range)
     {
@@ -152,7 +242,7 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
             || record.RecipeId != _project().Id || record.UnitEventRanges?.Contains(range) != true) return false;
         Selected = entry;
         ArchivedScene.ProductRunNumber = entry.Number > 0 ? entry.Number : null;
-        ArchivedScene.Load(LoadAppliedRecipe(record.AppliedRecipeJson), range.First == range.Last ? [range.First] : [range.First, range.Last], record.Captures);
+        ArchivedScene.Load(LoadAppliedRecipe(record.AppliedRecipeJson), range.First == range.Last ? [range.First] : [range.First, range.Last], record.Captures, record);
         ArchivedScene.Index = ArchivedScene.LastIndex;
         SelectedEvidenceTabIndex = 6; // Existing archived-scene tab; no live engine or renderer access.
         return true;
@@ -392,28 +482,34 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
     private AsyncRelayCommand? _rerunExecutionConditionsCommand;
     public ICommand RerunExecutionConditionsCommand => _rerunExecutionConditionsCommand ??= new AsyncRelayCommand(
         _ => RerunRecordedConditionsAsync(),
-        _ => !_disposed && !IsBusy && _canApply() && Selected?.Record is { } record && record.RecipeId == _project().Id
-            && RunWithRecordedConditions is not null);
+        _ => CanRerun && RunWithRecordedConditions is not null);
 
-    private Task RerunRecordedConditionsAsync()
+    private Task RerunRecordedConditionsAsync(bool newImages = false)
     {
-        if (Selected is not { Record: var record } selected || RunWithRecordedConditions is not { } run)
-            return Task.CompletedTask;
-        if (record.GetExecutionConditions()?.TestExpectation is { } test)
+        if (Selected is not { Record: var record } selected) return Task.CompletedTask;
+        var conditions = record.GetExecutionConditions();
+        if (conditions?.TestExpectation is { } test)
         {
-            if (!test.HasTarget(_project()))
+            var project = _project();
+            var reason = !test.HasTarget(project) ? "Sim.RunEvidence.TargetMissing"
+                : !RunTimingReview.SameTestRecipe(project, selected.AppliedRecipe) ? "Sim.RunEvidence.RestoreRecipe" : null;
+            if (reason is not null)
             {
-                TimingReview.RerunNotice = T("Sim.RunEvidence.TargetMissing");
-                return Task.CompletedTask;
-            }
-            if (!RunTimingReview.SameTestRecipe(_project(), selected.AppliedRecipe))
-            {
-                TimingReview.RerunNotice = T("Sim.RunEvidence.RestoreRecipe");
+                TimingReview.RerunNotice = T(reason);
+                if (newImages)
+                {
+                    SetReplayBlocked(null);
+                    _retryNoticeKey = reason;
+                    IsRetryChoiceOpen = true;
+                    OnPropertyChanged(nameof(RetryChoiceTitle));
+                }
                 return Task.CompletedTask;
             }
         }
         TimingReview.RerunNotice = string.Empty;
-        return run(record.TargetFeedCount, record.GetExecutionConditions());
+        if (newImages) CloseRerunCards();
+        return RunWithRecordedConditions?.Invoke(record.TargetFeedCount, conditions)
+            ?? RunAgain?.Invoke(record.TargetFeedCount) ?? Task.CompletedTask;
     }
     // 검사 기록 카드 제목: 같은 촬영이 있으면 카메라 "이름 · 태그" · 촬영 N, 브리지 요청 번호(Q-… · TX-…)는 그대로, 그 밖에는 "검사 요청 n".
     public IReadOnlyList<RunInspectionDisplay> InspectionItems => Inspections.Select((inspection, index) =>
@@ -421,14 +517,75 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
             ? capture.CameraLabel + " · " + capture.CaptureText
             : inspection.Id.StartsWith("Q-", StringComparison.Ordinal) || inspection.Id.StartsWith("TX-", StringComparison.Ordinal) ? inspection.Id
             : T("RunHistory.Request") + " " + (index + 1).ToString(CultureInfo.CurrentCulture))).ToArray();
+    public bool IsCycleSummaryOpen
+    {
+        get => _cycleSummaryOpen;
+        set { if (SetProperty(ref _cycleSummaryOpen, value)) OnPropertyChanged(nameof(CycleBreakdownText)); }
+    }
+    public string CycleBreakdownText => IsCycleSummaryOpen && SelectedEvidenceTabIndex == 5
+        ? RunCycleBreakdown.Describe(Selected?.Record, Selected?.AppliedRecipe) : string.Empty;
+
     public IReadOnlyList<RunStepDisplay> Steps => _steps;
+    private RunStepDisplay? _selectedTimingStep;
+    public RunStepDisplay? SelectedTimingStep
+    {
+        get => _selectedTimingStep;
+        set
+        {
+            if (value is not null && !_steps.Any(step => ReferenceEquals(value, step))) return;
+            if (!SetProperty(ref _selectedTimingStep, value)) return;
+            OnPropertyChanged(nameof(TimingSceneText));
+            OpenStepSceneCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private RunSceneEvent? TimingScene => Selected is { } run && SelectedTimingStep is { } row
+        ? ArchivedScene.TimelineFor(run.Record)?.SceneFor(row.Record) : null;
+    private RunStepDisplay? SceneStep => Selected is { } run && ArchivedScene.SelectedEvent is { } scene
+        && ArchivedScene.TimelineFor(run.Record)?.StepFor(scene) is { } step
+        ? _steps.FirstOrDefault(row => ReferenceEquals(row.Record, step)) : null;
+    public RelayCommand OpenStepSceneCommand { get; }
+    public RelayCommand ShowSceneTimingCommand { get; }
+    public bool HasSceneTiming => SceneStep is not null;
+    public string SceneTimingText => SceneStep is { } step
+        ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.CommandTime"), step.StepText, step.Record.EndSeconds)
+        : string.Empty;
+    public string TimingSceneText => TimingScene is { } scene
+        ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.ExposureTime"), scene.SimulationSeconds)
+        : T(SelectedTimingStep is null ? "RunHistory.Scene.PickStep" : "RunHistory.Scene.NoExposureLink");
     public bool HasNoSteps => Steps.Count == 0;
+    public AsyncRelayCommand SaveRunHtmlCommand { get; }
+    internal Func<string?>? ChooseRunHtmlPath { get; set; }
     public RelayCommand PrepareRerunCommand { get; }
     public AsyncRelayCommand ApplyDraftCommand { get; }
     public RelayCommand CancelDraftCommand { get; }
     public RelayCommand DeleteCommand { get; }
     public AsyncRelayCommand ConfirmDeleteCommand { get; }
     public RelayCommand CancelDeleteCommand { get; }
+
+    internal async Task SaveRunHtmlAsync()
+    {
+        if (_disposed || IsBusy || Selected is not { } selected) return;
+        var record = selected.Record;
+        var number = selected.Number;
+        IsBusy = true;
+        try
+        {
+            if (ChooseRunHtmlPath?.Invoke() is not { } path || _disposed) return;
+            if (Selected != selected || !ReferenceEquals(record, selected.Record))
+            {
+                StatusText = T("RunPairReport.SelectionChanged");
+                return;
+            }
+            await Task.Run(() => RunHtmlReport.Save(path, record, number, CancellationToken.None));
+            if (!_disposed && Selected == selected) StatusText = T("RunReport.Saved");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (!_disposed) StatusText = T("RunReport.SaveFailed");
+        }
+        finally { IsBusy = false; }
+    }
 
     private void PrepareRerun()
     {
@@ -515,6 +672,7 @@ public sealed partial class RunAnalysisViewModel : RunHistoryViewModel
         finally { _refreshingComparison = false; }
         TimingReview.SelectRuns(Selected, ComparedRun);
         RefreshComparisonCapturePairs();
+        OnPropertyChanged(nameof(FirstDifferenceText));
         OnPropertyChanged(nameof(ComparisonPurposes));
         OnPropertyChanged(nameof(ComparisonPurpose));
         RefreshComparisonPurpose();

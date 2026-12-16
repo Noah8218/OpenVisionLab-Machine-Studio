@@ -52,7 +52,7 @@
     <Grid Background="{DynamicResource Ovl.panel}">
         <Grid x:Name="StartScaledRoot">
             <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-            <ScrollViewer x:Name="StartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Hidden">
+            <ScrollViewer x:Name="StartScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <Border x:Name="StartupContent" MaxWidth="1320" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="32,32,32,24">
                     <StackPanel x:Name="StartupStack" KeyboardNavigation.TabNavigation="Local">
 
@@ -85,67 +85,6 @@
                                        Text="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.', KoreanWordWrap=True}"
                                        AutomationProperties.Name="{loc:Tr Text='Machine Studio는 검사 장비를 컴퓨터 안에 시뮬레이션으로 만들어, 기존 검사 프로그램을 장비 없이 사무실에서 미리 연동 테스트하게 해 주는 Windows 프로그램입니다.'}" />
                         </Grid>
-
-                        <!-- 첫 사용 띠 -->
-                        <Border x:Name="StartFirstUseBand" Padding="20" CornerRadius="{DynamicResource Ovl.Radius.Surface}" BorderThickness="1"
-                                BorderBrush="{DynamicResource Ovl.n4}" Background="{DynamicResource Ovl.panel}" Margin="0,28,0,16">
-                            <Grid VerticalAlignment="Center">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel HorizontalAlignment="Left">
-                                    <TextBlock x:Name="FirstUseTitleText" FontSize="{DynamicResource Ovl.FontSize.20}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" Margin="0,0,0,8" LineHeight="30" LineStackingStrategy="BlockLineHeight"
-                                               Foreground="{DynamicResource Ovl.text}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="{loc:Tr 내 2D 검사 프로그램이 할 일을 먼저 체험하세요}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
-                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInRecipeName}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock x:Name="StartFirstUseBodyText" FontSize="{DynamicResource Ovl.FontSize.14}" LineHeight="22.4" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Ovl.text}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Text" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
-                                                <Setter Property="ToolTip" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
-                                                <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
-                                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
-                                                <Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
-                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
-                                                        <Setter Property="ToolTip" Value="{x:Null}" />
-                                                        <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
-                                                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
-                                                        <Setter Property="AutomationProperties.HelpText" Value="" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                                <Button x:Name="StartFirstUseButton" Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center"
-                                        Command="{Binding OpenFirstUseRecipeCommand}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource RecipeStartButtonStyle}">
-                                            <Setter Property="Content" Value="{loc:Tr 첫 2D 연동 체험}" />
-                                            <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
-                                                    <Setter Property="Content" Value="{loc:Loc Key=FirstUse.OpenBuiltInExample}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-                            </Grid>
-                        </Border>
 
                         <!-- 4칸 카드 -->
                         <ovl:OvlResponsiveCardPanel x:Name="StartupCardsPanel" MaximumColumns="4" MinimumCardWidth="215" Margin="-7,21,-7,-7">
@@ -234,7 +173,7 @@
                                             </Grid.ColumnDefinitions>
                                             <ovl:OvlIcon Kind="studio.history" Size="17" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" />
                                             <TextBlock Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.15}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
-                                                       Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 저장한 레시피}" />
+                                                       Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=RecipeStart.RecentTitle}" />
                                             <!-- 저장 개수: 테마 배지(네모 18, 반경 4, n2 바탕 · muted 11/500). -->
                                             <ovl:OvlBadge x:Name="StartSavedCountChip" Grid.Column="2" Margin="9,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock x:Name="StartSavedCountText" Text="{Binding RecentRecipeCountText}" />
@@ -250,10 +189,10 @@
                                         <ovl:OvlIcon Kind="studio.folder" Size="30" HorizontalAlignment="Center" Foreground="{DynamicResource Ovl.n5}" />
                                         <TextBlock x:Name="StartSavedEmptyTitle" Margin="0,9,0,0" HorizontalAlignment="Center" TextAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.14}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap"
                                                    LineHeight="23.8" LineStackingStrategy="BlockLineHeight"
-                                                   Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 저장한 레시피가 없습니다}" />
+                                                   Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=RecipeStart.RecentEmpty}" />
                                         <TextBlock x:Name="StartSavedEmptyBody" Style="{StaticResource Ovl.Text.Label}" Margin="0,9,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
                                                    LineHeight="20.4" LineStackingStrategy="BlockLineHeight"
-                                                   Text="{loc:Tr Text='저장한 레시피는 여기에서 다시 열 수 있습니다.', KoreanWordWrap=True}" AutomationProperties.Name="{loc:Tr 저장한 레시피는 여기에서 다시 열 수 있습니다.}" />
+                                                   Text="{loc:Loc Key=RecipeStart.RecentHint, KoreanWordWrap=True}" AutomationProperties.Name="{loc:Loc Key=RecipeStart.RecentHint}" />
                                         <StackPanel.Style>
                                             <Style TargetType="StackPanel">
                                                 <Style.Triggers>
@@ -375,16 +314,16 @@
                                             Background="{DynamicResource Ovl.panel2}">
                                         <StackPanel>
                                             <!-- 시안 v21: 처음 쓰는 사람의 진입점은 이 예제 하나로 모은다(제목 + 주 단추). 체험 배너 단추와 예제 고르기 카드는 보조로 둔다. -->
-                                            <TextBlock x:Name="StartExampleHeading" Margin="0,0,0,9" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" TextWrapping="Wrap" Text="{loc:Tr 처음이라면 여기서}" />
+                                            <TextBlock x:Name="StartExampleHeading" Margin="0,0,0,9" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" TextWrapping="Wrap" Text="{loc:Loc Key=InspectionExample.Recipe}" />
                                             <!-- 시안 v26 R16: 한 줄. 연 뒤 할 일([1사이클 실행])은 도움말 · 상태 줄 도움말로. -->
                                             <TextBlock x:Name="StartExampleBodyText" Style="{StaticResource Ovl.Text.Label}" LineHeight="20.4" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
-                                                       Text="{loc:Loc Key=V26Ver.StartExampleTest}" AutomationProperties.Name="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}"
+                                                       Text="{loc:Loc Key=V26Ver.StartExampleTest}" AutomationProperties.Name="{loc:Loc Key=V26Ver.StartExampleTest}"
                                                        ToolTip="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}"
                                                        shell:StatusHint.Text="{loc:Tr 내장 판정으로 촬영·판정·배출을 테스트하는 예제입니다. 연 뒤 위쪽 [1사이클 실행]을 누르세요.}" />
                                             <Button x:Name="StartSampleButton" Margin="0,9,0,0" MinHeight="40" HorizontalAlignment="Left" Style="{StaticResource RecipeStartPrimaryButtonStyle}"
-                                                    Command="{Binding Navigation.OpenBundledSampleCommand}" AutomationProperties.Name="{loc:Tr 검사 장비 예제 열기}">
+                                                    Command="{Binding Navigation.OpenBundledSampleCommand}" AutomationProperties.Name="{loc:Loc Key=RecipeStart.OpenExample}">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <TextBlock VerticalAlignment="Center" Text="{loc:Tr 검사 장비 예제 열기}" />
+                                                    <TextBlock VerticalAlignment="Center" Text="{loc:Loc Key=RecipeStart.OpenExample}" />
                                                     <ovl:OvlIcon Kind="studio.play" Size="17" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                                 </StackPanel>
                                             </Button>
@@ -393,6 +332,67 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+
+                        <!-- 연동 체험 또는 내장 판정 예제 -->
+                        <Border x:Name="StartFirstUseBand" Padding="16,10" CornerRadius="{DynamicResource Ovl.Radius.Surface}" BorderThickness="1"
+                                BorderBrush="{DynamicResource Ovl.n4}" Background="{DynamicResource Ovl.panel}" Margin="0,28,0,0">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel HorizontalAlignment="Left">
+                                    <TextBlock x:Name="FirstUseTitleText" FontSize="{DynamicResource Ovl.FontSize.14}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" TextWrapping="Wrap" Margin="0,0,0,2" LineHeight="21" LineStackingStrategy="BlockLineHeight"
+                                               Foreground="{DynamicResource Ovl.text}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{loc:Loc Key=RecipeStart.IntegrationTitle}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInRecipeName}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock x:Name="StartFirstUseBodyText" FontSize="{DynamicResource Ovl.FontSize.13}" LineHeight="19" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Ovl.text}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
+                                                <Setter Property="ToolTip" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=V26Ver.StartFirstUseLine}" />
+                                                <Setter Property="AutomationProperties.HelpText" Value="{loc:Loc Key=V26Ver.StartFirstUseTip}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                        <Setter Property="Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="ToolTip" Value="{x:Null}" />
+                                                        <Setter Property="shell:StatusHint.Text" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=FirstUse.BuiltInStartLine}" />
+                                                        <Setter Property="AutomationProperties.HelpText" Value="" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                                <Button x:Name="StartFirstUseButton" Grid.Column="1" Margin="20,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding OpenFirstUseRecipeCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource RecipeStartButtonStyle}">
+                                            <Setter Property="Content" Value="{loc:Loc Key=RecipeStart.IntegrationAction}" />
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasInspectionLink}" Value="False">
+                                                    <Setter Property="Content" Value="{loc:Loc Key=FirstUse.OpenBuiltInExample}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </Grid>
+                        </Border>
 
                         <!-- 푸터 -->
                         <Border x:Name="StartFooter" Margin="0,28,0,0" Padding="0,18,0,0" BorderBrush="{DynamicResource Ovl.n3}" BorderThickness="0,1,0,0">

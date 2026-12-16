@@ -303,7 +303,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="16" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding EquipmentScopeSymbol}" FontSize="{DynamicResource Ovl.FontSize.Body}" LineHeight="18.85" VerticalAlignment="Center" />
                             <TextBlock x:Name="EquipmentScopeTitle" Grid.Column="2" Text="{Binding EquipmentScopeName}" ToolTip="{Binding EquipmentScopeName}" FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Selected}" LineHeight="18.85" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" />
-                            <TextBlock x:Name="EquipmentScopeIdentity" Grid.Column="4" Text="{Binding EquipmentScopeId}" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Label}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" />
+                            <TextBlock x:Name="EquipmentScopeIdentity" Grid.Column="4" Text="{Binding EquipmentScopeNumber}" ToolTip="{Binding EquipmentScopeIdTip}" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Label}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" />
                         </Grid>
                         <TextBlock x:Name="EquipmentScopeHint" Margin="0,6,0,0" Text="{Binding EquipmentScopeHint}" FontSize="{DynamicResource Ovl.FontSize.Label}" FontWeight="{DynamicResource Ovl.FontWeight.Label}" LineHeight="16.675" LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" local:InspectorFieldLabel.IsName="True" Visibility="{Binding HasEquipmentUnitScopeSelection, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </StackPanel>
@@ -876,6 +876,48 @@
 
                     <!-- 사용자 승인 2026-12-05 "A — 한 조각": 한 대를 골랐을 때는 이 요약 상자를 두지 않는다("사용하는 스텝 N개"는 고른 행 [⋯] 메뉴).
                          여러 대를 골랐을 때는 이어 붙일 행 · [⋯]이 없으므로 그대로 보인다. -->
+                    <StackPanel Margin="12,8,12,0" IsEnabled="{Binding IsSceneEditable}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" />
+                                            <Condition Binding="{Binding Layout.HasEquipmentPartSelection}" Value="True" />
+                                            <Condition Binding="{Binding IsDryRunPlaybackActive}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <WrapPanel>
+                            <TextBlock Text="{Binding Layout.LockSummary}" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.muted}" />
+                            <Button x:Name="TogglePlacementLock" Content="{Binding Layout.LockAction}" ToolTip="{loc:Loc Key=Layout.Lock.Hint}"
+                                    Style="{StaticResource Ovl.Button.Small}" Command="{Binding Layout.TogglePlacementLockCommand}" />
+                        </WrapPanel>
+                        <StackPanel Visibility="{Binding Layout.HasBatchEdit, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <StackPanel DataContext="{Binding Layout.BatchEdit}">
+                                <TextBlock Text="{loc:Loc Key=Layout.Batch.Title}" Style="{StaticResource EquipmentValueGroupCaption}" />
+                                <ComboBox x:Name="BatchProperty" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Fields}"
+                                          AutomationProperties.Name="{loc:Loc Key=Layout.Batch.Title}" SelectedIndex="{Binding Field, Mode=TwoWay}" />
+                                <TextBlock Margin="0,4,0,2" Text="{Binding Current}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" />
+                                <TextBox x:Name="BatchValue" Style="{StaticResource EquipmentInspectorTextBoxStyle}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="{Binding SelectedItem, ElementName=BatchProperty}" AutomationProperties.HelpText="{Binding Error}" />
+                                <TextBlock Style="{StaticResource R24FieldErrorTextStyle}" Text="{Binding Error}" TextWrapping="Wrap" />
+                                <ScrollViewer MaxHeight="110" Margin="0,6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding Preview}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" /></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <WrapPanel>
+                                    <Button x:Name="ApplyBatchValue" Content="{loc:Loc Key=Equipment.PlacementDraftApply}" Style="{StaticResource Ovl.Button.Primary}" Command="{Binding ApplyCommand}" Margin="0,0,6,0" />
+                                    <Button x:Name="CancelBatchValue" Content="{loc:Loc Key=Equipment.BulkMoveCancel}" Style="{StaticResource Ovl.Button.Small}" Command="{Binding CancelCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
                     <Border x:Name="EquipmentSelectionContextCard" Margin="12,12,12,0" Padding="10" Background="{DynamicResource Ovl.accent-tint}" BorderBrush="{DynamicResource Ovl.line}" CornerRadius="{DynamicResource Ovl.Radius.Control}">
                         <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Ovl.Card.Outline}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions>
                             <Condition Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True" /><Condition Binding="{Binding Layout.HasMultipleSelection}" Value="True" />
@@ -893,6 +935,9 @@
                             <Style TargetType="Border" BasedOn="{StaticResource InspectorCardStyle}">
                                 <Setter Property="IsEnabled" Value="{Binding IsSceneEditable}" />
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Layout.HasLockedSelection}" Value="True">
+                                        <Setter Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
                                     <DataTrigger Binding="{Binding Navigation.IsEquipmentWorkspace}" Value="True">
                                         <Setter Property="Margin" Value="0" />
                                         <Setter Property="Padding" Value="12,4,12,12" />
@@ -988,6 +1033,26 @@
             </ComboBox>
             <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PlacementUnitError}" Style="{StaticResource R24FieldErrorTextStyle}" />
         </Grid>
+    </StackPanel>
+    <StackPanel x:Name="CameraExitPaths" DataContext="{Binding CameraExits}" Margin="0,9,0,6">
+        <StackPanel.Style>
+            <Style TargetType="StackPanel">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </StackPanel.Style>
+        <TextBlock Style="{StaticResource EquipmentValueGroupCaption}" Margin="0,2,0,2" Text="{loc:Loc Key=CameraExit.Title}" />
+        <TextBlock x:Name="CameraOkExit" Margin="0,4,0,0" Text="{Binding Ok}" TextWrapping="Wrap" />
+        <WrapPanel Margin="0,4,0,0">
+            <TextBlock x:Name="CameraNgExit" Text="{Binding Ng}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       MaxWidth="{Binding ActualWidth, ElementName=CameraExitPaths}" />
+            <Button x:Name="CameraAddNgExitButton" Margin="4,2,0,2" Style="{StaticResource EquipmentInspectorActionStyle}"
+                    Visibility="{Binding CanSeparate, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Command="{Binding DataContext.LayoutAuthoring.AddCameraNgExitCommand, RelativeSource={RelativeSource AncestorType=local:RightToolRegionView}}"
+                    CommandParameter="{Binding DataContext.Layout.SelectedComponentEditor, RelativeSource={RelativeSource AncestorType=local:RightToolRegionView}}"
+                    Content="{loc:Loc Key=R5ZM0.Fix.NgExit}" />
+        </WrapPanel>
     </StackPanel>
     <StackPanel Margin="0,9,0,0" Visibility="{Binding HasCaptureGridCorrection, Converter={StaticResource BooleanToVisibilityConverter}}">
         <TextBlock Text="{Binding CaptureGridCorrection.Notice}" TextWrapping="Wrap" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.warn}" AutomationProperties.LiveSetting="Polite" />
@@ -1708,124 +1773,7 @@
                         </StackPanel.Style>
                     <Border x:Name="RuntimeDebuggerPanel" shellmod:ModuleGate.Module="diagnostics"
                             Style="{StaticResource InspectorCardStyle}">
-                        <StackPanel>
-                            <TextBlock x:Name="RuntimeDebuggerSectionAnchor"
-                                       Style="{StaticResource SectionCaptionStyle}"
-                                       Text="{loc:Loc Key=Inspector.RuntimeDebugger}" />
-                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.Emphasis}"
-                                       FontWeight="{DynamicResource Ovl.FontWeight.Strong}"
-                                       Text="{Binding RuntimeDebugger.SequenceStateText}"
-                                       TextWrapping="Wrap" />
-                            <TextBlock Margin="0,2,0,0"
-                                       Style="{StaticResource TelemetryTextStyle}"
-                                       Text="{Binding RuntimeDebugger.CurrentStepText}"
-                                       TextWrapping="Wrap"
-                                       ToolTip="{Binding RuntimeDebugger.CurrentStepText}" />
-                            <Border Margin="0,7,0,0"
-                                    Padding="8,5"
-                                    Background="{DynamicResource Ovl.panel}"
-                                    BorderBrush="{DynamicResource Ovl.line}"
-                                    Style="{StaticResource Ovl.Card.Outline}"
-                                    CornerRadius="{DynamicResource Ovl.Radius.Control}">
-                                <TextBlock FontWeight="{DynamicResource Ovl.FontWeight.Strong}"
-                                           Text="{Binding RuntimeDebugger.PauseReasonText}"
-                                           TextWrapping="Wrap" />
-                            </Border>
-                            <TextBlock Margin="0,5,0,0"
-                                       Foreground="{DynamicResource Ovl.muted}"
-                                       Text="{Binding RuntimeDebugger.OperationStatusText}"
-                                       TextWrapping="Wrap" />
-
-                            <Expander x:Name="DebuggerBreakpointsExpander"
-                                      Margin="0,8,0,0"
-                                      Header="{loc:Loc Key=Debugger.Breakpoints}"
-                                      IsExpanded="True">
-                                <StackPanel Margin="0,5,0,0">
-                                    <ComboBox x:Name="DebuggerBreakpointComboBox" AutomationProperties.Name="{loc:Loc Key=Debugger.Breakpoints}"
-                                              ItemsSource="{Binding RuntimeDebugger.Breakpoints}"
-                                              SelectedItem="{Binding RuntimeDebugger.SelectedBreakpoint, Mode=TwoWay}"
-                                              ToolTip="{loc:Loc Key=Debugger.BreakpointSelectionTooltip}">
-                                        <ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Margin="0,0,6,0"
-                                                               Text="●">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Foreground" Value="{DynamicResource Ovl.dis-fg}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsEnabled}" Value="True">
-                                                                        <Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding DisplayText}"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTip="{Binding DisplayText}" />
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ComboBox.ItemTemplate>
-                                    </ComboBox>
-                                    <Button x:Name="ToggleSequenceBreakpointButton"
-                                            Margin="0,6,0,0"
-                                            HorizontalAlignment="Stretch"
-                                            Command="{Binding RuntimeDebugger.ToggleBreakpointCommand}"
-                                            Content="{Binding RuntimeDebugger.BreakpointActionText}"
-                                            Style="{StaticResource Ovl.Button}"
-                                            AutomationProperties.Name="{Binding RuntimeDebugger.BreakpointActionText}" />
-                                </StackPanel>
-                            </Expander>
-
-                            <Expander x:Name="DebuggerWatchesExpander"
-                                      Margin="0,7,0,0"
-                                      Header="{loc:Loc Key=Debugger.StateWatches}">
-                                <StackPanel Margin="0,5,0,0">
-                                    <ComboBox x:Name="DebuggerWatchTargetComboBox" AutomationProperties.Name="{loc:Loc Key=Debugger.StateWatches}"
-                                              ItemsSource="{Binding RuntimeDebugger.WatchTargets}"
-                                              SelectedItem="{Binding RuntimeDebugger.SelectedWatchTarget, Mode=TwoWay}"
-                                              DisplayMemberPath="DisplayText"
-                                              ToolTip="{loc:Loc Key=Debugger.WatchSelectionTooltip}" />
-                                    <WrapPanel Margin="0,6,0,0">
-                                        <Button Margin="0,0,6,4"
-                                                Command="{Binding RuntimeDebugger.AddWatchCommand}"
-                                                Content="{loc:Loc Key=Debugger.AddWatch}"
-                                                Style="{StaticResource Ovl.Button}" />
-                                        <Button Command="{Binding RuntimeDebugger.RemoveWatchCommand}"
-                                                Content="{loc:Loc Key=Debugger.RemoveWatch}"
-                                                Style="{StaticResource Ovl.Button}" />
-                                    </WrapPanel>
-                                    <ListBox x:Name="DebuggerWatchList"
-                                             Margin="0,5,0,0"
-                                             MaxHeight="150"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                             ItemsSource="{Binding RuntimeDebugger.Watches}"
-                                             SelectedItem="{Binding RuntimeDebugger.SelectedWatch, Mode=TwoWay}">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel Margin="3,2">
-                                                    <TextBlock
-                                                               Text="{Binding Name}"
-                                                               TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Foreground="{DynamicResource Ovl.muted}"
-                                                               Text="{Binding KindText}" />
-                                                    <TextBlock Style="{StaticResource TelemetryTextStyle}"
-                                                               Text="{Binding ValueText}"
-                                                               TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                </StackPanel>
-                            </Expander>
-
-                        </StackPanel>
+                        <local:RuntimeDebuggerView x:Name="DebuggerContent" />
                     </Border>
                     <shellmod:ModuleSlot x:Name="RunEvidencePanels" Slot="evidence.panels" DataContext="{Binding RunEvidence}" />
                     <Border>

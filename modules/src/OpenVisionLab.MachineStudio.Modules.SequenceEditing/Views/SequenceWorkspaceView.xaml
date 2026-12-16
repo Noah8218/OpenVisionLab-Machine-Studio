@@ -104,50 +104,71 @@
                 <Setter Property="MinWidth" Value="48" />
             </Style>
                 </Grid.Resources>
-                <StackPanel x:Name="SequenceSceneHeader" Panel.ZIndex="2" Margin="10,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
-                            MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}" IsHitTestVisible="False">
-                    <TextBlock x:Name="SequenceSceneTitle" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Layout.EquipmentSceneTitleText}" TextWrapping="Wrap" />
-                    <TextBlock x:Name="SequenceSceneHint" TextWrapping="Wrap">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
-                                <Setter Property="Text" Value="{loc:Loc Key=Seq.Scene.BadgeHint}" />
-                                <Style.Triggers><DataTrigger Binding="{Binding IsSceneEditable}" Value="False"><Setter Property="Text" Value="{loc:Loc Key=Scene.EquipmentRunHint}" /></DataTrigger></Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </StackPanel>
-                <Border x:Name="SequenceSceneTools" Panel.ZIndex="2" Margin="0,8,8,0" VerticalAlignment="Top" HorizontalAlignment="Right"
-                        Background="{DynamicResource Ovl.overlay}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}" Padding="3">
-                    <StackPanel Orientation="Horizontal">
-                        <!-- 시안 v24(13차) [미니맵으로]: 흐린 글자 단추를 사용자가 찾지 못해(“3D 어디를 눌러야 미니맵이 되는거야”) 흰 바탕 · 테두리 · 아이콘 단추로 둔다. -->
-                        <Button x:Name="SequenceSceneMinimapButton" Command="{x:Static module:SequenceEditingModule.EnterMinimapCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" ContentTemplate="{x:Null}"
-                                Style="{StaticResource SequenceSceneButtonStyle}"
-                                ToolTip="{loc:Loc Key=Seq.Minimap.EnterTip}" AutomationProperties.Name="{loc:Loc Key=Seq.Minimap.Enter}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Ovl.text}" StrokeThickness="1.6" StrokeLineJoin="Round"
-                                      VerticalAlignment="Center" Data="M3 5h18v14H3Z M12 12h6v5h-6Z" />
-                                <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" Text="{loc:Loc Key=Seq.Minimap.Enter}" />
-                            </StackPanel>
-                        </Button>
-                        <Border Margin="0,0,4,0" VerticalAlignment="Center" Style="{StaticResource Ovl.Segment.Group}"><StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="SequenceSceneObliqueButton" Content="{loc:Loc Key=Scene.ViewOblique}" Command="{Binding Layout.ShowObliqueViewCommand}"
-                                     GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsObliqueView, Mode=OneWay}"
-                                     Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewOblique}" />
-                        <RadioButton x:Name="SequenceScenePlanButton" Content="{loc:Loc Key=Scene.ViewPlan}" Command="{Binding Layout.ShowTopViewCommand}"
-                                     GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsTopView, Mode=OneWay}"
-                                     Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewPlan}" />
-                        </StackPanel></Border>
-                        <Button x:Name="SequenceSceneZoomOutButton" Visibility="Collapsed" Content="−" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomOut}" Style="{StaticResource SequenceSceneButtonStyle}">
-                            <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="-120" /></b:Interaction.Behaviors>
-                        </Button>
-                        <Button x:Name="SequenceSceneFitButton" Content="{loc:Loc Key=Scene.FitShort}" AutomationProperties.Name="{loc:Loc Key=Scene.FitLayout}" Style="{StaticResource SequenceSceneButtonStyle}">
-                            <b:Interaction.Behaviors><behavior:FitSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" /></b:Interaction.Behaviors>
-                        </Button>
-                        <Button x:Name="SequenceSceneZoomInButton" Visibility="Collapsed" Content="+" Margin="0" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomIn}" Style="{StaticResource SequenceSceneButtonStyle}">
-                            <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="120" /></b:Interaction.Behaviors>
-                        </Button>
+                <Grid Panel.ZIndex="2" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel x:Name="SequenceSceneHeader" Margin="10,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}" IsHitTestVisible="False">
+                        <TextBlock x:Name="SequenceSceneTitle" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Layout.EquipmentSceneTitleText}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="SequenceSceneHint" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+                                    <Setter Property="Text" Value="{loc:Loc Key=Seq.Scene.BadgeHint}" />
+                                    <Style.Triggers><DataTrigger Binding="{Binding IsSceneEditable}" Value="False"><Setter Property="Text" Value="{loc:Loc Key=Scene.EquipmentRunHint}" /></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
-                </Border>
+                    <Border x:Name="SequenceSceneTools" Grid.Column="1" Margin="0,8,8,0" VerticalAlignment="Top" HorizontalAlignment="Right"
+                            Background="{DynamicResource Ovl.overlay}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}" Padding="3">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- 시안 v24(13차) [미니맵으로]: 흐린 글자 단추를 사용자가 찾지 못해(“3D 어디를 눌러야 미니맵이 되는거야”) 흰 바탕 · 테두리 · 아이콘 단추로 둔다. -->
+                            <Button x:Name="SequenceSceneMinimapButton" Command="{x:Static module:SequenceEditingModule.EnterMinimapCommand}" CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,6,0" ContentTemplate="{x:Null}"
+                                    Style="{StaticResource SequenceSceneButtonStyle}"
+                                    ToolTip="{loc:Loc Key=Seq.Minimap.EnterTip}" AutomationProperties.Name="{loc:Loc Key=Seq.Minimap.Enter}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource Ovl.text}" StrokeThickness="1.6" StrokeLineJoin="Round"
+                                          VerticalAlignment="Center" Data="M3 5h18v14H3Z M12 12h6v5h-6Z" />
+                                    <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" Text="{loc:Loc Key=Seq.Minimap.Enter}" />
+                                </StackPanel>
+                            </Button>
+                            <Border Margin="0,0,4,0" VerticalAlignment="Center" Style="{StaticResource Ovl.Segment.Group}"><StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SequenceSceneObliqueButton" Content="{loc:Loc Key=Scene.ViewOblique}" Command="{Binding Layout.ShowObliqueViewCommand}"
+                                         GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsObliqueView, Mode=OneWay}"
+                                         Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewOblique}" />
+                            <RadioButton x:Name="SequenceScenePlanButton" Content="{loc:Loc Key=Scene.ViewPlan}" Command="{Binding Layout.ShowTopViewCommand}"
+                                         GroupName="SequenceSceneView" IsChecked="{Binding Layout.IsTopView, Mode=OneWay}"
+                                         Style="{StaticResource SequenceSceneRadioStyle}" AutomationProperties.Name="{loc:Loc Key=Scene.ViewPlan}" />
+                            </StackPanel></Border>
+                            <Button x:Name="SequenceSceneZoomOutButton" Visibility="Collapsed" Content="−" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomOut}" Style="{StaticResource SequenceSceneButtonStyle}">
+                                <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="-120" /></b:Interaction.Behaviors>
+                            </Button>
+                            <CheckBox x:Name="SequenceSceneAllNames" Margin="4,0,8,0" VerticalAlignment="Center"
+                                      Content="{loc:Loc Key=Seq.Scene.AllNames}" AutomationProperties.Name="{loc:Loc Key=Seq.Scene.AllNames}"
+                                      ToolTip="{loc:Loc Key=Seq.Scene.AllNamesTip}" IsChecked="{Binding SequenceEditor.ShowAllSceneNames, Mode=TwoWay}">
+                                <CheckBox.Style>
+                                    <Style TargetType="CheckBox" BasedOn="{StaticResource Ovl.CheckBox}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsVisible, ElementName=SequenceScene3DViewport}" Value="True" />
+                                                    <Condition Binding="{Binding IsCompactLabelArea, ElementName=SequenceScene3DViewport}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </CheckBox.Style>
+                            </CheckBox>
+                            <Button x:Name="SequenceSceneFitButton" Content="{loc:Loc Key=Scene.FitShort}" AutomationProperties.Name="{loc:Loc Key=Scene.FitLayout}" Style="{StaticResource SequenceSceneButtonStyle}">
+                                <b:Interaction.Behaviors><behavior:FitSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" /></b:Interaction.Behaviors>
+                            </Button>
+                            <Button x:Name="SequenceSceneZoomInButton" Visibility="Collapsed" Content="+" Margin="0" AutomationProperties.Name="{loc:Loc Key=Scene.ZoomIn}" Style="{StaticResource SequenceSceneButtonStyle}">
+                                <b:Interaction.Behaviors><behavior:ZoomSceneViewportBehavior SceneViewport="{Binding ElementName=SequenceSceneViewport}" Scene3DViewport="{Binding ElementName=SequenceScene3DViewport}" WheelDelta="120" /></b:Interaction.Behaviors>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
                 <scene:MachineSceneViewport x:Name="SequenceSceneViewport"
                                             UseSequenceRejectPresentation="True" ChannelCodeResolver="{Binding Layout.SceneChannelCodeResolver}"
                                             UseEquipmentPresentation="True" EquipmentAxes="{Binding ProjectAxes}" EquipmentDevices="{Binding ProjectDevices}"
@@ -195,6 +216,7 @@
                                               AutomationProperties.Name="{loc:Loc Key=Seq.Pane.Scene}">
                     <scene:MachineScene3DViewport.Style>
                         <Style TargetType="scene:MachineScene3DViewport">
+                            <Setter Property="SequenceLabelFocus" Value="{Binding SequenceSceneLabels}" />
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Setter Property="IsDesignMode" Value="{Binding IsSceneEditable}" />
                             <Setter Property="SnapshotSource" Value="{Binding SceneSnapshotSource}" />

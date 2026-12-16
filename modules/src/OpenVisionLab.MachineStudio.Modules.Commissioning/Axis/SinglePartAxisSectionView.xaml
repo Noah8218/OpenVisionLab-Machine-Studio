@@ -83,7 +83,7 @@
         <Button Margin="0,0,6,6" Style="{StaticResource EquipmentInspectorActionStyle}" Command="{Binding InspectorMotionCommand}" CommandParameter="jog-" Content="JOG −" />
         <Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding InspectorMotionCommand}" CommandParameter="jog+" Content="JOG +" />
         </WrapPanel>
-        <!-- [현재값 티칭](1-c3, 셸 R24EquipmentManualPanel에서 옮김): 고른 이름의 티칭 위치를 축 현재 위치로 바꾼다. 수동 조작 중이라 되돌리기 기록은 없다. -->
+        <!-- 현재값은 위치 표 초안으로만 보낸다. -->
         <WrapPanel x:Name="R24ManualTeachCurrent" Margin="0,6,0,0">
         <ComboBox MinWidth="80" Width="Auto" Margin="0,0,6,6" ItemsSource="{Binding TeachingNames}" SelectedItem="{Binding TeachingName, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=R24.TeachCurrent}" />
         <Button Style="{StaticResource EquipmentInspectorActionStyle}" Margin="0,0,6,6" Command="{Binding TeachCurrentCommand}" Content="{loc:Loc Key=R24.TeachCurrent}" />

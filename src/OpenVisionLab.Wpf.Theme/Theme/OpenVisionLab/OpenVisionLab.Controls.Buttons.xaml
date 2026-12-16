@@ -218,6 +218,15 @@
         <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
     </Style>
 
+    <!-- 강조 이동으로 영문 단추의 폭이 바뀌지 않게 두 상태의 글자 굵기를 맞춘다. -->
+    <ovl:BooleanToStyleConverter x:Key="Ovl.PrimaryButtonStyle" WhenTrue="{StaticResource Ovl.Button.Primary}">
+        <ovl:BooleanToStyleConverter.WhenFalse>
+            <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+            </Style>
+        </ovl:BooleanToStyleConverter.WhenFalse>
+    </ovl:BooleanToStyleConverter>
+
     <!-- Ovl.Button.Danger: controls `body.r55-studio button.danger`: 바탕 · 테두리 var(bad)(밝은) / #be123c(어두운), 글자 #fff(두 테마). 값은 theme-extras의 Ovl.x-danger-bg · Ovl.x-danger-fg(offset 459774 / 510314). -->
     <Style x:Key="Ovl.Button.Danger" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
         <Setter Property="Tag" Value="Solid" />

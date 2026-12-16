@@ -12,6 +12,7 @@ using OpenVisionLab.MachineStudio.Theme;
 using OpenVisionLab.MachineStudio.View.Dialogs;
 using OpenVisionLab.MachineStudio.ViewModel;
 using OpenVisionLab.Wpf.Docking;
+using OpenVisionLab.Wpf.MessageDialogs;
 
 namespace OpenVisionLab.MachineStudio.View.Shell;
 
@@ -271,6 +272,7 @@ public partial class ShellWindow : MachineFluentWindow
             previous.Navigation.LanguageChanged -= OnDockLanguageChanged;
             previous.Navigation.DockPaneRequested = null;
             previous.Navigation.ResetDockLayoutRequested = null;
+            DetachWorkspaceMemory(previous);
             previous.EquipmentDeviceAdded -= OnEquipmentDeviceAdded;
         }
         _dockViewModel = viewModel;
@@ -280,6 +282,16 @@ public partial class ShellWindow : MachineFluentWindow
         if (viewModel is null) return;
         viewModel.Navigation.DockPaneRequested = ToggleWorkspaceDockPane;
         viewModel.Navigation.ResetDockLayoutRequested = ResetWorkspaceDockLayout;
+        viewModel.WorkspaceMemory.CaptureView = SceneDocumentView.CaptureWorkspaceView;
+        viewModel.WorkspaceMemory.RestoreView = SceneDocumentView.ApplyBookmark;
+        viewModel.WorkspaceMemory.CapturePanels = CaptureNamedPanels;
+        viewModel.WorkspaceMemory.RestorePanels = RestoreNamedPanels;
+        viewModel.WorkspaceMemory.Confirm = (message, accept, cancel) => WpfMessageDialog.Show(this, new WpfMessageDialogOptions
+        {
+            Title = OpenVisionLanguageService.T("Workspace.Memory.Menu"),
+            Message = message, Kind = WpfMessageDialogKind.Question, DefaultResult = WpfMessageDialogResult.No,
+            PrimaryButtonText = accept, SecondaryButtonText = cancel
+        }) == WpfMessageDialogResult.Yes;
         viewModel.Navigation.LanguageChanged += OnDockLanguageChanged;
         viewModel.EquipmentDeviceAdded += OnEquipmentDeviceAdded;
         SwitchDockWorkspace();
@@ -435,6 +447,59 @@ public partial class ShellWindow : MachineFluentWindow
         UpdateEquipmentStepTab();
         // 시안 v24 S04: 좁은 창에서 장비 배치 두 열을 접이 탭으로 접는다(ShellWindow.NarrowFolding).
         ApplyNarrowEquipmentFolding();
+    }
+
+    private static void DetachWorkspaceMemory(MainViewModel main)
+    {
+        main.WorkspaceMemory.CaptureView = null;
+        main.WorkspaceMemory.RestoreView = null;
+        main.WorkspaceMemory.CapturePanels = null;
+        main.WorkspaceMemory.RestorePanels = null;
+        main.WorkspaceMemory.Confirm = null;
+    }
+
+    private string? CaptureNamedPanels(string workspace)
+    {
+        if (_changingDockWorkspace || _activeDockWorkspace != workspace || WorkspaceDockHost.WorkspaceId != workspace) return null;
+        var layout = WithoutDockMaximize(workspace, WorkspaceDockHost.SaveLayout());
+        return ShellNavigationViewModel.HasRequiredDockPane(workspace, layout) ? layout : null;
+    }
+
+    private bool RestoreNamedPanels(string workspace, string layout)
+    {
+        if (_changingDockWorkspace || _activeDockWorkspace != workspace || WorkspaceDockHost.WorkspaceId != workspace
+            || !ShellNavigationViewModel.HasRequiredDockPane(workspace, layout)) return false;
+        // 다른 화면의 문서나 닫힌 주 문서로 현재 작업 영역을 바꾸지 않는다. 세부 배치와 실패 복구는 기존 도킹 호스트가 처리한다.
+        try
+        {
+            using var input = System.Xml.XmlReader.Create(new System.IO.StringReader(layout),
+                new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2_000_000 });
+            var xml = XDocument.Load(input);
+            var document = workspace + ".document";
+            if (xml.Root?.Name != "LayoutRoot" || xml.Descendants("LayoutDocument").Count(item => (string?)item.Attribute("ContentId") == document) != 1
+                || xml.Descendants("HostClosedDocuments").Elements("Pane").Any(item => (string?)item.Attribute("Id") == document)) return false;
+        }
+        catch (System.Xml.XmlException) { return false; }
+
+        _changingDockWorkspace = true;
+        try
+        {
+            if (!WorkspaceDockHost.RestoreLayout(layout)) return false;
+            if (workspace == "inspection")
+            {
+                _inspectionResponsiveTool = WorkspaceDockHost.Manager.Layout.Descendents().OfType<LayoutAnchorable>()
+                    .FirstOrDefault(pane => pane.ContentId == "inspection.properties");
+                _inspectionCustomized = true;
+                _inspectionExpectedLayout = InspectionLayoutSignature(WorkspaceDockHost.SaveLayout());
+            }
+            OnDockLanguageChanged(null, EventArgs.Empty);
+            SynchronizeNavigationWithDockPanes();
+            RefreshDockPaneMenu();
+        }
+        finally { _changingDockWorkspace = false; }
+        UpdateInspectionResponsiveLayout();
+        ApplyNarrowEquipmentFolding();
+        return true;
     }
 
     private void SaveWorkspaceDockLayout()
@@ -1739,7 +1804,11 @@ public partial class ShellWindow : MachineFluentWindow
         OvlTheme.ModeChanged -= OnDockThemeChanged;
         WorkspaceDockHost.PaneVisibilityChanged -= OnDockPaneVisibilityChanged;
         WorkspaceDockHost.LayoutPlacementChanged -= OnDockLayoutPlacementChanged;
-        if (_dockViewModel is { } main) main.Navigation.LanguageChanged -= OnDockLanguageChanged;
+        if (_dockViewModel is { } main)
+        {
+            main.Navigation.LanguageChanged -= OnDockLanguageChanged;
+            DetachWorkspaceMemory(main);
+        }
         WorkspaceDockHost.Dispose();
         if (DataContext is MainViewModel current) current._mainWpfInteractionHost.DetachShell(this, current);
         if (DataContext is IDisposable disposable)

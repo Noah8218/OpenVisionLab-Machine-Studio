@@ -286,7 +286,7 @@
             <Grid x:Name="StatusEquipmentSelectionText" Grid.Column="3" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right"
                         Visibility="{Binding IsR24Workspace, ElementName=StatusBarViewRoot, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Grid.Style><Style TargetType="Grid"><Setter Property="ToolTip" Value="{Binding EquipmentSelectionStatusText}" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="ToolTip" Value="{Binding Camera.InspectionSceneSelectionText}" /></DataTrigger></Style.Triggers></Style></Grid.Style>
+                <Grid.Style><Style TargetType="Grid"><Setter Property="ToolTip" Value="{Binding EquipmentSelectionTip}" /><Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="ToolTip" Value="{Binding Camera.InspectionSceneSelectionText}" /></DataTrigger></Style.Triggers></Style></Grid.Style>
                 <TextBlock x:Name="StatusEquipmentSelectionLabelText" Style="{StaticResource StatusTextStyle}"
                            FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.11}" LineHeight="15.95" LineStackingStrategy="BlockLineHeight"
                            FontWeight="Normal" Foreground="{DynamicResource Ovl.muted}" Text="{Binding EquipmentSelectionLabelText, Mode=OneWay}" />

@@ -144,9 +144,13 @@
                 </DataGrid>
                 <TextBlock Grid.Row="1" Text="{loc:Loc RunHistory.NoProducts}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource HistorySecondaryText}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding HasProducts}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                 <StackPanel Grid.Row="2">
-                    <Button x:Name="RunProductOpenTrace" HorizontalAlignment="Left" Style="{StaticResource HistoryButton}"
-                            Content="{loc:Loc RunOutcome.OpenProductTrace}" Command="{Binding OpenSelectedProductTraceCommand}"
-                            Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                    <WrapPanel Visibility="{Binding HasSelectedProductRow, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <Button x:Name="RunProductOpenTrace" Style="{StaticResource HistoryButton}"
+                                Content="{loc:Loc RunOutcome.OpenProductTrace}" Command="{Binding OpenSelectedProductTraceCommand}" />
+                        <Button x:Name="RunProductOpenExit" Style="{StaticResource HistoryButton}" Margin="6,0,0,0"
+                                Visibility="{Binding HasProductExitStep, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                Content="{loc:Loc RunOutcome.OpenExitStep}" Command="{Binding OpenProductExitCommand}" />
+                    </WrapPanel>
                     <results:RunResultNgCauseCard x:Name="RunResultNgCauseCard" />
                 </StackPanel>
                 </Grid>

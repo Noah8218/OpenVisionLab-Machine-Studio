@@ -457,6 +457,7 @@ public partial class RunHistoryViewModel : ViewModelBase, IDisposable
     public virtual void InvalidateCommands()
     {
         OpenCameraSettingsCommand.RaiseCanExecuteChanged();
+        _openProductExitCommand?.RaiseCanExecuteChanged();
         ClearSearchCommand.RaiseCanExecuteChanged();
         RefreshCommand.RaiseCanExecuteChanged(); RetrySaveCommand.RaiseCanExecuteChanged();
         // 'NG인 이유' 카드의 [비전 설정에서 기준 보기 →]는 OpenCameraSettingsCommand와 같은 조건을 쓰므로 같은 시점에 다시 판단한다.
@@ -512,6 +513,7 @@ public partial class RunHistoryViewModel : ViewModelBase, IDisposable
 
     internal void NotifySessionRun()
     {
+        OnPropertyChanged(nameof(HasProductExitStep));
         foreach (var name in new[] { nameof(HasSessionRun), nameof(SessionRunNumberText), nameof(SessionRunStripText), nameof(SessionRunProductText), nameof(HasSessionRunTruthMismatch), nameof(SessionRunCountsText), nameof(SessionRunCount), nameof(SessionRunOutcomeText), nameof(SessionRunStateText), nameof(LatestAlarmStopCount), nameof(HasLatestAlarmStop), nameof(LatestAlarmStopText), nameof(PastAlarmStopNoteText), nameof(HasPastAlarmStopNote) }) OnPropertyChanged(name);
     }
 

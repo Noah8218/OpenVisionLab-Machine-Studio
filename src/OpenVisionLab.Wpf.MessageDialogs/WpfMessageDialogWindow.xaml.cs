@@ -36,20 +36,17 @@ public partial class WpfMessageDialogWindow : Window
         ConfigureButton(
             PrimaryButton,
             options.PrimaryButtonText,
-            OpenVisionLanguageService.T("MessageBox.OK", "확인", "OK"),
             options.DefaultResult is WpfMessageDialogResult.OK or WpfMessageDialogResult.Yes,
             isOptional: false);
         if (options.PrimaryIsDestructive) PrimaryButton.SetResourceReference(StyleProperty, "Ovl.Button.Danger");
         ConfigureButton(
             SecondaryButton,
             options.SecondaryButtonText,
-            OpenVisionLanguageService.T("MessageBox.Cancel", "취소", "Cancel"),
             options.DefaultResult == WpfMessageDialogResult.No,
             isOptional: true);
         ConfigureButton(
             TertiaryButton,
             options.TertiaryButtonText,
-            OpenVisionLanguageService.T("MessageBox.Cancel", "취소", "Cancel"),
             options.DefaultResult == WpfMessageDialogResult.Cancel,
             isOptional: true);
 
@@ -73,16 +70,23 @@ public partial class WpfMessageDialogWindow : Window
     private static void ConfigureButton(
         System.Windows.Controls.Button button,
         string configuredText,
-        string fallbackText,
         bool isDefault,
         bool isOptional)
     {
-        button.Content = string.IsNullOrWhiteSpace(configuredText) ? fallbackText : configuredText;
-        button.Visibility = isOptional && string.IsNullOrWhiteSpace(configuredText)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
         button.IsDefault = isDefault;
-        AutomationProperties.SetName(button, button.Content.ToString() ?? fallbackText);
+        if (isOptional && string.IsNullOrWhiteSpace(configuredText))
+        {
+            button.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        // 기본 문구 조회는 언어 설정을 초기화한다. 호스트가 문구를 제공하면 조회하지 않는다.
+        var text = string.IsNullOrWhiteSpace(configuredText)
+            ? OpenVisionLanguageService.T("MessageBox.OK", "확인", "OK")
+            : configuredText;
+        button.Content = text;
+        button.Visibility = Visibility.Visible;
+        AutomationProperties.SetName(button, text);
     }
 
     // 줄마다 [글 | 단추] 행을 만든다. 단추는 눌린 줄 번호를 기록하고 취소 결과로 닫는다.

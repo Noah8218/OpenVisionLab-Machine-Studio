@@ -321,7 +321,7 @@ internal sealed class MachineProjectRuntimeLayoutCompiler
         return connections;
     }
 
-    private static bool TryReadSize(DeviceDefinition device, string property, out double value) =>
+    internal static bool TryReadSize(DeviceDefinition device, string property, out double value) =>
         double.TryParse(device.Properties?.GetValueOrDefault(property), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out value) && double.IsFinite(value) && value > 0;
 

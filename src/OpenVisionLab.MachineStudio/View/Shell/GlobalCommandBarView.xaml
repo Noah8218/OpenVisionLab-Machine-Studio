@@ -151,8 +151,8 @@
                         </MultiDataTrigger.Conditions><Setter Property="Visibility" Value="Collapsed" /></MultiDataTrigger>
                     </Style.Triggers></Style></ToggleButton.Style>
                     <ovl:OvlIcon Kind="ico.chevronDown" Size="15" /></ToggleButton>
-                <Popup x:Name="RunOptionsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunOptionsButton}" HorizontalOffset="-29" VerticalOffset="4" IsOpen="{Binding IsChecked, ElementName=RunOptionsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True" Opened="OnPopupOpened" Closed="OnPopupClosed">
-                    <Border Focusable="True" KeyDown="OnPopupKeyDown" KeyboardNavigation.TabNavigation="Cycle" Width="310" Padding="7" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="4">
+                <Popup x:Name="RunOptionsPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=RunOptionsButton}" HorizontalOffset="-29" VerticalOffset="4" IsOpen="{Binding IsChecked, ElementName=RunOptionsButton, Mode=TwoWay}" StaysOpen="False" AllowsTransparency="True">
+                    <Border Focusable="True" KeyboardNavigation.TabNavigation="Cycle" Width="310" Padding="7" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="4">
                         <StackPanel>
                             <Grid Margin="0,0,0,4">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

@@ -18,6 +18,7 @@ internal static class LibraryAutoPlacement
     private const double PositionLimit = 5000;
     private const double AxisBaseX = 180;
     private const double AxisBaseY = -160;
+    internal const double CameraMountOffset = 60;
 
     /// <summary>added가 이미 layout.Components에 들어 있다고 보고 자리를 돌려준다. 이 규칙이 다루지 않는 종류 · 조건이면 null(자리 그대로).</summary>
     internal static (double X, double Y)? Compute(MachineLayoutDefinition layout, LayoutComponentDefinition added) =>
@@ -235,7 +236,8 @@ internal static class LibraryAutoPlacement
     /// spec5:732 ②: 같은 유닛 다른 카메라와 FOV 중심 차 &lt; (fw+fw')/2 + 19이면 옮길 양 Δ(정수)를 돌려준다. 옮길 필요가 없거나 컨베이어가 없으면 null.
     /// 장착 카메라의 중심은 축 X + 오프셋, 고정 카메라는 자기 X다. FOV 폭은 장치 지오메트리 → 수치 입력 → 120 순으로 읽는다(장면 그리기와 같은 순서).
     /// </summary>
-    internal static double? CameraShift(MachineLayoutDefinition layout, MachineProjectDocument project, LayoutComponentDefinition camera)
+    internal static double? CameraShift(MachineLayoutDefinition layout, MachineProjectDocument project, LayoutComponentDefinition camera,
+        double? proposedCenterX = null)
     {
         var sameUnit = layout.Components.Where(item => string.Equals(item.UnitId, camera.UnitId, StringComparison.Ordinal)).ToArray();
         var cv = sameUnit.FirstOrDefault(item => item.Kind == LayoutComponentKind.Conveyor);
@@ -243,6 +245,7 @@ internal static class LibraryAutoPlacement
         if (cv is null || others.Length == 0) return null;
 
         var (cx, fw) = CameraSpan(layout, project, camera);
+        cx = proposedCenterX ?? cx;
         if (!others.Any(other => Math.Abs(other.Cx - cx) < (fw + other.Fw) / 2 + 19)) return null;
 
         var right = others.MaxBy(other => other.Cx);

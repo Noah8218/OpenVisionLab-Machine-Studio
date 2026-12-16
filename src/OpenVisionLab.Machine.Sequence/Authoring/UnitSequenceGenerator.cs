@@ -56,6 +56,10 @@ public sealed record UnitSequenceGenerationResult(IReadOnlyList<SequenceStepDefi
 
 public sealed record UnitSequenceManualTransitionConflict(string StepId, string Transition, string TargetId);
 
+public sealed record UnitSequenceValueChoice(string StepId, string GeneratedStepId, SequenceStepAction Action, string TargetId,
+    string Previous, string Current, string Generated, string? PreviousTeachingName = null,
+    string? CurrentTeachingName = null, string? GeneratedTeachingName = null);
+
 public sealed record UnitSequenceMergeResult(IReadOnlyList<SequenceStepDefinition> Steps, int EditedFieldCount,
     int ManualStepCount, IReadOnlyList<string> RemovedStepIds, IReadOnlyList<string> DroppedDuplicateStepIds)
 {
@@ -317,6 +321,8 @@ public static class UnitSequenceGenerator
         var componentIds = ActiveLayout(project)?.Components.Select(part => part.Id).ToHashSet(StringComparer.Ordinal) ?? [];
         var declined = stored?.CreatedComponents.Where(item => !componentIds.Contains(item.ComponentId)).Select(item => item.Key).ToList() ?? [];
         var generation = Generate(project, unitId, declined, stepName);
+        if (baseline is not null)
+            generation = KeepExplicitNgPusher(generation, current, baseline);
         var robotChannels = ActiveLayout(project)?.Components.Where(part => part.UnitId == unitId && part.Kind == LayoutComponentKind.Robot)
             .Select(part => (Part: part, Device: project.Devices.FirstOrDefault(device => device.Id == part.BehaviorBindingId)))
             .Where(item => item.Device?.Robot is not null)
@@ -561,8 +567,11 @@ public static class UnitSequenceGenerator
                 }
                 else
                 {
-                    var target = FirstOnMainPath(result, SequenceStepAction.EjectUnitWorkpiece)
-                        ?? result.LastOrDefault(step => step.Action == SequenceStepAction.Complete);
+                    // 이전 자동 푸셔가 사라졌더라도 수동 NG 동작을 OK 배출 앞에 붙이지 않는다.
+                    var target = added.Id.StartsWith("ng-pusher.", StringComparison.Ordinal)
+                        ? result.FirstOrDefault(step => step.Id == "auto.ng.eject" && step.Action == SequenceStepAction.EjectUnitWorkpiece)
+                        : FirstOnMainPath(result, SequenceStepAction.EjectUnitWorkpiece);
+                    target ??= result.LastOrDefault(step => step.Action == SequenceStepAction.Complete);
                     if (target is null)
                     {
                         result.Add(copy);
@@ -730,6 +739,70 @@ public static class UnitSequenceGenerator
         };
     }
 
+    public static IReadOnlyList<UnitSequenceValueChoice> ReviewManualValues(IReadOnlyList<SequenceStepDefinition>? baseline,
+        IReadOnlyList<SequenceStepDefinition> current, IReadOnlyList<SequenceStepDefinition> generated)
+    {
+        if (baseline is null) return [];
+
+        var currentById = current.GroupBy(step => step.Id, StringComparer.Ordinal)
+            .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+        var counterparts = MatchGeneratedSteps(baseline, generated, requireUnique: true);
+        var choices = new List<UnitSequenceValueChoice>();
+        foreach (var before in baseline)
+        {
+            if (!currentById.TryGetValue(before.Id, out var after) || !counterparts.TryGetValue(before.Id, out var next)
+                || before.Action != after.Action || before.Action != next.Action
+                || before.TargetId != after.TargetId || before.TargetId != next.TargetId) continue;
+
+            if (before.Action == SequenceStepAction.MoveAxis)
+            {
+                if (!TryReadMoveValue(before.Parameter, out var oldPosition) || !TryReadMoveValue(after.Parameter, out var currentPosition)
+                    || !TryReadMoveValue(next.Parameter, out var generatedPosition)) continue;
+
+                var currentValue = (currentPosition, after.TeachingPositionName);
+                if (currentValue == (oldPosition, before.TeachingPositionName)
+                    || currentValue == (generatedPosition, next.TeachingPositionName)) continue;
+
+                choices.Add(new(before.Id, next.Id, before.Action, before.TargetId, before.Parameter, after.Parameter,
+                    next.Parameter, before.TeachingPositionName, after.TeachingPositionName, next.TeachingPositionName));
+            }
+            else if (HasReviewableTimeout(before.Action) && before.TimeoutMs != after.TimeoutMs && next.TimeoutMs != after.TimeoutMs)
+            {
+                choices.Add(new(before.Id, next.Id, before.Action, before.TargetId, before.TimeoutMs.ToString(CultureInfo.InvariantCulture),
+                    after.TimeoutMs.ToString(CultureInfo.InvariantCulture), next.TimeoutMs.ToString(CultureInfo.InvariantCulture)));
+            }
+        }
+        return choices;
+    }
+
+    public static bool TryUseGeneratedValue(SequenceStepDefinition retained, UnitSequenceValueChoice choice)
+    {
+        if (retained.Id != choice.GeneratedStepId || retained.Action != choice.Action || retained.TargetId != choice.TargetId)
+            return false;
+
+        if (choice.Action == SequenceStepAction.MoveAxis)
+        {
+            if (retained.Parameter != choice.Current || retained.TeachingPositionName != choice.CurrentTeachingName
+                || !TryReadMoveValue(choice.Generated, out _)) return false;
+
+            retained.Parameter = choice.Generated;
+            retained.TeachingPositionName = choice.GeneratedTeachingName;
+            return true;
+        }
+
+        if (!HasReviewableTimeout(choice.Action) || retained.TimeoutMs.ToString(CultureInfo.InvariantCulture) != choice.Current
+            || !int.TryParse(choice.Generated, NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeout)) return false;
+
+        retained.TimeoutMs = timeout;
+        return true;
+    }
+
+    private static bool TryReadMoveValue(string parameter, out double position) =>
+        double.TryParse(parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out position) && double.IsFinite(position);
+
+    private static bool HasReviewableTimeout(SequenceStepAction action) => action is SequenceStepAction.WaitSignal
+        or SequenceStepAction.Wait or SequenceStepAction.WaitAxisDone or SequenceStepAction.WaitAnalogRange or SequenceStepAction.WaitVisionResult;
+
     private static string? LinkOf(SequenceStepDefinition step, int kind) => kind switch
     {
         0 => step.NextStepId,
@@ -738,10 +811,11 @@ public static class UnitSequenceGenerator
     };
 
     private static Dictionary<string, SequenceStepDefinition> MatchGeneratedSteps(IEnumerable<SequenceStepDefinition> baseline,
-        IReadOnlyList<SequenceStepDefinition> generated)
+        IReadOnlyList<SequenceStepDefinition> generated, bool requireUnique = false)
     {
         var missing = baseline.ToList();
         var available = generated.ToList();
+        var ambiguousIds = requireUnique ? DuplicateIds(missing).Concat(DuplicateIds(available)).ToHashSet(StringComparer.Ordinal) : null;
         var matches = new Dictionary<string, SequenceStepDefinition>(StringComparer.Ordinal);
         Match((before, after) => before.Id == after.Id);
         Match((before, after) => before.Action == after.Action && before.TargetId == after.TargetId && before.Name == after.Name);
@@ -755,11 +829,21 @@ public static class UnitSequenceGenerator
                 var before = missing[i];
                 var after = available.FirstOrDefault(step => corresponds(before, step));
                 if (after is null) { i++; continue; }
+                if (ambiguousIds is not null && (ambiguousIds.Contains(before.Id) || ambiguousIds.Contains(after.Id)
+                    || available.Count(step => corresponds(before, step)) != 1
+                    || missing.Count(step => corresponds(step, after)) != 1))
+                {
+                    i++;
+                    continue;
+                }
                 matches.Add(before.Id, after);
                 available.Remove(after);
                 missing.RemoveAt(i);
             }
         }
+
+        static IEnumerable<string> DuplicateIds(List<SequenceStepDefinition> steps) => steps
+            .GroupBy(step => step.Id, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key);
     }
 
     private static string? FollowPast(string? id, HashSet<string> removedIds, List<SequenceStepDefinition> steps)
@@ -768,6 +852,32 @@ public static class UnitSequenceGenerator
         while (id is not null && removedIds.Contains(id) && visited.Add(id))
             id = steps.FirstOrDefault(step => step.Id == id)?.NextStepId;
         return id;
+    }
+
+    // ‘NG 배출에 사용’으로 직접 추가한 네 동작은 한 묶음이다. 동일한 동작을 생성기가
+    // 새로 선택하면 자동 행만 빼고 수동 행의 ID, 이름, 대기 시간과 편집 소유권을 유지한다.
+    private static UnitSequenceGenerationResult KeepExplicitNgPusher(UnitSequenceGenerationResult generation,
+        List<SequenceStepDefinition> current, IReadOnlyList<SequenceStepDefinition> baseline)
+    {
+        var steps = generation.Steps.ToList();
+        int exit = steps.FindIndex(step => step.Id == "auto.ng.eject");
+        int prior = current.FindIndex(step => step.Id == "auto.ng.eject");
+        if (exit < 5 || prior < 4 || steps[exit - 4].Action != SequenceStepAction.SetSignal ||
+            !steps[exit - 4].Id.EndsWith(".extend", StringComparison.Ordinal)) return generation;
+        for (int offset = 4; offset > 0; offset--)
+        {
+            var manual = current[prior - offset];
+            var generated = steps[exit - offset];
+            if (!manual.Id.StartsWith("ng-pusher.", StringComparison.Ordinal) || baseline.Any(old => old.Id == manual.Id)
+                || manual.NextStepId != current[prior - offset + 1].Id || generated.NextStepId != steps[exit - offset + 1].Id
+                || manual.Action != generated.Action || manual.TargetId != generated.TargetId || manual.Parameter != generated.Parameter)
+                return generation;
+        }
+        if (steps[exit - 5].NextStepId != steps[exit - 4].Id) return generation;
+        steps[exit - 5] = Copy(steps[exit - 5]);
+        steps[exit - 5].NextStepId = steps[exit].Id;
+        steps.RemoveRange(exit - 4, 4);
+        return generation with { Steps = steps };
     }
 
     private static SequenceStepDefinition? FirstOnMainPath(List<SequenceStepDefinition> steps, SequenceStepAction action)
@@ -942,7 +1052,9 @@ public static class UnitSequenceGenerator
             var generalCylinders = cylinders.Where(part => part.Preset is not ("stopper" or "clamp" or "gripper" or "vacuum")).ToList();
             var pusherCandidates = pushers.Count > 0 ? pushers : generalCylinders.Where(part => part.Preset != "gen-act").ToList();
             // 같은 route의 배출 위치가 둘 이상이면 런타임 컴파일러가 유닛 ID 대상 배출을 오류로 보므로 배출 위치 ID를 대상으로 쓴다.
-            (_exits, _idRule) = (exits, exits.GroupBy(RouteOf).Any(group => group.Count() > 1));
+            // 이재 전 컨베이어에 전용 출구가 있으면 유닛 단위 판정이 이재 후의 공용 출구보다 그 출구를 먼저 고른다.
+            bool hasOtherStageExit = _stage is not null && _parts.Any(part => part.Kind == LayoutComponentKind.ExitPosition && !exits.Contains(part));
+            (_exits, _idRule) = (exits, hasOtherStageExit || exits.GroupBy(RouteOf).Any(group => group.Count() > 1));
 
             var main = new List<SequenceStepDefinition> { FirstStep() };
             AddFixedProductSensorWaits(main);
@@ -1076,7 +1188,11 @@ public static class UnitSequenceGenerator
 
             var ngExit = cameras.Count > 1 ? ngExits.FirstOrDefault(part => segments.All(item => item.Exit != part)) : exits.FirstOrDefault(part => part.MaterialRoute == "NG");
             var lastCylinders = pusherCandidates.Where(part => segments.All(item => item.Pusher != part) && !boxPushers.Contains(part)).ToList();
-            var pusher = lastCylinders.FirstOrDefault(part => LocalX(part) > _lastStopX) ?? lastCylinders.FirstOrDefault();
+            // 마지막 정지점 뒤에 푸셔가 여러 개면 NG 박스 안에 제품을 세울 수 있는 위치부터 쓴다.
+            var pusher = ngExit is null ? null : lastCylinders
+                .Where(part => LocalX(part) > _lastStopX && Math.Abs(LocalX(part) - LocalX(ngExit)) <= ngExit.Size.Width / 2)
+                .MinBy(part => Math.Abs(LocalX(part) - LocalX(ngExit)));
+            pusher ??= lastCylinders.FirstOrDefault(part => LocalX(part) > _lastStopX) ?? lastCylinders.FirstOrDefault();
             var proposals = boxPushers.Where(part => _declined?.Contains($"ng-exit:{part.Id}") != true).Select(NgBoxProposal).ToList();
             // route auto 배출 위치는 판정과 무관하게 받으므로 한 줄 흐름이 그것으로 배출할 수 있다.
             var autoExit = _idRule && _sendTo is null ? exits.FirstOrDefault(part => RouteOf(part) == "auto") : null;

@@ -130,8 +130,14 @@ public static class UnitBlueprintCloner
     public static UnitClonePlan Plan(MachineProjectDocument target, MachineProjectDocument source, string unitId, double dx, double dy, string? stationId,
         IReadOnlyCollection<string>? blueprintExternalIds = null,
         IReadOnlyList<BlueprintLinkTarget>? blueprintExternalTargets = null,
-        IReadOnlyDictionary<string, string>? externalMappings = null)
+        IReadOnlyDictionary<string, string>? externalMappings = null) =>
+        Plan(target, source, unitId, dx, dy, stationId, blueprintExternalIds, blueprintExternalTargets, externalMappings, name => name + " 복제");
+
+    public static UnitClonePlan Plan(MachineProjectDocument target, MachineProjectDocument source, string unitId, double dx, double dy,
+        string? stationId, IReadOnlyCollection<string>? blueprintExternalIds, IReadOnlyList<BlueprintLinkTarget>? blueprintExternalTargets,
+        IReadOnlyDictionary<string, string>? externalMappings, Func<string, string> copyName)
     {
+        ArgumentNullException.ThrowIfNull(copyName);
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(source);
         if (!double.IsFinite(dx) || !double.IsFinite(dy) || Math.Abs(dx) > PositionLimit || Math.Abs(dy) > PositionLimit)
@@ -220,12 +226,12 @@ public static class UnitBlueprintCloner
         // 이름: 시안처럼 유닛 · 장치 이름 뒤에 " 복제"를 붙이고, 장치 이름으로 시작하는 축 · 장치 정의 · 채널 이름은 새 장치 이름으로 바꾼다.
         var renames = new List<(string From, string To)>();
         var sourceUnitName = unit.Name;
-        unit.Name = sourceUnitName + " 복제";
+        unit.Name = copyName(sourceUnitName);
         if (unit.SlotName == sourceUnitName + " 자리") unit.SlotName = unit.Name + " 자리";
         foreach (var component in components)
         {
             var from = component.Name;
-            component.Name = from + " 복제";
+            component.Name = copyName(from);
             if (from.Length > 0) renames.Add((from, component.Name));
         }
         renames.Sort((left, right) => right.From.Length.CompareTo(left.From.Length));
@@ -241,7 +247,7 @@ public static class UnitBlueprintCloner
         foreach (var sequence in sequences)
             sequence.Name = sourceUnitName.Length > 0 && sequence.Name.Contains(sourceUnitName, StringComparison.Ordinal)
                 ? sequence.Name.Replace(sourceUnitName, unit.Name, StringComparison.Ordinal)
-                : sequence.Name + " 복제";
+                : copyName(sequence.Name);
 
         // 위치: 장치 자리와 그 장치가 쓰는 월드 좌표(축 위치 · 장착 위치 · 감지 중심 Y · 카메라가 보는 Y)를 같은 편차로 옮긴다.
         foreach (var component in components)
@@ -252,11 +258,22 @@ public static class UnitBlueprintCloner
                 throw new UnitCloneException("위치 편차는 ±5000 mm, 최종 배치도 ±5000 mm 범위여야 합니다.");
         }
         foreach (var axis in axes) axis.Position = axis.Position with { X = axis.Position.X + dx, Y = axis.Position.Y + dy };
+        // 중심만 한도에 고정하면 복제한 장치와 감지·촬영 위치가 어긋난다. X 전용 복제는 저장된 Y를 그대로 유지한다.
+        double ShiftCenter(double value, string messageKey)
+        {
+            double moved = value + dy;
+            if (!double.IsFinite(moved) || Math.Abs(moved) > CenterLimit)
+                throw new UnitCloneException("The shifted center must stay within ±1000 mm. Adjust the Y offset.") { UserMessageKey = messageKey };
+            return moved;
+        }
         foreach (var device in devices)
         {
             device.MountPosition = device.MountPosition with { X = device.MountPosition.X + dx, Y = device.MountPosition.Y + dy };
-            if (dy != 0 && device.Sensor is { DetectionCenterY: { } centerY } sensor) sensor.DetectionCenterY = Math.Clamp(centerY + dy, -CenterLimit, CenterLimit);
-            if (dy != 0 && device.Camera is { Geometry: { } geometry } camera) camera.Geometry = geometry with { CenterY = Math.Clamp(geometry.CenterY + dy, -CenterLimit, CenterLimit) };
+            if (dy == 0) continue;
+            if (device.Sensor is { DetectionCenterY: { } centerY } sensor)
+                sensor.DetectionCenterY = ShiftCenter(centerY, "Blueprint.SensorCenterRange");
+            if (device.Camera is { Geometry: { } geometry } camera)
+                camera.Geometry = geometry with { CenterY = ShiftCenter(geometry.CenterY, "Blueprint.CameraCenterRange") };
         }
         if (unit.BaseOrigin is { } origin) unit.BaseOrigin = origin with { X = origin.X + dx, Y = origin.Y + dy };
         if (unit.FixedProductX is { } productX) unit.FixedProductX = productX + dx;
@@ -276,10 +293,16 @@ public static class UnitBlueprintCloner
     /// 계획을 target에 넣어도 되는지 본다. IdConflict: 새 ID가 이미 있거나 서로 겹친다(그 사이 레시피가 바뀐 경우).
     /// RuleError: 넣은 뒤 새로 생기는 첫 배치 검증 오류(원래 있던 오류는 빼고 본다). target은 바꾸지 않는다.
     /// </summary>
-    public static (bool IdConflict, MachineProjectLayoutValidationError? RuleError) Validate(MachineProjectDocument target, UnitClonePlan plan)
+    public static (bool IdConflict, MachineProjectLayoutValidationError? RuleError) Validate(MachineProjectDocument target, UnitClonePlan plan) =>
+        Validate(target, plan, out _);
+
+    /// <summary>후속 검증용으로 복제 후의 독립된 문서를 돌려준다. 충돌 또는 배치 검증 실패 시 preview는 null이다.</summary>
+    public static (bool IdConflict, MachineProjectLayoutValidationError? RuleError) Validate(
+        MachineProjectDocument target, UnitClonePlan plan, out MachineProjectDocument? preview)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(plan);
+        preview = null;
         var existing = AllIds(target).ToHashSet(StringComparer.Ordinal);
         var incoming = plan.IdMap.Select(pair => pair.Value).ToList();
         if (incoming.Count != incoming.Distinct(StringComparer.Ordinal).Count() || incoming.Any(existing.Contains)
@@ -291,7 +314,9 @@ public static class UnitBlueprintCloner
         var validator = new MachineProjectLayoutValidator();
         var before = validator.Validate(copy).Errors.Select(Describe).ToHashSet(StringComparer.Ordinal);
         Apply(copy, plan);
-        return (false, validator.Validate(copy).Errors.FirstOrDefault(error => !before.Contains(Describe(error))));
+        var ruleError = validator.Validate(copy).Errors.FirstOrDefault(error => !before.Contains(Describe(error)));
+        if (ruleError is null) preview = copy;
+        return (false, ruleError);
     }
 
     /// <summary>계획의 복사본을 target에 더한다. 호출자가 편집 이력 한 건 안에서 부른다.</summary>

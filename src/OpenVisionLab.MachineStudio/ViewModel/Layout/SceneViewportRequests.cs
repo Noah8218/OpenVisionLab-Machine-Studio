@@ -9,7 +9,10 @@ internal enum SceneViewportMoveAction
     Update,
     Commit,
     Cancel,
-    MoveBy
+    MoveBy,
+    AlignConveyor,
+    NextLineAnchor,
+    PreviousLineAnchor
 }
 
 internal sealed record SceneSelectionRequest(LayoutItem Item, bool Toggle, bool SingleDevice = false);

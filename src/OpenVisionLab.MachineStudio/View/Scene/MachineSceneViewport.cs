@@ -36,7 +36,9 @@ public enum MachineSceneMoveAction
     Update,
     Commit,
     Cancel,
-    MoveBy
+    MoveBy,
+    NextLineAnchor,
+    PreviousLineAnchor
 }
 
 public sealed class MachineSceneMoveRequestedEventArgs(
@@ -194,6 +196,22 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
         typeof(bool), typeof(MachineSceneViewport), new PropertyMetadata(false, OnFollowContextChanged));
     public static readonly DependencyProperty IsShiftPanEnabledProperty = DependencyProperty.Register(nameof(IsShiftPanEnabled),
         typeof(bool), typeof(MachineSceneViewport), new PropertyMetadata(false));
+    public static readonly DependencyProperty IsLineAlignmentActiveProperty = DependencyProperty.Register(nameof(IsLineAlignmentActive),
+        typeof(bool), typeof(MachineSceneViewport), new PropertyMetadata(false));
+    public bool IsLineAlignmentActive
+    {
+        get => (bool)GetValue(IsLineAlignmentActiveProperty);
+        set => SetValue(IsLineAlignmentActiveProperty, value);
+    }
+
+    public static readonly DependencyProperty LinePreviewProperty = DependencyProperty.Register(nameof(LinePreview),
+        typeof(LineAlignmentPreview), typeof(MachineSceneViewport), new PropertyMetadata(null, (d, _) => ((MachineSceneViewport)d).InvalidateScene()));
+    public LineAlignmentPreview? LinePreview
+    {
+        get => (LineAlignmentPreview?)GetValue(LinePreviewProperty);
+        set => SetValue(LinePreviewProperty, value);
+    }
+
     /// <summary>시뮬레이션 기울인 보기의 이름 글자(라벨 · 축 이름) 표시. 끄면 축척 막대 글자와 고른 장치 이름만 남는다(시안 "이름" 토글). 그리기만 바꾸고 선택 · 끌기 판정에는 관여하지 않는다.</summary>
     public static readonly DependencyProperty AreNamesVisibleProperty = DependencyProperty.Register(nameof(AreNamesVisible),
         typeof(bool), typeof(MachineSceneViewport), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -405,6 +423,15 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     // 장면 위에 떠 있는 카드(실패 원인 카드 등)가 덮는 자리. 이름표와 선택 이름표가 이 사각형을 피해 놓인다.
     public static readonly DependencyProperty LabelObstacleElementProperty = DependencyProperty.Register(
         nameof(LabelObstacleElement), typeof(FrameworkElement), typeof(MachineSceneViewport), new PropertyMetadata(null, OnEquipmentPresentationChanged));
+
+    public static readonly DependencyProperty EditGuidesProperty = DependencyProperty.Register(
+        nameof(EditGuides), typeof(LayoutSceneGuides), typeof(MachineSceneViewport), new PropertyMetadata(null, OnLayoutGroupsChanged));
+
+    public LayoutSceneGuides? EditGuides
+    {
+        get => (LayoutSceneGuides?)GetValue(EditGuidesProperty);
+        set => SetValue(EditGuidesProperty, value);
+    }
 
     public static readonly DependencyProperty LayoutGroupsProperty = DependencyProperty.Register(
         nameof(LayoutGroups), typeof(IReadOnlyList<LayoutGroupDefinition>), typeof(MachineSceneViewport), new PropertyMetadata(null, OnLayoutGroupsChanged));
@@ -960,7 +987,12 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     {
         base.OnMouseLeave(e);
         _browsePickToObserve = null;
+        CancelOutsideLineDrag(e.GetPosition(this));
     }
+
+    private bool CancelOutsideLineDrag(Point point) =>
+        IsLineAlignmentActive && _pointerGesture is PointerGesture.Moving or PointerGesture.PendingMove &&
+        _pressedItem?.Kind == LayoutItemKind.Conveyor && !new Rect(RenderSize).Contains(point) && TryHandleEscape();
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -970,6 +1002,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
 
     internal bool MovePointer(Point point, MouseButtonState left, MouseButtonState middle = MouseButtonState.Released, MouseButtonState right = MouseButtonState.Released)
     {
+        if (CancelOutsideLineDrag(point)) return true;
         if (_browsePickToObserve is { } pick && PastBrowseDragThreshold(point - pick.Start))
             _browsePickToObserve = null;
 
@@ -1061,6 +1094,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
 
     internal void ReleaseLeftButton(Point point, ModifierKeys modifiers)
     {
+        if (CancelOutsideLineDrag(point)) return;
         if (TryCompletePendingBrowsePick(point, modifiers))
         {
             return;
@@ -1136,6 +1170,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     // 휠은 포인터 자리를 중심으로 확대 · 축소한다(장비 배치 3D 뷰포트와 같음).
     internal bool WheelZoom(Point point, int delta)
     {
+        if (delta != 0 && new Rect(RenderSize).Contains(point) && CycleLineAnchor(delta < 0)) return true;
         if (_pointerGesture != PointerGesture.None)
         {
             return false;
@@ -1143,6 +1178,15 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
 
         var zoomFactor = IsFollowEnabled ? Math.Exp(Math.Clamp(delta, -240, 240) * .002) : Math.Pow(1.12, delta / 120d);
         return ZoomBy(point, zoomFactor);
+    }
+
+    private bool CycleLineAnchor(bool next)
+    {
+        if (LinePreview is not { Choices.Length: > 1 } || PickSession is not null ||
+            _pointerGesture is not (PointerGesture.None or PointerGesture.PendingMove or PointerGesture.Moving)) return false;
+        MoveRequested?.Invoke(this, new MachineSceneMoveRequestedEventArgs(
+            next ? MachineSceneMoveAction.NextLineAnchor : MachineSceneMoveAction.PreviousLineAnchor, default));
+        return true;
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -1217,6 +1261,11 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             else picking.Cancel();
             return true;
         }
+        if (_pointerGesture == PointerGesture.None && LinePreview is not null)
+        {
+            MoveRequested?.Invoke(this, new MachineSceneMoveRequestedEventArgs(MachineSceneMoveAction.Cancel, default));
+            return true;
+        }
         if (_pointerGesture == PointerGesture.None)
         {
             if (IsFollowEnabled || SelectedItem is null) return false;
@@ -1269,6 +1318,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
 
     internal bool RequestKeyboardMove(Key key, ModifierKeys modifiers)
     {
+        if (IsKeyboardFocused && modifiers == ModifierKeys.None && key is Key.PageDown or Key.PageUp)
+            return CycleLineAnchor(key == Key.PageDown);
         if (!IsKeyboardFocused || !CanMovePlacement || _pointerGesture != PointerGesture.None ||
             SelectedItem?.IsSelected != true || SelectedItem.Component is null ||
             (modifiers & ~ModifierKeys.Shift) != ModifierKeys.None)
@@ -2637,7 +2688,18 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             }
             DrawShiftGuide(context);
             DrawSelectionOutline(context);
-            DrawRelationLines(context);
+            if (EditGuides?.Dragging != true) DrawRelationLines(context);
+            if (EditGuides is { } guides && IsDesignMode && UseEquipmentPresentation && PickSession is null &&
+                _renderedProjection is { } plan && _renderedGeometry is { } geometry)
+            {
+                SceneEditGuides.Draw(this, context, guides, geometry.Select(row => row.Item), (x, y) => plan.ToScreen(x, y), id =>
+                {
+                    var row = geometry.FirstOrDefault(rendered => rendered.Item.Id == id);
+                    if (row is null) return null;
+                    var shape = GetSceneGeometry(row);
+                    return plan.ToScreen(shape.X, shape.Y, shape.BaseElevation + shape.VerticalHeight);
+                }, _equipmentLabelRects, plan: true);
+            }
             if (ShowObservedSequenceConnections && snapshot is { ObservedSequenceConnections.IsEmpty: false } &&
                 _renderedProjection is { } projection && _renderedGeometry is { } renderedGeometry)
             {
@@ -2653,6 +2715,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             else ObservedSequenceConnectionOverlay.Stop(this);
             DrawPickOverlay(context);
             DrawLibraryDropPreview(context);
+            DrawLinePreview(context);
             return;
         }
 
@@ -2702,6 +2765,25 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
                 worldMaximum);
         }
         DrawLibraryDropPreview(context);
+    }
+
+    private void DrawLinePreview(DrawingContext context)
+    {
+        if (LinePreview?.Candidate is not { Anchor: { } anchor } plan || _resources is null ||
+            _renderedProjection is not { IsObliqueView: false } projection) return;
+
+        var outline = new SceneViewportGeometry(plan.X, plan.Y, plan.Item.Width, plan.Item.Height, plan.Item.RotationDegrees);
+        var corners = outline.GetFootprintCorners().Select(p => projection.ToScreen(p.X, p.Y)).ToArray();
+        var guide = new Pen(_resources.AccentBrush, 2) { DashStyle = new DashStyle([3, 2], 0) };
+        DrawPolygon(context, null, guide, corners);
+
+        var axis = anchor.Transform;
+        var angle = axis.RotationDegrees % 360 / 180;
+        double dx = anchor.Size.Width / 2 * double.CosPi(angle), dy = anchor.Size.Width / 2 * double.SinPi(angle);
+        var start = projection.ToScreen(axis.X - dx, axis.Y - dy);
+        var end = projection.ToScreen(axis.X + dx, axis.Y + dy);
+        context.DrawLine(guide, start, end);
+        context.DrawEllipse(_resources.DeviceFill, new Pen(_resources.AccentBrush, 3), plan.RailOffset == 0 ? start : end, 7, 7);
     }
 
     // Shift로 고정한 축의 안내선: 기준(주 선택) 장치 중심을 지나 ±4000 mm, X #ef4444 · Y #22c55e, 점선 6 4(spec5:633).
@@ -2976,6 +3058,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
         {
             if (!byId.TryGetValue(edge.SubjectId, out var subject) || !byId.TryGetValue(edge.TargetId, out var target)) continue;
             if (edge.Kind == SceneRelationKind.FeedConveyor && subject.Item.UnitId != target.Item.UnitId) continue;
+            if (ReadLocalValue(EditGuidesProperty) != DependencyProperty.UnsetValue &&
+                EditGuides?.Links.Any(link => link.ExistingPlanLine && link.SubjectId == edge.SubjectId && link.TargetId == edge.TargetId) != true) continue;
             Point[] points;
             var anchorIsTopLeft = false;
             if (edge.Kind == SceneRelationKind.Mount)
@@ -3029,6 +3113,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             }
         }
 
+        // 편집 화면의 장치·신호 이름은 두 시점이 공유하는 SceneEditGuides에서 한 번만 그린다.
+        if (EditGuides is not null) return;
         // 이름표: 글자 11 px 흰색, 바탕 #0f172a(.82) + 선 색 테두리. 겹치면 아래로 16 px씩 비킨다(최대 10번).
         var texts = drawn.Select(line => GetText(RelationLabel(line.Kind), 11, RelationLabelText)).ToArray();
         var rects = drawn.Select((line, i) => line.AnchorIsTopLeft
@@ -5296,6 +5382,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             DrawHaloText(context, labelText, 13, _resources.SceneSelectedTextBrush, origin, semiBold: true);
             return;
         }
+        if (EditGuides is not null) _equipmentLabelRects.Add(new Rect(origin, labelSize));
         var outline = new Pen(_resources!.DeviceFill, 3 * pixelScale);
         context.DrawGeometry(null, outline, formatted.BuildGeometry(origin));
         context.DrawText(formatted, origin);

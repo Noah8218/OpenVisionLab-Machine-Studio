@@ -28,6 +28,7 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
     private bool _conditionStepsTruncated;
     private readonly HashSet<string> _posedAcquisitions = new(StringComparer.Ordinal);
     private readonly List<RunStepRecord> _steps = [];
+    private readonly Dictionary<(string Sequence, string Step), (int Count, TimeSpan Total)> _durations = [];
     private readonly Dictionary<string, (string? StepId, SequenceExecutionStatus Status, string? ActiveSequenceId)> _previousSteps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RunUnitEventRange> _unitEventRanges = new(StringComparer.Ordinal);
     private int _unitEventOrdinal;
@@ -105,8 +106,15 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
         string? productAfter, TimeSpan time, TimeSpan fixedStep, bool stoppedOnFault, IReadOnlyList<ServoAxisComponent> axes,
         string? expectedSequenceId, string? expectedStepId)
     {
-        if (_conditionStepsTruncated) return;
         string sequenceId = before.ActiveSequenceId ?? before.SequenceId;
+        if (result is { Transitioned: true, Error: null } && before.CurrentStepId is { } finished &&
+            result.PreviousStepId == finished && result.PreviousSequenceId == sequenceId)
+        {
+            var key = (sequenceId, finished);
+            var prior = _durations.GetValueOrDefault(key);
+            _durations[key] = (prior.Count + 1, prior.Total + before.ElapsedInStep + fixedStep);
+        }
+        if (_conditionStepsTruncated) return;
         if (before.CurrentStepId is not { } stepId)
         {
             _activeConditionSteps.Remove(before.SequenceId);
@@ -243,6 +251,8 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
         return record with
         {
             Steps = _steps.Count == 0 ? null : _steps.ToArray(),
+            StepDurations = _durations.Count == 0 ? null : _durations.Select(pair =>
+                new RunStepDuration(pair.Key.Sequence, pair.Key.Step, pair.Value.Count, pair.Value.Total)).ToArray(),
             SceneEvents = _sceneEvents.ToArray(),
             AnalogComparisons = _analogComparisons.Count == 0 ? null : _analogComparisons.ToArray(),
             ConditionSteps = _conditionStepsTruncated ? null : _conditionSteps.ToArray(),

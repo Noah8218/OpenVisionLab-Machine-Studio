@@ -14,7 +14,17 @@ public enum SequenceDebugPauseReason
     SequenceAborted
 }
 
-public sealed record SequenceBreakpointSnapshot(string SequenceId, string StepId);
+public enum BreakpointTrigger
+{
+    Always, SignalOn, SignalOff, ProductPresent, ProductAbsent, VerdictOk, VerdictNg
+}
+
+public sealed record BreakpointCondition(BreakpointTrigger Trigger, string? ChannelId = null);
+
+public sealed record SequenceBreakpointSnapshot(string SequenceId, string StepId)
+{
+    public BreakpointCondition Condition { get; init; } = new(BreakpointTrigger.Always);
+}
 
 public sealed class SequenceDebugSnapshot
 {

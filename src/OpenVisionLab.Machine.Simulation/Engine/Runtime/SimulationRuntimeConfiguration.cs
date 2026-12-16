@@ -150,6 +150,7 @@ public sealed class SimulationRuntimeConfiguration
             Acceleration = source.Acceleration,
             Deceleration = source.Deceleration,
             FollowingErrorLimit = source.FollowingErrorLimit,
+            TeachingProfiles = source.TeachingProfiles,
             DriveSignals = source.DriveSignals
         };
     }

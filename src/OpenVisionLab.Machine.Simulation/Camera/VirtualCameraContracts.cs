@@ -538,6 +538,8 @@ public sealed record VirtualCameraAcquisitionResult(
     NumericalCameraInput? NumericalInput = null,
     VirtualCameraCaptureInput? CaptureInput = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ForcedDecision { get; init; }
     public CameraPoseMeasurement? PoseMeasurement { get; init; }
     public CameraTextReading? TextReading { get; init; }
 }

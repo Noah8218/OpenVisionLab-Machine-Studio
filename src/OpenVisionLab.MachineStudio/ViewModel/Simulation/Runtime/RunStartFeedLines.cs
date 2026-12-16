@@ -15,6 +15,9 @@ public static class RunStartFeedLines
     /// <summary>새 레시피의 반복(투입) 기본값. 투입 장치가 없을 때 TotalFeedCount가 비어 있으면 이 값을 쓴다.</summary>
     public const int DefaultRepeatCount = 5;
 
+    internal static string FeedCount(int count) =>
+        string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(count == 1 ? "R24.FeedCountOne" : "R24.FeedCount"), count);
+
     /// <summary>투입 장치가 없는 1사이클 창의 반복 안내. 값이 기본값 5이면 "반복 5회(기본값)", 아니면 "설정한 반복 n회". 투입 장치가 있거나 1사이클이 아니면 null.</summary>
     public static string? RepeatNote(MaterialFlowDefinition flow, RunStartKind kind)
     {
