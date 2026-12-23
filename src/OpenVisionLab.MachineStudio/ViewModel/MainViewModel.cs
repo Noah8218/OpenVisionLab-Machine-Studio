@@ -340,7 +340,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             selectRecipeExportDestination: selectApprovedRecipeCopyDestination is null && selectRecipeCopyDestination is null
                 ? _projectFileDialogHost.SelectRecipeExportDestination : null,
             selectPackageDirectory: _projectFileDialogHost.SelectPackageDirectory);
-        _projectLifecycle.ResolvePendingAuthoring = TryResolvePendingClickRecording;
+        _projectLifecycle.ResolvePendingAuthoring = () => TryResolvePendingClickRecording() && ResolveCameraDrafts();
         var initialRuntime = BuildRuntimeConfiguration(CurrentProject, CurrentProjectPath);
         _shellNavigation = new(
             initialProject is null,
@@ -398,7 +398,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
         ProjectTree = new ProjectTreeViewModel();
         ProjectTree.ResolvePendingPlacementDraft = TryResolvePendingPlacementDraft;
-        Properties = new PropertiesViewModel();
+        Properties = new PropertiesViewModel { Project = () => CurrentProject };
         Layout = new MachineLayoutViewModel(TryResolvePendingPlacementDraft);
         EquipmentObservation.PropertyChanged += (_, change) =>
         {
@@ -455,7 +455,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             });
         _manualEquipment.PropertyChanged += OnManualEquipmentPropertyChanged;
         SequenceEditor = new SequenceEditorViewModel(() => IsEditLockedByRun, () => ShowEditLockedHint(),
-            StudioUiPreferenceStore.CreateDefault());
+            StudioUiPreferenceStore.CreateDefault()) { EditHistory = Layout.EditHistory };
         SequenceEditor.CycleDraftUnitContext = () => Layout?.ActiveUnitId;
         SequenceEditor.DraftRevisionProvider = () => _projectLifecycle.Revision;
         SequenceEditor.StepValueHintApplied = text => ShowToast(text);
@@ -533,10 +533,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             () =>
             {
                 _layoutAuthoring!.Reset();
-                MarkProjectChanged();
-                SequenceEditor.RefreshAuthoringTargets();
-                OnPropertyChanged(nameof(RunButtonTooltip)); OnPropertyChanged(nameof(IsRunAllImageSetsVisible)); OnPropertyChanged(nameof(RunAllImageSetsText));
-                OnPropertyChanged(nameof(RunButtonText)); // 이미지 세트 장수 · 제외 · 소스 지정이 바뀐 직후 "1사이클 실행 (n장 중 1장)" 갱신
+                MarkCameraSourceChanged();
             },
             status =>
             {
@@ -554,19 +551,20 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             completedRuns: () => RunHistory?.Runs.Select(run => run.Record).ToArray() ?? [],
             projectPath: () => CurrentProjectPath,
             readCaptureSource: (path, capture, token) => RunHistory!.ReadCaptureSourceAsync(path, capture, token),
-            applyDefinitionChange: change => _layoutAuthoring!.TryApplyDefinitionChange(change),
+            applyDefinitionChange: change => _layoutAuthoring!.TryApplyDefinitionChange(change, includeStations: false, includeInputs: true),
             showToast: ShowToast,
             isEditLockedByRun: () => IsEditLockedByRun,
             fixedInputBlockReason: () => SequenceEditor.HasPendingStepDraft || Layout.SelectedComponentEditor?.HasPendingInspectorDraft == true ? "Camera.FixedRun.BlockedPendingInput" : InspectionLink?.HasPendingRequest == true ? "Camera.FixedRun.BlockedPendingRequest" : null,
             latestRequest: LiveVerdictRequestFor,
             runNumber: runId => RunHistory?.RunNumber(runId));
+        _camera.RecordedSourceChanged = MarkCameraSourceChanged;
         _camera.CaptureEditor.ChooseIndustrialSample = _mainWpfInteractionHost.SelectIndustrialSample;
         _camera.JudgeRule.ShowDialog = _mainWpfInteractionHost.ShowCameraJudgeRule;
         SequenceGenerationInfoPresenter = _mainWpfInteractionHost.ShowSequenceGenerationInfo;
         _camera.ApplyCaptureSpotChangeWithNotice = (change, notice) => _layoutAuthoring!.TryApplyDefinitionChange(change, includeStations: false, noticeAfterCommit: () => notice);
-        _camera.JudgeRule.ApplyRoiDefinitionChange = change =>
+        _camera.ApplyCameraSetting = _camera.JudgeRule.ApplyRoiDefinitionChange = change =>
         {
-            if (!_layoutAuthoring!.TryApplyCameraRoiChange(change)) return false;
+            if (!_layoutAuthoring!.TryApplyCameraSetting(change)) return false;
             MarkProjectChanged();
             return true;
         };
@@ -599,6 +597,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RuntimeDebugger.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(RuntimeDebuggerViewModel.LastSequenceError)) return;
+            RaiseCanExecuteChanged(_openStopTarget);
             InspectionLink?.Refresh(Extensibility.StudioInspectionRefresh.Status);
             _camera.RefreshLiveVerdict();
             if (RuntimeDebugger.LastSequenceError is { Error.Code: SequenceExecutionErrorCode.VisionResultTimedOut } timeout)
@@ -695,6 +694,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             restoreDisplayRevision: RestoreProjectDisplayRevision,
             showCameraMountNotice: ShowCameraMountNotice);
         _layoutAuthoring.CompleteConfirmedGeneration = CompleteFreshAutomaticRun;
+        _layoutAuthoring.PrepareCameraRestore = Camera.PrepareHistoryRestore;
         bool CanShowImpact() => !_disposed && !IsModeTransitioning && Navigation.IsEquipmentWorkspace &&
             Layout.SelectionCount == 1 && Layout.SelectedItem?.Component is not null && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen;
         ShowPlacementImpactCommand = new RelayCommand(_ =>
@@ -713,7 +713,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         }, _ => CanSuggestPlacement());
         var replacement = new DeviceReplacement();
         bool CanReplaceDevice() => CanReviewAlignment() && Layout.SelectionCount == 1 && Layout.SelectedItem?.Component is not null;
-        ReplaceDeviceCommand = new RelayCommand(_ => replacement.Review(this, _mainMessageDialogHost.ChooseReplacement, CanReplaceDevice), _ => CanReplaceDevice());
+        ReplaceDeviceCommand = CreateAsyncCommand(_ => replacement.ReviewAsync(this, _mainMessageDialogHost.ChooseReplacement, CanReplaceDevice), _ => CanReplaceDevice());
         bool CanCheckClearance() => CanReviewAlignment() && Layout.CanCheckClearance;
         CheckLayoutClearanceCommand = new RelayCommand(_ =>
         {
@@ -753,11 +753,23 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             change => _layoutAuthoring.TryApplyDefinitionChange(change));
         UnitSettings = new UnitSettingsDialogViewModel(() => CurrentProject, TryApplyUnitSettingsAsked,
             () => IsEquipmentSlotsPanelOpen = false,
-            unitId => { if (MoveWholeUnitCommand.CanExecute(unitId)) MoveWholeUnitCommand.Execute(unitId); });
+            unitId => { if (MoveWholeUnitCommand.CanExecute(unitId)) MoveWholeUnitCommand.Execute(unitId); })
+        {
+            CommitHandoff = plan =>
+            {
+                if (SequenceEditor.HasPendingStepDraft || Layout.SelectedComponentEditor?.HasPendingInspectorDraft == true ||
+                    !_layoutAuthoring.TryConnectConveyors(plan)) return false;
+                MarkProjectChanged();
+                RefreshDefinitionPresentation(Layout.SelectedItem?.Id);
+                return true;
+            }
+        };
         MaterialFlowSettings.RunSettingsApplied = () =>
         {
             var flow = CurrentProject.MaterialFlow;
-            var unit = flow.Enabled
+            var lanes = MaterialFlowRuntimeProviders.FeedLaneCount(CurrentProject);
+            var unit = lanes > 1 && flow.TotalFeedCount is int each ? RunStartFeedLines.LaneSummary(lanes, each)
+                : flow.Enabled
                 ? (flow.TotalFeedCount is { } fed ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.FeedUnit"), fed) : OpenVisionLanguageService.T("R24.UnlimitedFeed"))
                 : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.RepeatUnit"), flow.TotalFeedCount ?? 5);
             ShowToast(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.SettingsAppliedToast"), unit));
@@ -820,28 +832,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RunHistory.StartRecording(AttachInspectionWaits(TagTrialRuns(recordedRuns.RunRecordReader)), recordedRuns.ObserveCylinderResets());
         RunHistory.Runs.CollectionChanged += OnRunCaptureCatalogChanged;
         RunHistory.LoadProject();
-        RunResultSummary = new RunResultSummaryViewModel(RunHistory, () => CurrentProject,
-            openIntegration: OpenCameraIntegrationSettings,
-            isConditionStillOn: name => FaultManager?.VisionConditions is { } live && live.ResponseMode.ToString() == name,
-            disableCondition: _ =>
-            {
-                if (FaultManager?.VisionConditions is not { } live) return;
-                live.ResponseMode = InspectionResponseMode.FollowRecipe;
-                ShowToast(OpenVisionLanguageService.T("Alarm.BandConditionsOffToast"));
-            },
-            addNgExit: unitId => { if (IsEditLockedByRun) ShowEditLockedHint(); else _layoutAuthoring.TryAddNgExit(unitId); },
-            regenerate: unitId => { if (IsEditLockedByRun) ShowEditLockedHint(); else _layoutAuthoring.TryGenerateUnitSequence(unitId); },
-            canEdit: () => IsSceneEditable && !IsEditLockedByRun,
-            findRunFault: FindRecordedRunFault, openFaultStep: NavigateVerificationStep,
-            addBranch: unitId =>
-            {
-                if (Navigation.ReturnFromResultsCommand.CanExecute(null)) Navigation.ReturnFromResultsCommand.Execute(null);
-                TryAddJudgmentBranch(unitId);
-            });
-        RunResultSummary.AttachNavigation(Navigation, ShowEquipmentUnitCommand);
-        FaultManager.VisionConditions.Changed += (_, _) => RunResultSummary.RefreshWaitCondition();
-        PropertyChanged += (_, args) => { if (args.PropertyName is nameof(IsSceneEditable) or nameof(IsRunning) or nameof(IsBatchRunning) or nameof(HasAutomaticRun)) RunResultSummary.RefreshNgRoutes(); };
-        RunHistory.PropertyChanged += OnRunHistorySessionRunChanged;
         _runtimeProjectionCoordinator = new(
             _sessionParticipants.ApplySnapshot,
             SimulationWorkspace,
@@ -864,6 +854,28 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                     _camera.RefreshProjection();
                 }
             });
+        RunResultSummary = new RunResultSummaryViewModel(RunHistory, () => CurrentProject,
+            openIntegration: OpenCameraIntegrationSettings,
+            isConditionStillOn: name => FaultManager?.VisionConditions is { } live && live.ResponseMode.ToString() == name,
+            disableCondition: _ =>
+            {
+                if (FaultManager?.VisionConditions is not { } live) return;
+                live.ResponseMode = InspectionResponseMode.FollowRecipe;
+                ShowToast(OpenVisionLanguageService.T("Alarm.BandConditionsOffToast"));
+            },
+            addNgExit: unitId => { if (IsEditLockedByRun) ShowEditLockedHint(); else _layoutAuthoring.TryAddNgExit(unitId); },
+            regenerate: unitId => { if (IsEditLockedByRun) ShowEditLockedHint(); else _layoutAuthoring.TryGenerateUnitSequence(unitId); },
+            canEdit: () => IsSceneEditable && !IsEditLockedByRun,
+            findRunFault: FindRecordedRunFault, openFaultStep: NavigateVerificationStep,
+            addBranch: unitId =>
+            {
+                if (Navigation.ReturnFromResultsCommand.CanExecute(null)) Navigation.ReturnFromResultsCommand.Execute(null);
+                TryAddJudgmentBranch(unitId);
+            });
+        RunResultSummary.AttachNavigation(Navigation, ShowEquipmentUnitCommand);
+        FaultManager.VisionConditions.Changed += (_, _) => RunResultSummary.RefreshWaitCondition();
+        PropertyChanged += (_, args) => { if (args.PropertyName is nameof(IsSceneEditable) or nameof(IsRunning) or nameof(IsBatchRunning) or nameof(HasAutomaticRun)) RunResultSummary.RefreshNgRoutes(); };
+        RunHistory.PropertyChanged += OnRunHistorySessionRunChanged;
         _selectionSynchronization = new(
             ProjectTree,
             Layout,
@@ -955,6 +967,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 HasTerminalAlarm = IsTerminalAlarmSnapshot(_simulationSession.Engine.CurrentSnapshot),
                 AutomaticExternalInspectionEnabled = !IsFirstUseBuiltInExample && WaitsForExternalInspection,
                 AuthoredAutomaticStart = ReadAuthoredAutomaticStart(),
+                RequiresLineStartQualification = CurrentProject.ExtensionData?.ContainsKey(IStudioLineStartQualification.ProjectMarker) == true,
                 IsManualControlEntryPending = _manualEquipment.IsStartingManualControl,
                 AutomaticExternalInspectionWaiting = WaitsForExternalInspection
                     && _simulationSession.Engine.CurrentSnapshot.RunMode == SimulationRunMode.Paused
@@ -964,6 +977,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             },
             EnsureRuntimeDefinitionApplied = EnsureRuntimeDefinitionAppliedAsync,
             PrepareAutomaticExternalInspection = PrepareExternalInspectionAsync,
+            QualifyAutomaticStart = QualifyAutomaticStartAsync,
             SetDesignMode = value =>
             {
                 if (!_disposed)
@@ -1017,7 +1031,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                     // 알람 띠 [알람 초기화]는 실행 제어가 한가할 때만 누를 수 있으므로 명령 상태가 바뀔 때 다시 정한다.
                     if (RuntimeAlarmBand?.IsVisible == true) RuntimeAlarmBand.RefreshResetAvailability();
                     // 실행 제어가 한가해지는 때(1사이클 완료 뒤 일시정지 처리 끝 등)가 실행이 끝난 마지막 신호다. 실행 제어의 직렬 구간이 풀린 뒤 UI 스레드에서 본다.
-                    _uiDispatcher.BeginInvoke(new Action(ResumeEditingAfterFinishedRun));
+                    _uiDispatcher.BeginInvoke(new Action(() => ResumeEditingAfterFinishedRun()));
                 }
             },
             Dispatch = action =>
@@ -1300,7 +1314,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private sealed class StudioHostAdapter : OpenVisionLab.MachineStudio.Extensibility.IStudioHost,
         OpenVisionLab.MachineStudio.Extensibility.IStudioSelection, OpenVisionLab.MachineStudio.Extensibility.IStudioRunState,
-        OpenVisionLab.MachineStudio.Extensibility.IStudioCommands, OpenVisionLab.MachineStudio.Extensibility.IStudioEditing
+        OpenVisionLab.MachineStudio.Extensibility.IStudioCommands, OpenVisionLab.MachineStudio.Extensibility.IStudioEditing,
+        OpenVisionLab.MachineStudio.Extensibility.IStudioLocalizedNotifications
     {
         private readonly MainViewModel _main;
 
@@ -1314,6 +1329,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         public string? CurrentProjectPath => _main.CurrentProjectPath;
         public event EventHandler? ProjectChanged;
         public void Notify(string message) => _main.ShowToast(message);
+        public void NotifyLocalized(string resourceKey) => _main.ShowLocalizedToast(resourceKey);
         public System.Windows.Window? OwnerWindow => _main.ShellOwner;
         public double ShellScale => _main._mainWpfInteractionHost.CurrentScale;
         public void SetDocumentBackdrop(bool open) => MainWpfInteractionHost.SetDocumentBackdrop(open);
@@ -1400,13 +1416,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         bool OpenVisionLab.MachineStudio.Extensibility.IStudioEditing.Edit(string editName, Func<MachineProjectDocument, bool> change)
         {
             var changed = false;
-            var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-            LayoutAuthoringHistoryViewModel.PendingEditName = editName;
-            try
+            using (_main.Layout.EditHistory.BeginEdit(editName))
             {
                 if (!_main._layoutAuthoring.TryApplyDefinitionChange(() => changed = change(_main.CurrentProject))) return false;
             }
-            finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
             if (changed) _main.MarkProjectChanged();
             return changed;
         }
@@ -1602,6 +1615,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public bool CanOfferCameraArmFix => IsSceneEditable && !IsEditLockedByRun;
 
     private string _toastText = string.Empty;
+    private string? _toastResourceKey;
     private System.Windows.Threading.DispatcherTimer? _toastTimer;
     // 시퀀스 편집 드래그 안내 토스트를 띄울 때의 문구. 그 화면을 떠날 때 이 토스트만 골라 닫는 데 쓴다.
     private string _sequenceDragHintText = string.Empty;
@@ -1696,6 +1710,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private void ClearToast()
     {
         _toastTimer?.Stop();
+        _toastResourceKey = null;
         ToastText = string.Empty;
         ToastActionText = string.Empty;
         ToastActionCommand = null;
@@ -1709,6 +1724,9 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     /// <summary>화면 아래 토스트를 4.5초 보인다. 같은 문구를 다시 요청하면 타이머만 다시 시작한다.</summary>
     internal void ShowToast(string text) => ShowToast(text, null, null);
+
+    internal void ShowLocalizedToast(string resourceKey) =>
+        ShowToast(OpenVisionLanguageService.T(resourceKey), null, null, null, null, null, resourceKey);
 
     /// <summary>단추가 하나 있는 토스트. actionText가 비면 단추 없는 토스트다.</summary>
     internal void ShowToast(string text, string? actionText, Action? action) => ShowToast(text, actionText, action, null);
@@ -1764,9 +1782,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     internal void ShowToast(string text, string? actionText, Action? action, string? detail) => ShowToast(text, actionText, action, detail, null, null);
 
     /// <summary>단추 둘짜리 토스트. 둘째 단추는 첫째 단추가 있을 때만 붙고, 누르면 첫째와 같이 토스트를 지운 뒤 동작을 실행한다.</summary>
-    internal void ShowToast(string text, string? actionText, Action? action, string? detail, string? secondaryActionText, Action? secondaryAction)
+    internal void ShowToast(string text, string? actionText, Action? action, string? detail, string? secondaryActionText, Action? secondaryAction) =>
+        ShowToast(text, actionText, action, detail, secondaryActionText, secondaryAction, null);
+
+    private void ShowToast(string text, string? actionText, Action? action, string? detail, string? secondaryActionText,
+        Action? secondaryAction, string? resourceKey)
     {
         if (_disposed || string.IsNullOrEmpty(text)) return;
+        _toastResourceKey = resourceKey;
         var hasAction = !string.IsNullOrEmpty(actionText) && action is not null;
         var hasSecondary = hasAction && !string.IsNullOrEmpty(secondaryActionText) && secondaryAction is not null;
         ToastDetailOpen = false;
@@ -2145,9 +2168,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     // 유닛 · 선택 장치가 바뀌거나 추가 뒤 시퀀스가 바뀌면 항목과 기본 선택(대화상자용 규칙)을 다시 계산한다. 유닛이 없으면 비운다.
     private void RebuildEquipmentComponentLibraryPositions()
     {
-        var steps = _equipmentComponentLibraryUnitId is null ? null
-            : CurrentProject.Sequences.FirstOrDefault(sequence => sequence.UnitId == _equipmentComponentLibraryUnitId)?.Steps;
-        _equipmentComponentLibraryPositions = _equipmentComponentLibraryUnitId is null ? [] : StepInsertPositionList.BuildForDialog(steps ?? []);
+        var sequence = _equipmentComponentLibraryUnitId is null ? null
+            : CurrentProject.Sequences.FirstOrDefault(item => item.UnitId == _equipmentComponentLibraryUnitId);
+        var steps = sequence?.Steps;
+        _equipmentComponentLibraryPositions = _equipmentComponentLibraryUnitId is null ? [] : StepInsertPositionList.BuildForDialog(
+            steps ?? [], sequence?.Id, OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(CurrentProject));
         OnPropertyChanged(nameof(EquipmentComponentLibraryPositions));
         SelectedEquipmentComponentLibraryPosition = _equipmentComponentLibraryUnitId is null ? null
             : StepInsertPositionList.DefaultPositionForDialog(_equipmentComponentLibraryPositions, steps ?? []);
@@ -2270,7 +2295,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             // spec5:763 끌어 놓은 직후 0.4 s의 클릭은 중복 추가라서 무시한다.
             if (OpenVisionLab.MachineStudio.Behavior.LibraryDragBehavior.IsWithinClickGuard(_libraryDragEndedMs, Environment.TickCount64)) return;
-            AddEquipmentPaletteCard(parameter as DeviceCardItem);
+            AddEquipmentPaletteCard(parameter as DeviceCardItem, reviewBelts: true);
         },
         parameter => CanAddEquipmentPaletteCard(parameter as DeviceCardItem));
 
@@ -2335,7 +2360,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     // 형태 버튼: 표의 바탕 장치를 순서대로 팔레트 클릭과 같은 경로(AddEquipmentPaletteCard)로 넣고, 되돌리기 한 건으로 묶는다.
     public ICommand PickLineFormCommand => _pickLineFormCommand ??= CreateRelayCommand(
-        parameter => PickLineForm(parameter as string), parameter => ShowLineFormPick && ((parameter as string == RobotPickPlaceCard.Key && RobotPickPlaceCard.IsAvailable) || LineFormCatalog.All.Any(form => form.Key == parameter as string)));
+        parameter => PickLineForm(parameter as string), parameter => ShowLineFormPick && parameter is string key &&
+            (key == RobotPickPlaceCard.Key && RobotPickPlaceCard.IsAvailable ||
+             key == LineFormCatalog.InspectionKey && CanBuildInspectionLine ||
+             key == LineFormCatalog.SortKey && Layout.AutoConnectDefaultSteps && CanBuildInspectionLine ||
+             LineFormCatalog.All.Any(form => form.Key == key)));
+
+    private bool CanBuildInspectionLine => ShowLineFormPick && LineFormCatalog.Inspection.BaseDeviceNames.All(name =>
+        EquipmentPaletteBaseGroups.SelectMany(group => group.Cards).Any(card => card.Spec.Name == name && CanAddEquipmentPaletteCard(card)));
 
     public ICommand StartEmptySceneCommand => _startEmptySceneCommand ??= CreateRelayCommand(_ =>
     {
@@ -2346,13 +2378,30 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private void PickLineForm(string? key)
     {
         if (key == RobotPickPlaceCard.Key) { PickRobotPickPlace(); return; }
-        var form = LineFormCatalog.All.FirstOrDefault(candidate => candidate.Key == key);
+        var separate = key == LineFormCatalog.SortKey;
+        if (separate && !Layout.AutoConnectDefaultSteps) return;
+        var form = separate || key == LineFormCatalog.InspectionKey ? LineFormCatalog.Inspection
+            : LineFormCatalog.All.FirstOrDefault(candidate => candidate.Key == key);
         if (form is null || !ShowLineFormPick) return;
         var palette = EquipmentPaletteBaseGroups.SelectMany(group => group.Cards).ToArray();
         var cards = form.BaseDeviceNames.Select(name => palette.FirstOrDefault(card => card.Spec.Name == name)).ToArray();
         if (cards.Any(card => card is null || !CanAddEquipmentPaletteCard(card))) return;
-        _layoutAuthoring.TryRunAsOneEdit(() => { foreach (var card in cards) AddEquipmentPaletteCard(card); });
-        if (Layout.Items.Count > 0) _pickedLineFormKeys[CurrentProject.Id] = form.Key;
+        _layoutAuthoring.TryRunAsOneEdit(() =>
+        {
+            var before = _layoutAuthoring.CaptureRollbackPoint();
+            foreach (var card in cards) AddEquipmentPaletteCard(card);
+            var unit = Layout.SelectedItem?.Component?.UnitId;
+            if (Layout.Items.Count < cards.Length || separate &&
+                (string.IsNullOrEmpty(unit) || !_layoutAuthoring.TryAddPusher(unit) ||
+                 !CurrentProject.Sequences.Any(sequence => sequence.UnitId == unit &&
+                     sequence.Steps.Any(step => step.Action == SequenceStepAction.BranchInspection)) ||
+                 !Layout.Items.Any(item => item.Component is { MaterialRoute: "NG", Kind: LayoutComponentKind.ExitPosition })))
+            {
+                _layoutAuthoring.Rollback(before);
+                ShowToast(OpenVisionLanguageService.T("LineForm.Rollback"));
+            }
+        });
+        if (Layout.Items.Count > 0) _pickedLineFormKeys[CurrentProject.Id] = form == LineFormCatalog.Inspection ? "conveyor" : form.Key;
         OnPropertyChanged(nameof(EquipmentPaletteCardGroups));
     }
 
@@ -2376,6 +2425,12 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private void OnLineFormInputChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName is nameof(ShowLineFormPick) or nameof(IsNewProjectNameEntryEnabled) or nameof(IsNewProjectNameDialogOpen))
+        {
+            RaiseCanExecuteChanged(_pickLineFormCommand);
+            RaiseCanExecuteChanged(_startEmptySceneCommand);
+            return;
+        }
         if (args.PropertyName is nameof(IsDesignMode) or nameof(IsRunMode) or nameof(IsRunning) or nameof(IsSceneEditable) or nameof(HasAuthoredLayout)
             or nameof(IsStationUnitEditorOpen) or nameof(IsEquipmentComponentLibraryDialogOpen) or nameof(CurrentProject))
         {
@@ -2450,6 +2505,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             OnPropertyChanged(nameof(IsEquipmentSlotsPanelOpen)); // 토글 단추의 눌림을 되돌린다.
             return;
         }
+        if (ToastActionCommand is null && ToastSecondaryActionCommand is null) ClearToast();
         UnitSettings.Open(unitId);
         SetProperty(ref _isEquipmentSlotsPanelOpen, true, nameof(IsEquipmentSlotsPanelOpen));
     }
@@ -3304,6 +3360,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     {
         if (e.PropertyName == nameof(Layout.SelectedItem))
         {
+            if (!_isApplyingProject && Navigation.IsEquipmentWorkspace && !Navigation.IsSequenceWorkspace && !IsRunning)
+                _selectionSynchronization.RememberEquipmentChoice();
             RaiseSelectedDeviceChanged();
             if (Navigation.IsSimulationDevicesOpen) _executionConditions?.Refresh();
         }
@@ -3385,6 +3443,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         : IsRunning ? OpenVisionLanguageService.T("Shell.Running")
         // 알람으로 멈춘 실행은 "일시정지"가 아니라 정지 상태다. [정지] 또는 새 실행으로 끝낸다.
         : IsAlarmStopped ? OpenVisionLanguageService.T("Shell.State.AlarmStopped")
+        : _simulationSession.Engine.CurrentSnapshot.SequenceDebug.PauseReason == SequenceDebugPauseReason.SequenceAborted
+            ? OpenVisionLanguageService.T("Equipment.State.Aborted")
         : OpenVisionLanguageService.T(RuntimeProjection.ControlOwner == SimulationControlOwner.Definition && RuntimeProjection.TickIndex == 0
             ? "Equipment.State.Ready" : "Shell.Paused");
     public string? ActiveSimulationRunId => ((ISimulationRunRecordSource)_simulationSession.Engine).ActiveRunId;
@@ -3450,11 +3510,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         get
         {
             if (!HasActiveSimulationRun) return RunHistory.HasSessionRun ? RunHistory.SessionRunProductText : OpenVisionLanguageService.T("SimView.NoRun");
-            var snapshot = _simulationSession.Engine.CurrentSnapshot;
-            var exits = snapshot.UnitMaterialExits;
-            // R5X2: 흐름이 꺼진 고정 지그의 사이클 판정은 배출되지 않으므로 별도 합계(MaterialSupply)를 더한다.
-            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("SimView.ProductCount"),
-                exits.Count(exit => exit.Verdict == "OK") + (snapshot.MaterialSupply?.FixedOkCycles ?? 0), exits.Count(exit => exit.Verdict == "NG") + (snapshot.MaterialSupply?.FixedNgCycles ?? 0));
+            return LiveProductText(_simulationSession.Engine.CurrentSnapshot, includeProductLabel: true);
         }
     }
     // 시안 v21: 실행도 이번 세션 기록도 없으면 결과 칸은 "—"다(바로 앞 칸 "현재 실행 없음"을 되풀이하지 않는다).
@@ -3855,19 +3911,21 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             else _ = _mainWpfInteractionHost.DispatchAsync(() => OnPropertyChanged(nameof(SimulationSpeedText)));
         }
     }
-    public string EquipmentVerdictStatusText
+    public string EquipmentVerdictStatusText => LiveProductText(_simulationSession.Engine.CurrentSnapshot, includeProductLabel: false);
+
+    private static string LiveProductText(SimulationSnapshot snapshot, bool includeProductLabel)
     {
-        get
-        {
-            // Count completed exits from one live snapshot, never camera results or playback history.
-            var snapshot = _simulationSession.Engine.CurrentSnapshot;
-            var exits = snapshot.UnitMaterialExits;
-            // R5X2: 고정 지그 사이클 판정 합계를 더한다.
-            int ok = exits.Count(exit => exit.Verdict == "OK") + (snapshot.MaterialSupply?.FixedOkCycles ?? 0);
-            int ng = exits.Count(exit => exit.Verdict == "NG") + (snapshot.MaterialSupply?.FixedNgCycles ?? 0);
-            return string.Create(CultureInfo.InvariantCulture, $"OK {ok} · NG {ng}");
-        }
+        var exits = snapshot.UnitMaterialExits;
+        int ok = exits.Count(exit => exit.Verdict == "OK") + (snapshot.MaterialSupply?.FixedOkCycles ?? 0);
+        int ng = exits.Count(exit => exit.Verdict == "NG") + (snapshot.MaterialSupply?.FixedNgCycles ?? 0);
+        if (exits.Count > 0 && snapshot.Cameras.Count == 0 && ok == 0 && ng == 0 && exits.All(exit => string.IsNullOrEmpty(exit.Verdict)))
+            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("SimView.TransferOnly"), exits.Count);
+
+        return includeProductLabel
+            ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("SimView.ProductCount"), ok, ng)
+            : string.Create(CultureInfo.InvariantCulture, $"OK {ok} · NG {ng}");
     }
+
     public bool IsEquipmentExternalInspectionWaiting
     {
         get
@@ -3900,8 +3958,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             string name = Layout.SelectedItem is { } item
                 ? Layout.SelectionCount > 1
-                    ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Status.SelectionMultiple", "{0}개 · {1}", "{0} items · {1}"), Layout.SelectionCount, item.Name)
-                    : item.Kind == LayoutItemKind.Workpiece ? OpenVisionLanguageService.T("R24.Status.ProductModel", "제품 모델", "Product model") : item.Name
+                    ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.Status.SelectionMultiple", "{0}개 · {1}", "{0} items · {1}"), Layout.SelectionCount, Layout.PartLabel(item))
+                    : item.Kind == LayoutItemKind.Workpiece ? OpenVisionLanguageService.T("R24.Status.ProductModel", "제품 모델", "Product model") : Layout.PartLabel(item)
                 : ProjectTree.SelectedNode is { } node ? node.DisplayName
                 : Layout.ActiveUnitId is not null || Layout.ActiveStationId is not null ? Layout.SceneTitleText
                 : OpenVisionLanguageService.T("R24.Status.NoSelection", "없음", "None");
@@ -4197,7 +4255,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private async Task OpenDeviceTemplate2DAsync()
     {
-        if (!await StartWithBasicUnitAsync(OpenVisionLanguageService.T("InspectionExample.Standard2DTemplate"))) return;
+        if (!await StartWithBasicUnitAsync(OpenVisionLanguageService.T("FirstUse.BuiltInRecipeName"))) return;
         CurrentProject.FirstUse = true;
         CurrentProject.MaterialFlow.TotalFeedCount = 1;
         CurrentProject.MaterialFlow.NgSampleRule = NgSampleRule.None;
@@ -4291,7 +4349,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     internal async Task ExportRecipeFileAsync()
     {
-        if (!SaveProjectAsCommand.CanExecute(null) || !TryResolvePendingPlacementDraft()) return;
+        if (!SaveProjectAsCommand.CanExecute(null) || !TryResolvePendingPlacementDraft() || !ResolveCameraDrafts()) return;
         if (await _projectLifecycle.TryExportRecipeFileAsync() && !_disposed)
             ShowToast(OpenVisionLanguageService.T(CurrentProject.Devices.Any(device => IndustrialSampleLibrary.ActiveSelection(device.Camera) is not null)
                 ? "Camera.Industry.Export" : "Shell.ExportRecipeSaved"));
@@ -4349,8 +4407,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 IsChangeover = changeover,
                 TeachingRows = changeover ? RevisionChange.TeachingPositions(project,
                     AreSimulationObservationsCurrent && snapshotAtOpen.ProjectId == project.Id ? snapshotAtOpen.Axes : []) : [],
-                TeachingProject = changeover ? project : null,
-                CanEditTeaching = CanEditTeaching,
+                TeachingProject = project,
+                CanEditTeaching = () => CanEditTeaching() && (changeover || Layout.SelectedComponentEditor?.Teaching?.IsBatchReview != true),
                 IsReadOnly = !CanAct(),
                 CanNavigate = CanNavigate
             };
@@ -4358,6 +4416,21 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 model.RestoreSelection(_teachingReviewSelection);
             bool accepted = _mainWpfInteractionHost.SelectRecipeRevision(model);
             model.MoveReview?.CancelTrial();
+            if (accepted && !changeover && model.AcceptedPosition is { } position)
+            {
+                if (!model.TryApplyPosition(change => _layoutAuthoring.TryCommitSequenceEdit(change,
+                        OpenVisionLanguageService.T("Revision.RestorePosition"))))
+                {
+                    ShowToast(OpenVisionLanguageService.T("Revision.PositionStale"));
+                    return;
+                }
+                MarkProjectChanged();
+                RefreshDefinitionPresentation(Layout.SelectedItem?.Id);
+                InvalidateCommands();
+                ShowToast(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.PositionRestored"),
+                    position.Item, position.Before));
+                return;
+            }
             if (!CanAct()) return;
             if (changeover)
             {
@@ -4536,6 +4609,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     // spec5 R5P4: 1사이클이고 이미지 세트가 2장 이상이면 첫 1장만 쓰고 전부 쓰는 방법을 안내한다. 그 밖에는 기존 글.
     public string RunButtonTooltip => !HasAutomaticRun && EffectiveRunMode != RunExecutionMode.Continuous
         ? OpenVisionLanguageService.T("Shell.Run.NeedsAutomaticRun")
+        : EffectiveRunMode == RunExecutionMode.One && MaterialFlowRuntimeProviders.FeedLaneCount(CurrentProject) > 1
+        ? RunOneCycleOptionText
         : AcquisitionRuntime.IsAvailable && EffectiveRunMode == RunExecutionMode.One && RunStartFeedLines.ImageSetCount(CurrentProject) is >= 2 and var imageSetCount
         ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.OneCycleTooltipImageSet"), imageSetCount)
         : OpenVisionLanguageService.T(EffectiveRunMode switch
@@ -4548,7 +4623,16 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     public bool IsRunAllImageSetsVisible => AcquisitionRuntime.IsAvailable && EffectiveRunMode == RunExecutionMode.One && !IsRunning && RunStartFeedLines.ImageSetCount(CurrentProject) >= 2;
     private int AllImageSetFeedCount => Math.Min(100, RunStartFeedLines.ImageSetCount(CurrentProject));
     public string RunAllImageSetsText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.AllImageSetsButton"), AllImageSetFeedCount);
-    public string RunOneCycleOptionText => OpenVisionLanguageService.T(CurrentProject.MaterialFlow.Enabled ? "Shell.Run.OneCycle" : "Shell.Run.OneCycleNoFeed");
+    public string RunOneCycleOptionText
+    {
+        get
+        {
+            var lanes = MaterialFlowRuntimeProviders.FeedLaneCount(CurrentProject);
+            return lanes > 1
+                ? OpenVisionLanguageService.T("Shell.Run.OneCycleCaption") + " · " + RunStartFeedLines.LaneSummary(lanes, 1)
+                : OpenVisionLanguageService.T(CurrentProject.MaterialFlow.Enabled ? "Shell.Run.OneCycle" : "Shell.Run.OneCycleNoFeed");
+        }
+    }
     public string RunContinuousOptionText => OpenVisionLanguageService.T("Shell.Run.ContinuousOptionConfirm");
     // spec5:1451 - 투입 장치가 없으면 투입 수량 n이 없어(모델이 거부) 개수 없는 "설정대로 실행", NG 샘플 규칙이 없으면 그 조각은 뺀다.
     public string RunAsConfiguredOptionText
@@ -4559,7 +4643,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             // 투입 장치가 없으면 같은 수량(TotalFeedCount, 비어 있으면 5)을 "반복 n회"로 쓴다.
             if (!flow.Enabled) return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.AsConfiguredRepeatOption"), flow.TotalFeedCount ?? 5);
             if (flow.TotalFeedCount is not { } count) return OpenVisionLanguageService.T("Shell.Run.AsConfigured");
-            var text = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.AsConfiguredOption"), count);
+            int lanes = MaterialFlowRuntimeProviders.FeedLaneCount(CurrentProject);
+            var text = lanes > 1
+                ? OpenVisionLanguageService.T("Shell.Run.AsConfigured") + " · " + RunStartFeedLines.LaneSummary(lanes, count)
+                : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.AsConfiguredOption"), count);
             var ng = (HasMaterialHandling ? flow.NgSampleRule : null) switch
             {
                 NgSampleRule.Every3 => OpenVisionLanguageService.T("Shell.Run.Dialog.NgEvery3") + " " + OpenVisionLanguageService.T("Shell.Run.Dialog.NgSampleGloss"),
@@ -4820,7 +4907,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     internal async Task RunByQuantityAsync(SimulationRunQuantity quantity, TimeSpan? timeLimit, bool recordTiming, bool startPausedForStep = false,
         FirstUseAttemptRecord? firstUseAttempt = null, bool fromRunModeOption = false, int? feedCountOverride = null, IRunInputOverride? replay = null,
-        ExecutionConditionSource conditionSource = ExecutionConditionSource.None, object? recordedExecutionConditions = null, bool allImages = false)
+        ExecutionConditionSource conditionSource = ExecutionConditionSource.None, object? recordedExecutionConditions = null, bool allImages = false,
+        Action<string>? onStarted = null)
     {
         if (_runQuantityPending) return;
         _runQuantityPending = true;
@@ -4831,7 +4919,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         try
         {
             await RunByQuantityCoreAsync(quantity, timeLimit, recordTiming, startPausedForStep, firstUseAttempt, fromRunModeOption, feedCountOverride,
-                replay, conditionSource, recordedExecutionConditions, allImages);
+                replay, conditionSource, recordedExecutionConditions, allImages, onStarted);
         }
         finally
         {
@@ -4846,8 +4934,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private async Task RunByQuantityCoreAsync(SimulationRunQuantity quantity, TimeSpan? timeLimit, bool recordTiming, bool startPausedForStep,
         FirstUseAttemptRecord? firstUseAttempt, bool fromRunModeOption, int? feedCountOverride, IRunInputOverride? replay,
-        ExecutionConditionSource conditionSource, object? recordedExecutionConditions, bool allImages)
+        ExecutionConditionSource conditionSource, object? recordedExecutionConditions, bool allImages, Action<string>? onStarted)
     {
+        if (IsDesignMode && !IsEditLockedByRun && replay is null && conditionSource != ExecutionConditionSource.Record
+            && firstUseAttempt is null && !IsLessonVisible && !SequenceEditor.ResolvePendingStepDraft()) return;
+
         var lessonRun = Lessons?.BeginRun(quantity == SimulationRunQuantity.OneCycle && !recordTiming && !startPausedForStep);
         var requestedDocument = CurrentProject;
         var executionConditions = replay is not null ? replay.ExecutionOptions : conditionSource switch
@@ -5052,6 +5143,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 if (trialRun is not null && id is not null && ReferenceEquals(requestedDocument, CurrentProject)
                     && string.Equals(requestedPath, CurrentProjectPath, StringComparison.OrdinalIgnoreCase))
                     trialRun.Started(id);
+                if (id is not null && !usedAlternateStart && ReferenceEquals(requestedDocument, CurrentProject))
+                    onStarted?.Invoke(id);
                 lessonRun?.Started(id);
             },
             CaptureCondition: RunConditionValues(),
@@ -5153,8 +5246,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     {
         var project = CurrentProject;
         if (SequenceStepHandlers.RequiresWaitExtension(project)) return Required("SafetyModuleRequired");
-        if (!AcquisitionRuntime.ExternalInspectionAvailable && project.Devices.Any(device =>
-            device.Camera?.Inspection?.Provider is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D))
+        if (!AcquisitionRuntime.ExternalInspectionAvailable && AcquisitionRuntime.RequiresExternalInspection(project))
             return Required("ExternalInspectionModuleRequired");
         if (AcquisitionRuntime.RequiresModule(project)) return Required("AcquisitionModuleRequired");
         if (DeviceRuntimes.RequiresTransferModule(project)) return Required("SemiconductorModuleRequired");
@@ -5248,7 +5340,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         int? ConfiguredCount(MaterialFlowDefinition flow) => allStationaryJigs
             ? Math.Min(flow.TotalFeedCount ?? runUnits.Length, runUnits.Length) : flow.TotalFeedCount;
         // 투입 장치가 없으면 큰 단추 글자는 "사이클 1회"(spec5 R5ZT0).
-        var oneCycleText = OpenVisionLanguageService.T(materialFlow.Enabled ? "Shell.Run.Dialog.OneCycleButton" : "Shell.Run.OneCycleNoFeed");
+        int lanes = manual ? 1 : MaterialFlowRuntimeProviders.FeedLaneCount(CurrentProject);
+        string Total(string key, int each) => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), (long)lanes * each);
+        var oneCycleText = lanes > 1 ? Total("Shell.Run.LaneButton", 1)
+            : OpenVisionLanguageService.T(materialFlow.Enabled ? "Shell.Run.Dialog.OneCycleButton" : "Shell.Run.OneCycleNoFeed");
         // 투입 개수가 정해지지 않은 설정은 RunAsConfiguredOptionText와 같이 개수 없는 "설정대로 실행"으로 쓴다.
         var countKey = allImages ? "Shell.Run.AllImageSetsButton"
             : materialFlow.Enabled ? "Shell.Run.Dialog.FeedOverride" : "Shell.Run.Dialog.RepeatOverride";
@@ -5259,6 +5354,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         // 설정대로 창에는 보조 실행이 없다. 1개만 보려면 실행 단추 메뉴의 1사이클 실행을 쓴다.
         int? asConfiguredCount = feedCountOverride
             ?? (materialFlow.Enabled ? ConfiguredCount(materialFlow) : materialFlow.TotalFeedCount ?? RunStartFeedLines.DefaultRepeatCount);
+        if (lanes > 1 && !allImages && asConfiguredCount is int perLane)
+            asConfiguredText = Total(feedCountOverride.HasValue ? "Shell.Run.Dialog.FeedOverride" : "Shell.Run.Dialog.AsConfigured", perLane);
         var oneCycleAlternate = asConfiguredCount is <= 1 ? null : asConfiguredText;
         var (primary, alternate, method) = kind switch
         {
@@ -5269,6 +5366,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         };
         var scopeText = OpenVisionLanguageService.T(manual ? "R24.ManualRunScope" : "R24.WholeEquipment");
         var methodText = feedCountOverride.HasValue ? asConfiguredText : OpenVisionLanguageService.T(method);
+        if (lanes > 1 && kind is RunStartKind.OneCycle or RunStartKind.RecordTiming)
+        {
+            if (kind == RunStartKind.RecordTiming) primary = Total("Shell.Run.LaneTiming", 1);
+            methodText = RunStartFeedLines.LaneSummary(lanes, 1);
+        }
         // 점검 오류가 있으면 차단 창(시작 단추 없음), 없으면 확인 창.
         // shortcut: 촬영 제품 자리 경고는 고친 뒤 드라이런을 다시 돌리지 않고(UI 멈춤) 적용한 고칠 길의 항목만 뺀다. 그 값이 다른 촬영 경고에 영향을 주면 다음 실행 전 점검에서 잡힌다.
         var captureItems = checkItems.Where(item => OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<OpenVisionLab.Machine.Simulation.Readiness.ICaptureFitCheck>()?.IsCaptureFitWarning(item) == true).ToArray();
@@ -5344,7 +5446,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             var feedNote = kind == RunStartKind.OneCycle && flow.Enabled && configuredCount is { } total
                 ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.Dialog.FeedNote"), total)
                 : RunStartFeedLines.RepeatNote(flow, kind);
-            var detailTarget = !manual && singleCycle
+            if (lanes > 1 && configuredCount is int each)
+            {
+                feedText = RunStartFeedLines.LaneSummary(lanes, singleCycle ? 1 : each);
+                feedNote = singleCycle && each > 1 ? asConfiguredText : null;
+            }
+            var detailTarget = lanes > 1 && singleCycle ? $"{scopeText} · {oneCycleText}"
+                : !manual && singleCycle
                 ? $"{scopeText} · {OpenVisionLanguageService.T(flow.Enabled ? "Shell.Run.Dialog.MethodOneCycle" : "Shell.Run.OneCycleNoFeed")}"
                 : feedCountOverride.HasValue ? $"{scopeText} · {methodText}" : RunTargetText;
             if (!manual && kind == RunStartKind.OneCycle && flow.Enabled && configuredCount is null)
@@ -5506,8 +5614,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RunCheckTargetKind.Project when target.Field == "AutomaticRun" => Navigation.OpenSequenceEditorCommand.CanExecute(null),
         RunCheckTargetKind.Step when target.Id is not null && target.SequenceId is not null =>
             CurrentProject.Sequences.Any(sequence => sequence.Id == target.SequenceId && sequence.Steps.Any(step => step.Id == target.Id)),
-        RunCheckTargetKind.Component when target.Id is not null =>
-            CurrentProject.Layouts.SelectMany(layout => layout.Components).Any(part => part.Id == target.Id || part.BehaviorBindingId == target.Id),
+        RunCheckTargetKind.Component when target.Id is not null => HasUniqueCheckComponent(CurrentProject, target.Id),
         _ => false
     };
 
@@ -5517,12 +5624,15 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     {
         RunCheckTargetKind.Step when target.Id is not null && target.SequenceId is not null =>
             project.Sequences.Any(sequence => sequence.Id == target.SequenceId && sequence.Steps.Any(step => step.Id == target.Id)),
-        RunCheckTargetKind.Component when target.Id is not null =>
-            project.Layouts.SelectMany(layout => layout.Components).Any(part => part.Id == target.Id || part.BehaviorBindingId == target.Id),
+        RunCheckTargetKind.Component when target.Id is not null => HasUniqueCheckComponent(project, target.Id),
         RunCheckTargetKind.Unit when target.Id is not null =>
             project.Stations.SelectMany(station => station.Units).Any(unit => unit.Id == target.Id) || project.Sequences.Any(sequence => sequence.Id == target.Id),
         _ => false
     };
+
+    private static bool HasUniqueCheckComponent(MachineProjectDocument project, string id) =>
+        !string.IsNullOrWhiteSpace(id) && MachineLayoutViewModel.ResolveDefinition(project)?.Components
+            .Count(part => part.Id == id || part.BehaviorBindingId == id) == 1;
 
     private void ShowSequenceStepReadiness() => ShowSequenceStepReadiness(equipmentCards: false);
 
@@ -5573,8 +5683,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 return TryOpenScanMountSettings(fix.Target.Id, fix.Code == "OpenScanJigMountSettings");
             case "OpenExitRoute":
             case "OpenExitZone":
-                if (fix.Target is not { Id: { } exitId, Field: { } field } || !NavigateVerificationDevice(exitId)) return false;
-                if (OpenEquipmentPropertiesCommand.CanExecute(null)) OpenEquipmentPropertiesCommand.Execute(null);
+                if (fix.Target is not { Id: { } exitId, Field: { } field } || !NavigateVerificationDevice(exitId, locate: true)) return false;
                 if (Layout.SelectedComponentEditor?.SettingsFields.Any(candidate => candidate.Id == field) != true) return false;
                 EquipmentFieldRevealRequested?.Invoke(this, new EquipmentFieldRevealEventArgs(exitId, field));
                 return true;
@@ -5583,7 +5692,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         return target.Kind switch
         {
             OpenVisionLab.Machine.Simulation.Readiness.RunCheckTargetKind.Step when target.Id is not null && target.SequenceId is not null => NavigateVerificationStep(target.SequenceId, target.Id),
-            OpenVisionLab.Machine.Simulation.Readiness.RunCheckTargetKind.Component when target.Id is not null => NavigateVerificationDevice(target.Id),
+            OpenVisionLab.Machine.Simulation.Readiness.RunCheckTargetKind.Component when target.Id is not null => NavigateVerificationDevice(target.Id, locate: true),
             _ => false
         };
     }
@@ -5810,6 +5919,14 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         try
         {
             var issues = EquipmentOutlineReadinessIssues();
+            // A blank design is expected until the first device is placed. Run admission still checks it.
+            if (issues is [{ Code: "Project.NothingToRun" }] && CurrentProject.Sequences.Count == 0 &&
+                CurrentProject.Devices.Count == 0 && CurrentProject.Axes.Count == 0 &&
+                CurrentProject.Layouts.All(layout => layout.Components.Count == 0))
+            {
+                UpdateEquipmentOutlineReadiness(0, 0);
+                return 0;
+            }
             UpdateEquipmentOutlineReadiness(issues.Count(item => item.Severity == ProjectDocumentDiagnosticSeverity.Error),
                 issues.Count(item => item.Severity == ProjectDocumentDiagnosticSeverity.Warning));
             return _equipmentOutlineReadiness.Errors;
@@ -5874,10 +5991,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         var axis = request.IsX ? "X" : "Y";
         var delta = request.Value - request.From;
         var editName = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R5ZF1.EditName"), request.CameraName, axis);
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = editName;
         bool changed;
-        try
+        using (Layout.EditHistory.BeginEdit(editName))
         {
             changed = _layoutAuthoring.TryApplyDefinitionChange(() =>
             {
@@ -5886,7 +6001,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 if (!request.IsX) camera.Geometry = camera.Geometry with { CenterY = camera.Geometry.CenterY + delta };
             });
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
         if (!changed) return false;
         MarkProjectChanged();
         RefreshDefinitionPresentation(null);
@@ -7115,34 +7229,75 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
         if (!double.IsFinite(min) || !double.IsFinite(max) || min >= max || !CanApplyCurrentSelection()
             || !teaching.Validate(min, max, out var proposed, out _) || !CanApplyCurrentSelection()
-            || selectedAxis.TeachingPositions is not { } positions || !new HashSet<string>(positions.Keys, StringComparer.Ordinal).SetEquals(proposed.Keys))
+            || selectedAxis.TeachingPositions is not { } positions || positions.Count != selection.OriginalPositions.Count
+            || positions.Count != proposed.Count || positions.Any(entry =>
+                !selection.OriginalPositions.TryGetValue(entry.Key, out var value) || value != entry.Value))
             return false;
 
-        var updatedPositions = new Dictionary<string, double>(positions, positions.Comparer);
-        var selectedNames = new HashSet<string>(StringComparer.Ordinal);
+        var changes = new Dictionary<string, TeachingPositionChange>(StringComparer.Ordinal);
         foreach (var change in selection.Positions)
         {
-            if (change is null || string.IsNullOrWhiteSpace(change.Name) || !selectedNames.Add(change.Name)
-                || change.Before == change.After || !double.IsFinite(change.Before) || !double.IsFinite(change.After)
+            if (change is null || string.IsNullOrWhiteSpace(change.Name) || string.IsNullOrWhiteSpace(change.NewName)
+                || change.Name == change.NewName && change.Before == change.After || !double.IsFinite(change.Before) || !double.IsFinite(change.After)
                 || change.After < min || change.After > max
                 || !positions.TryGetValue(change.Name, out var before) || before != change.Before
-                || !proposed.TryGetValue(change.Name, out var after) || after != change.After)
+                || !proposed.TryGetValue(change.NewName, out var after) || after != change.After
+                || !changes.TryAdd(change.Name, change))
                 return false;
-            updatedPositions[change.Name] = after;
         }
 
-        var stepUpdates = new Dictionary<SequenceStepDefinition, string>(ReferenceEqualityComparer.Instance);
+        var updatedPositions = new Dictionary<string, double>(positions.Comparer);
+        foreach (var (name, value) in positions)
+        {
+            var change = changes.GetValueOrDefault(name);
+            if (!updatedPositions.TryAdd(change?.NewName ?? name, change?.After ?? value)) return false;
+        }
+
+        var reviewed = new HashSet<SequenceStepDefinition>(ReferenceEqualityComparer.Instance);
+        foreach (var target in selection.ReviewedSteps)
+            if (target is null || !changes.ContainsKey(target.PositionName) || !target.IsCurrent(project, selectedAxis) || !reviewed.Add(target.Step))
+                return false;
+
+        var renamed = changes.Values.Where(change => change.Name != change.NewName).ToDictionary(change => change.Name, StringComparer.Ordinal);
+        var newNames = renamed.Values.Select(change => change.NewName).ToHashSet(StringComparer.Ordinal);
+        var stepUpdates = new Dictionary<SequenceStepDefinition, (string? Link, string Parameter)>(ReferenceEqualityComparer.Instance);
+        foreach (var sequence in project.Sequences)
+        foreach (var step in sequence.Steps)
+        {
+            if (step.Action != SequenceStepAction.MoveAxis || step.TargetId != axisId || step.TeachingPositionName is not { } name) continue;
+            if (newNames.Contains(name) && !positions.ContainsKey(name)) return false;
+            if (!renamed.ContainsKey(name)) continue;
+            if (!reviewed.Contains(step)) return false;
+            stepUpdates[step] = (null, step.Parameter);
+        }
+
+        var selectedSteps = new HashSet<SequenceStepDefinition>(ReferenceEqualityComparer.Instance);
         foreach (var target in selection.Steps)
         {
-            if (target is null || !selectedNames.Contains(target.PositionName) || !target.IsCurrent(project, selectedAxis)
-                || !stepUpdates.TryAdd(target.Step, updatedPositions[target.PositionName].ToString("R", CultureInfo.InvariantCulture)))
+            if (target is null || !reviewed.Contains(target.Step) || !selectedSteps.Add(target.Step)
+                || !changes.TryGetValue(target.PositionName, out var change) || !target.IsCurrent(project, selectedAxis)
+                || !OpenVisionLab.Machine.Sequence.Authoring.TeachingPath.IsMoveInRange(selectedAxis,
+                    change.After, target.Step, project.Sequences.First(sequence => sequence.Steps.Contains(target.Step)).Steps))
                 return false;
+            stepUpdates[target.Step] = (change.NewName, target.OriginalGoal == change.After ? target.Step.Parameter : change.After.ToString("R", CultureInfo.InvariantCulture));
         }
+
+        Action? applyCaptureOffset = null;
+        if (selection.CaptureOffset is { } offset &&
+            (!ReferenceEquals(offset, teaching.PendingCaptureOffset) ||
+             selection.Steps.Where(target => target.OriginalGoal != changes[target.PositionName].After).ToArray() is not [var move] ||
+             (applyCaptureOffset = offset.Prepare(project, selectedAxis, move, changes[move.PositionName].After)) is null))
+            return false;
 
         if (!_layoutAuthoring.TryCommitSequenceEdit(() =>
             {
                 selectedAxis.TeachingPositions = updatedPositions;
-                foreach (var (step, value) in stepUpdates) step.Parameter = value;
+                foreach (var (step, update) in stepUpdates)
+                {
+                    step.Parameter = update.Parameter;
+                    step.TeachingPositionName = update.Link;
+                }
+                applyCaptureOffset?.Invoke();
             })) return false;
 
         if (ReferenceEquals(editor, Layout.SelectedComponentEditor)) editor.DiscardSettingsDraft();
@@ -7297,6 +7452,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     public ICommand TurnOffSequenceGenerationCommand => _layoutAuthoring.TurnOffSequenceGenerationCommand;
 
+    internal IReadOnlyList<string> LayoutEditNames(bool redo) => _layoutAuthoring.EditNames(redo);
     public ICommand UndoLayoutEditCommand => _layoutAuthoring.UndoLayoutEditCommand;
 
     public ICommand RedoLayoutEditCommand => _layoutAuthoring.RedoLayoutEditCommand;
@@ -7430,7 +7586,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             if (!await CreateNewProjectAsync(name, SeedEmptyFirstUnit)) return false;
             Layout.ShowOverview();
             CloseNewProjectNameDialog();
-            ShowToast(OpenVisionLanguageService.T("Shell.NewRecipeToast", "빈 레시피를 만들었습니다. 레시피 이름을 눌러 바꿀 수 있습니다.", "Created an empty recipe. Click the recipe name to rename it."));
             return true;
         }
         finally { IsNewProjectNameConfirming = false; }
@@ -7495,7 +7650,68 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         if (CurrentProject.Id != before) ShowToast(OpenVisionLanguageService.T("Shell.LargeLayoutToast", "유닛 10 · 장치 120 · 100개 스텝 대규모 설비 모드로 확장되었습니다.", "Expanded to large-plant mode: 10 units, 120 devices, 100 steps."));
     }
 
-    internal Task SaveProjectAsync(string path) => TryResolvePendingPlacementDraft()
+    private bool ResolveCameraDrafts()
+    {
+        if (_disposed || _camera is null) return true;
+        var source = Camera.ImageSourceEditor;
+        var capture = Camera.CaptureEditor;
+        var pixel = capture.PixelInspectionEditor;
+        var selected = Camera.SelectedCameraId;
+        var pending = CurrentProject.Devices.Where(device => device.Kind == DeviceKind.Camera)
+            .Select(device => device.Id)
+            .Where(id => source.HasDraftFor(id) || capture.HasCaptureDraft(id) || capture.HasInspectionDraft(id)
+                || pixel.HasDraftFor(id))
+            .ToArray();
+        if (pending.Length == 0) return true;
+        if (_isResolvingPlacementDraft) return false;
+
+        _isResolvingPlacementDraft = true;
+        try
+        {
+            foreach (var id in pending)
+            {
+                if (Camera.SelectedCameraId != id) Camera.SelectedCameraId = id;
+                if (Camera.SelectedCameraId != id) return false;
+                if (!Resolve(id, "Camera.Source", source.HasDraftFor, source.ApplyCommand,
+                        () => source.RevertCommand.Execute(null), () => source.ValidationText)
+                    || !Resolve(id, "Camera.NumericalSourceBadge", capture.HasCaptureDraft, capture.ApplyCommand,
+                        capture.DiscardCaptureDraft, () => capture.Status)
+                    || !Resolve(id, "Camera.InspectionConnection", capture.HasInspectionDraft, capture.ApplyInspectionCommand,
+                        capture.DiscardInspectionDraft, () => capture.Status)
+                    || !Resolve(id, "Camera.Pixel.Title", pixel.HasDraftFor, pixel.ApplyCommand,
+                        pixel.DiscardDraft, () => pixel.Status))
+                    return false;
+            }
+            return true;
+        }
+        finally
+        {
+            _pendingDraftChangeLines = [];
+            _isResolvingPlacementDraft = false;
+            if (Camera.SelectedCameraId != selected) Camera.SelectedCameraId = selected;
+        }
+
+        bool Resolve(string id, string key, Func<string, bool> dirty, ICommand apply, Action discard, Func<string> status)
+        {
+            if (!dirty(id)) return true;
+            _pendingDraftChangeLines = [$"{ScreenNames.Device(CurrentProject, id)} · {OpenVisionLanguageService.T(key)}"];
+            switch (PlacementDraftPrompt())
+            {
+                case PlacementDraftDecision.Apply:
+                    if (apply.CanExecute(null)) apply.Execute(null);
+                    if (!dirty(id)) return true;
+                    ShowToast(status());
+                    return false;
+                case PlacementDraftDecision.Discard:
+                    discard();
+                    return !dirty(id);
+                default:
+                    return false;
+            }
+        }
+    }
+
+    internal Task SaveProjectAsync(string path) => TryResolvePendingPlacementDraft() && ResolveCameraDrafts()
         ? _projectLifecycle.SaveProjectAsync(path)
         : Task.FromException(new OperationCanceledException("Placement changes remain unapplied."));
 
@@ -7503,14 +7719,16 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private async Task<bool> TrySaveCurrentProjectAsync(bool saveAs = false)
     {
         var lessonSave = saveAs ? null : Lessons?.BeginSave();
-        if (!TryResolvePendingPlacementDraft()) return false;
+        if (!TryResolvePendingPlacementDraft() || !ResolveCameraDrafts()) return false;
         var attempt = await _projectLifecycle.TrySaveCurrentProjectWithResultAsync(saveAs);
         bool saved = attempt.IsSuccessful;
         if (!_disposed)
             lessonSave?.Invoke(!HasUnsavedChanges && attempt.Save is { Applied: true } result ? result.Receipt.SavedPath : null);
-        if (saved) ShowToast(saveAs
-            ? OpenVisionLanguageService.T("Shell.SaveAsToast", "레시피 파일을 저장했습니다 · 프로그램 저장은 따로 — Ctrl+S", "Saved the recipe file · saving to the program is separate - Ctrl+S")
-            : OpenVisionLanguageService.T("Shell.SavedToast", "레시피와 관련 이미지·실행 이력을 레시피 파일에 저장했습니다.", "Saved the recipe with its images and run history to the recipe file."));
+        if (saved && !_disposed && attempt.Save is { } write)
+        {
+            var key = !write.Applied ? "Shell.SavedSnapshot" : saveAs ? "Shell.SaveAsToast" : "Shell.SavedToast";
+            ShowToast(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), Path.GetFileName(write.Receipt.SavedPath)));
+        }
         return saved;
     }
 
@@ -7798,10 +8016,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         };
 
         string? error = null;
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = OpenVisionLanguageService.T("Layout.EditName.QuickUnit", "새 유닛 추가", "Add unit");
         bool applied;
-        try
+        using (Layout.EditHistory.BeginEdit(OpenVisionLanguageService.T("Layout.EditName.QuickUnit", "새 유닛 추가", "Add unit")))
         {
             applied = _layoutAuthoring.TryApplyDefinitionChange(() =>
             {
@@ -7816,7 +8032,6 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
                 error = TryBuildBasicUnit(CurrentProject, unit, origin.X, origin.Y);
             }, includeStations: true);
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
 
         if (!applied) return; // 변경이 허용되지 않아 모델은 그대로다.
         if (error is null && !CurrentProject.Sequences.Any(sequence => sequence.UnitId == unit.Id && sequence.Steps.Count > 0)) error = "Sequence generation produced no sequence.";
@@ -7989,8 +8204,31 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         card is { IsAvailable: true, Item: { } item } && IsSceneEditable && Navigation.IsEquipmentWorkspace && !IsEquipmentComponentLibraryDialogOpen
         && !IsStationUnitEditorOpen && !IsBulkMoveEditorOpen && AddEquipmentLayoutComponentCommand.CanExecute(item.Kind);
 
+    private string PaletteUnitId(IReadOnlyList<KeyValuePair<string, string>> units)
+    {
+        var filter = Layout.EquipmentOutlineUnitFilterId;
+        return units.Any(unit => unit.Key == filter) ? filter : ResolveActiveEquipmentUnitId() ?? units[0].Key;
+    }
+
+    internal Func<BeltPlacementViewModel, bool>? ReviewBeltPlacement { get; set; }
+
+    internal string PalettePlacementText(DeviceCardItem card)
+    {
+        if (card.Item is not { Kind: LayoutComponentKind.Camera or LayoutComponentKind.DigitalSensor } item ||
+            Layout.Definition is not { } layout || EquipmentComponentLibraryUnits is not { Count: > 0 } units)
+            return card.PreviewPressLine;
+        var unit = PaletteUnitId(units);
+        if (LibraryAutoPlacement.InspectionSpot(CurrentProject, layout, unit, item.Kind) is not { } spot)
+            return layout.Components.Count(part => part.UnitId == unit && part.Kind == LayoutComponentKind.Conveyor) > 1
+                ? OpenVisionLanguageService.T("Layout.Card.ChooseBelt") : card.PreviewPressLine;
+        var belt = Layout.Items.FirstOrDefault(candidate => candidate.Id == spot.Belt.Id);
+        return belt is null ? card.PreviewPressLine : string.Format(CultureInfo.CurrentCulture,
+            OpenVisionLanguageService.T("Layout.Card.SuggestedSpot"), Layout.PartLabel(belt), Layout.SceneChannelCodeResolver(belt),
+            spot.X, spot.Y);
+    }
+
     // worldX/worldY가 null이면 카드 기본 위치(클릭), 값이 있으면 그 위치(장면에 끌어 놓기).
-    private void AddEquipmentPaletteCard(DeviceCardItem? card, double? worldX = null, double? worldY = null)
+    private void AddEquipmentPaletteCard(DeviceCardItem? card, double? worldX = null, double? worldY = null, bool reviewBelts = false)
     {
         if (!CanAddEquipmentPaletteCard(card) || !TryResolvePendingPlacementDraft()) return;
         var units = EquipmentComponentLibraryUnits;
@@ -8001,8 +8239,35 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             return;
         }
 
-        var filterUnitId = Layout.EquipmentOutlineUnitFilterId;
-        var unitId = units.Any(unit => unit.Key == filterUnitId) ? filterUnitId : ResolveActiveEquipmentUnitId() ?? units[0].Key;
+        var unitId = PaletteUnitId(units);
+        LayoutComponentDefinition? belt = null;
+        if (reviewBelts && card?.Item?.Kind is LayoutComponentKind.Camera or LayoutComponentKind.DigitalSensor &&
+            Layout.Definition is { } layout && layout.Components.Count(c => c.UnitId == unitId && c.Kind == LayoutComponentKind.Conveyor) > 1)
+        {
+            var review = new BeltPlacementViewModel(CurrentProject, layout, unitId, card);
+            void UpdateOutline(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (args.PropertyName == nameof(review.PreviewOutline)) Layout.BeltPreview = review.PreviewOutline;
+            }
+            review.PropertyChanged += UpdateOutline;
+            try
+            {
+                if (ReviewBeltPlacement?.Invoke(review) != true || !review.CanApply) return;
+            }
+            finally
+            {
+                review.PropertyChanged -= UpdateOutline;
+                Layout.BeltPreview = null;
+            }
+            if (!review.IsCurrent(CurrentProject) || unitId != PaletteUnitId(EquipmentComponentLibraryUnits) ||
+                !ReferenceEquals(layout, Layout.Definition) || !CanAddEquipmentPaletteCard(card))
+            {
+                ShowToast(OpenVisionLanguageService.T("Layout.Belt.Stale"));
+                return;
+            }
+            belt = review.Selected!.Belt;
+            (worldX, worldY) = (belt.Transform.X, belt.Transform.Y);
+        }
         // 추가 대상 유닛은 활성 유닛이므로 먼저 그 유닛을 보인다(대화상자 추가도 추가 뒤 같은 유닛을 보인다).
         Layout.ShowUnit(unitId);
         _layoutAuthoring.TryAddEquipmentPaletteComponent(card!.Item!.Kind, worldX, worldY, card.Item.CameraInputKind, card.Item.PresetId, card.Item.Kind == LayoutComponentKind.ExitPosition ? null : card.Spec.NewNameFor(Layout.Definition, unitId), componentId =>
@@ -8010,7 +8275,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             Lessons?.DeviceAdded(componentId);
             // 시안 v24(V1): 넣은 장치가 선택되고 같은 열이 그 장치의 [속성]으로 바뀐다. 셸이 탭을 바꾼다.
             EquipmentDeviceAdded?.Invoke(this, componentId);
-        }); // spec5:716 · 763 배출구 이름은 추가 규칙이 정하고, 드롭도 클릭 추가와 같은 경로(위치만 놓은 자리)
+        }, belt); // spec5:716 · 763 배출구 이름은 추가 규칙이 정하고, 드롭도 클릭 추가와 같은 경로(위치만 놓은 자리)
     }
 
     /// <summary>장치 라이브러리(팔레트)에서 장치를 넣었다(인자: 부품 ID). 시안 v24 E04: 셸이 같은 열의 [속성] 탭을 연다.</summary>
@@ -8122,6 +8387,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     private void OnEquipmentLibraryLayoutPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
+        if (args.PropertyName == nameof(MachineLayoutViewModel.AutoConnectDefaultSteps)) RaiseCanExecuteChanged(_pickLineFormCommand);
         if (args.PropertyName == nameof(MachineLayoutViewModel.UnitOverviewItems))
         {
             OnPropertyChanged(nameof(SequenceNavigationItems)); OnPropertyChanged(nameof(SequencePipelineBadgeText)); RaiseSequenceCardsChanged();
@@ -8537,8 +8803,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             Layout.Select(selectedComponentId);
         }
         _recipeAuthoring?.Connections.Load(CurrentProject, Layout.SelectedItem?.Id);
-        SequenceEditor.ReloadSequencesIfReplaced();
-        SequenceEditor.RefreshAuthoringTargets();
+        if (!SequenceEditor.ReloadSequencesIfReplaced())
+            SequenceEditor.RefreshAuthoringTargets();
         Camera.CaptureEditor.RefreshAuthoringTargets();
         MaterialFlowSettings?.CaptureConditionEditor?.ReloadIfSourceChanged();
         SequenceEditor.ReloadUnitRepeatDraft();
@@ -8628,7 +8894,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             var exists = ProjectDocumentFileStore.GetLastSavedTime(item.Path) is not null;
             var recipeId = exists ? ProjectDocumentFileStore.TryReadProjectId(item.Path) : null;
             int? runCount = recipeId is null ? null : runs?.CountRecords(recipeId) is int count ? (keep > 0 ? Math.Min(count, keep) : count) : null;
-            _recentRecipes.Add(new RecentRecipeItemViewModel(item.Name, item.Path, exists, runCount));
+            _recentRecipes.Add(new RecentRecipeItemViewModel(item.Name, item.Path, exists, runCount,
+                exists ? ProjectDocumentFileStore.TryReadCameraInspectionProviders(item.Path) : null));
         }
         OnPropertyChanged(nameof(RecentRecipeCount));
         OnPropertyChanged(nameof(RecentRecipeCountText));
@@ -9007,6 +9274,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             ActiveSequenceId);
     }
 
+    private readonly object _monitorUpdateGate = new();
+
     internal void ApplyMonitorSnapshot(SimulationSnapshot snapshot)
     {
         // 스냅샷 하나를 적용하는 동안 이 뷰모델의 속성 알림이 수백 번 나간다. 첫 사용 안내는 알림마다 다시 판정하지 않고 적용이 끝날 때 한 번 판정한다.
@@ -9015,9 +9284,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             _camera.CoalescePresentationPropertyNotifications(() => ApplyMonitorProjection(snapshot));
             HandleRunEndFromSnapshot(snapshot);
         }
-        if (InspectionTrials is { } trials) trials.DeferRefresh(Apply);
-        else Apply();
-        if (!IsDesignMode) ResumeEditingAfterFinishedRun();
+        // Without a WPF dispatcher the snapshot reader and selection handlers can run on separate threads.
+        lock (_monitorUpdateGate)
+        {
+            if (InspectionTrials is { } trials) trials.DeferRefresh(Apply);
+            else Apply();
+            if (!IsDesignMode) ResumeEditingAfterFinishedRun();
+        }
     }
 
     private void ApplyMonitorProjection(SimulationSnapshot snapshot)
@@ -9050,6 +9323,10 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             ? RuntimeProjection.RecipeSequences.FirstOrDefault(sequence => sequence.Status == SequenceExecutionStatus.Faulted && sequence.CurrentStepId is not null)
                 ?? (RuntimeProjection.CurrentSequence is { Status: SequenceExecutionStatus.Faulted, CurrentStepId: not null } faulted ? faulted : null)
             : null;
+        var previousAlarmTarget = Layout.AlarmDeviceId;
+        Layout.SetSceneAlarm(alarmSequence?.ActiveSequenceId ?? alarmSequence?.SequenceId,
+            alarmSequence?.LastError?.StepId ?? alarmSequence?.CurrentStepId);
+        if (previousAlarmTarget != Layout.AlarmDeviceId) RaiseCanExecuteChanged(_openStopTarget);
         SequenceEditor.ApplyRuntimeAlarm(alarmSequence?.ActiveSequenceId ?? alarmSequence?.SequenceId,
             alarmSequence?.CurrentStepId, alarmSequence?.ElapsedInStep ?? TimeSpan.Zero);
         InspectionLink?.Refresh(Extensibility.StudioInspectionRefresh.Runtime);
@@ -9388,6 +9665,16 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private bool _projectChangeHeld;
     private bool _projectChangeHeldPending;
 
+    private void MarkCameraSourceChanged()
+    {
+        MarkProjectChanged();
+        SequenceEditor.RefreshAuthoringTargets();
+        OnPropertyChanged(nameof(RunButtonTooltip));
+        OnPropertyChanged(nameof(IsRunAllImageSetsVisible));
+        OnPropertyChanged(nameof(RunAllImageSetsText));
+        OnPropertyChanged(nameof(RunButtonText));
+    }
+
     internal void MarkProjectChanged(bool requiresRuntimeRebuild = true)
     {
         if (_projectChangeHeld) { _projectChangeHeldPending = true; return; }
@@ -9397,6 +9684,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         _sessionParticipants.InvalidatePendingCommands();
         InvalidateManualCameraPreparation();
         _projectLifecycle.MarkChanged();
+        Layout.RefreshConveyorLinks();
         _runTools?.ObserveCamera(CurrentProject);
         _recipeAuthoring?.Connections.SetProjectRevision(_projectLifecycle.Revision);
         VerificationCases?.NotifyProjectRevision(_projectLifecycle.Revision);
@@ -9447,19 +9735,26 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private long _autoResumeRuntimeGeneration = -1;
     // [멈춘 실행 끝내기]가 초기화와 재시도 대기를 정리한 런타임 세대.
     private long _alarmStopEndedRuntimeGeneration = -1;
-    private (bool Visible, bool OpenRun) _equipmentEditLockShown;
+    private (bool Visible, bool OpenRun, bool CanResumeSequence) _equipmentEditLockShown;
+    private ICommand? _resumeSequenceEditingCommand;
     private ICommand? _resetAndReturnToEditingCommand;
 
     // 편집 모드이지만 끝난 실행이 엔진에 그대로 남아 있는 동안. 첫 편집 · 새 실행 · 초기화로 런타임 세대가 바뀌면 저절로 끝난다.
     private bool IsFinishedRunKeptForEditing => _finishedRunKeptForEditing && IsDesignMode
         && _simulationSession.Engine.CurrentSnapshot.RuntimeGeneration == _finishedRunKeptGeneration;
 
-    private void ResumeEditingAfterFinishedRun()
+    public ICommand ResumeSequenceEditingCommand => _resumeSequenceEditingCommand ??= CreateRelayCommand(
+        _ => { if (CanResumeSequenceEditing()) ResumeEditingAfterFinishedRun(resumeSequence: true); },
+        _ => CanResumeSequenceEditing());
+
+    private bool CanResumeSequenceEditing() => !_disposed && Navigation.IsSequenceWorkspace && CanAutoResumeEditing(out _);
+
+    private void ResumeEditingAfterFinishedRun(bool resumeSequence = false)
     {
         if (!_disposed
             && (Navigation.IsEquipmentWorkspace || Navigation.IsSequenceWorkspace)
             && CanAutoResumeEditing(out var generation)
-            && (Navigation.IsEquipmentWorkspace || generation == _alarmStopEndedRuntimeGeneration))
+            && (resumeSequence || Navigation.IsEquipmentWorkspace || generation == _alarmStopEndedRuntimeGeneration))
         {
             // 같은 런타임에서는 한 번만 자동으로 건다.
             _autoResumeRuntimeGeneration = generation;
@@ -9530,12 +9825,13 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
     private void RefreshEquipmentEditLock()
     {
         if (_disposed) return;
-        var shown = (IsEquipmentEditLockVisible, IsEquipmentEditLockedByOpenRun);
+        var shown = (IsEquipmentEditLockVisible, IsEquipmentEditLockedByOpenRun, CanResumeSequenceEditing());
         if (shown == _equipmentEditLockShown) return;
         _equipmentEditLockShown = shown;
         OnPropertyChanged(nameof(IsEquipmentEditLockVisible));
         OnPropertyChanged(nameof(IsEquipmentEditLockedByOpenRun));
         RaiseCanExecuteChanged(_resetAndReturnToEditingCommand);
+        RaiseCanExecuteChanged(_resumeSequenceEditingCommand);
     }
 
     // 시안 R292: 끝난 실행이 화면에 남은 상태에서 레시피를 고치면 그 상태를 지우고 장면을 실행 전으로 되돌린다. 저장된 실행 기록(Runs)은 그대로 둔다.
@@ -10056,7 +10352,11 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
         _recipeAuthoring?.ExitPlayback();
         _recipeAuthoring?.Connections.Load(CurrentProject, Layout.SelectedItem?.Id);
-        SequenceEditor.RefreshAuthoringTargets();
+        // 좌표만 바뀌면 대상 목록은 그대로다. 자동 생성으로 바뀐 시퀀스는 이미 RefreshDefinitionPresentation에서 읽었다.
+        if (Layout.IsPositionChange && !SequenceEditor.HasPendingStepDraft)
+            SequenceEditor.RefreshAfterPlacementMove();
+        else
+            SequenceEditor.RefreshAuthoringTargets();
         Properties.Show(Layout.SelectedItem?.Component);
         OnPropertyChanged(nameof(SelectedEquipmentStatus));
         RefreshManualEquipmentProjection();
@@ -10280,6 +10580,24 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         && parameter is RuntimeSequenceErrorLocation location && location.ProjectId == CurrentProject.Id
         && CurrentProject.Sequences.Any(sequence => sequence.Id == location.Error.SequenceId
             && (location.Error.StepId is null || sequence.Steps.Any(step => step.Id == location.Error.StepId)));
+
+    private ICommand? _openStopTarget;
+    public ICommand OpenStopTargetCommand => _openStopTarget ??= CreateRelayCommand(parameter =>
+    {
+        if (RuntimeDebugger.LastSequenceError is not { } location || !CanNavigateRuntimeError(location) ||
+            Layout.AlarmDeviceId is not { } id ||
+            SceneFlowReview.FaultDevice(CurrentProject, Layout.Definition, location.Error.SequenceId, location.Error.StepId) != id)
+            return;
+        if (parameter is "device")
+        {
+            if (NavigateVerificationDevice(id) && OpenEquipmentPropertiesCommand.CanExecute(null))
+            {
+                OpenEquipmentPropertiesCommand.Execute(null);
+                CheckDeviceLocationRequested?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        else TryNavigateRuntimeError(location, fromCurrentAlarmBand: true);
+    }, _ => Layout.AlarmDeviceId is not null && CanNavigateRuntimeError(RuntimeDebugger.LastSequenceError));
 
     private void NavigateRuntimeError(object? parameter) => TryNavigateRuntimeError(parameter);
 
@@ -10681,17 +10999,29 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         return true;
     }
 
-    // 검증 항목 [원인 수정 →]: 1단계 장비 배치 작업대에서 구성요소 선택(ShowCameraEquipmentLocation과 같은 전환).
-    internal bool NavigateVerificationDevice(string targetId)
+    internal event EventHandler? CheckDeviceLocationRequested;
+
+    internal bool NavigateVerificationDevice(string targetId) => NavigateVerificationDevice(targetId, locate: false);
+
+    private bool NavigateVerificationDevice(string targetId, bool locate)
     {
-        var part = Layout.Items.FirstOrDefault(item => item.Id == targetId || item.BehaviorBindingId == targetId);
-        if (_disposed || part is null || !TryResolvePendingPlacementDraft()) return false;
+        if (_disposed || string.IsNullOrWhiteSpace(targetId)) return false;
+        if (locate && (!IsSceneEditable || IsEditLockedByRun || IsModeTransitioning || _isApplyingProject
+            || IsStationUnitEditorOpen || IsBulkMoveEditorOpen || IsEquipmentSlotsPanelOpen)) return false;
+        if (Layout.Items.Where(item => item.Id == targetId || item.BehaviorBindingId == targetId).Take(2).ToArray() is not [var part]
+            || string.IsNullOrWhiteSpace(part.Id) || (locate && !HasUniqueCheckComponent(CurrentProject, targetId))
+            || !TryResolvePendingPlacementDraft() || !Layout.Items.Contains(part)) return false;
         Navigation.IsEquipmentWorkspace = true;
         if (!Navigation.IsEquipmentWorkspace) return false;
         _selectionSynchronization.ClearSelection();
         if (string.IsNullOrEmpty(part.UnitId)) Layout.ShowOverview();
         else Layout.ShowUnit(part.UnitId);
-        Layout.Select(part.Id);
+        Layout.Select(part.Id, singleDevice: locate);
+        if (Layout.SelectedItem != part) return false;
+        if (!locate) return true;
+        if (Layout.SelectedComponentEditor?.Id != part.Id || !OpenEquipmentPropertiesCommand.CanExecute(null)) return false;
+        OpenEquipmentPropertiesCommand.Execute(null);
+        CheckDeviceLocationRequested?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
@@ -10946,7 +11276,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         if (args.PropertyName == nameof(ShellNavigationViewModel.IsEquipmentWorkspace) && _isManualControlEntryReady && HasSelectedAxisStage)
             NotifyAxisCommissioningChanged(invalidateCommands: false);
         if (!_isApplyingProject && args.PropertyName == nameof(ShellNavigationViewModel.IsSequenceWorkspace) && Navigation.IsSequenceWorkspace)
-            _selectionSynchronization.SelectSequenceStepTarget();
+            _selectionSynchronization.EnterSequenceWorkspace();
         if (args.PropertyName == nameof(ShellNavigationViewModel.IsSequenceWorkspace) && !Navigation.IsSequenceWorkspace)
         {
             SequenceEditor.LeaveStepTrialScene();
@@ -11210,6 +11540,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RecipeGallery?.RefreshLocalization();
         _recipeAuthoring?.Connections.RefreshLocalization();
         Layout.RefreshLocalization();
+        _layoutAuthoring.ArrayPlacement.RefreshLocalization();
         MaterialFlowSettings.RefreshLocalization();
         RunHistory.RefreshLocalization();
         EquipmentMaterialFlow.Update(CurrentProject, Layout.Items, PresentationSnapshot, SceneProductRunNumber);
@@ -11231,6 +11562,8 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
             foreach (var row in SimulationDeviceRows) row.RaiseAllPropertiesChanged();
         }
 
+        if (_toastResourceKey is { } resourceKey)
+            ToastText = OpenVisionLanguageService.T(resourceKey);
         RaiseAllLocalizedBindings();
     }
 
@@ -11281,6 +11614,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
 
     internal void InvalidateCommands(bool includeCommandManager = true)
     {
+        RaiseCanExecuteChanged(_openStopTarget);
         RaiseCanExecuteChanged(_openFixedHeightInspectionTemplateCommand);
         RaiseCanExecuteChanged(_toggleLargeInspectionSampleCommand);
         Navigation.InvalidateCommands();
@@ -11333,13 +11667,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RaiseCanExecuteChanged(_runModeOptionCommand);
         RaiseCanExecuteChanged(_runContinuousSimulationCommand);
         RaiseCanExecuteChanged(_runCommand);
-        // 실행 단추가 묶는 명령은 RequerySuggested에만 맡기지 않고 직접 알린다(입력이 없을 때 1사이클 실행 단추가 꺼진 채 남던 결함).
-        RaiseCanExecuteChanged(_runOneCycleCommand);
-        RaiseCanExecuteChanged(_runOneCycleOptionCommand);
-        RaiseCanExecuteChanged(_runAsConfiguredCommand);
-        RaiseCanExecuteChanged(_runWithExecutionConditionsCommand);
-        RaiseCanExecuteChanged(_runWithoutExecutionConditionsCommand);
-        RaiseCanExecuteChanged(_runWithLocalBaselineCommand);
+        RefreshRunStartCommands();
         RaiseCanExecuteChanged(_recordCycleTimingCommand);
         RaiseCanExecuteChanged(_navigateRuntimeErrorCommand);
         RaiseCanExecuteChanged(_stepOnceCommand);
@@ -11363,6 +11691,18 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         {
             CommandManager.InvalidateRequerySuggested();
         }
+    }
+
+    // 일반 갱신과 모드 전환 모두 같은 실행 명령을 다시 평가한다.
+    private void RefreshRunStartCommands()
+    {
+        RaiseCanExecuteChanged(_runOneCycleCommand);
+        RaiseCanExecuteChanged(_runOneCycleOptionCommand);
+        RaiseCanExecuteChanged(_runAsConfiguredCommand);
+        RaiseCanExecuteChanged(_runAllImageSetsCommand);
+        RaiseCanExecuteChanged(_runWithExecutionConditionsCommand);
+        RaiseCanExecuteChanged(_runWithoutExecutionConditionsCommand);
+        RaiseCanExecuteChanged(_runWithLocalBaselineCommand);
     }
 
     private void InvalidateModeCommands()
@@ -11393,14 +11733,7 @@ public sealed partial class MainViewModel : ViewModelBase, IDisposable, IShellCl
         RaiseCanExecuteChanged(_runModeOptionCommand);
         RaiseCanExecuteChanged(_runContinuousSimulationCommand);
         RaiseCanExecuteChanged(_runCommand);
-        // 편집 모드 전환(실행 초기화 후 편집 포함) 뒤에도 실행 단추가 묶는 명령을 직접 알린다. 전환 중에 계산된 "사용 불가"가 남아
-        // 1사이클 실행 단추가 꺼진 채 보이던 결함(실제 창 재검토 C 후속).
-        RaiseCanExecuteChanged(_runOneCycleCommand);
-        RaiseCanExecuteChanged(_runOneCycleOptionCommand);
-        RaiseCanExecuteChanged(_runAsConfiguredCommand);
-        RaiseCanExecuteChanged(_runWithExecutionConditionsCommand);
-        RaiseCanExecuteChanged(_runWithoutExecutionConditionsCommand);
-        RaiseCanExecuteChanged(_runWithLocalBaselineCommand);
+        RefreshRunStartCommands();
         RaiseCanExecuteChanged(_pauseCommand);
         RaiseCanExecuteChanged(_abortSequenceCommand);
         OnPropertyChanged(nameof(IsRunStopEndingAlarm));

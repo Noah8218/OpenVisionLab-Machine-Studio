@@ -1,9 +1,17 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenVisionLab.Machine.Core.Sequences;
 
 namespace OpenVisionLab.Machine.Persistence.Projects;
 
-public sealed record ProcessPort(string Id, string Label, string Kind, string? Role = null, string? Owner = null);
+public sealed record ProcessPort(string Id, string Label, string Kind, string? Role = null, string? Owner = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? AxisKind { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? EngineeringUnit { get; init; }
+}
 public sealed record ProcessBlock(string Name, string Recipe, string? Terminal, List<SequenceStepDefinition> Steps, List<ProcessPort> Ports);
 
 /// <summary>User-local templates contain only selected steps and their reconnectable target roles.</summary>

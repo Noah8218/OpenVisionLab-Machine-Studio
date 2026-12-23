@@ -33,6 +33,8 @@ The table indexes in 90° increments. The camera captures the bearing at 90°, t
 
 Teach positions on multiple axes and review the move targets before applying changes. Save steps you use often as a process block and reuse them in another recipe.
 
+Compare two runs of the same recipe. Check which signals held up a unit, how long each cycle took and where each product exited.
+
 Open an example and select **File → Follow along…** to run the corresponding exercise.
 
 | Example | What to check |
@@ -119,9 +121,9 @@ Choose **File → Save recipe file or share package…** and select **Share pack
 
 [User guide](docs/USER_GUIDE.md)
 
-Current version: `v0.4.0` · [Changelog](CHANGELOG.md)
+Current version: `v0.5.0` · [Changelog](CHANGELOG.md)
 
-The [Windows ZIP on GitHub](https://github.com/Noah8218/OpenVisionLab-Machine-Studio/releases/tag/v0.1.0-rc.4) predates this version. [Build from source](#build-from-source) to run 0.4.0.
+Download the Windows x64 ZIP for 0.5.0 from [GitHub Releases](https://github.com/Noah8218/OpenVisionLab-Machine-Studio/releases), extract it and run `OpenVisionLab.MachineStudio.exe`.
 
 ## Development status
 

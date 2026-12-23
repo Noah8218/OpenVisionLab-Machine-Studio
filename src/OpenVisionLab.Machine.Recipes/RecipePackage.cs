@@ -156,10 +156,8 @@ public static class RecipePackage
             {
                 if (manifest.Version == 2 && IsRecord(file.Name))
                 {
-                    await using var stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(staged.DocumentPath)!, file.Name));
-                    var run = await JsonSerializer.DeserializeAsync<MachineRunRecord>(stream, RecordJson, cancellationToken).ConfigureAwait(false);
-                    if (run is null || file.Name != $"runs/{run.Id}.json") throw new InvalidDataException("Invalid run file.");
-                    run.ValidateForRecipe(document.Id);
+                    await ReadRestoredRunAsync(Path.Combine(Path.GetDirectoryName(staged.DocumentPath)!, file.Name),
+                        document.Id, cancellationToken).ConfigureAwait(false);
                     runs++;
                 }
                 else if (!assets.ContainsKey(file.Name))
@@ -168,6 +166,7 @@ public static class RecipePackage
             if (assets.Count + runs != manifest.Files.Length - 1 || (manifest.Version == 2 && runs == 0))
                 throw new InvalidDataException("The archive does not match the recipe.");
             cancellationToken.ThrowIfCancellationRequested();
+            staged.Requirements = RecipeTransferRequirements.From(document);
             var result = staged;
             staged = null;
             return result;
@@ -190,6 +189,53 @@ public static class RecipePackage
     public static Task<IReadOnlyDictionary<string, (long Length, string Hash)>> InspectAssetsAsync(
         MachineProjectDocument project, string? source, CancellationToken cancellationToken = default) =>
         CollectAsync(new ProjectDocumentStore(), project, source, source ?? Path.GetFullPath(DocumentName), cancellationToken);
+
+    // Reopening the library or promoting a verified recipe needs only the current cameras, not revision assets.
+    public static async Task<IReadOnlyDictionary<string, (string RelativePath, string Hash)>> InspectSingleImagesAsync(
+        MachineProjectDocument project, string? source, IReadOnlyDictionary<string, (long Length, string Hash)>? inspected = null,
+        CancellationToken cancellationToken = default)
+    {
+        var images = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+        if (source is null || !Path.IsPathFullyQualified(source)) return images;
+        using var transfer = new RecipeAssetTransfer(source, string.Empty, preserveRelativePaths: true);
+        ProjectAssetPathResolver? resolver = null;
+        foreach (var device in project.Devices)
+        {
+            if (device.Camera?.SingleImageSource is not { } input) continue;
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                resolver ??= new ProjectAssetPathResolver(Path.GetDirectoryName(source)!);
+                var path = resolver.ResolveFile(input.SourceRelativePath).RelativePath;
+                if (inspected is null)
+                    await transfer.StageFileAsync(source, path, null, null, cancellationToken).ConfigureAwait(false);
+                if ((inspected ?? transfer.VerifiedFiles).TryGetValue(path, out var file) && file.Length > 0)
+                    images.Add(device.Id, (path, file.Hash));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+            {
+                // The caller reports the first camera without readable evidence.
+                break;
+            }
+        }
+        return images;
+    }
+
+    /// <summary>Reads a single restored comparison without registering it with the local run store.</summary>
+    public static async Task<MachineRunRecord> ReadRestoredRunAsync(string path, string recipeId, CancellationToken cancellationToken = default)
+    {
+        string name = Path.GetFileName(path);
+        if (!IsRecord("runs/" + name)) throw new InvalidDataException("Invalid run file name.");
+        await using var stream = File.OpenRead(path);
+        if (stream.Length > MaxContentBytes) throw new InvalidDataException("Run file is too large.");
+        var run = await JsonSerializer.DeserializeAsync<MachineRunRecord>(stream, RecordJson, cancellationToken).ConfigureAwait(false);
+        if (run is null || name != $"{run.Id}.json") throw new InvalidDataException("Invalid run file.");
+        run.ValidateForRecipe(recipeId);
+        if (run.Products.Any(item => item is null) || run.Inspections.Any(item => item is null)
+            || run.Captures.Any(item => item.CameraId is null))
+            throw new InvalidDataException("Invalid run details.");
+        return run;
+    }
 
     private static bool IsRecord(string name) => name.Length == 42 && name.StartsWith("runs/", StringComparison.Ordinal)
         && name.EndsWith(".json", StringComparison.Ordinal) && Guid.TryParseExact(name.AsSpan(5, 32), "N", out _);

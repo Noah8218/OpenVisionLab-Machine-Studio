@@ -10,6 +10,18 @@ public partial class EquipmentOutlineView : UserControl
     private MachineLayoutViewModel? _layout;
     private readonly EquipmentOutlineViewModel _outline;
 
+    private static void FocusArrayHeader(Expander panel)
+    {
+        if (panel.IsVisible && !panel.IsExpanded && panel.Template?.FindName("HeaderSite", panel) is Control header)
+            header.Focus();
+    }
+
+    private void OnArrayCollapsed(object sender, RoutedEventArgs e)
+    {
+        if (sender is Expander { IsKeyboardFocusWithin: true } panel)
+            Dispatcher.InvokeAsync(() => FocusArrayHeader(panel), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
     public EquipmentOutlineView()
     {
         _outline = new EquipmentOutlineViewModel(ShowInsertPosition);

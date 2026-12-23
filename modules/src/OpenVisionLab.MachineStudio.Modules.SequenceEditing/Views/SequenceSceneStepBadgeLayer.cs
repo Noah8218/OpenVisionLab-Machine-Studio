@@ -174,6 +174,16 @@ public sealed class SequenceSceneStepBadgeLayer : FrameworkElement
         {
             var radius = chosen.IsCurrent ? CurrentRadius : NumberRadius;
             var rect = new Rect(Math.Min(ActualWidth - 24, chosen.Center.X + radius + 6), chosen.Center.Y - 11, 22, 22);
+            if (viewport is MachineScene3DViewport scene)
+            {
+                bool CoversName(Rect area) => scene.IntersectsSceneLabel(new Rect(TranslatePoint(area.TopLeft, scene), area.Size));
+                if (CoversName(rect) || _hits.Any(hit => hit.Bounds.IntersectsWith(rect)))
+                {
+                    var left = new Rect(chosen.Center.X - radius - 28, rect.Y, rect.Width, rect.Height);
+                    if (left.Left >= 2 && !CoversName(left) && !_hits.Any(hit => hit.Bounds.IntersectsWith(left)))
+                        rect = left;
+                }
+            }
             _pencil = rect;
             dc.DrawRoundedRectangle(panel, new Pen(accent, 1), rect, 6, 6);
             dc.PushTransform(new TranslateTransform(rect.Left + 4.4, rect.Top + 4.4));

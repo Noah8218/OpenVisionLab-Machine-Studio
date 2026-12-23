@@ -215,7 +215,7 @@ public partial class ShellWindow : MachineFluentWindow
         void SyncModalBackdrop(object? sender, EventArgs e)
         {
             var spec = DialogBackdropState.DevSpecOpen;
-            var open = DialogBackdropState.IsOpen || spec;
+            var open = spec || DialogBackdropState.IsOpen && !OwnedWindows.OfType<BeltPlacementDialog>().Any();
             ShellModalBackdrop.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             ShellModalBackdrop.Background = (System.Windows.Media.Brush)FindResource(spec ? "Ovl.DevSpec.Backdrop" : "Ovl.Dialog.Backdrop");
             // 시안 dialog::backdrop blur(3px) = 3 ÷ 1.15(ShellScale) ≈ 2.6 DIP. 효과는 모달이 열린 동안에만 둔다. 개발 명세서 덮개는 흐림이 없다.
@@ -274,6 +274,7 @@ public partial class ShellWindow : MachineFluentWindow
             previous.Navigation.ResetDockLayoutRequested = null;
             DetachWorkspaceMemory(previous);
             previous.EquipmentDeviceAdded -= OnEquipmentDeviceAdded;
+            previous.ReviewBeltPlacement = null;
         }
         _dockViewModel = viewModel;
         _activeDockWorkspace = null;
@@ -294,6 +295,8 @@ public partial class ShellWindow : MachineFluentWindow
         }) == WpfMessageDialogResult.Yes;
         viewModel.Navigation.LanguageChanged += OnDockLanguageChanged;
         viewModel.EquipmentDeviceAdded += OnEquipmentDeviceAdded;
+        viewModel.ReviewBeltPlacement = review => new OpenVisionLab.MachineStudio.View.Dialogs.BeltPlacementDialog(
+            review, ShellScale.GetScale(ActualWidth, ActualHeight)) { Owner = this }.ShowDialog() == true;
         SwitchDockWorkspace();
     }
 
@@ -1030,16 +1033,12 @@ public partial class ShellWindow : MachineFluentWindow
 
         if ((!limitWidth && !limitHeight) || !IsLoaded || WindowState != WindowState.Normal) return;
         var origin = PointToScreen(new Point());
-        if (limitWidth && double.IsFinite(Left))
-        {
-            var left = Math.Clamp(origin.X, pixelBounds.Left, Math.Max(pixelBounds.Left, pixelBounds.Right - ActualWidth * dpi.DpiScaleX));
-            if (Math.Abs(left - origin.X) > 0.5) SetCurrentValue(LeftProperty, Left + (left - origin.X) / dpi.DpiScaleX);
-        }
-        if (limitHeight && double.IsFinite(Top))
-        {
-            var top = Math.Clamp(origin.Y, pixelBounds.Top, Math.Max(pixelBounds.Top, pixelBounds.Bottom - ActualHeight * dpi.DpiScaleY));
-            if (Math.Abs(top - origin.Y) > 0.5) SetCurrentValue(TopProperty, Top + (top - origin.Y) / dpi.DpiScaleY);
-        }
+        var size = new Size(ActualWidth * dpi.DpiScaleX, ActualHeight * dpi.DpiScaleY);
+        var position = WindowWorkArea.ClampOrigin(origin, size, pixelBounds);
+        if (limitWidth && double.IsFinite(Left) && Math.Abs(position.X - origin.X) > .5)
+            SetCurrentValue(LeftProperty, Left + (position.X - origin.X) / dpi.DpiScaleX);
+        if (limitHeight && double.IsFinite(Top) && Math.Abs(position.Y - origin.Y) > .5)
+            SetCurrentValue(TopProperty, Top + (position.Y - origin.Y) / dpi.DpiScaleY);
     }
 
     private void UpdateAdaptiveLayout(double width)

@@ -1,6 +1,7 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.RecipeLibraryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:OpenVisionLab.MachineStudio.View.Common"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
              Foreground="{DynamicResource Ovl.text}">
     <UserControl.Resources>
@@ -11,6 +12,18 @@
             <Setter Property="Margin" Value="0,4,6,4"/>
             <Setter Property="MinHeight" Value="28"/>
         </Style>
+        <DataTemplate x:Key="RecipeChangeCard">
+            <Border Style="{x:Null}" Background="{DynamicResource Ovl.card-bg}" BorderBrush="{DynamicResource Ovl.card-line}"
+                    BorderThickness="1" CornerRadius="6" Margin="0,0,4,6" Padding="10">
+                <StackPanel>
+                    <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock TextWrapping="Wrap" Margin="0,5">
+                        <Run Text="{Binding Before, Mode=OneWay}"/> → <Run Text="{Binding Current, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Impact}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
     <DockPanel Margin="12">
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -35,7 +48,45 @@
                             <ComboBox x:Name="VersionPicker" ItemsSource="{Binding Versions}" DisplayMemberPath="Label"
                                       SelectedItem="{Binding Version}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.Version}"/>
                             <WrapPanel><Button x:Name="CompareButton" Content="{loc:Loc Key=RecipeLib.Compare}" Command="{Binding Command}" CommandParameter="Compare"/><Button x:Name="InspectButton" Content="{loc:Loc Key=RecipeLib.Inspect}" Command="{Binding Command}" CommandParameter="Inspect"/></WrapPanel>
+                            <WrapPanel>
+                                <WrapPanel.Style>
+                                    <Style TargetType="WrapPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RandomSectors.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </WrapPanel.Style>
+                                <ComboBox ItemsSource="{Binding RandomSectors}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                          SelectedValue="{Binding SelectedSector}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.SampleCheck}" />
+                                <Button Content="{loc:Loc Key=RecipeLib.SampleCheck}" Command="{Binding Command}" CommandParameter="Samples"
+                                        ToolTip="{loc:Loc Key=RecipeLib.SampleCheckHint}" />
+                                <Button Content="{loc:Loc Key=RecipeLib.SampleCancel}" Command="{Binding CancelSampleCheck}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                                            <Style.Triggers><DataTrigger Binding="{Binding CheckingSamples}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </WrapPanel>
                             <TextBlock x:Name="TransferReport" Text="{Binding Transfer}" TextWrapping="Wrap" Margin="0,6"/>
+                            <Expander x:Name="SettingsCopy" Header="{loc:Loc Key=RecipeLib.CopySettings}" Style="{StaticResource Ovl.Expander.Card}">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding CopyGroups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding Selected}" AutomationProperties.Name="{Binding Label}"
+                                                          Style="{StaticResource Ovl.CheckBox}" Margin="0,3">
+                                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel>
+                                        <Button Content="{loc:Loc Key=RecipeLib.CopyReview}" Command="{Binding Command}" CommandParameter="CopyReview"/>
+                                        <Button Content="{loc:Loc Key=RecipeLib.CopyApply}" Command="{Binding Command}" CommandParameter="CopyApply"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Expander>
                             <TextBlock Text="{loc:Loc Key=RecipeLib.Profile}" FontWeight="SemiBold" Margin="0,12,0,5"/>
                             <TextBlock Text="{loc:Loc Key=RecipeLib.Name}" Margin="0,4"/>
                             <TextBox x:Name="ProfileName" Style="{StaticResource Ovl.TextBox.Interactive}" MinHeight="28"
@@ -46,6 +97,13 @@
                             <WrapPanel>
                                 <Button x:Name="ReviewButton" Content="{loc:Loc Key=RecipeLib.Review}" Command="{Binding Command}" CommandParameter="Review"/>
                                 <Button x:Name="ApplyButton" Content="{loc:Loc Key=RecipeLib.Apply}" Command="{Binding Command}" CommandParameter="Apply"/>
+                            </WrapPanel>
+                            <TextBlock Text="{loc:Loc Key=RecipeLib.OtherProfile}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <ComboBox x:Name="OtherProfilePicker" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name"
+                                      SelectedItem="{Binding OtherProfile}" AutomationProperties.Name="{loc:Loc Key=RecipeLib.OtherProfile}"/>
+                            <WrapPanel>
+                                <Button x:Name="CompareProfilesButton" Content="{loc:Loc Key=RecipeLib.CompareProfiles}"
+                                        Command="{Binding Command}" CommandParameter="CompareProfiles"/>
                             </WrapPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -58,6 +116,7 @@
                                         <MultiDataTrigger.Conditions>
                                             <Condition Binding="{Binding Versions.Count}" Value="0"/>
                                             <Condition Binding="{Binding Changes.Count}" Value="0"/>
+                                            <Condition Binding="{Binding PairSummary}" Value=""/>
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Visibility" Value="Visible"/>
                                     </MultiDataTrigger>
@@ -66,22 +125,81 @@
                         </TextBlock.Style>
                     </TextBlock>
                     <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="VersionChanges" ItemsSource="{Binding Changes}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{x:Null}" Background="{DynamicResource Ovl.card-bg}" BorderBrush="{DynamicResource Ovl.card-line}"
-                                            BorderThickness="1" CornerRadius="6" Margin="0,0,4,6" Padding="10">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Item}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                            <TextBlock TextWrapping="Wrap" Margin="0,5">
-                                                <Run Text="{Binding Before, Mode=OneWay}"/> → <Run Text="{Binding Current, Mode=OneWay}"/>
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding Impact}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel>
+                            <TextBlock x:Name="ProfilePairSummary" Text="{Binding PairSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,4,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PairSummary}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <WrapPanel x:Name="DifferenceSelectionActions">
+                                <WrapPanel.Style>
+                                    <Style TargetType="WrapPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DifferenceChoices.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </WrapPanel.Style>
+                                <Button x:Name="ReviewSelectedButton" Content="{loc:Loc Key=RecipeLib.ReviewSelected}"
+                                        Command="{Binding Command}" CommandParameter="ReviewSelected"/>
+                                <Button x:Name="ApplySelectedButton" Content="{loc:Loc Key=RecipeLib.ApplySelected}"
+                                        Command="{Binding Command}" CommandParameter="ApplySelected">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPairSelection}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button x:Name="CancelSelectionButton" Content="{loc:Loc Key=RecipeLib.CancelSelection}"
+                                        Command="{Binding Command}" CommandParameter="CancelSelection"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="SelectedPreviewSummary" Text="{Binding SelectionSummary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,6,4,8">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectionSummary}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl x:Name="SelectedPreviewChanges" ItemsSource="{Binding SelectedChanges}" ItemTemplate="{StaticResource RecipeChangeCard}"/>
+                            <ItemsControl x:Name="DifferenceChoices" ItemsSource="{Binding DifferenceChoices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <CheckBox x:Name="DifferenceChoice" DockPanel.Dock="Left" Style="{StaticResource Ovl.CheckBox}"
+                                                      IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}"
+                                                      AutomationProperties.Name="{Binding Change.Item}" VerticalAlignment="Top" Margin="0,10,6,0"/>
+                                            <ContentPresenter Content="{Binding Change}" ContentTemplate="{StaticResource RecipeChangeCard}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl x:Name="VersionChanges" ItemsSource="{Binding Changes}" ItemTemplate="{StaticResource RecipeChangeCard}">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DifferenceChoices.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </TabItem>
@@ -99,6 +217,9 @@
                             <WrapPanel>
                                 <Button x:Name="BackupButton" Content="{loc:Loc Key=RecipeLib.Backup}" Command="{Binding Command}" CommandParameter="Backup"/>
                                 <Button x:Name="RestoreButton" Content="{loc:Loc Key=RecipeLib.Restore}" Command="{Binding Command}" CommandParameter="Restore"/>
+                                <common:ContextHelpButton x:Name="PackageHelp" VerticalAlignment="Center"
+                                                          AutomationProperties.Name="{loc:Loc Key=RecipeLib.PackageHelp}"
+                                                          AutomationProperties.HelpText="{Binding PackageHint}"/>
                             </WrapPanel>
                         </StackPanel>
                         <Grid>

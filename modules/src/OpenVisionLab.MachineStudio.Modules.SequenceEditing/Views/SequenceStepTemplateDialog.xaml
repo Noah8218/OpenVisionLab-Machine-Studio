@@ -77,7 +77,7 @@
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepTarget}" />
                             <!-- 축 후보가 여럿이면 대상을 고르도록 안내한다. -->
                             <Grid Margin="0,3,0,8">
-                                <ComboBox x:Name="AxisStepTarget" ItemsSource="{Binding AxisStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" AutomationProperties.Name="{loc:Loc Key=R40.AxisStepTarget}">
+                                <ComboBox x:Name="AxisStepTarget" ItemsSource="{Binding AxisStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" AutomationProperties.Name="{loc:Loc Key=R40.AxisStepTarget}">
                                     <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                                 </ComboBox>
                                 <TextBlock x:Name="AxisStepTargetPlaceholder" Margin="9,0,30,0" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
@@ -94,7 +94,7 @@
                                 </TextBlock>
                             </Grid>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
-                            <ComboBox x:Name="AxisStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding AxisStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTemplateId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                            <ComboBox x:Name="AxisStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding AxisStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding AxisStepTemplateId, Mode=TwoWay}" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
@@ -113,7 +113,7 @@
                     <Expander x:Name="CameraStepAuthoring" Header="{loc:Loc Key=R40.CameraStepTitle}" IsExpanded="False" Margin="0,0,0,14">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.CameraStepTarget}" />
-                            <ComboBox x:Name="CameraStepTarget" ItemsSource="{Binding CameraStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding CameraStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseCameraStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.CameraStepTarget}">
+                            <ComboBox x:Name="CameraStepTarget" ItemsSource="{Binding CameraStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding CameraStepTargetId, Mode=TwoWay}" IsEnabled="{Binding CanChooseCameraStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.CameraStepTarget}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action.TriggerCamera}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
@@ -132,11 +132,11 @@
                     <Expander x:Name="SignalStepAuthoring" Header="{loc:Loc Key=R40.SignalStepTitle}" IsExpanded="False" Margin="0,0,0,14">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.SignalStepTarget}" />
-                            <ComboBox x:Name="SignalStepTarget" ItemsSource="{Binding SignalStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SignalStepTarget}">
+                            <ComboBox x:Name="SignalStepTarget" ItemsSource="{Binding SignalStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SignalStepTarget}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
-                            <ComboBox x:Name="SignalStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding SignalStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                            <ComboBox x:Name="SignalStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding SignalStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding SignalStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
@@ -160,11 +160,11 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
                                     <StackPanel Margin="0,0,6,0">
                                         <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogInRange}" />
-                                        <ComboBox x:Name="SignalAnalogInRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalInRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="28" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogInRange}" />
+                                        <ComboBox x:Name="SignalAnalogInRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalInRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogInRange}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,0,0">
                                         <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.AnalogOutsideRange}" />
-                                        <ComboBox x:Name="SignalAnalogOutsideRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalOutsideRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="28" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogOutsideRange}" />
+                                        <ComboBox x:Name="SignalAnalogOutsideRange" ItemsSource="{Binding SignalBranchDestinations}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding SignalOutsideRangeStepId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,0" AutomationProperties.Name="{loc:Loc Key=Sequence.AnalogOutsideRange}" />
                                     </StackPanel>
                                 </Grid>
                                 <TextBlock x:Name="SignalAnalogError" Text="{Binding SignalStepError}" Foreground="{DynamicResource Ovl.bad}"
@@ -184,7 +184,7 @@
                     <Expander x:Name="SubsequenceStepAuthoring" Header="{loc:Loc Key=Sequence.Action.CallSubsequence}" IsExpanded="False" Margin="0,0,0,14">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.SubsequenceStepTarget}" />
-                            <ComboBox x:Name="SubsequenceStepTarget" ItemsSource="{Binding SubsequenceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SubsequenceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SubsequenceStepTarget}">
+                            <ComboBox x:Name="SubsequenceStepTarget" ItemsSource="{Binding SubsequenceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding SubsequenceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.SubsequenceStepTarget}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock x:Name="SubsequenceStepAction" Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action.CallSubsequence}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" />
@@ -203,7 +203,7 @@
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.UnitStepTarget}" />
                             <TextBlock x:Name="UnitStepTarget" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepTargetText, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,8" />
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
-                            <ComboBox x:Name="UnitStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding UnitStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding UnitStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                            <ComboBox x:Name="UnitStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding UnitStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding UnitStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
@@ -223,11 +223,11 @@
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.UnitStepTarget}" />
                             <TextBlock x:Name="TransferStepOwner" Style="{StaticResource DialogTextStyle}" TextWrapping="Wrap" Text="{Binding UnitStepTargetText, Converter={StaticResource AxisNameWrapping}}" Margin="0,3,0,8" />
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.TransferStepTarget}" />
-                            <ComboBox x:Name="TransferStepTarget" ItemsSource="{Binding TransferStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.TransferStepTarget}">
+                            <ComboBox x:Name="TransferStepTarget" ItemsSource="{Binding TransferStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.TransferStepTarget}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.DestinationUnit}" />
-                            <ComboBox x:Name="TransferStepDestination" ItemsSource="{Binding TransferStepDestinations}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepDestinationId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.DestinationUnit}">
+                            <ComboBox x:Name="TransferStepDestination" ItemsSource="{Binding TransferStepDestinations}" SelectedValuePath="Id" SelectedValue="{Binding TransferStepDestinationId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.DestinationUnit}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
@@ -247,11 +247,11 @@
                     <Expander x:Name="WorkpieceStepAuthoring" Header="{loc:Loc Key=R40.WorkpieceStepTitle}" IsExpanded="False" Margin="0,0,0,14">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.WorkpieceStepTarget}" />
-                            <ComboBox x:Name="WorkpieceStepTarget" ItemsSource="{Binding WorkpieceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.WorkpieceStepTarget}">
+                            <ComboBox x:Name="WorkpieceStepTarget" ItemsSource="{Binding WorkpieceStepTargets}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTargetId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=R40.WorkpieceStepTarget}">
                                 <ComboBox.ItemTemplate><StaticResource ResourceKey="StepTargetTemplate" /></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=Sequence.Action}" />
-                            <ComboBox x:Name="WorkpieceStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding WorkpieceStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="28" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
+                            <ComboBox x:Name="WorkpieceStepTemplate" ItemContainerStyle="{StaticResource TemplateItemStyle}" ItemsSource="{Binding WorkpieceStepTemplates}" SelectedValuePath="Id" SelectedValue="{Binding WorkpieceStepTemplateId, Mode=TwoWay}" IsSynchronizedWithCurrentItem="False" IsEnabled="{Binding CanChooseStepTemplate}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" Margin="0,3,0,8" AutomationProperties.Name="{loc:Loc Key=Sequence.Action}">
                                 <ComboBox.ItemTemplate><DataTemplate><TextBlock Style="{StaticResource DialogTextStyle}"><TextBlock.Text><MultiBinding Converter="{StaticResource TemplateNameConverter}"><Binding /><Binding Path="Revision" Source="{x:Static loc:LocExtension.RevisionSource}" /></MultiBinding></TextBlock.Text></TextBlock></DataTemplate></ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Style="{StaticResource DialogTextStyle}" Text="{loc:Loc Key=R40.AxisStepPreview}" />
@@ -300,7 +300,7 @@
             </ScrollViewer>
             <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                 <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                    <Button x:Name="CloseButton" IsCancel="True" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" IsCancel="True" Style="{StaticResource DialogCloseButtonStyle}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
                 </StackPanel>
             </Border>
         </Grid>

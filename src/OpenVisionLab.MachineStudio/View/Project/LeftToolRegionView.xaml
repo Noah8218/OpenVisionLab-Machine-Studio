@@ -151,7 +151,6 @@
             <Setter Property="Background" Value="{DynamicResource Ovl.raised}" /><Setter Property="BorderThickness" Value="0" />
         </Style>
         <!-- 종류 칩(TC-4b): EquipmentOutlineView의 Outline.KindChip과 같은 테마 패널 탭(Ovl.Tab.Panel). 네모(반경 4), 고른 칩만 sel 바탕 · sel-line 1px, 알약 모양 아님. -->
-        <Style x:Key="InspectionKindChip" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Tab.Panel}" />
     </UserControl.Resources>
 
     <Border x:Name="NavigationPanelSurface">
@@ -480,7 +479,7 @@
                 <!-- 시안 23 · 28 · 135 왼쪽 위: 유닛 콤보 · 검색 · 종류 칩. 장치 탭(EquipmentOutlineView)과 같은 Layout.EquipmentOutline* 필터를 쓰고, 아래 카메라 행은 이 필터에 맞는 것만 보인다. -->
                 <Border x:Name="InspectionOutlineFilterHeader" Grid.Row="0" Background="{DynamicResource Ovl.list-bg}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="{DynamicResource Ovl.Edge.Bottom}">
                     <StackPanel Margin="10,6,10,3">
-                        <ComboBox x:Name="InspectionOutlineUnitFilterCombo" Style="{StaticResource Ovl.ComboBox}" MinHeight="24" Height="24" FontSize="{DynamicResource Ovl.FontSize.Label}"
+                        <ComboBox x:Name="InspectionOutlineUnitFilterCombo" shell:ShellScale.MatchPopupScale="True" Style="{StaticResource Ovl.ComboBox}" MinHeight="24" Height="24" FontSize="{DynamicResource Ovl.FontSize.Label}"
                                   ItemsSource="{Binding Layout.EquipmentOutlineUnitChoices}"
                                   SelectedItem="{Binding Layout.EquipmentOutlineUnitChoice, Mode=TwoWay}"
                                   AutomationProperties.Name="{loc:Tr 유닛 선택}">
@@ -509,7 +508,7 @@
                         <ItemsControl x:Name="InspectionOutlineKindChips" Margin="0,4,0,0" ItemsSource="{Binding Layout.EquipmentOutlineKindChips}" Focusable="False">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate>
-                                <RadioButton GroupName="InspectionOutlineKindChips" Height="22" Margin="0,0,3,4" Padding="6,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Style="{StaticResource InspectionKindChip}"
+                                <RadioButton GroupName="InspectionOutlineKindChips" Height="22" Margin="0,0,3,4" Padding="6,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Style="{StaticResource Ovl.Tab.Panel}"
                                              IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding Text}">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding LabelText}" />

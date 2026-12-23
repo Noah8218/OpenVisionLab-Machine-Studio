@@ -3,13 +3,24 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using OpenVisionLab.Machine.Core.Devices;
+using OpenVisionLab.MachineStudio.View.Startup;
 using OpenVisionLab.MachineStudio.ViewModel;
 
 namespace OpenVisionLab.MachineStudio.View.Project;
 
 public partial class LeftToolRegionView : UserControl
 {
-    public LeftToolRegionView()
+    private readonly StartupDeferredView _content;
+
+    public LeftToolRegionView() => _content = new StartupDeferredView(this, CreateContent);
+
+    internal ModuleSlot GetStepListHost()
+    {
+        _content.Ensure();
+        return SequenceStepListHost;
+    }
+
+    private void CreateContent()
     {
         InitializeComponent();
         // 공개판에는 [스텝] 탭이 없다(시퀀스 편집 모듈). [장치] 탭이 띠 전체를 차지해 빈 칸이 남지 않게 한다.

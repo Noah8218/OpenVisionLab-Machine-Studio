@@ -36,6 +36,15 @@ internal sealed class ProjectFileDialogHost
         return Show(dialog);
     }
 
+    internal string? SelectRestoredRun() => Show(new OpenFileDialog
+    {
+        Title = OpenVisionLanguageService.T("RunHistory.RestoredTitle"),
+        Filter = "JSON (*.json)|*.json",
+        CheckFileExists = true,
+        Multiselect = false,
+        RestoreDirectory = true
+    });
+
     internal string? SelectRecoveryProjectToOpen() =>
         RecoveryFileOpenDialog.ShowDialog(ResolveOwner(Keyboard.FocusedElement as UIElement) ?? Application.Current?.MainWindow);
 

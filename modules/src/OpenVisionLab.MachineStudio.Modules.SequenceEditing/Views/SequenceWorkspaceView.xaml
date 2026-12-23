@@ -4,6 +4,7 @@
              xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:common="clr-namespace:OpenVisionLab.MachineStudio.View.Common;assembly=OpenVisionLab.MachineStudio"
              xmlns:scene="clr-namespace:OpenVisionLab.MachineStudio.View.Scene;assembly=OpenVisionLab.MachineStudio"
              xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
              xmlns:sequence="clr-namespace:OpenVisionLab.MachineStudio.View.Sequence"
@@ -106,18 +107,13 @@
                 </Grid.Resources>
                 <Grid Panel.ZIndex="2" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel x:Name="SequenceSceneHeader" Margin="10,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
-                                MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}" IsHitTestVisible="False">
-                        <TextBlock x:Name="SequenceSceneTitle" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Layout.EquipmentSceneTitleText}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="SequenceSceneHint" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
-                                    <Setter Property="Text" Value="{loc:Loc Key=Seq.Scene.BadgeHint}" />
-                                    <Style.Triggers><DataTrigger Binding="{Binding IsSceneEditable}" Value="False"><Setter Property="Text" Value="{loc:Loc Key=Scene.EquipmentRunHint}" /></DataTrigger></Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
+                    <DockPanel x:Name="SequenceSceneHeader" Margin="10,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Left"
+                                MaxWidth="{Binding ActualWidth, ElementName=SequenceSceneSurface, Converter={StaticResource EquipmentSelectionWidthConverter}}">
+                        <common:ContextHelpButton x:Name="SequenceSceneHint" DockPanel.Dock="Right" Margin="4,0,0,0"
+                                                  AutomationProperties.Name="{loc:Loc Key=Seq.Scene.HelpName}"
+                                                  AutomationProperties.HelpText="{loc:Loc Key=Seq.Scene.BadgeHint}" />
+                        <TextBlock VerticalAlignment="Center" IsHitTestVisible="False" x:Name="SequenceSceneTitle" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Layout.EquipmentSceneTitleText}" TextWrapping="Wrap" />
+                    </DockPanel>
                     <Border x:Name="SequenceSceneTools" Grid.Column="1" Margin="0,8,8,0" VerticalAlignment="Top" HorizontalAlignment="Right"
                             Background="{DynamicResource Ovl.overlay}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Field}" Padding="3">
                         <StackPanel Orientation="Horizontal">

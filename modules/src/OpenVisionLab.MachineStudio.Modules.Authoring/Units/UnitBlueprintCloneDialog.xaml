@@ -44,6 +44,7 @@
                     <StackPanel Visibility="{Binding IsTemplate, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
                         <TextBlock Style="{StaticResource FieldLabel}" Text="{loc:Loc Key=ProcessTemplate.Choose}" />
                         <ComboBox x:Name="ProcessTemplateBox" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding TemplateNames}"
+                                  ToolTip="{Binding TemplateHelp}" AutomationProperties.HelpText="{Binding TemplateHelp}"
                                   SelectedIndex="{Binding SelectedTemplateIndex, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=ProcessTemplate.Choose}" />
                     </StackPanel>
                     <TextBlock Text="{Binding IntroText}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" />

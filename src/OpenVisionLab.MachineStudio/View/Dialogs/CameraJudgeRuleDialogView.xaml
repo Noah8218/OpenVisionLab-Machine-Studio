@@ -29,7 +29,7 @@
 
                 <StackPanel Grid.Row="1" Margin="16,14,16,16">
                     <TextBlock x:Name="AreaLabelTextBlock" Text="{loc:Loc Key=R234.AreaLabel}" Style="{StaticResource FieldLabel}" />
-                    <TextBox x:Name="AreaTextBox" Style="{StaticResource Ovl.TextBox.Interactive}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalContentAlignment="Center" Padding="6,0"
+                    <TextBox x:Name="AreaTextBox" Style="{StaticResource Ovl.TextBox.Interactive}" Height="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" VerticalContentAlignment="Center" Padding="6,0"
                              Text="{Binding PreviewAreaText, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="{loc:Loc Key=R234.AreaTooltip}"
                              AutomationProperties.Name="{loc:Loc Key=R234.AreaLabel}" AutomationProperties.HelpText="{loc:Loc Key=R234.AreaTooltip}" />
@@ -38,8 +38,8 @@
 
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}" Background="{DynamicResource Ovl.chrome}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button x:Name="CancelButton" Content="{loc:Loc Key=R234.Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" AutomationProperties.Name="{loc:Loc Key=R234.Cancel}" />
-                        <Button x:Name="ApplyButton" Content="{loc:Loc Key=R234.ApplyPreview}" Style="{StaticResource PrimaryDialogButton}" IsDefault="True" Margin="8,0,0,0" Command="{Binding ApplyPreviewCommand}" AutomationProperties.Name="{loc:Loc Key=R234.ApplyPreview}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CancelButton" Content="{loc:Loc Key=R234.Cancel}" Style="{StaticResource DialogButton}" IsCancel="True" AutomationProperties.Name="{loc:Loc Key=R234.Cancel}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="ApplyButton" Content="{loc:Loc Key=R234.ApplyPreview}" Style="{StaticResource PrimaryDialogButton}" IsDefault="True" Margin="8,0,0,0" Command="{Binding ApplyPreviewCommand}" AutomationProperties.Name="{loc:Loc Key=R234.ApplyPreview}" />
                     </StackPanel>
                 </Border>
             </Grid>

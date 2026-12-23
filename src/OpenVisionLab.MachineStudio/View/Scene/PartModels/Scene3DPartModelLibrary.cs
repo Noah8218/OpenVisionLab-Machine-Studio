@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
 using OpenVisionLab.Logging;
+using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.MachineStudio.View.Scene;
 
@@ -42,6 +43,21 @@ internal static class Scene3DPartModelLibrary
     public static string? OverrideFolder { get; } = Environment.GetEnvironmentVariable("OPENVISIONLAB_SCENE_PART_MODEL_DIR") is { Length: > 0 } folder ? folder : null;
 
     public static Scene3DMeshAsset? Get(string key) => Enabled ? Cache.GetOrAdd(key, Load) : null;
+
+    // Only these opt-in visual profiles are accepted. Never use recipe text as a file path.
+    internal static string? FixedJigKey(MachineUnitDefinition? unit)
+    {
+        if (unit?.FixedJigEnabled != true || unit.ExtensionData is null ||
+            !unit.ExtensionData.TryGetValue("ovl.fixturePreview", out var profile) ||
+            profile.ValueKind != System.Text.Json.JsonValueKind.String) return null;
+        return profile.GetString() switch
+        {
+            "housing" => "fixture-housing",
+            "panel" => "fixture-panel",
+            "battery-tab" => "fixture-battery-tab",
+            _ => null
+        };
+    }
 
     /// <summary>리소스(또는 확인용 폴더)의 .glb 바이트. 없으면 null이다.</summary>
     internal static byte[]? ReadBytes(string key)
@@ -89,6 +105,7 @@ internal static class Scene3DPartModelLibrary
             return null;
         }
 
+        if (bytes is null && !Keys.Contains(key)) return null; // Optional preview geometry has a procedural fallback.
         return TryRead(key, bytes);
     }
 

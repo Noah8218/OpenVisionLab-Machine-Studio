@@ -69,6 +69,17 @@
                         <Button x:Name="UngroupButton" Content="{loc:Loc Key=Process.Ungroup}" Command="{Binding ReviewCommand}" CommandParameter="Ungroup"/>
                         <Button x:Name="SaveButton" Content="{loc:Loc Key=Process.Save}" Command="{Binding SaveCommand}"/>
                     </WrapPanel>
+                    <Expander Header="{loc:Loc Key=Process.Section}" Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{loc:Loc Key=Process.Before}" Margin="0,5,0,2"/>
+                            <ComboBox x:Name="SectionDestination" ItemsSource="{Binding Destinations}" SelectedIndex="{Binding Before, Mode=TwoWay}"
+                                      AutomationProperties.Name="{loc:Loc Key=Process.Before}"/>
+                            <WrapPanel>
+                                <Button Content="{loc:Loc Key=Process.CopySection}" Command="{Binding ReviewCommand}" CommandParameter="CopySection"/>
+                                <Button Content="{loc:Loc Key=Process.MoveSection}" Command="{Binding ReviewCommand}" CommandParameter="MoveSection"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Expander>
                     <Expander x:Name="Commands" IsExpanded="True" Header="{loc:Loc Key=Process.Command}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Text="{loc:Loc Key=Process.Device}" Margin="0,5,0,2"/><ComboBox x:Name="DevicePicker" ItemsSource="{Binding Devices}" DisplayMemberPath="Name" SelectedItem="{Binding Device, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Device}"/>
@@ -81,7 +92,12 @@
                     </Expander>
                     <Expander x:Name="Library" Header="{loc:Loc Key=Process.Blocks}" Margin="0,10,0,0">
                         <StackPanel>
-                            <TextBlock Text="{loc:Loc Key=Process.Blocks}" Margin="0,5,0,2"/><ComboBox x:Name="BlockPicker" ItemsSource="{Binding Blocks}" DisplayMemberPath="Name" SelectedItem="{Binding Block, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Blocks}"/>
+                            <TextBlock Text="{loc:Loc Key=Process.FindBlock}" Margin="0,5,0,2"/>
+                            <TextBox x:Name="BlockSearch" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=Process.FindBlock}"/>
+                            <ComboBox x:Name="BlockPicker" ItemsSource="{Binding Matches}" DisplayMemberPath="Name" Margin="0,4,0,0"
+                                      SelectedItem="{Binding Block, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Process.Blocks}"/>
+                            <TextBlock Text="{Binding BlockPreview}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding Compatibility}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <CheckBox Content="{loc:Loc Key=Process.Replace}" IsChecked="{Binding ReplaceSelected}"/>
                             <ItemsControl x:Name="Mappings" ItemsSource="{Binding Connections}">
                                 <ItemsControl.ItemTemplate>
@@ -90,6 +106,19 @@
                                             <TextBlock Text="{Binding Source.Label}" TextWrapping="Wrap"/>
                                             <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Target}" DisplayMemberPath="Label"
                                                       AutomationProperties.Name="{Binding Source.Label}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl x:Name="TeachingConflicts" ItemsSource="{Binding TeachingConflicts}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,6,0,2">
+                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Values}" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                                            <ComboBox x:Name="TeachingChoice" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                                                      SelectedValuePath="UseTarget" SelectedValue="{Binding UseTarget, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{Binding Title}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

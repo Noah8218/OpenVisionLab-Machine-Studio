@@ -22,6 +22,82 @@ public sealed partial class RunAnalysisViewModel
     private RelayCommand? _closeReinspectCommand;
     private RelayCommand? _requestReinspectCommand;
     private int _reinspectSequence;
+    private AsyncRelayCommand? _batchCommand;
+    private string _batchSummary = string.Empty;
+    private RunCaptureRecord? _firstChanged;
+    private RelayCommand? _openChanged;
+    public bool CanShowChangedCapture => _firstChanged is not null && !ReferenceEquals(_firstChanged, SelectedCapture);
+    public RelayCommand OpenChangedCaptureCommand => _openChanged ??= new RelayCommand(_ =>
+    {
+        if (!IsBusy && _firstChanged is { } changed && Selected?.Record.Captures.Any(frame => ReferenceEquals(frame, changed)) == true)
+            SelectedCapture = changed;
+    }, _ => !IsBusy && CanShowChangedCapture);
+    public string BatchReinspectSummary { get => _batchSummary; private set => SetProperty(ref _batchSummary, value); }
+
+    private VirtualCameraDefinition? CurrentBatchCamera =>
+        _reinspectTarget is { } target && Selected?.Record.RecipeId == _project().Id &&
+        _project().Devices.Where(device => device.Id == target.CameraId).Take(2).ToArray() is [var device]
+            ? device.Camera : null;
+
+    private RunCaptureRecord[] BatchCaptures() =>
+        _reinspectTarget is { } target && Selected is { } entry
+            ? entry.Record.Captures.Where(frame => frame.CameraId == target.CameraId).ToArray() : [];
+
+    public string ReinspectRuleText => string.Format(CultureInfo.CurrentCulture,
+        T(CurrentBatchCamera?.ImageJudgment?.Roi2D is null ? "RunHistory.Reinspect.Whole" : "RunHistory.Reinspect.Region"),
+        RunCaptureReinspection.AreaLimit(CurrentBatchCamera));
+
+    public bool ShowBatchReinspect => CurrentBatchCamera is not null && BatchCaptures().Length > 1;
+    public string BatchReinspectLabel => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Reinspect.Batch"), BatchCaptures().Length);
+    public AsyncRelayCommand BatchReinspectCommand => _batchCommand ??= new AsyncRelayCommand(
+        _ => ReinspectBatchAsync(), _ => ShowBatchReinspect && CanOpenReinspect(), ReportError);
+
+    internal async Task ReinspectBatchAsync()
+    {
+        if (!CanOpenReinspect() || Selected is not { } entry || _reinspectTarget is not { } target ||
+            !ReferenceEquals(target, SelectedCapture) || CurrentBatchCamera is not { } camera) return;
+        var frames = BatchCaptures();
+        if (frames.Length < 2) return;
+        var ids = entry.Record.Captures.ToLookup(frame => frame.AcquisitionId);
+        var rule = System.Text.Json.JsonSerializer.Serialize(camera);
+        var snapshot = System.Text.Json.JsonSerializer.Deserialize<VirtualCameraDefinition>(rule)!;
+        IsBusy = true;
+        try
+        {
+            var judged = await Task.Run(() => frames.Select(frame =>
+                string.IsNullOrWhiteSpace(frame.AcquisitionId) || ids[frame.AcquisitionId].Count() != 1 ||
+                frame.ImageError is not null || frame.PixelFormat == "HeightMapFloat32LE" || frame.Pixels is not { Length: > 0 }
+                    ? null : RunCaptureReinspection.Judge(frame, snapshot)).ToArray());
+            if (_disposed || !ReferenceEquals(Selected, entry) || !ReferenceEquals(_reinspectTarget, target)) return;
+            if (!ReferenceEquals(target, SelectedCapture) || !_canApply() || CurrentBatchCamera is not { } current ||
+                System.Text.Json.JsonSerializer.Serialize(current) != rule)
+            {
+                StatusText = T("RunHistory.Reinspect.BatchChanged");
+                CloseReinspectCard();
+                return;
+            }
+            int ok = 0, ng = 0, changed = 0;
+            _firstChanged = null;
+            for (int i = 0; i < frames.Length; i++)
+            {
+                if (judged[i] is not { } judgment) continue;
+                var frame = frames[i];
+                var item = SaveReinspection(entry.Record.Id, frame, judgment);
+                if (item.IsPass) ok++;
+                if (item.IsNg) ng++;
+                if (frame.Verdict == "OK" && item.IsNg || frame.Verdict == "NG" && item.IsPass)
+                {
+                    _firstChanged ??= frame;
+                    changed++;
+                }
+            }
+            BatchReinspectSummary = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Reinspect.BatchResult"),
+                CaptureCamera(target), frames.Length, ok, ng, changed, frames.Length - ok - ng);
+            StatusText = BatchReinspectSummary;
+            CloseReinspectCard();
+        }
+        finally { IsBusy = false; }
+    }
 
     /// <summary>이 세션에서 만든 수동 재검사 결과(모든 실행). 저장하지 않는다.</summary>
     private readonly List<RunReinspectResult> _reinspections = [];
@@ -70,12 +146,20 @@ public sealed partial class RunAnalysisViewModel
     {
         foreach (var name in new[] { nameof(IsReinspectOpen), nameof(ReinspectImageText), nameof(SelectedCaptureReinspections), nameof(HasSelectedCaptureReinspections) })
             OnPropertyChanged(name);
+        OnPropertyChanged(nameof(CanShowChangedCapture));
+        OnPropertyChanged(nameof(ReinspectRuleText));
+        OnPropertyChanged(nameof(BatchReinspectLabel));
+        OnPropertyChanged(nameof(ShowBatchReinspect));
+        _batchCommand?.RaiseCanExecuteChanged();
         RequestReinspectCommand.RaiseCanExecuteChanged();
     }
 
     /// <summary>선택 촬영이 바뀌면 재검사 설명 · 목록을 다시 알린다(SelectedCapture setter에서 부른다).</summary>
     private void NotifySelectedCaptureReinspect()
     {
+        BatchReinspectSummary = string.Empty;
+        _firstChanged = null;
+        OnPropertyChanged(nameof(CanShowChangedCapture));
         foreach (var name in new[] { nameof(RetryInspectHint), nameof(ReinspectUnavailableText), nameof(SelectedCaptureReinspections), nameof(HasSelectedCaptureReinspections) })
             OnPropertyChanged(name);
         _openReinspectCommand?.RaiseCanExecuteChanged();
@@ -86,11 +170,20 @@ public sealed partial class RunAnalysisViewModel
         if (_reinspectTarget is not { } capture || Selected is not { } entry) return;
         var device = entry.Record.RecipeId == _project().Id ? _project().Devices.FirstOrDefault(item => item.Id == capture.CameraId) : null;
         var judgment = RunCaptureReinspection.Judge(capture, device?.Camera);
-        var id = "R-" + (++_reinspectSequence).ToString("D3", CultureInfo.InvariantCulture);
-        _reinspections.Add(RunReinspectResult.Create(id, entry.Record.Id, capture, judgment, DateTimeOffset.Now));
+        _firstChanged = null;
+        SaveReinspection(entry.Record.Id, capture, judgment);
+        BatchReinspectSummary = string.Empty;
         _reinspectTarget = null;
         StatusText = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Reinspect.Done"), CaptureLabel(capture), RunReinspectResult.OutcomeText(judgment));
         NotifyReinspect();
+    }
+
+    private RunReinspectResult SaveReinspection(string runId, RunCaptureRecord capture, VirtualCameraImageJudgment judgment)
+    {
+        var id = "R-" + (++_reinspectSequence).ToString("D3", CultureInfo.InvariantCulture);
+        var item = RunReinspectResult.Create(id, runId, capture, judgment, DateTimeOffset.Now);
+        _reinspections.Add(item);
+        return item;
     }
 
     private string? ReinspectBlockReason(RunCaptureRecord capture)
@@ -148,10 +241,13 @@ public sealed record RunReinspectResult(string Id, string RunId, string Acquisit
 /// <summary>보관된 촬영 한 장을 Gray8 면적 규칙(내장 판정)으로 판정한다. 예외를 던지지 않고 판정 불가로 돌려준다.</summary>
 internal static class RunCaptureReinspection
 {
+    internal static double AreaLimit(VirtualCameraDefinition? camera) =>
+        camera?.ImageJudgment?.MaxDefectAreaSquareMillimeters is double configured && double.IsFinite(configured) && configured > 0
+            ? configured : ImageSetJudgmentPreparer.DefaultMaxDefectAreaSquareMillimeters;
+
     internal static VirtualCameraImageJudgment Judge(RunCaptureRecord capture, VirtualCameraDefinition? camera)
     {
-        var configured = camera?.ImageJudgment?.MaxDefectAreaSquareMillimeters ?? ImageSetJudgmentPreparer.DefaultMaxDefectAreaSquareMillimeters;
-        var maxArea = double.IsFinite(configured) && configured > 0 ? configured : ImageSetJudgmentPreparer.DefaultMaxDefectAreaSquareMillimeters;
+        var maxArea = AreaLimit(camera);
         VirtualCameraImageJudgment NotMeasurable(string reason) => new(VirtualCameraImageJudgmentOutcome.NotMeasurable, 0, maxArea, 0, reason);
         if (capture.Pixels is not { Length: > 0 } bytes) return NotMeasurable("Missing");
         byte[]? pixels;

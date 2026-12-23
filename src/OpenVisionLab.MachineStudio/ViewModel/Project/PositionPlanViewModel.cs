@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using OpenVisionLab.Machine.Core.Axes;
+using OpenVisionLab.MachineStudio.Model;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Authoring;
@@ -87,8 +88,23 @@ internal sealed class PositionPlanViewModel : ViewModelBase
         {
             if (!SetProperty(ref _frame, value)) return;
             ShowFrame(value?.Positions);
+            OnPropertyChanged(nameof(PreviewItem));
+            OnPropertyChanged(nameof(PreviewLinks));
         }
     }
+    // 미리보기만 강조한다. 편집 장면의 선택 장치와 표시 범위는 바꾸지 않는다.
+    public LayoutItem? PreviewItem
+    {
+        get
+        {
+            if (Frame is null) return null;
+            var matches = Main.Layout.SceneItems.Where(item =>
+                item.Kind is LayoutItemKind.LinearStage or LayoutItemKind.RotaryStage or LayoutItemKind.Axis &&
+                Frame.AxisIds.Contains(item.BehaviorBindingId ?? item.Id)).Take(2).ToArray();
+            return matches is [var match] ? match : null;
+        }
+    }
+    public string PreviewLinks => Frame?.Links ?? "";
     public string Status { get => _status; private set => SetProperty(ref _status, value); }
     public int ChangedPositionCount { get; private set; }
     public int ChangedMoveCount { get; private set; }
@@ -348,6 +364,11 @@ internal sealed class PositionPlanViewModel : ViewModelBase
                     continue;
                 if (double.TryParse(step.Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal) &&
                     goal == point.Target) continue;
+                if (!TeachingPath.IsMoveInRange(point.Row.Axis, point.Target, step, sequence.Steps))
+                {
+                    error = $"{ScreenNames.Sequence(_project, sequence.Id)} · {ScreenNames.Step(sequence, step.Id)} · {T("OutOfRange")}";
+                    return null;
+                }
 
                 moves.Add(new MoveChange(i, j, point.Target));
                 details.Add($"  {ScreenNames.Sequence(_project, sequence.Id)} · {ScreenNames.Step(sequence, step.Id)}   {step.Parameter} → {Number(point.Target)} {point.Row.Inspect.LengthUnit}");
@@ -421,7 +442,7 @@ internal sealed class PositionPlanViewModel : ViewModelBase
         }
         var candidates = _project.Axes.Select(axis => proposed.FirstOrDefault(item => item.Id == axis.Id) ?? axis).ToArray();
         Readiness = Issues(candidates, sequences);
-        Frames = BuildFrames(proposed, names);
+        Frames = BuildFrames(proposed, names, draft.Moves);
         NotifyReview();
         Frame = Frames.FirstOrDefault();
         if (draft.Points.Count > 0 || changedSequences.Count > 0)
@@ -446,7 +467,8 @@ internal sealed class PositionPlanViewModel : ViewModelBase
     private void Apply()
     {
         if (_commit is null) return;
-        if (!Editable || _source != Source() || !Main._layoutAuthoring.TryCommitSequenceEdit(_commit))
+        if (!Editable || _source != Source() || !Main._layoutAuthoring.TryCommitSequenceEdit(_commit,
+                T("History", ChangedPositionCount, ChangedMoveCount)))
         {
             Changed();
             Status = T("Locked");
@@ -472,20 +494,32 @@ internal sealed class PositionPlanViewModel : ViewModelBase
         Status = T("Undone");
     }
 
-    private IReadOnlyList<PlanFrame> BuildFrames(List<VirtualAxisDefinition> axes, string[] names)
+    private IReadOnlyList<PlanFrame> BuildFrames(List<VirtualAxisDefinition> axes, string[] names, IReadOnlyList<MoveChange> moves)
     {
         var frames = new List<PlanFrame>();
         Dictionary<string, double> positions = [];
         foreach (var name in names)
         {
             var labels = new List<string>();
+            var axisIds = new List<string>();
             foreach (var axis in axes)
             {
                 var value = axis.TeachingPositions![name];
                 positions[axis.Id] = value;
                 labels.Add($"{AxisName(axis.Id)} {Number(value)} {AxisDisplay.Unit(axis)}");
+                axisIds.Add(axis.Id);
                 if (Concurrent && InsertPath && axis != axes[^1]) continue;
-                frames.Add(new($"{frames.Count + 1}. {name} · {string.Join(" / ", labels)}", new Dictionary<string, double>(positions)));
+                var links = new List<string>();
+                foreach (var move in moves)
+                {
+                    var sequence = _project.Sequences[move.SequenceIndex];
+                    var step = sequence.Steps[move.StepIndex];
+                    if (step.TeachingPositionName == name && axisIds.Contains(step.TargetId))
+                        links.Add($"{ScreenNames.Sequence(_project, sequence.Id)} · {ScreenNames.Step(sequence, step.Id)}");
+                }
+                frames.Add(new($"{frames.Count + 1}. {name} · {string.Join(" / ", labels)}",
+                    new Dictionary<string, double>(positions), axisIds.ToArray(), string.Join(Environment.NewLine, links)));
+                axisIds.Clear();
                 labels.Clear();
             }
         }
@@ -518,7 +552,7 @@ internal sealed class PositionPlanViewModel : ViewModelBase
 
 internal sealed record PlanSequence(string Id, string Label, IReadOnlyList<PlanAnchor> Anchors);
 internal sealed record PlanAnchor(string? Id, string Label);
-internal sealed record PlanFrame(string Label, IReadOnlyDictionary<string, double> Positions);
+internal sealed record PlanFrame(string Label, IReadOnlyDictionary<string, double> Positions, IReadOnlyList<string> AxisIds, string Links);
 
 internal sealed class PlanAxis(VirtualAxisDefinition axis, string name, double? current, PlanPoint approach, PlanPoint inspect, PlanPoint retract) : ViewModelBase
 {

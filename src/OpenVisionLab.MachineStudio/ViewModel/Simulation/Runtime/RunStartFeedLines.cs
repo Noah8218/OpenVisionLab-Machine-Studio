@@ -15,6 +15,9 @@ public static class RunStartFeedLines
     /// <summary>새 레시피의 반복(투입) 기본값. 투입 장치가 없을 때 TotalFeedCount가 비어 있으면 이 값을 쓴다.</summary>
     public const int DefaultRepeatCount = 5;
 
+    internal static string LaneSummary(int lanes, int each) =>
+        string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Run.LaneSummary"), each, (long)lanes * each);
+
     internal static string FeedCount(int count) =>
         string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(count == 1 ? "R24.FeedCountOne" : "R24.FeedCount"), count);
 

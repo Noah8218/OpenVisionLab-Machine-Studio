@@ -105,7 +105,9 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     private string _stepDraftBase = string.Empty;
     private string _stepTimeoutText = string.Empty;
     private string _stepEjectionDelayText = string.Empty;
+    private bool _isUpdatingDraftNumbers;
     private string _stepDraftErrorText = string.Empty;
+    private string? _stepDraftErrorField;
     private string _stepTeachingName = string.Empty;
     private string _stepTeachingTargetId = string.Empty;
     private string _teachingSearchText = string.Empty;
@@ -219,6 +221,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         _isEditLocked = isEditLocked;
         _notifyEditLocked = notifyEditLocked;
         QuickEdit = new StepQuickEditViewModel(this);
+        BulkStepEdit = new SequenceBulkStepEditViewModel(this);
         DefinitionChanged += (_, _) => ClearVisitedTrace();
         _findNextStepCommand = new RelayCommand(_ => FindNextStep(), _ => !_disposed && !_isResolvingStepDraft && StepSearchMatchCount > 0);
         _findBranchExitCommand = new RelayCommand(FindBranchExit, CanFindBranchExit);
@@ -415,6 +418,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
     private void NotifyMultiSelectionChanged()
     {
+        BulkStepEdit.InvalidateReview();
         OnPropertyChanged(nameof(HasMultiSelection));
         OnPropertyChanged(nameof(MultiSelectionText));
         ((RelayCommand)ClearMultiSelectionCommand).RaiseCanExecuteChanged();
@@ -543,7 +547,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         }
     }
 
-    public string SequenceUnitNameText => SequenceUnit?.Name ?? SelectedSequence?.Name ?? string.Empty;
+    public string SequenceUnitNameText => SequenceUnit is { } unit
+        ? ScreenNames.ExampleLabel(_project, "Unit", unit.Id, unit.Name) : SelectedSequence?.Name ?? string.Empty;
     public string StepListCountText => Format("R24.StepCount", StepCount);
 
     /// <summary>화면에 보이는 스텝 수. 시안은 끝 표식(Complete/None)을 세지 않는다(26). 시퀀스 편집 · 스텝 · 하단 패널 라벨이 읽는다.</summary>
@@ -1297,6 +1302,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     }
     /// <summary>하단 도크 레인의 [스텝 값 빠른 수정] 팝업(spec5 R5G9b).</summary>
     public StepQuickEditViewModel QuickEdit { get; }
+    public SequenceBulkStepEditViewModel BulkStepEdit { get; }
     public bool HasPendingStepDraft => SelectedStepDraft is not null && SelectedStep is not null
         && (SelectedStepDraft.HasInputError || SelectedStepDraft.HasUncommittedAnalogText || SelectedStepDraft.DefinitionSnapshot != _stepDraftBase
             || StepTimeoutText != FormatStepTimeout(SelectedStepDraft.TimeoutMs)
@@ -1305,6 +1311,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         && (SelectedStep is null || SequenceStepTemplateCatalog.IsActionAvailable(SelectedStep.Action))
         && (SelectedStepDraft is null || SequenceStepTemplateCatalog.IsActionAvailable(SelectedStepDraft.Action));
     public bool CanApplyStepDraft => IsStepDraftEditable && HasPendingStepDraft && string.IsNullOrEmpty(StepDraftErrorText);
+    public string? StepDraftErrorField { get => _stepDraftErrorField; private set => SetProperty(ref _stepDraftErrorField, value); }
     public string StepDraftErrorText { get => _stepDraftErrorText; private set => SetProperty(ref _stepDraftErrorText, value); }
     public bool IsStepParameterInvalid { get => _isStepParameterInvalid; private set => SetProperty(ref _isStepParameterInvalid, value); }
     public string StepParameterLabel
@@ -1355,10 +1362,10 @@ public sealed class SequenceEditorViewModel : ViewModelBase
             // The saved name can remain after teaching changes. The step still uses its own numeric target.
             var taught = axis.TeachingPositions?.TryGetValue(name, out var value) != true
                 ? OpenVisionLanguageService.T("Changeover.PositionMissing")
-                : double.IsFinite(value) ? $"{OpenVisionLanguageService.T("Changeover.Registered")} {value} {axis.Unit}".TrimEnd()
+                : double.IsFinite(value) ? $"{OpenVisionLanguageService.T("Changeover.Registered")} {value} {AxisDisplay.Unit(axis)}".TrimEnd()
                 : OpenVisionLanguageService.T("Changeover.PositionUnknown");
             var target = double.TryParse(draft.Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal)
-                && double.IsFinite(goal) ? $"{goal} {axis.Unit}".TrimEnd() : "—";
+                && double.IsFinite(goal) ? $"{goal} {AxisDisplay.Unit(axis)}".TrimEnd() : "—";
             return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Changeover.MoveReference"), name, taught, target);
         }
     }
@@ -1371,7 +1378,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
             var axis = SelectedStepDraft?.Action == SequenceStepAction.MoveAxis
                 ? _project.Axes.FirstOrDefault(axis => string.Equals(axis.Id, SelectedStepDraft.TargetId, StringComparison.Ordinal)) : null;
             return new[] { direct }.Concat((axis?.TeachingPositions ?? []).Where(pair => !string.IsNullOrWhiteSpace(pair.Key) && double.IsFinite(pair.Value))
-                .Select(pair => new KeyValuePair<string, string>(pair.Key, $"{pair.Key} = {pair.Value.ToString("R", CultureInfo.CurrentCulture)}{(string.IsNullOrWhiteSpace(axis?.Unit) ? string.Empty : " " + axis.Unit)}"))).ToArray();
+                .Select(pair => new KeyValuePair<string, string>(pair.Key, $"{pair.Key} = {pair.Value.ToString("R", CultureInfo.CurrentCulture)}{(axis is null ? string.Empty : " " + AxisDisplay.Unit(axis))}"))).ToArray();
         }
     }
     // The displayed coordinate can change while the name stays the same. Re-select the
@@ -1605,7 +1612,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
                     : OpenVisionLanguageService.T("Runtime.InspectionNoJudgment");
                 var note = acquisition.CaptureInput?.Mode == VirtualCameraCaptureMode.Sample
                     ? " · " + OpenVisionLanguageService.T("Seq.StepTest.Sample") : string.Empty;
-                return $"{acquisition.CameraId} · {verdict}{note}";
+                return $"{ScreenNames.Device(_project, acquisition.CameraId)} · {verdict}{note}";
             }
             if (StepTestResult is { IsCompleted: true, FinalSnapshot: { } snapshot } result
                 && result.Action is SequenceStepAction.SetChannel or SequenceStepAction.SetSignal
@@ -1690,6 +1697,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     internal Func<StepDeletePrompt, bool>? ConfirmStepDelete { get; set; }
     /// <summary>시퀀스 편집을 앱 전체 실행 취소 이력 한 건으로 묶는다(false = 편집할 수 없어 실행하지 않음). 비어 있으면 바로 실행한다.
     /// 삭제 · 삽입 · 이동이 쓴다. 정의가 그대로인 편집(거절)은 이력에 남지 않는다.</summary>
+    internal LayoutEditHistory? EditHistory { get; init; }
     internal Func<Action, bool>? CommitSequenceEdit { get; set; }
 
     // false = 편집할 수 없어 change를 실행하지 않음.
@@ -1699,6 +1707,30 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         change();
         return true;
     }
+
+    internal bool CanEditBulkSteps => !_disposed && IsEditable && !IsStepTestBusy && _isEditLocked?.Invoke() != true
+        && SelectedSequence is { } sequence && _project.Sequences.Contains(sequence);
+
+    internal SequenceStepEditorItem[] BulkStepTargets(bool useSearchMatches)
+    {
+        if (useSearchMatches) return string.IsNullOrWhiteSpace(StepSearchText) ? [] : Steps.Where(step => step.IsSearchMatch).ToArray();
+        if (HasMultiSelection) return Steps.Where(step => _multiSelectedIds.Contains(step.Id)).ToArray();
+        return SelectedStep is { } step && Steps.Contains(step) ? [step] : [];
+    }
+
+    internal void RefreshAfterBulkStepChange()
+    {
+        LoadSteps(SelectedStep?.Id, preserveMultiSelection: true);
+        DefinitionChanged?.Invoke(this, new SequenceEditorChangedEventArgs(false));
+    }
+
+    internal void NotifyBulkStepChangeApplied(int count)
+    {
+        string message = Format("Seq.Bulk.AppliedCount", count);
+        StructuralEditStatus = message;
+        StepValueHintApplied?.Invoke(message);
+    }
+
     internal MachineProjectDocument Project => _project;
     internal Func<string?>? CycleDraftUnitContext { get; set; }
     internal Func<long>? DraftRevisionProvider { get; set; }
@@ -1737,9 +1769,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
         var unit = cycleDraft is null ? null : _project.Stations.SelectMany(station => station.Units).FirstOrDefault(item => item.Id == plan.Definition.UnitId);
         if (cycleDraft is not null && (unit is null || StepCount != 0)) return false;
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = editName;
-        try
+        using (EditHistory?.BeginEdit(editName))
         {
             if (!RunCommitted(() =>
             {
@@ -1752,7 +1782,6 @@ public sealed class SequenceEditorViewModel : ViewModelBase
                 }
             })) return false;
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
         if (plan.CreatesSequence)
         {
             Sequences.Add(plan.Definition);
@@ -1842,6 +1871,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
     internal void InvalidateCommands()
     {
+        BulkStepEdit.RefreshAvailability();
         OnPropertyChanged(nameof(CanChooseStepTemplate));
         OnPropertyChanged(nameof(StepInsertBlockedText));
         OnPropertyChanged(nameof(CanChooseCameraStepTemplate));
@@ -1969,6 +1999,12 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         RaiseGenerationStateChanged();
         DefinitionChanged?.Invoke(this, new SequenceEditorChangedEventArgs(true));
         return true;
+    }
+
+    internal void RefreshAfterPlacementMove()
+    {
+        BulkStepEdit.InvalidateReview();
+        Validate();
     }
 
     public void RefreshAuthoringTargets()
@@ -2157,6 +2193,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(StepTestStatusText));
         OnPropertyChanged(nameof(CurrentRuntimeStepName));
         Validate();
+        BulkStepEdit.RefreshLocalization();
     }
 
     public void SelectSequence(string sequenceId)
@@ -2227,14 +2264,15 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         return result!.IsAccepted ? draft.Step.Id : null;
     }
 
-    private void LoadSteps(string? selectedStepId = null)
+    private void LoadSteps(string? selectedStepId = null, bool preserveMultiSelection = false)
     {
+        BulkStepEdit.InvalidateReview();
         RememberTaskExpansion();
         // 새 선택 알림이 같은 ID의 이전 그룹을 펼치지 않도록 먼저 표시 자료를 비운다.
         TaskGroups.Clear();
         ProcessLanes.Clear();
         _taskSequenceId = null;
-        if (_multiSelectedIds.Count > 0)
+        if (!preserveMultiSelection && _multiSelectedIds.Count > 0)
         {
             // 구조 변경 · 유닛 전환이면 선택이 풀린다. 표시는 아래 Validate 쪽 갱신이 다시 그린다.
             _multiSelectedIds.Clear();
@@ -2248,7 +2286,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         SelectedStep = null;
         if (SelectedSequence is not null)
         {
-            _stepEditors.Populate(SelectedSequence, _authoringTargets, _workpieceTargets, _expectedStateTargets, _project.Axes, _project.Devices);
+            _stepEditors.Populate(SelectedSequence, _authoringTargets, _workpieceTargets, _expectedStateTargets, _project.Axes, _project.Devices,
+                    OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(_project));
             SelectedStep = _stepEditors.Find(selectedStepId) ?? Steps.FirstOrDefault();
         }
 
@@ -2360,7 +2399,8 @@ public sealed class SequenceEditorViewModel : ViewModelBase
                     var targets = _targetCatalog.Build(_project, sequence.UnitId);
                     // Other lanes are display snapshots; retain no second editing session or subscriptions.
                     using var collection = new SequenceStepEditorCollection(_templateCatalog, _targetCatalog);
-                    collection.Populate(sequence, targets.AuthoringTargets, targets.WorkpieceTargets, targets.ExpectedStateTargets, _project.Axes, _project.Devices);
+                    collection.Populate(sequence, targets.AuthoringTargets, targets.WorkpieceTargets, targets.ExpectedStateTargets, _project.Axes, _project.Devices,
+                    OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(_project));
                     steps = collection.Items.ToArray();
                     int repeat = _project.Stations.SelectMany(station => station.Units).FirstOrDefault(unit => unit.Id == sequence.UnitId)?.RepeatCount ?? 1;
                     var errors = new SequenceCompiler().Compile(sequence, _targetCatalog.BuildCompilationTargets(_project), repeat).Errors;
@@ -3124,13 +3164,10 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         if (selectedId is not null && picked.Contains(selectedId))
             selectedId = Steps.Skip(SelectedStep!.Order).FirstOrDefault(step => !picked.Contains(step.Id))?.Id ?? survivors.LastOrDefault()?.Id;
         bool hadKeptEdits = GenerationState == SequenceGenerationState.OnKeepsEdits;
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = OpenVisionLanguageService.T("R24.DeleteStep");
-        try
+        using (EditHistory?.BeginEdit(OpenVisionLanguageService.T("R24.DeleteStep")))
         {
             if (!RunCommitted(() => sequence.Steps = graph.Steps)) return;
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
         ApplyStepDeletionResult(new SequenceEditResult(true, SequenceEditErrorCode.None, Format("Seq.MultiDeleted", deleting.Length)), selectedId, hadKeptEdits);
     }
 
@@ -3516,6 +3553,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
     private void OnStepDefinitionChanged(object? sender, EventArgs args)
     {
+        BulkStepEdit.InvalidateReview();
         if (!_isApplyingStepDraft && !HasPendingStepDraft) ReloadStepDraft();
         RefreshStepDraftState();
         RefreshStepSearch();
@@ -3582,7 +3620,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
 
     private void OnStepDraftInputErrorChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(SequenceStepEditorItem.InputErrorText)) RefreshStepDraftState();
+        if (!_isUpdatingDraftNumbers && args.PropertyName == nameof(SequenceStepEditorItem.InputErrorText)) RefreshStepDraftState();
         if (args.PropertyName == nameof(SequenceStepEditorItem.Action) && SelectedStepDraft is { } draft)
         {
             _stepTimeoutText = FormatStepTimeout(draft.TimeoutMs);
@@ -3606,7 +3644,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         }
         CancelStepTrial();
         StepTestResult = null;
-        RefreshStepDraftState();
+        if (!_isUpdatingDraftNumbers) RefreshStepDraftState();
     }
 
     internal static string FormatStepTimeout(int milliseconds) => (milliseconds / 1000m).ToString("0.###", CultureInfo.InvariantCulture);
@@ -3628,8 +3666,14 @@ public sealed class SequenceEditorViewModel : ViewModelBase
     {
         if (SelectedStepDraft is { } draft)
         {
-            if (TryParseStepTimeout(StepTimeoutText, out int timeout)) draft.TimeoutMs = timeout;
-            if (int.TryParse(StepEjectionDelayText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay)) draft.EjectionDelayMilliseconds = delay;
+            // Draft setters can raise both input-error and definition notifications.
+            _isUpdatingDraftNumbers = true;
+            try
+            {
+                if (TryParseStepTimeout(StepTimeoutText, out int timeout)) draft.TimeoutMs = timeout;
+                if (int.TryParse(StepEjectionDelayText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay)) draft.EjectionDelayMilliseconds = delay;
+            }
+            finally { _isUpdatingDraftNumbers = false; }
         }
         RefreshStepDraftState();
     }
@@ -3644,27 +3688,56 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(StepInsertBlockedText));
         OnPropertyChanged(nameof(CanChooseCameraStepTemplate));
         bool parameterInvalid = false;
-        StepDraftErrorText = string.Empty;
+        string problem = string.Empty;
+        string? field = null;
         if (SelectedStepDraft is { } draft && SelectedSequence is { } sequence)
         {
             if (SelectedStep?.DefinitionSnapshot != _stepDraftBase)
-                StepDraftErrorText = OpenVisionLanguageService.T("Sequence.StepDraftStale");
+                problem = OpenVisionLanguageService.T("Sequence.StepDraftStale");
             else if (draft.HasInputError)
-                StepDraftErrorText = draft.InputErrorText;
+            {
+                problem = draft.InputErrorText;
+                field = draft.InputErrorField;
+            }
             else if (draft.Name != SelectedStep?.Name &&
                 (string.IsNullOrWhiteSpace(draft.Name) || draft.Name.Length > SequenceStepNameBuilder.FullNameLimit))
-                StepDraftErrorText = OpenVisionLanguageService.T("Sequence.StepNameRange");
-            else if ((StepTimeoutText != FormatStepTimeout(draft.TimeoutMs) && !TryParseStepTimeout(StepTimeoutText, out _))
-                || !int.TryParse(StepEjectionDelayText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay) || delay < 0)
-                StepDraftErrorText = OpenVisionLanguageService.T("Sequence.StepDraftIntegerError");
+            {
+                field = nameof(SequenceStepEditorItem.Name);
+                problem = OpenVisionLanguageService.T("Sequence.StepNameRange");
+            }
+            else if (StepTimeoutText != FormatStepTimeout(draft.TimeoutMs) && !TryParseStepTimeout(StepTimeoutText, out _))
+            {
+                field = nameof(SequenceStepEditorItem.TimeoutMs);
+                problem = OpenVisionLanguageService.T("R24.Inspector.InvalidTimeout");
+            }
+            else if (!int.TryParse(StepEjectionDelayText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int delay) || delay < 0)
+            {
+                field = nameof(SequenceStepEditorItem.EjectionDelayMilliseconds);
+                problem = OpenVisionLanguageService.T("Sequence.EjectionFormat");
+            }
             else
             {
                 var errors = ValidateStepDraft(sequence, draft);
                 draft.SetValidation(errors);
                 parameterInvalid = draft.Action == SequenceStepAction.MoveAxis && errors.Any(error => error.Code == SequenceCompilationErrorCode.InvalidNumericParameter);
-                if (errors.Length != 0) StepDraftErrorText = OpenVisionLanguageService.T("Sequence.StepDraftInvalid") + " " + string.Join(" ", errors.Select(error => error.UserMessageKey is null ? error.Message : SequenceStepEditorItem.IssueText(error)));
+                if (errors.Length > 0) field = errors[0].Code switch
+                {
+                    SequenceCompilationErrorCode.InvalidTimeout => nameof(SequenceStepEditorItem.TimeoutMs),
+                    SequenceCompilationErrorCode.InvalidNumericParameter or SequenceCompilationErrorCode.RecipeIdRequired
+                        when !draft.HasAnalogRange => nameof(SequenceStepEditorItem.Parameter),
+                    SequenceCompilationErrorCode.TargetIdRequired or SequenceCompilationErrorCode.UnknownAxis or
+                    SequenceCompilationErrorCode.UnknownCamera or SequenceCompilationErrorCode.UnknownSignal or
+                    SequenceCompilationErrorCode.InvalidSignalKind => nameof(SequenceStepEditorItem.TargetId),
+                    SequenceCompilationErrorCode.FailureStepNotFound or SequenceCompilationErrorCode.FailureStepRequired => nameof(SequenceStepEditorItem.FailureStepId),
+                    SequenceCompilationErrorCode.NextStepNotFound => nameof(SequenceStepEditorItem.NextStepId),
+                    SequenceCompilationErrorCode.ErrorStepNotFound => nameof(SequenceStepEditorItem.ErrorStepId),
+                    _ => null
+                };
+                if (errors.Length != 0) problem = OpenVisionLanguageService.T("Sequence.StepDraftInvalid") + " " + string.Join(" ", errors.Select(error => error.UserMessageKey is null ? error.Message : SequenceStepEditorItem.IssueText(error)));
             }
         }
+        StepDraftErrorField = field;
+        StepDraftErrorText = problem;
         IsStepParameterInvalid = parameterInvalid;
         if (_stepTeachingName.Length > 0)
         {
@@ -3722,9 +3795,11 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         var candidate = JsonSerializer.Deserialize<SequenceDefinition>(JsonSerializer.Serialize(sequence))!;
         int index = candidate.Steps.FindIndex(step => step.Id == draft.Id);
         if (index >= 0) candidate.Steps[index] = draft.CopyDefinition();
-        var validation = new SequenceCompiler().Compile(candidate, _targetCatalog.BuildCompilationTargets(_project), SequenceUnit?.RepeatCount ?? 1);
-        return validation.Errors.Where(error => error.StepId == draft.Id).ToArray();
+        return CompileStepChanges(candidate).Where(error => error.StepId == draft.Id).ToArray();
     }
+
+    internal IEnumerable<SequenceCompilationError> CompileStepChanges(SequenceDefinition candidate) =>
+        new SequenceCompiler().Compile(candidate, _targetCatalog.BuildCompilationTargets(_project), SequenceUnit?.RepeatCount ?? 1).Errors;
 
     internal bool CanQuickEditStep(SequenceStepEditorItem step) => !_disposed && IsEditable && !IsStepTestBusy
         && StepQuickEditViewModel.SupportsAction(step.Action) && SelectedSequence is { } sequence && sequence.Id == step.SequenceId
@@ -3762,7 +3837,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
             && (draft.TargetId != original.TargetId || draft.Parameter != original.Parameter);
 
     private static string FormatTeachingPosition(VirtualAxisDefinition axis, double position) => position.ToString("R", CultureInfo.CurrentCulture)
-        + (string.IsNullOrWhiteSpace(axis.Unit) ? string.Empty : " " + axis.Unit);
+        + " " + AxisDisplay.Unit(axis);
 
     private void RefreshTeachingPositions()
     {
@@ -4394,6 +4469,7 @@ public sealed class SequenceEditorViewModel : ViewModelBase
         BranchExitRevealRequested = null;
         _branchExits = [];
         QuickEdit.Dispose();
+        BulkStepEdit.Dispose();
         StepValueHintApplied = null;
         _axisStepTargetId = string.Empty;
         AxisStepAdded = null;

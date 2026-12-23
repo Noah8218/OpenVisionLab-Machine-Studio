@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.History;
@@ -50,12 +51,39 @@ public sealed partial class RunAnalysisViewModel
         private set
         {
             if (!value) _retryNoticeKey = null;
-            if (SetProperty(ref _retryChoiceOpen, value)) OnPropertyChanged(nameof(RetryChoiceTitle));
+            if (!SetProperty(ref _retryChoiceOpen, value)) return;
+            OnPropertyChanged(nameof(RetryChoiceTitle));
+            OnPropertyChanged(nameof(RetryChoiceSummary));
         }
     }
 
     public string RetryChoiceTitle => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Retry.Title"), SelectedRunLabel)
         + (_retryNoticeKey is { } key ? Environment.NewLine + T(key) : string.Empty);
+
+    public string RetryChoiceSummary
+    {
+        get
+        {
+            if (!IsRetryChoiceOpen || Selected is not { Record: var record } entry) return string.Empty;
+
+            var project = _project();
+            var settings = record.RecipeId != project.Id ? "RunHistory.DifferentRecipe"
+                : entry.AppliedRecipe is not { } applied || applied.Id != record.RecipeId ? "RunHistory.Retry.NoSettings"
+                : RunTimingReview.SameTestRecipe(project, applied) ? "RunHistory.Retry.SettingsMatch" : "RunHistory.Retry.SettingsChanged";
+            string Recorded(int? value) => value?.ToString(CultureInfo.CurrentCulture) ?? T("RunHistory.Missing");
+            var evidence = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Retry.Recorded"),
+                Recorded(record.TargetFeedCount), Recorded(record.ActualFeedCount), Recorded(record.GetExecutionConditions()?.Seed));
+            var scope = (record.Scope ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var limit = scope.Length == 0 ? "RunHistory.Retry.NoScope"
+                : scope.Any(id => !project.Sequences.Any(sequence => sequence.Id == id)) ? "RunHistory.Retry.MissingSequence"
+                : "RunHistory.Retry.CurrentScope";
+            var summary = T(settings) + Environment.NewLine + evidence + Environment.NewLine + T(limit);
+            if (record.TargetFeedCount is null && record.ActualFeedCount is not null && HasSampleOrder)
+                summary += Environment.NewLine + T("RunHistory.Retry.SampleFeed");
+            return summary;
+        }
+    }
+
     public bool HasSavedCaptures => Selected?.Record.Captures.Count > 0;
     public bool HasSampleOrder => RunSampleOrderInput.HasRandomSamples(Selected?.AppliedRecipe);
 
@@ -153,7 +181,15 @@ public sealed partial class RunAnalysisViewModel
                 return;
             }
 
-            replay = import.Publish(entry.Record.GetExecutionConditions());
+            // 같은 레시피 객체 안에서도 가져오는 동안 촬영 대상이 바뀔 수 있다.
+            var errors = RunReplayPlan.TargetErrors(entry.Record, project, out _);
+            if (errors.Count > 0)
+            {
+                SetReplayBlocked(new(errors, [], [], []));
+                return;
+            }
+
+            replay = import.Publish(entry.Record.GetExecutionConditions()) with { Source = entry.Record };
             StatusText = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.Started"), replay.CameraCount, label);
         }
         finally
@@ -175,12 +211,21 @@ internal sealed record RunReplayCameraSet(string CameraId, ImageSetDefinition Se
 internal sealed record RunReplayInput(string RunLabel, IReadOnlyList<RunReplayCameraSet> Cameras, object? ExecutionOptions = null) : IRunInputOverride
 {
     public int CameraCount => Cameras.Count;
+    internal MachineRunRecord? Source { get; init; }
 
     /// <summary>카메라 입력만 재생 세트로 바꾼 레시피 사본. 원본 문서는 바꾸지 않는다. 카메라가 사라졌으면 InvalidOperationException.</summary>
     public MachineProjectDocument CreateRuntimeProject(MachineProjectDocument project)
     {
+        // 실행 확인 창을 연 뒤 바뀐 연결에도 저장 이미지를 넘기지 않는다.
+        var replayPath = false;
+        if (Source is not null && RunReplayPlan.TargetErrors(Source, project, out replayPath).FirstOrDefault() is { } error)
+            throw new InvalidOperationException(error);
+
         var store = new ProjectDocumentStore();
         var copy = store.Load(store.Serialize(project));
+        if (replayPath)
+            copy.SavedCaptureReplay = Source!.Captures.GroupBy(capture => capture.CameraId).ToDictionary(group => group.Key,
+                group => (IReadOnlyList<RunCaptureSequenceLocation>)group.Select(capture => capture.SequenceLocation!).OrderBy(location => location.AcceptedOrder).ToArray());
         var sets = copy.ImageSets ??= [];
         foreach (var camera in Cameras)
         {
@@ -231,58 +276,27 @@ internal sealed record RunReplayPlan(IReadOnlyList<string> Reasons, IReadOnlyLis
 
     internal static RunReplayPlan Create(MachineRunRecord record, MachineProjectDocument project, string? projectPath)
     {
-        var reasons = new List<string>();
         var missing = new List<string>();
+        var reasons = TargetErrors(record, project, out var replayPath, missing);
         var unusable = new List<string>();
-        if (!string.Equals(record.RecipeId, project.Id, StringComparison.Ordinal)) reasons.Add(T("RunHistory.Replay.DifferentRecipe"));
         if (string.IsNullOrWhiteSpace(projectPath)) reasons.Add(T("RunHistory.Replay.Unsaved"));
         if (record.Captures.Count == 0) missing.Add(T("RunHistory.Replay.NoCaptures"));
 
-        var stepNames = new Dictionary<(string SequenceId, string StepId), string>();
-        foreach (var sequence in project.Sequences)
-            foreach (var step in sequence?.Steps ?? [])
-                if (step is not null) stepNames.TryAdd((sequence!.Id, step.Id), string.IsNullOrWhiteSpace(step.Name) ? ScreenNames.Step(sequence, step.Id) : step.Name);
         // 안내 줄은 카메라 · 스텝 · 촬영 ID 대신 장치 이름 · 스텝 이름(없으면 "#번호") · "촬영 N"(사용자 지시 2026-12-03).
         string CameraName(string id) => ScreenNames.DeviceName(project.Devices, id);
         string Where(RunCaptureRecord capture) => capture.SequenceLocation is { } location
             ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.Line"), CameraName(capture.CameraId),
-                stepNames.GetValueOrDefault((location.SequenceId, location.StepId)) ?? T("ScreenName.UnknownStep"), location.Cycle)
+                ScreenNames.Step(project, location.SequenceId, location.StepId), location.Cycle)
             : CameraName(capture.CameraId) + " · " + ScreenNames.Capture(capture.AcquisitionId);
 
-        // 이 실행에 참여한 시퀀스의 촬영 스텝인데 기록된 촬영이 하나도 없으면 빠진 것으로 본다(스텝이 새로 생겼거나 바뀐 경우).
-        var participating = (record.Steps ?? []).Select(step => step.SequenceId)
-            .Concat(record.Captures.Select(capture => capture.SequenceLocation?.SequenceId).OfType<string>()).ToHashSet(StringComparer.Ordinal);
-        var located = record.Captures.Any(capture => capture.SequenceLocation is not null);
-        foreach (var sequence in project.Sequences.Where(sequence => sequence is not null && participating.Contains(sequence.Id)))
-            foreach (var step in sequence.Steps.Where(step => step is { Action: SequenceStepAction.TriggerCamera }))
-            {
-                var recorded = located
-                    ? record.Captures.Any(capture => capture.SequenceLocation?.SequenceId == sequence.Id && capture.SequenceLocation.StepId == step.Id)
-                    : record.Captures.Any(capture => capture.CameraId == step.TargetId);
-                if (!recorded)
-                    missing.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.LineStepMissing"), CameraName(step.TargetId), stepNames.GetValueOrDefault((sequence.Id, step.Id)) ?? ScreenNames.Step(sequence, step.Id)));
-            }
-
         var cameras = new List<RunReplayCamera>();
-        // 지금 레시피에 없는 카메라는 카메라 ID 대신 기록 당시 레시피(적용 레시피)의 "이름 · 태그"로 보인다. 그것도 없으면 "레시피에 없는 장치".
-        MachineProjectDocument? appliedRecipe = null;
-        var appliedLoaded = false;
-        string RecordedCameraName(string id)
-        {
-            if (!appliedLoaded) (appliedRecipe, appliedLoaded) = (RunHistoryViewModel.LoadAppliedRecipe(record.AppliedRecipeJson), true);
-            return appliedRecipe is { } applied ? RunResultSummaryViewModel.CameraName(applied, id) : RunResultSummaryViewModel.CameraName(Array.Empty<OpenVisionLab.Machine.Core.Devices.DeviceDefinition>(), id);
-        }
         foreach (var group in record.Captures.GroupBy(capture => capture.CameraId, StringComparer.Ordinal))
         {
             var camera = project.Devices.FirstOrDefault(device => device.Id == group.Key)?.Camera;
-            if (camera is null)
-            {
-                missing.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.CameraMissing"), RecordedCameraName(group.Key)));
-                continue;
-            }
+            if (camera is null) continue;
 
             var frames = new List<RunReplayFrame>();
-            foreach (var capture in group.OrderBy(capture => capture.AcquisitionOrdinal ?? long.MaxValue).ThenBy(capture => capture.Tick)
+            foreach (var capture in group.OrderBy(capture => replayPath ? capture.SequenceLocation!.AcceptedOrder : capture.AcquisitionOrdinal ?? long.MaxValue).ThenBy(capture => capture.Tick)
                          .ThenBy(capture => capture.SequenceLocation?.AcceptedOrder ?? long.MaxValue))
             {
                 if (capture.Pixels is not { Length: > 0 } pixels || capture.ImageError is not null)
@@ -298,7 +312,97 @@ internal sealed record RunReplayPlan(IReadOnlyList<string> Reasons, IReadOnlyLis
             cameras.Add(new(camera, group.Key, CameraName(group.Key), frames));
         }
 
-        return new(reasons, missing, unusable, cameras);
+        return new(reasons, missing, unusable, reasons.Count == 0 ? cameras : []);
+    }
+
+    internal static List<string> TargetErrors(MachineRunRecord record, MachineProjectDocument project, out bool replayPath, List<string>? missing = null)
+    {
+        replayPath = false;
+        var errors = new List<string>();
+        if (record.RecipeId != project.Id) errors.Add(T("RunHistory.Replay.DifferentRecipe"));
+        var applied = new Lazy<MachineProjectDocument?>(() => RunHistoryViewModel.LoadAppliedRecipe(record.AppliedRecipeJson));
+        string RecordedName(string id) => RunResultSummaryViewModel.CameraName(applied.Value ?? project, id);
+        string Unmatched(string id) => string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.UnmatchedTrigger"), RecordedName(id));
+
+        // 같은 스텝의 여러 사이클은 한 번만 대조한다. 같은 위치에 서로 다른 카메라가 기록됐다면 둘 다 검사한다.
+        var targets = record.Captures.Select(c => (SequenceId: c.SequenceLocation?.SequenceId ?? string.Empty,
+            StepId: c.SequenceLocation?.StepId ?? string.Empty, c.CameraId)).ToHashSet();
+        var participating = (record.Steps ?? []).Select(step => step.SequenceId)
+            .Concat((record.StepDurations ?? []).Select(step => step.SequenceId))
+            .Concat(targets.Select(target => target.SequenceId)).Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        var sequences = project.Sequences.Where(sequence => sequence is not null).ToArray();
+        var sequenceIds = sequences.ToLookup(sequence => sequence.Id);
+        var steps = sequences.SelectMany(sequence => sequence.Steps.Where(step => step is not null)
+            .Select(step => (Sequence: sequence, Step: step))).ToArray();
+        var byLocation = steps.ToLookup(item => (item.Sequence.Id, item.Step.Id));
+        var triggers = steps.Where(item => item.Step.Action == SequenceStepAction.TriggerCamera
+            && (participating.Count == 0 || participating.Contains(item.Sequence.Id))).ToArray();
+        var located = record.Captures.Any(capture => capture.SequenceLocation is not null);
+        foreach (var group in targets.GroupBy(target => target.CameraId))
+        {
+            var cameras = project.Devices.Where(device => device.Id == group.Key).Take(2).ToArray();
+            if (cameras.Length > 1 || string.IsNullOrWhiteSpace(group.Key)) errors.Add(Unmatched(group.Key));
+            else if (cameras.FirstOrDefault() is not { Kind: DeviceKind.Camera, Camera: not null })
+                errors.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.CameraMissing"), RecordedName(group.Key)));
+
+            foreach (var (sequenceId, stepId, cameraId) in group)
+            {
+                // 위치가 없는 옛 기록은 이 카메라를 촬영하는 스텝이 하나일 때만 대응할 수 있다.
+                var candidates = located ? byLocation[(sequenceId, stepId)].ToArray()
+                    : triggers.Where(item => item.Step.TargetId == cameraId).ToArray();
+                if (candidates is not [(var sequence, var step)] || step.Action != SequenceStepAction.TriggerCamera
+                    || string.IsNullOrWhiteSpace(sequence.Id) || string.IsNullOrWhiteSpace(step.Id)
+                    || sequenceIds[sequence.Id].Count() != 1 || byLocation[(sequence.Id, step.Id)].Count() != 1)
+                {
+                    errors.Add(Unmatched(cameraId));
+                    continue;
+                }
+
+                if (step.TargetId != cameraId)
+                    errors.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.CameraChanged"),
+                        ScreenNames.Step(sequence, step.Id), RecordedName(cameraId), ScreenNames.Device(project, step.TargetId)));
+            }
+        }
+
+        // 스냅숏 기반 Steps는 긴 실행에서 잘린다. 실제 완료 횟수와 대조할 수 있는 실행만 미방문 분기를 허용한다.
+        var completions = (record.StepDurations ?? []).ToLookup(step => (step.SequenceId, step.StepId));
+        var captures = record.Captures.ToLookup(capture => (capture.SequenceLocation?.SequenceId, capture.SequenceLocation?.StepId));
+        var unvisited = false;
+        foreach (var (sequence, step) in triggers)
+        {
+            if (!participating.Contains(sequence.Id)) continue;
+            var key = (sequence.Id, step.Id);
+            var count = located ? captures[key].Count() : record.Captures.Count(capture => capture.CameraId == step.TargetId);
+            var visits = completions[key].ToArray();
+            if (visits.Length > 1 || visits.Length == 1 && visits[0].Completions != count
+                || count == 0 && record.Steps?.Any(item => item.SequenceId == sequence.Id && item.StepId == step.Id) == true)
+                (missing ?? errors).Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Replay.LineStepMissing"),
+                    ScreenNames.DeviceName(project.Devices, step.TargetId), ScreenNames.Step(sequence, step.Id)));
+            else if (count == 0) unvisited = true;
+        }
+
+        if (errors.Count > 0 || missing?.Count > 0) return errors;
+        // 미방문 촬영이 없던 정상 재생에는 추가 비교를 적용하지 않는다. 미방문 스텝을 지운 경우는 원본에서 찾는다.
+        if (!unvisited && (!located || completions.Count == 0 || applied.Value?.Sequences.Any(sequence =>
+                participating.Contains(sequence.Id) && sequence.Steps.Any(step => step.Action == SequenceStepAction.TriggerCamera
+                    && !captures.Contains((sequence.Id, step.Id)))) != true)) return errors;
+        if (record.Outcome != "Completed" || applied.Value is not { } original || original.Id != record.RecipeId
+            || !original.Sequences.Any(sequence => sequence.Steps.Any(step => step.FailureStepId is { Length: > 0 }
+                && completions[(sequence.Id, step.Id)].Any(visit => visit.Completions > 0)))
+            || record.Captures.Any(c => c.SequenceLocation is not { Cycle: > 0, Occurrence: > 0 } location
+                || !completions.Contains((location.SequenceId, location.StepId)))
+            || record.Captures.OrderBy(c => c.SequenceLocation!.AcceptedOrder).Where((c, index) => c.SequenceLocation!.AcceptedOrder != index + 1).Any())
+        {
+            errors.Add(T("RunHistory.Replay.PathUnknown"));
+            return errors;
+        }
+
+        if (JsonSerializer.Serialize(project.Sequences) != JsonSerializer.Serialize(original.Sequences)
+            || project.Simulation.AutomaticRun?.SequenceId != original.Simulation.AutomaticRun?.SequenceId)
+            errors.Add(T("RunHistory.SampleOrder.Path"));
+        else replayPath = true;
+
+        return errors;
     }
 
     // 파일에서 온 촬영은 원래 바이트를 그대로 쓰고, 합성 촬영의 Gray8 원시 픽셀은 PGM(P5)으로 감싼다.

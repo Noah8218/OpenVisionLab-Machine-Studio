@@ -133,6 +133,11 @@ internal sealed class Scene3DModel(IReadOnlyList<Scene3DShape> shapes, IReadOnly
     IReadOnlyList<(double X, double Y, double Z)>? fitPoints = null, IReadOnlyList<Scene3DArmOverlap>? armOverlaps = null,
     IReadOnlyList<Scene3DMotionSource>? motions = null, IReadOnlyList<Scene3DMeshInstance>? meshes = null, Scene3DTeachingTravel? teachingTravel = null)
 {
+    internal readonly record struct CameraMount(string StageId, double HeadX, double HeadY, double HeadZ,
+        double CarriageX, double CarriageY, double CarriageZ);
+
+    internal IReadOnlyDictionary<string, CameraMount>? CameraMounts { get; init; }
+
     private Scene3DBounds? _bounds;
     private Dictionary<string, Scene3DBounds>? _partBounds;
     private Dictionary<string, Scene3DPart>? _partsById;
@@ -555,11 +560,13 @@ internal static class Scene3DModelBuilder
                     geometry[index] = part with { X = item.CurrentX, Y = item.CurrentY };
             }
         }
-        var all = geometry.Concat(MachineSceneViewport.CreateUnitWorkpieceVisuals(geometry, snapshot, isDesignMode, useRejectChuteHeight: viewerDetails, units: units)).ToArray();
+        var sceneUnits = units?.ToArray() ?? [];
+        var all = geometry.Concat(MachineSceneViewport.CreateUnitWorkpieceVisuals(geometry, snapshot, isDesignMode, useRejectChuteHeight: viewerDetails, units: sceneUnits)).ToArray();
         if (snapshot is not null && geometry.FirstOrDefault(item => item.Item.Kind == LayoutItemKind.Workpiece) is { } workpieceModel)
             all = AddManualSampleVisuals(all, workpieceModel, snapshot);
 
-        var context = new BuildContext(authored, axes?.ToArray() ?? [], devices?.ToArray() ?? [], snapshot, palette, all, all.Where(item => item.Item.Kind == LayoutItemKind.Conveyor).ToArray(), selectedId, viewerDetails, showRegions, productRunNumber);
+        var context = new BuildContext(authored, axes?.ToArray() ?? [], devices?.ToArray() ?? [], snapshot, palette, all, all.Where(item => item.Item.Kind == LayoutItemKind.Conveyor).ToArray(), selectedId, viewerDetails, showRegions, productRunNumber,
+            Scene3DPartModelLibrary.OverrideFolder is null ? null : PreviewFixtures(sceneUnits, geometry));
         // GL 장면만 부품 모델을 놓는다. 2D 뷰가 쓰는 BuildViewerDetails · BuildSequenceRejectBins는 코드 도형 그대로다.
         var emit = new Emitter { AllowMeshes = Scene3DPartModelLibrary.Enabled };
         var parts = new List<Scene3DPart>();
@@ -576,13 +583,16 @@ internal static class Scene3DModelBuilder
             AddPart(emit, item, context);
         }
 
-        AddUnitTransfers(emit, units?.ToArray() ?? [], all, transferSources, snapshot);
+        AddUnitTransfers(emit, sceneUnits, all, transferSources, snapshot);
         AddNeighborDimensions(emit, context);
         // [보기 설정] → 촬영·감지 범위 표시를 끄면 카메라 시야를 그리지 않는다. 센서 감지 영역은 AddPart가 같은 값(ShowRegions)으로 거른다.
         if (showRegions) AddCameraViews(emit, all, context);
         foreach (var item in all.Where(item => item.Item.Kind == LayoutItemKind.Camera)) AddCameraFitPoints(emit, item, context);
         return new Scene3DModel(emit.Shapes, context.ViewerDetails ? emit.Lines : CreateFloorGrid(emit.Shapes, emit.Lines), emit.Quads, parts,
-            emit.Overlays, emit.Markers, emit.FitPoints, emit.ArmOverlaps, emit.Motions, emit.Meshes, emit.TeachingTravel);
+            emit.Overlays, emit.Markers, emit.FitPoints, emit.ArmOverlaps, emit.Motions, emit.Meshes, emit.TeachingTravel)
+        {
+            CameraMounts = emit.CameraMounts
+        };
     }
 
     private static MachineSceneViewport.LayoutRenderItem[] AddManualSampleVisuals(MachineSceneViewport.LayoutRenderItem[] all,
@@ -644,7 +654,8 @@ internal static class Scene3DModelBuilder
         if (slash <= split || slash >= name.Length - 1) return name;
         var instanceId = split >= 0 ? name[(split + 3)..] : name;
         var number = OpenVisionLab.MachineStudio.ViewModel.EquipmentUnitSlotItem.ProductNumber(instanceId, runNumber);
-        return split >= 0 ? name[..(split + 3)] + (number != instanceId ? number : name[(slash + 1)..]) : number;
+        return split >= 0 ? OpenVisionLab.MachineStudio.ViewModel.ScreenNames.WorkpieceName(name[..split])
+            + " · " + (number != instanceId ? number : name[(slash + 1)..]) : number;
     }
 
     // 컨베이어 아래에서 위로 보는 카메라는 머리가 가려지므로 이름표에 고정 글자를 붙인다.
@@ -782,7 +793,23 @@ internal static class Scene3DModelBuilder
     }
 
     private sealed record BuildContext(LayoutItem[] Authored, VirtualAxisDefinition[] Axes, DeviceDefinition[] Devices, SimulationSnapshot? Snapshot, Scene3DPalette Palette,
-        MachineSceneViewport.LayoutRenderItem[] All, MachineSceneViewport.LayoutRenderItem[] Conveyors, string? SelectedId, bool ViewerDetails, bool ShowRegions = true, int? ProductRunNumber = null);
+        MachineSceneViewport.LayoutRenderItem[] All, MachineSceneViewport.LayoutRenderItem[] Conveyors, string? SelectedId, bool ViewerDetails, bool ShowRegions = true, int? ProductRunNumber = null,
+        Dictionary<string, FixturePreview>? Fixtures = null);
+
+    private sealed record FixturePreview(string Key, MachineSceneViewport.LayoutRenderItem? Stage);
+
+    private static Dictionary<string, FixturePreview> PreviewFixtures(MachineUnitDefinition[] units, MachineSceneViewport.LayoutRenderItem[] geometry)
+    {
+        var previews = new Dictionary<string, FixturePreview>(StringComparer.Ordinal);
+        foreach (var unit in units)
+        {
+            if (Scene3DPartModelLibrary.FixedJigKey(unit) is not { } key || Scene3DPartModelLibrary.Get(key) is null) continue;
+            var stage = string.IsNullOrEmpty(unit.FixedJigAxisId) ? null : geometry.FirstOrDefault(part =>
+                part.Item.UnitId == unit.Id && part.Item.Kind == LayoutItemKind.LinearStage && part.Item.BehaviorBindingId == unit.FixedJigAxisId);
+            previews[unit.Id] = new FixturePreview(key, stage);
+        }
+        return previews;
+    }
 
     private static int GetPickRank(LayoutItemKind kind) => kind switch
     {
@@ -979,6 +1006,8 @@ internal static class Scene3DModelBuilder
     private const double GantryLift = 140;
 
     // 리니어 스테이지 레일의 바닥 높이: 부모 스테이지가 있으면 부모 캐리지 윗면 + 3, 없으면 레일 발자국이 컨베이어 발자국과 겹칠 때 문형 높이 140, 아니면 0(p2m 3, 그리기만 — 엔진 · 촬영 자리는 X/Y만 쓴다).
+    private const double CarriageTop = 52;
+
     private static double GetStageLift(MachineSceneViewport.LayoutRenderItem stage, BuildContext context, int depth = 0)
     {
         if (GetMountParent(stage, context, depth) is { } mounted) return mounted.Top + 3;
@@ -1122,7 +1151,7 @@ internal static class Scene3DModelBuilder
                         var zeroCenterOffset = 30 - (axisPositions(axis.Id) ?? 0);
                         emit.TeachingTravel = new Scene3DTeachingTravel(item.Item.Id, axis.Id, min, max,
                             carriage.X + zeroCenterOffset * direction.X, carriage.Y + zeroCenterOffset * direction.Y,
-                            lift + 52, direction.X, direction.Y);
+                            lift + CarriageTop, direction.X, direction.Y);
                     }
                 }
                 if (parentStage is { } parentInfo)
@@ -1148,7 +1177,7 @@ internal static class Scene3DModelBuilder
                     foreach (var railY in new[] { originY - 10, originY + 7 })
                         emit.Box(originX + 4, railY, originX + (axis?.SoftLimitMax ?? item.Width) + 56, railY + 3, lift + 26, lift + 28, Rgb(0x7D91A3), support: true);
                 emit.Box(originX + along, originY + across - 18, originX + along + 60, originY + across + 18, lift + 26, lift + 50, palette.Axis);
-                AddStageDetails(emit, originX, originY, (axis?.SoftLimitMax ?? item.Width) + 60, lift, context.ViewerDetails, originX + along, originY + across, palette.Axis);
+                AddStageDetails(emit, originX, originY, (axis?.SoftLimitMax ?? item.Width) + 60, lift, context.ViewerDetails, originX + along, originY + across, palette);
                 // 문형(컨베이어와 겹쳐 140 올라간 부모 없는 스테이지): 레일 양 끝 아래에 바닥까지 받침 기둥 ±10을 세운다. 기둥은 레일 끝 안쪽에 들어간다.
                 if (parentStage is null && lift == GantryLift)
                 {
@@ -1175,31 +1204,39 @@ internal static class Scene3DModelBuilder
             case LayoutItemKind.DigitalSensor:
                 // 감지한 센서(몸체 · 감지선 · 감지 영역 면)는 기존 사선 뷰처럼 켜짐 색이다. 작업물 색과 구분된다.
                 var sensorColor = detected ? palette.On : Rgb(0x8D7A45);
-                var center = device?.Sensor?.DetectionCenterY ?? item.Y;
+                var detectionCenterY = device?.Sensor?.DetectionCenterY;
+                var center = detectionCenterY ?? item.Y;
+                var zone = MachineSceneViewport.SensorDetectionBounds(item, detectionCenterY);
                 emit.Begin(item.Item.Id);
                 // 그리기만 바꾼다(저장 값 그대로): 센서가 컨베이어 발자국 안(중심선 위)이면 몸체가 제품 통로에 서서 작업물이 통과해 보인다.
                 // 그래서 몸체를 컨베이어 먼 쪽(-Y) 옆에 세우고 받침 기둥을 더해, 감지선만 감지 영역 가운데까지 그린다. 감지 영역 면·윤곽은 그대로다.
-                if (FindConveyorAt(context, item.X, item.Y) is { } beltUnder)
+                var support = FindConveyorAt(context, item.X, item.Y);
+                // Keep the sensing zone on the horizontal jig path, with the sensor head beside the rail.
+                if (support is null && item.Item.UnitId is { } sensorUnit && context.Fixtures?.GetValueOrDefault(sensorUnit)?.Stage is { } rail &&
+                    rail.RotationDegrees == 0 && Math.Abs(item.Y - rail.Y) <= rail.Height / 2 &&
+                    item.X >= rail.X && item.X <= rail.X + (context.Axes.FirstOrDefault(axis => axis.Id == rail.Item.BehaviorBindingId)?.SoftLimitMax ?? rail.Width) + 60)
+                    support = rail;
+                if (support is not null)
                 {
-                    var beltGeometry = GetGeometry(beltUnder, context);
-                    double bodyBack = beltGeometry.Y - beltGeometry.Height / 2 - 18, bodyFront = beltGeometry.Y - beltGeometry.Height / 2 - 2, bodyCenterY = (bodyBack + bodyFront) / 2;
+                    var surface = GetGeometry(support, context);
+                    double bodyBack = surface.Y - surface.Height / 2 - 18, bodyFront = surface.Y - surface.Height / 2 - 2, bodyCenterY = (bodyBack + bodyFront) / 2;
                     emit.Box(item.X - 4, bodyCenterY - 4, item.X + 4, bodyCenterY + 4, 0, 60, Rgb(0x768E9F), support: true);
                     AddSensorBody(emit, preset, item.X, bodyBack, bodyFront, sensorColor, palette, detected, center >= bodyCenterY ? 0 : 180);
                     emit.Segment(item.X, bodyCenterY, item.X, center, 92, sensorColor);
                 }
                 else
                 {
-                    AddSensorBody(emit, preset, item.X, item.Y, item.Y + 16, sensorColor, palette, detected, center - item.Height / 2 >= item.Y ? 0 : 180);
-                    emit.Segment(item.X, item.Y, item.X, center - item.Height / 2, 92, sensorColor);
+                    AddSensorBody(emit, preset, item.X, item.Y, item.Y + 16, sensorColor, palette, detected, zone.Top >= item.Y ? 0 : 180);
+                    emit.Segment(item.X, item.Y, item.X, zone.Top, 92, sensorColor);
                 }
 
                 if (!context.ShowRegions) break;
-                emit.Outline(item.X - item.Width / 2, center - item.Height / 2, item.X + item.Width / 2, center + item.Height / 2, 81, Rgb(0xE8C45F));
+                emit.Outline(zone.Left, zone.Top, zone.Right, zone.Bottom, 81, Rgb(0xE8C45F));
                 if (detected)
                 {
-                    emit.Quads.Add(new Scene3DQuad(item.Item.Id, item.X - item.Width / 2, center - item.Height / 2, item.X + item.Width / 2, center + item.Height / 2, 81, palette.On, 0.5f));
+                    emit.Quads.Add(new Scene3DQuad(item.Item.Id, zone.Left, zone.Top, zone.Right, zone.Bottom, 81, palette.On, 0.5f));
                     // 파동 기준 반지름은 감지 영역 짧은 변의 절반(12~40 mm)이다.
-                    emit.Motion(false, item.X, center, 81.5, Math.Clamp(Math.Min(item.Width, item.Height) / 2, 12, 40), 0);
+                    emit.Motion(false, item.X, center, 81.5, Math.Clamp(Math.Min(zone.Width, zone.Height) / 2, 12, 40), 0);
                 }
 
                 break;
@@ -1295,7 +1332,17 @@ internal static class Scene3DModelBuilder
                 // 장착 부모(스테이지)를 따라 움직인 만큼 자리를 옮긴다(작성 부품만, 부모가 없으면 0).
                 var (mountShiftX, mountShiftY) = isWorkpiece ? GetMountShift(item, context) : (0d, 0d);
                 emit.Begin(item.Item.Id, g.X, g.Y, isManualSample ? item.RotationDegrees : 0);
+                if (isWorkpiece && item.IsJigReference && item.Item.UnitId is { } unitId && context.Fixtures?.GetValueOrDefault(unitId) is { } fixture)
+                {
+                    var stage = fixture.Stage;
+                    // The preview plate extends 2 mm below the part origin. Seat it on the rendered carriage.
+                    var scaleZ = item.VerticalHeight / 8;
+                    var originZ = stage is null ? bottom : GetStageLift(stage, context) + CarriageTop + 2 * scaleZ;
+                    emit.Covering = emit.Mesh(fixture.Key, g.X + mountShiftX, g.Y + mountShiftY, originZ, 0,
+                        g.Width / 40, g.Height / 24, scaleZ, PartColors(color, palette, Rgb(0xD5A449)));
+                }
                 emit.Box(x0 + mountShiftX, y0 + mountShiftY, x1 + mountShiftX, y1 + mountShiftY, bottom, bottom + item.VerticalHeight, color);
+                emit.Covering = false;
                 break;
         }
     }
@@ -1315,9 +1362,22 @@ internal static class Scene3DModelBuilder
         double centerY = (y0 + y1) / 2, inner = y1 - y0 - 10;
         var roller = preset == "conv-roller";
         var frameTop = roller ? 82d : 79d;
+        var preview = Scene3DPartModelLibrary.OverrideFolder is not null;
+        var guideColors = preview ? new Dictionary<string, Scene3DColor> { ["ovl.frame"] = frame, ["ovl.dark"] = dark } : null;
+        var rollerColor = roller ? Rgb(0xD9E3EA) : belt;
+        var rollerColors = preview ? new Dictionary<string, Scene3DColor>
+            { ["ovl.body"] = rollerColor, ["ovl.metal"] = metal, ["ovl.dark"] = dark } : null;
+        void PlaceRoller(double x, double z, double diameter, double length)
+        {
+            if (rollerColors is not null && emit.Mesh("conveyor-roller", x, centerY, z, 0,
+                    diameter / 10, length / 100, diameter / 10, rollerColors)) return;
+            emit.Detail(Scene3DPartModelLibrary.UnitRollerY, x, centerY, z, diameter, length, diameter, rollerColor);
+        }
         // 옆 프레임(알루미늄 프로파일)과 바깥 면의 홈 줄
         foreach (var (back, front, groove) in new[] { (y0, y0 + 5, y0 - 0.2), (y1 - 5, y1, y1 - 0.4) })
         {
+            if (guideColors is not null && emit.Mesh("conveyor-guide", (x0 + x1) / 2, (back + front) / 2, 58, 0,
+                    (x1 - x0 - 24) / 100, 1, (frameTop - 58) / 21, guideColors)) continue;
             emit.DetailBox(x0 + 12, back, x1 - 12, front, 58, frameTop, frame);
             emit.DetailBox(x0 + 12, groove, x1 - 12, groove + 0.6, 66, 67.4, dark);
         }
@@ -1327,13 +1387,13 @@ internal static class Scene3DModelBuilder
         if (roller)
         {
             for (var x = x0 + 12; x < x1; x += 24)
-                emit.Detail(Scene3DPartModelLibrary.UnitRollerY, x, centerY, 79, 6, y1 - y0 - 6, 6, Rgb(0xD9E3EA));
+                PlaceRoller(x, 79, 6, y1 - y0 - 6);
         }
         else
         {
             emit.DetailBox(x0 + drum, y0 + 5, x1 - drum, y1 - 5, 70, 80, belt);
             foreach (var x in new[] { x0 + drum, x1 - drum })
-                emit.Detail(Scene3DPartModelLibrary.UnitRollerY, x, centerY, 75, drum * 2, inner, drum * 2, belt);
+                PlaceRoller(x, 75, drum * 2, inner);
         }
 
         // 끝막이(양 끝 옆판)와 축받이 마개
@@ -1355,7 +1415,7 @@ internal static class Scene3DModelBuilder
 
     // 리니어 스테이지 코드 세부(레일 로컬 틀, Begin = 레일 시작 · 스테이지 방향): 레일 윗면 홈 두 줄(장비 보기는 이미 받침 레일 두 줄이 있어 생략), 양 끝 마개,
     // 시작 쪽 바깥의 구동 모터 · 커플링, 캐리지 윗면 장착판과 볼트 네 개 · 아래 안내 블록 띠. 캐리지 가운데 (carriageX + 30, carriageY)는 코드 캐리지 상자와 같다.
-    private static void AddStageDetails(Emitter emit, double originX, double originY, double railLength, double lift, bool viewerDetails, double carriageX, double carriageY, Scene3DColor carriageColor)
+    private static void AddStageDetails(Emitter emit, double originX, double originY, double railLength, double lift, bool viewerDetails, double carriageX, double carriageY, Scene3DPalette palette)
     {
         if (!emit.AllowMeshes || railLength < 20) return;
         var dark = Rgb(0x3B4651);
@@ -1365,14 +1425,23 @@ internal static class Scene3DModelBuilder
                 emit.DetailBox(originX + 6, y, originX + railLength - 6, y + 3, lift + 26, lift + 26.6, dark);
         foreach (var x in new[] { originX - 3, originX + railLength })
             emit.DetailBox(x, originY - 15, x + 3, originY + 15, lift - 0.5, lift + 27.5, dark);
-        emit.DetailBox(originX - 31, originY - 12, originX - 7, originY + 12, lift + 1, lift + 25, Rgb(0x2F3A44));
-        emit.Detail(Scene3DPartModelLibrary.UnitRollerY, originX - 5, originY, lift + 13, 10, 4, 10, metal, 90);
-        emit.DetailBox(originX - 26, originY + 12, originX - 18, originY + 15, lift + 14, lift + 20, metal);
+        // 미리보기 메시는 기존 레일과 캐리지의 로컬 좌표를 사용한다. 피킹과 이동 범위는 위의 상자가 맡는다.
+        var preview = Scene3DPartModelLibrary.OverrideFolder is not null;
+        if (!preview || !emit.Mesh("stage-drive", originX, originY, lift, 0, 1, 1, 1, PartColors(dark, palette)))
+        {
+            emit.DetailBox(originX - 31, originY - 12, originX - 7, originY + 12, lift + 1, lift + 25, Rgb(0x2F3A44));
+            emit.Detail(Scene3DPartModelLibrary.UnitRollerY, originX - 5, originY, lift + 13, 10, 4, 10, metal, 90);
+            emit.DetailBox(originX - 26, originY + 12, originX - 18, originY + 15, lift + 14, lift + 20, metal);
+        }
+        var carriageColor = palette.Axis;
         // 캐리지: 윗면 장착판(캐리지 색을 조금 밝게)과 볼트, 레일 위 안내 블록 띠(어두운 색)
         var plate = new Scene3DColor(Math.Min(1f, carriageColor.R * 1.12f), Math.Min(1f, carriageColor.G * 1.12f), Math.Min(1f, carriageColor.B * 1.12f));
-        emit.DetailBox(carriageX + 3, carriageY - 15, carriageX + 57, carriageY + 15, lift + 50, lift + 51.2, plate);
-        foreach (var (bx, by) in new[] { (9d, -10d), (51d, -10d), (9d, 10d), (51d, 10d) })
-            emit.DetailBox(carriageX + bx - 2, carriageY + by - 2, carriageX + bx + 2, carriageY + by + 2, lift + 51.2, lift + 52, dark);
+        if (!preview || !emit.Mesh("stage-carriage", carriageX, carriageY, lift + 50, 0, 1, 1, 1, PartColors(plate, palette)))
+        {
+            emit.DetailBox(carriageX + 3, carriageY - 15, carriageX + 57, carriageY + 15, lift + 50, lift + 51.2, plate);
+            foreach (var (bx, by) in new[] { (9d, -10d), (51d, -10d), (9d, 10d), (51d, 10d) })
+                emit.DetailBox(carriageX + bx - 2, carriageY + by - 2, carriageX + bx + 2, carriageY + by + 2, lift + 51.2, lift + CarriageTop, dark);
+        }
         emit.DetailBox(carriageX - 0.3, carriageY - 18.3, carriageX + 60.3, carriageY + 18.3, lift + 26, lift + 31, dark);
     }
 
@@ -1661,6 +1730,13 @@ internal static class Scene3DModelBuilder
             var stageItem = context.All.FirstOrDefault(part => part.Item.Id == stage.Id);
             var stageLift = stageItem is null ? 0 : GetStageLift(stageItem, context);
             double carriageTop = stageLift + 50, carriageBottom = stageLift + 26;
+            // 연결선은 레일 전체의 중심이 아니라 실제 장착판을 따라간다.
+            if (context.SelectedId == item.Item.Id || context.SelectedId == stage.Id)
+            {
+                emit.CameraMounts ??= new(StringComparer.Ordinal);
+                emit.CameraMounts[item.Item.Id] = new(stage.Id, cameraX, cameraY, top, carriageX, carriageY,
+                    top >= carriageTop ? carriageTop : carriageBottom);
+            }
             // spec5 821: 축 장착 카메라 브래킷(기둥 · 받침판 · 팔)은 #a6bacb다.
             if (top >= carriageTop)
             {
@@ -1836,7 +1912,10 @@ internal static class Scene3DModelBuilder
     private static void AddSensorBody(Emitter emit, string? preset, double cx, double back, double front, Scene3DColor color, Scene3DPalette palette, bool detected, double facing)
     {
         var key = preset switch { "sens-prox" => "sensor-prox", "sens-fiber" => "sensor-fiber", _ => "sensor-photo" };
-        emit.Covering = emit.Mesh(key, cx, (back + front) / 2, 60, facing, 1, 1, 1, PartColors(color, palette, detected ? palette.On : Rgb(0x4B5563)));
+        var colors = PartColors(color, palette, detected ? palette.On : Rgb(0x4B5563));
+        emit.Covering = emit.Mesh(key, cx, (back + front) / 2, 60, facing, 1, 1, 1, colors);
+        if (emit.Covering && key == "sensor-photo" && Scene3DPartModelLibrary.OverrideFolder is not null)
+            emit.Mesh("sensor-bracket", cx, (back + front) / 2, 60, facing, 1, 1, 1, colors);
         if (preset == "sens-prox") emit.Cylinder(cx, (back + front) / 2, 12, 60, 100, color);
         else emit.Box(cx - (preset == "sens-fiber" ? 3 : 8), back, cx + (preset == "sens-fiber" ? 3 : 8), front, 60, 100, color);
         emit.Covering = false;
@@ -2336,13 +2415,14 @@ internal static class Scene3DModelBuilder
             item.X + cosine * at - sine * (context.ViewerDetails ? 100 : PushLabelSideOffset), item.Y + sine * at + cosine * (context.ViewerDetails ? 100 : PushLabelSideOffset), context.ViewerDetails ? 101 : onFloor ? 1 : 81.5));
     }
 
-    // 카메라 시야(VP:2030-2044): 바닥(또는 컨베이어 위) 사각 테두리와 렌즈 점에서 두 모서리로 가는 선. 선택한 카메라는 머리 색 2 px, 나머지는 배경과 섞은 옅은 색 1 px.
+    // 실행의 XY 판정 영역은 바닥 또는 컨베이어에 표시한다. 측면 광선과 시야 면은 설정한 렌즈-제품 거리에서 그린다.
     private static void AddCameraViews(Emitter emit, MachineSceneViewport.LayoutRenderItem[] all, BuildContext context)
     {
         foreach (var item in all.Where(item => item.Item.Kind == LayoutItemKind.Camera))
         {
             var device = MachineSceneViewport.EquipmentDevice(item, context.Devices);
             var camera = device?.Camera;
+            var view = camera?.Geometry?.View ?? CameraViewDirection.Top;
             var placement = GetCameraPlacement(item, camera, context);
             var cameraX = placement.X;
             var fovWidth = camera?.Geometry?.FieldOfViewWidth ?? camera?.NumericalInput?.FieldOfView ?? 120;
@@ -2363,9 +2443,30 @@ internal static class Scene3DModelBuilder
             DashedLine(emit, right, front, z, left, front, z, color, width);
             DashedLine(emit, left, front, z, left, back, z, color, width);
             var (headHalfW, headHalfD) = GetCameraHeadHalfSize(item);
-            var lens = GetLensPoint(camera?.Geometry?.View ?? CameraViewDirection.Top, cameraX, placement.HeadY, GetLensHeight(item, device), headHalfW, headHalfD);
-            DashedLine(emit, lens.X, lens.Y, lens.Z, left, back, z, color, width);
-            DashedLine(emit, lens.X, lens.Y, lens.Z, right, front, z, color, width);
+            var lens = GetLensPoint(view, cameraX, placement.HeadY, GetLensHeight(item, device), headHalfW, headHalfD);
+            if (view is CameraViewDirection.Top or CameraViewDirection.Bottom)
+            {
+                DashedLine(emit, lens.X, lens.Y, lens.Z, left, back, z, color, width);
+                DashedLine(emit, lens.X, lens.Y, lens.Z, right, front, z, color, width);
+                continue;
+            }
+
+            if (camera?.Geometry?.Wd is not { } distance || !double.IsFinite(distance) || distance <= 0) continue;
+            var (dx, dy) = GetViewDirection(view);
+            var centerX = lens.X + dx * distance;
+            var centerY = lens.Y + dy * distance;
+            var sideX = -dy * fovWidth / 2;
+            var sideY = dx * fovWidth / 2;
+            var low = lens.Z - fovHeight / 2;
+            var high = lens.Z + fovHeight / 2;
+            var a = (X: centerX - sideX, Y: centerY - sideY);
+            var b = (X: centerX + sideX, Y: centerY + sideY);
+            DashedLine(emit, a.X, a.Y, low, b.X, b.Y, low, color, width);
+            DashedLine(emit, b.X, b.Y, low, b.X, b.Y, high, color, width);
+            DashedLine(emit, b.X, b.Y, high, a.X, a.Y, high, color, width);
+            DashedLine(emit, a.X, a.Y, high, a.X, a.Y, low, color, width);
+            DashedLine(emit, lens.X, lens.Y, lens.Z, a.X, a.Y, low, color, width);
+            DashedLine(emit, lens.X, lens.Y, lens.Z, b.X, b.Y, high, color, width);
         }
     }
 
@@ -2396,6 +2497,7 @@ internal static class Scene3DModelBuilder
         public List<Scene3DArmOverlap> ArmOverlaps { get; } = [];
         public List<Scene3DMotionSource> Motions { get; } = [];
         public List<Scene3DMeshInstance> Meshes { get; } = [];
+        public Dictionary<string, Scene3DModel.CameraMount>? CameraMounts { get; set; }
         public Scene3DTeachingTravel? TeachingTravel { get; set; }
 
         /// <summary>부품 모델 · 코드 세부를 놓을지(GL 장면 Build만 true). false면 Mesh · Detail은 아무것도 하지 않고 false다.</summary>

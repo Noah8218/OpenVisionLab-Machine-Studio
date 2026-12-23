@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Core.Channels;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Projects;
@@ -10,11 +11,14 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 
 internal sealed record TeachingMove(string SequenceId, string StepId, string Text, bool NeedsReview);
 
+internal sealed record RevisionPosition(string AxisId, string Name, AxisKind Kind, string Unit, double? Before, double? Current);
+
 internal sealed record RevisionChange(string Item, string Before, string Current, string Impact,
     string? SequenceId = null, string? StepId = null, string? DeviceId = null)
 {
     public bool HasDestination => (SequenceId is not null && StepId is not null) || DeviceId is not null;
     internal string? PositionName { get; init; }
+    internal RevisionPosition? Position { get; init; }
     public IReadOnlyList<TeachingMove> LinkedMoves { get; init; } = [];
     public bool NeedsReview => LinkedMoves.Any(move => move.NeedsReview);
 
@@ -166,6 +170,8 @@ internal sealed record RevisionChange(string Item, string Before, string Current
                 string item = $"{axisName} · {name}";
                 string before = hadPosition ? Distance(savedPosition, savedAxis.Unit) : T("RunHistory.Missing");
                 string after = hasPosition ? Distance(currentPosition, axis.Unit) : T("RunHistory.Missing");
+                var position = forRunStart ? null : new RevisionPosition(axisId, name, axis.Kind, axis.Unit,
+                    hadPosition ? savedPosition : null, hasPosition ? currentPosition : null);
                 bool linked = false;
                 if (hasPosition && !string.IsNullOrWhiteSpace(name))
                 {
@@ -181,13 +187,13 @@ internal sealed record RevisionChange(string Item, string Before, string Current
                             _ when savedGoal == currentGoal && savedAxis.Unit == axis.Unit => Format("Revision.GoalKept", label, goal),
                             _ => Format("Revision.GoalChanged", label, Distance(savedGoal.Value, savedAxis.Unit), goal)
                         };
-                        rows.Add(new(item, before, after, impact, key.SequenceId, key.StepId));
+                        rows.Add(new(item, before, after, impact, key.SequenceId, key.StepId) { Position = position });
                         movesWithChangedPosition.Add(key);
                         linked = true;
                     }
                 }
 
-                if (!linked) rows.Add(new(item, before, after, T("Revision.NoLinkedStep"), DeviceId: axisId));
+                if (!linked) rows.Add(new(item, before, after, T("Revision.NoLinkedStep"), DeviceId: axisId) { Position = position });
             }
 
             if (movesByAxis is not null && savedAxis.MaxVelocity > 0 && axis.MaxVelocity > 0
@@ -259,7 +265,7 @@ internal sealed record RevisionChange(string Item, string Before, string Current
         return rows;
     }
 
-    internal static IReadOnlyList<RevisionChange> CompareLibrary(MachineProjectDocument before, MachineProjectDocument after)
+    internal static IReadOnlyList<RevisionChange> CompareLibrary(MachineProjectDocument before, MachineProjectDocument after, bool forRunComparison = false)
     {
         var changes = Compare(before, after).ToList();
         var left = Entries(before);
@@ -270,10 +276,31 @@ internal sealed record RevisionChange(string Item, string Before, string Current
             var next = right.GetValueOrDefault(key);
             if (old.Value == next.Value) continue;
             var label = next.Name ?? old.Name;
+            if (forRunComparison && key.Item1 == "Step" && old.Value is not null && next.Value is not null &&
+                OnlyTimeoutChanged(old.Value, next.Value, out var previousMs, out var currentMs))
+            {
+                if (!changes.Any(c => c.SequenceId == key.Item2 && c.StepId == key.Item3 &&
+                    c.Before == WaitLimit(previousMs) && c.Current == WaitLimit(currentMs)))
+                    changes.Add(new($"{label} · {T("Sequence.StepTimeout")}", WaitLimit(previousMs), WaitLimit(currentMs),
+                        T("RecipeLib.Changed"), key.Item2, key.Item3));
+                continue;
+            }
             var impact = old.Name is null ? "Added" : next.Name is null ? "Removed" : "Changed";
             changes.Add(new(label!, old.Text ?? "—", next.Text ?? "—", T("RecipeLib." + impact)));
         }
         return changes;
+
+        static bool OnlyTimeoutChanged(string before, string after, out int oldValue, out int newValue)
+        {
+            var oldStep = System.Text.Json.Nodes.JsonNode.Parse(before)!;
+            var newStep = System.Text.Json.Nodes.JsonNode.Parse(after)!;
+            oldValue = oldStep["step"]?["timeoutMs"]?.GetValue<int>() ?? 0;
+            newValue = newStep["step"]?["timeoutMs"]?.GetValue<int>() ?? 0;
+            if (oldValue == newValue) return false;
+            oldStep["step"]!.AsObject().Remove("timeoutMs");
+            newStep["step"]!.AsObject().Remove("timeoutMs");
+            return System.Text.Json.Nodes.JsonNode.DeepEquals(oldStep, newStep);
+        }
 
         static Dictionary<(string, string, string), (string Name, string Text, string Value)> Entries(MachineProjectDocument doc)
         {
@@ -384,7 +411,7 @@ internal sealed record RevisionChange(string Item, string Before, string Current
         : (milliseconds / 1000d).ToString("0.###", CultureInfo.InvariantCulture) + " s";
 
     private static decimal ExposureMilliseconds(VirtualCameraDefinition camera) =>
-        camera.ExposureMicroseconds is { } microseconds ? microseconds / 1000m : camera.ExposureDelayMilliseconds;
+        camera.EffectiveExposureUs / 1000m;
 
     private static string AxisName(MachineProjectDocument recipe, string axisId) =>
         ScreenNames.AxisName(recipe, axisId) is { Length: > 0 } name ? name : T("ScreenName.UnnamedDevice");

@@ -52,15 +52,8 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
     private readonly Action<string, string, DeviceStepMatrixTarget?>? _showStepTableNotice;
     private readonly Action<string, string, Action, DeviceStepMatrixTarget?>? _showRepairAndStepTableNotice;
     private readonly Func<TouchedSequencePrompt, TouchedSequenceChoice>? _chooseTouchedSequence;
-    /// <summary>설정 적용 직전 시퀀스 조각(적용 동안만 값이 있다). 설정 적용이 스텝 이름까지 바꿀 때 기록의 되돌리기 상태가 변경 전 이름을 갖게 한다. UI 스레드 동기 호출 안에서만 쓴다.</summary>
-    [ThreadStatic]
-    internal static (MachineProjectDocument Project, string Json)? PendingSequenceBefore;
 
-    /// <summary>설정 적용이 남길 기록 이름(적용 동안만 값이 있다). 비어 있으면 이름 없는 기록("배치 편집")이다.</summary>
-    [ThreadStatic]
-    internal static string? PendingEditName;
-
-    private readonly LayoutEditHistory _history = new();
+    private readonly LayoutEditHistory _history;
     private readonly LayoutComponentClipboard _clipboard = new();
     private LayoutAuthoringState? _currentState;
     private bool _isRestoring;
@@ -110,6 +103,7 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         _addCameraForUnit = addCameraForUnit;
         _projectRevision = projectRevision;
         _layout = layout ?? throw new ArgumentNullException(nameof(layout));
+        _history = layout.EditHistory;
         _projectProvider = projectProvider ?? throw new ArgumentNullException(nameof(projectProvider));
         _isEditable = isEditable ?? throw new ArgumentNullException(nameof(isEditable));
         _isApplyingProject = isApplyingProject ?? throw new ArgumentNullException(nameof(isApplyingProject));
@@ -126,6 +120,8 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         _layout.PropertyChanged += OnLayoutPropertyChanged;
         _layout.DefinitionChanged += OnLayoutDefinitionChanged;
     }
+
+    internal IReadOnlyList<string> EditNames(bool redo) => _history.EditNames(redo);
 
     public ICommand UndoCommand => _undoCommand ??= new RelayCommand(
         _ => { if (_resolvePendingPlacementDraft()) Undo(); },
@@ -295,20 +291,19 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
 
     internal void ApplyPlacement(string title, Action apply)
     {
-        var priorName = PendingEditName;
+        using var edit = _history.BeginEdit(title);
         var skipBefore = _skipGeneration;
-        PendingEditName = title;
         _skipGeneration = true;
         try { apply(); }
-        finally { PendingEditName = priorName; _skipGeneration = skipBefore; }
+        finally { _skipGeneration = skipBefore; }
     }
 
-    internal void CommitWithoutGeneration(LayoutAuthoringState before, string sequenceBefore, EquipmentMenuAddState? menuAdd = null)
+    internal void CommitWithoutGeneration(LayoutAuthoringState before, string sequenceBefore, EquipmentMenuAddState? menuAdd = null, string? editName = null)
     {
         _skipGeneration = true;
         try
         {
-            CommitCore(before, explicitUnitId: null, sequenceBefore, menuAdd: menuAdd);
+            CommitCore(before, explicitUnitId: null, sequenceBefore, menuAdd: menuAdd, editName: editName);
             _notifyHostCommandsChanged();
         }
         finally { _skipGeneration = false; }
@@ -331,20 +326,20 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
     }
 
     /// <summary>레이아웃 변경 없이 생성 상태(켜짐/꺼짐)만 바꾸는 편집을 시퀀스 조각 차이로 기록 한 건에 담는다. 편집할 수 없는 상태면 false.</summary>
-    internal bool TryCommitSequenceStateChange(Action change, MachineUnitDefinition? receiver = null, Func<string?>? noticeAfterCommit = null)
+    internal bool TryCommitSequenceStateChange(Action change, MachineUnitDefinition? receiver = null, Func<string?>? noticeAfterCommit = null, string? editName = null)
     {
         if (!CanEdit) return false;
         var before = CaptureCurrentState(refresh: true);
         if (receiver is not null) before = before with { UnitReceiveFrom = new(receiver.Id, receiver.ReceiveFromUnitId) };
         var sequenceBefore = _history.CaptureSequences(_projectProvider());
         change();
-        CommitCore(before, explicitUnitId: null, sequenceBefore, noticeAfterCommit: noticeAfterCommit);
+        CommitCore(before, explicitUnitId: null, sequenceBefore, noticeAfterCommit: noticeAfterCommit, editName: editName);
         _notifyHostCommandsChanged();
         return true;
     }
 
     /// <summary>스텝 편집(삭제 등)을 시퀀스 조각 차이로 기록 한 건에 담는다. 자동 시퀀스 생성은 돌리지 않아 편집이 덮어써지지 않는다. 편집할 수 없는 상태면 false.</summary>
-    internal bool TryCommitSequenceEdit(Action change)
+    internal bool TryCommitSequenceEdit(Action change, string? editName = null, MachineUnitDefinition? receiver = null)
     {
         if (!CanEdit) return false;
         var skipBefore = _skipGeneration;
@@ -352,13 +347,13 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         try
         {
             var project = _projectProvider();
-            if (project.Sequences.Count != 0 || CompleteGeneration is null) return TryCommitSequenceStateChange(change);
+            if (project.Sequences.Count != 0 || CompleteGeneration is null) return TryCommitSequenceStateChange(change, receiver, editName: editName);
             // 자동 연결을 끈 새 레시피에서 위치 티칭으로 처음 만든 시퀀스도 실행 대상과 함께 되돌린다.
             var before = CaptureCurrentState(refresh: true) with { AutomaticRunJson = LayoutEditHistory.CaptureAutomaticRun(project) };
             var sequenceBefore = _history.CaptureSequences(project);
             change();
             if (project.Sequences is [{ UnitId: { } unitId }]) CompleteGeneration(new([unitId], []));
-            CommitCore(before, explicitUnitId: null, sequenceBefore);
+            CommitCore(before, explicitUnitId: null, sequenceBefore, editName: editName);
             _notifyHostCommandsChanged();
             return true;
         }
@@ -366,14 +361,30 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
     }
 
     /// <summary>change 안의 편집 여러 건을 되돌리기 한 건으로 묶는다. 편집할 수 없는 상태면 false.</summary>
+    private bool _inBundle;
+    private Action? _bundleGuidance;
+
     internal bool TryCommitBundle(Action change)
     {
         if (!CanEdit) return false;
+        if (_inBundle) { change(); return true; }
         var start = _history.RecordedCount;
         var sequenceBefore = _history.CaptureSequences(_projectProvider());
-        change();
-        _history.CollapseLast(_history.RecordedCount - start, sequenceBefore, _history.CaptureSequences(_projectProvider()));
+        _inBundle = true;
+        Action? guidance;
+        try
+        {
+            change();
+            guidance = _history.RecordedCount > start ? _bundleGuidance : null;
+            _history.CollapseLast(_history.RecordedCount - start, sequenceBefore, _history.CaptureSequences(_projectProvider()));
+        }
+        finally
+        {
+            _inBundle = false;
+            _bundleGuidance = null;
+        }
         _notifyHostCommandsChanged();
+        guidance?.Invoke();
         return true;
     }
 
@@ -456,10 +467,10 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         bool showPaletteNotice = false, string? automaticPaletteUnitId = null, bool showRegenerationNotice = false,
         IReadOnlyDictionary<string, string[]>? removedUnitStepNames = null,
         Func<UnitSequenceGenerationOutcome, UnitSequenceGenerationOutcome>? afterConfirmedGeneration = null,
-        EquipmentMenuAddState? menuAdd = null)
+        EquipmentMenuAddState? menuAdd = null, string? editName = null)
     {
         var project = _projectProvider();
-        sequenceBefore ??= PendingSequenceBefore is { } pending && ReferenceEquals(pending.Project, project) ? pending.Json : _history.CaptureSequences(project);
+        sequenceBefore ??= _history.PendingSequenceBefore is { } pending && ReferenceEquals(pending.Project, project) ? pending.Json : _history.CaptureSequences(project);
         bool creatingRobotPreset = explicitUnitId is not null && project.Stations.SelectMany(station => station.Units)
             .Any(unit => unit.Id == explicitUnitId && unit.SequenceGeneration is { InspectBeforeRobotPick: true, Baseline.Count: 0 })
             && !project.Sequences.Any(sequence => sequence.UnitId == explicitUnitId && sequence.Steps.Count > 0);
@@ -472,6 +483,7 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
                 before = before with { AutomaticRunJson = before.AutomaticRunJson ?? originalAutomaticRun };
         }
         LastGenerationOutcome = outcome;
+        if (_inBundle) _bundleGuidance = null;
         NoticeSuffixApplied = false;
         var noticeSuffix = PendingNoticeSuffix; // 한 번만 쓴다: 이 확정이 소비하고 비운다.
         PendingNoticeSuffix = null;
@@ -496,6 +508,7 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
 
         // 변경 전 상태가 유닛 목록을 담았으면 변경 후도 담아야 다시 실행이 유닛을 되살린다.
         var after = CaptureState(includeStations: before.StationsJson is not null);
+        if (before.Inputs is not null) after = after with { Inputs = InspectionInputMembership.Capture(project) };
         if (before.UnitReceiveFrom is { } receive)
         {
             var receiver = project.Stations.SelectMany(station => station.Units).First(unit => unit.Id == receive.Key);
@@ -509,11 +522,11 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         {
             // 두 건으로 남기므로 장치만 넣은 중간 상태는 한 번 고친 Rev(변경 전 + 1)로 본다.
             var deviceOnly = menu.DeviceOnly with { DisplayRevision = before.DisplayRevision + 1 };
-            _history.Record(before, deviceOnly, PendingEditName);
-            _history.Record(deviceOnly, after, PendingEditName);
+            _history.Record(before, deviceOnly, _history.PendingEditName);
+            _history.Record(deviceOnly, after, _history.PendingEditName);
         }
-        else _history.Record(before, after, PendingEditName);
-        _currentState = after with { SequenceJson = null, StationsJson = null, UnitReceiveFrom = null, AutomaticRunJson = null };
+        else _history.Record(before, after, editName ?? _history.PendingEditName);
+        _currentState = after with { SequenceJson = null, StationsJson = null, UnitReceiveFrom = null, AutomaticRunJson = null, Inputs = null };
         var editNotice = noticeAfterCommit?.Invoke();
         if (outcome is null)
         {
@@ -573,7 +586,11 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
                     UnitGuidanceFixKind.ConfirmRegenerate => "SequenceGeneration.ReviewRegenerate",
                     _ => "R5ZM0.Fix.NgExit"
                 });
-            _showActionNotice(WithEditNotice(guidanceFix.Notice), guidanceLabel, () => _applyGuidanceFix(guidanceFix));
+            var message = WithEditNotice(guidanceFix.Notice);
+            void ShowGuidance() => _showActionNotice(message, guidanceLabel, () => _applyGuidanceFix(guidanceFix));
+            // Later devices in the same edit can supply a missing exit or camera.
+            if (_inBundle) _bundleGuidance = ShowGuidance;
+            else ShowGuidance();
         }
         // spec5:1517 R5ZP2: 쓰이지 않은 장치가 있는데 위 단추가 모두 없으면 본문은 "넣지 못한 장치 n개: 이름 (id), …" 한 줄 + [장치별 스텝 표로]만 두고, 전체 글(생성 문장 · 이유 · 안내)은 [자세히 ▾]로 접는다. 상태 줄 · 로그는 위에서 전체 글 그대로 남았다.
         else if (outcome.UnusedHeadline is { } unusedHeadline && outcome.FixAddKind is null && outcome.ClippedUnitId is null && outcome.GuidanceFix is null && _showStepTableNotice is not null)
@@ -665,12 +682,10 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         }
 
         var editName = OpenVisionLanguageService.T("R5Z10.EditName");
-        var priorName = PendingEditName;
-        PendingEditName = editName;
         string? notice = null;
         bool committed;
-        try { committed = TryCommitSequenceStateChange(() => notice = UnitSequenceGenerationWorkflow.WriteGridMove(project, unitId, move)); }
-        finally { PendingEditName = priorName; }
+        using (_history.BeginEdit(editName))
+            committed = TryCommitSequenceStateChange(() => notice = UnitSequenceGenerationWorkflow.WriteGridMove(project, unitId, move));
         if (committed && notice is not null) _showActionNotice?.Invoke(notice, null, null);
         return committed;
     }
@@ -703,16 +718,15 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         if (!settingsChanged && !receiveChanged) return false;
         if (receiveChanged && !UnitSequenceGenerationWorkflow.CanSetReceiveFrom(project, unitId, receiveFromEdit)) return false;
         if (!receiveChanged && confirmRegeneration is not null && !confirmRegeneration()) return false;
-        var priorName = PendingEditName;
         var priorPrefix = _noticePrefix;
         var editName = OpenVisionLanguageService.T("R5Q1b.EditName");
-        PendingEditName = editName;
         _noticePrefix = editName + " · ";
         string? notice = null;
         var skipBefore = _skipGeneration;
         // Explicit feed selection keeps the authored sequence and prevents auto-generation from inferring a different source.
         _skipGeneration |= receiveChanged;
         bool committed;
+        using (_history.BeginEdit(editName))
         try
         {
             committed = TryCommitSequenceStateChange(() =>
@@ -722,7 +736,7 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
                 if (settingsChanged) notice = UnitSequenceGenerationWorkflow.WriteUnitSettings(project, unitId, name, enabled, x, y, axisId);
             }, receiveChanged ? unit : null, () => notice);
         }
-        finally { _skipGeneration = skipBefore; PendingEditName = priorName; _noticePrefix = priorPrefix; }
+        finally { _skipGeneration = skipBefore; _noticePrefix = priorPrefix; }
         if (!committed) return false;
         // 이름 · 고정 제품 값만 바뀌거나 카메라만 옮기고 시퀀스는 그대로면 CommitCore가 화면을 다시 읽지 않으므로 여기서 같은 방식으로 다시 읽는다(단추 글자 · 유닛 이름 갱신).
         if (LastGenerationOutcome is not { ChangedUnitIds.Count: > 0 })
@@ -808,23 +822,74 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
     {
         // spec5:682 이력 이름은 붙여넣기 뒤 선택이 바뀌기 전에 원본 기준으로 정한다. 확정(동기 기록) 호출 동안만 붙인다.
         var sources = _layout.SelectedItems.Where(item => item.Component is not null).Select(item => item.Component!).ToArray();
-        var prior = PendingEditName;
+        var editName = _history.PendingEditName;
         if (sources.Length > 1)
         {
-            PendingEditName = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.EditName.DuplicateMany", "{0}개 장치 복제", "Duplicate {0} devices"), sources.Length);
+            editName = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.EditName.DuplicateMany", "{0}개 장치 복제", "Duplicate {0} devices"), sources.Length);
         }
         else if (sources.Length == 1)
         {
             var name = string.IsNullOrWhiteSpace(sources[0].Name) ? sources[0].Id : sources[0].Name;
-            PendingEditName = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.EditName.Duplicate", "{0} 복제", "Duplicate {0}"), name);
+            editName = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.EditName.Duplicate", "{0} 복제", "Duplicate {0}"), name);
         }
 
-        try
+        using (_history.BeginEdit(editName))
         {
             CopySelection();
             PasteSelection(duplicate: true);
         }
-        finally { PendingEditName = prior; }
+    }
+
+    internal (Func<string> Summary, Action? Apply) ReviewArray(int copies, double pitch)
+    {
+        static string Stale() => OpenVisionLanguageService.T("Layout.Array.Stale");
+        if (!CanEdit || _layout.Definition is not { } layout || _layout.SelectionCount != 1 ||
+            _layout.SelectedItem?.Component is not { } source) return (Stale, null);
+
+        var project = _projectProvider();
+        var store = new ProjectDocumentStore();
+        var snapshot = store.Serialize(project);
+        var preview = store.Load(snapshot);
+        var clipboard = new LayoutComponentClipboard();
+        clipboard.Copy(project, layout, [source.Id]);
+        var plan = clipboard.PasteArray(preview, preview.Layouts.Single(item => item.Id == layout.Id), copies, pitch);
+        if (!plan.IsSuccess)
+        {
+            var key = plan.ArrayFailure switch
+            {
+                LayoutArrayFailure.Overlap => "Layout.Array.Overlap",
+                LayoutArrayFailure.OutOfRange => "Layout.Array.Range",
+                LayoutArrayFailure.InvalidInput => "Layout.Array.Invalid",
+                _ => "Layout.Array.Failed"
+            };
+            return (() => OpenVisionLanguageService.T(key), null);
+        }
+
+        var name = source.Name;
+        string Summary() => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.Array.Preview"),
+            name, copies, plan.ArrayOriginX + pitch, plan.ArrayOriginX + copies * pitch, Environment.NewLine);
+        return (Summary, Apply);
+
+        void Apply()
+        {
+            if (!CanEdit || _layout.SelectionCount != 1 || _layout.SelectedItem?.Component != source ||
+                _projectProvider() != project || _layout.Definition != layout || store.Serialize(project) != snapshot)
+            {
+                _setStatusMessage(Stale());
+                return;
+            }
+
+            var before = CaptureCurrentState(refresh: true);
+            var result = clipboard.PasteArray(project, layout, copies, pitch);
+            if (!result.IsSuccess)
+            {
+                _setStatusMessage(OpenVisionLanguageService.T("Layout.Array.Failed"));
+                return;
+            }
+
+            using (_history.BeginEdit(OpenVisionLanguageService.T("Layout.Array.Title")))
+                FinishPaste(before, layout, result, duplicate: true);
+        }
     }
 
     private void PasteSelection(bool duplicate = false)
@@ -856,6 +921,11 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
             return;
         }
 
+        FinishPaste(before, targetLayout, result, duplicate);
+    }
+
+    private void FinishPaste(LayoutAuthoringState before, MachineLayoutDefinition targetLayout, LayoutPasteResult result, bool duplicate)
+    {
         _markProjectChanged();
         _updateRunToolAvailability();
         _refreshDefinitionPresentation(null);
@@ -1016,16 +1086,25 @@ internal sealed class LayoutAuthoringHistoryViewModel : IDisposable
         string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(formatKey), name ?? OpenVisionLanguageService.T("R5E7.EditFallback"));
 
     // displayRevision: 복원 뒤 화면 Rev. 변경 표시(_markProjectChanged)가 Rev를 하나 올린 다음 이 값으로 되돌린다. null이면 올린 값 그대로 둔다.
+    internal Func<Action>? PrepareCameraRestore { get; set; }
+
     private void Restore(LayoutAuthoringState state, string status, long? displayRevision = null)
     {
         _isRestoring = true;
         try
         {
             var project = _projectProvider();
-            _history.Restore(project, state);
-            _refreshDefinitionPresentation(null);
-            _layout.SelectMany(state.SelectedComponentIds, state.PrimaryComponentId);
-            _currentState = state with { SequenceJson = null, StationsJson = null, UnitReceiveFrom = null, AutomaticRunJson = null };
+            var refreshCamera = PrepareCameraRestore?.Invoke();
+            if (_history.GetPositionOnlyRestore(project, state, _layout) is { } positions)
+                _layout.RestoreSelectedPositions(positions, _onDefinitionChanged);
+            else
+            {
+                _history.Restore(project, state);
+                _refreshDefinitionPresentation(null);
+                _layout.SelectMany(state.SelectedComponentIds, state.PrimaryComponentId);
+            }
+            refreshCamera?.Invoke();
+            _currentState = state with { SequenceJson = null, StationsJson = null, UnitReceiveFrom = null, AutomaticRunJson = null, Inputs = null };
             _markProjectChanged();
             if (displayRevision is { } revision) _restoreDisplayRevision?.Invoke(revision);
             _updateRunToolAvailability();

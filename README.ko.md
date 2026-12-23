@@ -37,6 +37,8 @@ Machine Studio는 Windows용 장비 시뮬레이터입니다. 휠 베어링 검�
 
 여러 축의 위치를 한 번에 티칭하고 적용 전에 각 스텝의 이동 목표를 확인하세요. 반복해서 쓰는 동작은 공정 블록으로 저장해 다른 레시피에서도 쓸 수 있습니다.
 
+같은 레시피로 실행한 두 기록을 비교해 보세요. 유닛이 어떤 신호를 기다렸는지, 한 주기에 얼마나 걸렸는지, 제품이 어느 배출구로 나갔는지 확인할 수 있습니다.
+
 예제를 열고 **파일 → 따라 하기…**를 선택하면 아래 항목을 실습할 수 있습니다.
 
 | 예제 | 확인할 동작 |
@@ -123,9 +125,9 @@ dotnet run --project src/OpenVisionLab.MachineStudio/OpenVisionLab.MachineStudio
 
 [사용자 안내(영문)](docs/USER_GUIDE.md)
 
-현재 버전: `v0.4.0` · [변경 이력](CHANGELOG.md)
+현재 버전: `v0.5.0` · [변경 이력](CHANGELOG.md)
 
-[Windows 실행 파일](https://github.com/Noah8218/OpenVisionLab-Machine-Studio/releases/tag/v0.1.0-rc.4)은 이전 버전입니다. 0.4.0은 [소스에서 빌드](#소스에서-빌드)하세요.
+[GitHub Releases](https://github.com/Noah8218/OpenVisionLab-Machine-Studio/releases)에서 0.5.0용 Windows x64 ZIP을 받아 압축을 풀고 `OpenVisionLab.MachineStudio.exe`를 실행하세요.
 
 ## 개발 상태
 

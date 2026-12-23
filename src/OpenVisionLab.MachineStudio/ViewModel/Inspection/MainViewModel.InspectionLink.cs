@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.IO;
 using System.Reflection;
+using System.Text.Json;
 using System.Windows.Input;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.History;
+using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Sequence.Runtime;
 using OpenVisionLab.Machine.Simulation.Camera;
@@ -63,6 +66,52 @@ public sealed partial class MainViewModel
 
     private Task<bool> PrepareExternalInspectionAsync(CancellationToken cancellationToken) =>
         InspectionLink?.PrepareAsync(cancellationToken) ?? Task.FromResult(false);
+
+    private async Task<SimulationCommandResult?> QualifyAutomaticStartAsync(
+        Func<CancellationToken, Task<SimulationCommandResult>> submitStart, CancellationToken cancellationToken)
+    {
+        var document = CurrentProject;
+        var revision = _projectLifecycle.Revision;
+        var path = CurrentProjectPath;
+        var provider = MachineModules.Current.Get<IStudioLineStartQualification>();
+        if (provider is null || document.ExtensionData?.GetValueOrDefault(IStudioLineStartQualification.ProjectMarker).ValueKind != JsonValueKind.True)
+        {
+            StatusMessage = OpenVisionLanguageService.T("Shell.Status.LineQualificationUnavailable");
+            return null;
+        }
+
+        if (path is null || HasUnsavedChanges)
+        {
+            StatusMessage = OpenVisionLanguageService.T("Shell.Status.LineQualificationSave");
+            return null;
+        }
+
+        SimulationCommandResult? result = null;
+        StatusMessage = OpenVisionLanguageService.T("Shell.Status.LineQualificationChecking");
+        try
+        {
+            string loaded = new ProjectDocumentStore().SerializeForSaveEvidence(document);
+            var report = await provider.StartAsync(path, loaded, token => _mainWpfInteractionHost.DispatchOnUiThreadAsync(async () =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (_disposed || _simulationSession.IsShutdownRequested || !ReferenceEquals(document, CurrentProject)
+                    || revision != _projectLifecycle.Revision || path != CurrentProjectPath || HasUnsavedChanges)
+                    throw new InvalidOperationException("The selected recipe changed during qualification.");
+
+                result = await submitStart(token);
+            }), cancellationToken);
+            if (result is { IsAccepted: true }) return result;
+            if (report is not null) _runtimeObservabilityJournal.Log("Vision", $"Reference-part qualification held · {report}");
+        }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
+            or ProjectDocumentLoadException or InvalidOperationException or ArgumentException)
+        {
+            _runtimeObservabilityJournal.Log("Vision", $"Reference-part qualification held · {exception.Message}");
+        }
+
+        StatusMessage = OpenVisionLanguageService.T("Shell.Status.LineQualificationHeld");
+        return result;
+    }
 
     // 레시피가 외부 검사를 요구하면 시작 조건을 확인한다. 연동이 없으면 실행을 막고 카메라 판정을 바꾸도록 알린다.
     private AuthoredAutomaticStart? ReadAuthoredAutomaticStart()

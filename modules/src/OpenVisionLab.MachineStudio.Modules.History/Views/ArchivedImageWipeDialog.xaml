@@ -45,8 +45,8 @@
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Ovl.Dialog.Footer}">
-                    <Button IsCancel="True" HorizontalAlignment="Right" Style="{StaticResource Ovl.Button.Primary}"
-                            Height="28" MinHeight="28" Padding="11,0" Content="{loc:Loc Key=R24.Close}" />
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" IsCancel="True" HorizontalAlignment="Right" Style="{StaticResource Ovl.Button.Primary}"
+                            Padding="11,0" Content="{loc:Loc Key=R24.Close}" />
                 </Border>
             </StackPanel>
         </Border>

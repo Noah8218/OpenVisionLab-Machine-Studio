@@ -84,6 +84,10 @@ A virtual test defect changes the camera input. Each inspection still applies it
 
 Use the sequence editor to inspect the order and branches. In simulation, expand the step list and watch the current step. Open the timing chart after a recorded cycle to compare transitions. In Live I/O, inspect the state of a virtual input before forcing it, then release the override. A forced signal can prevent the cycle from finishing. Stop the virtual run before editing equipment.
 
+### Compare two runs
+
+Save a run, change one wait time and repeat the same sequence with the same input. Open the two records in run history. Compare the time spent waiting for a signal and the exit recorded for each product. Check the input order before attributing a difference to the edited wait time.
+
 ### Local images and replay
 
 Save the recipe before importing images. Import a folder or files in PNG, JPEG, BMP or PGM format. Select a local set, review its image order and labels, and apply it to the camera. A label records expected behavior. The camera determines the result. Clearing a camera assignment leaves its set available for reuse.

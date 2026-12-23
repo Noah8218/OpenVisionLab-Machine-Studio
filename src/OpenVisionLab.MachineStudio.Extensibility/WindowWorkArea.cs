@@ -21,6 +21,10 @@ public static class WindowWorkArea
     public static Size LogicalSize(Rect pixelBounds, DpiScale dpi) =>
         new(pixelBounds.Width / dpi.DpiScaleX, pixelBounds.Height / dpi.DpiScaleY);
 
+    public static Point ClampOrigin(Point origin, Size pixelSize, Rect area) => new(
+        Math.Clamp(origin.X, area.Left, Math.Max(area.Left, area.Right - pixelSize.Width)),
+        Math.Clamp(origin.Y, area.Top, Math.Max(area.Top, area.Bottom - pixelSize.Height)));
+
     public static void CenterOnOwnerAfterLayout(Window dialog)
     {
         if (dialog.WindowStartupLocation != WindowStartupLocation.CenterOwner || dialog.Owner is null) return;
@@ -55,8 +59,9 @@ public static class WindowWorkArea
             double height = dialogRect.Bottom - dialogRect.Top;
             double left = ownerRect.Left + (ownerRect.Right - ownerRect.Left - width) / 2;
             double top = ownerRect.Top + (ownerRect.Bottom - ownerRect.Top - height) / 2;
-            int x = (int)Math.Round(Math.Clamp(left, workArea.Left, Math.Max(workArea.Left, workArea.Right - width)));
-            int y = (int)Math.Round(Math.Clamp(top, workArea.Top, Math.Max(workArea.Top, workArea.Bottom - height)));
+            var position = ClampOrigin(new Point(left, top), new Size(width, height), workArea);
+            int x = (int)Math.Round(position.X);
+            int y = (int)Math.Round(position.Y);
             if (x != dialogRect.Left || y != dialogRect.Top)
                 SetWindowPos(dialogHandle, IntPtr.Zero, x, y, 0, 0, KeepSize | KeepZOrder | DoNotActivate);
         });
@@ -88,12 +93,10 @@ public static class WindowWorkArea
         if (!dialog.IsLoaded || !double.IsFinite(dialog.Left) || !double.IsFinite(dialog.Top)) return;
 
         var origin = dialog.PointToScreen(new Point());
-        double left = Math.Clamp(origin.X, pixelBounds.Left,
-            Math.Max(pixelBounds.Left, pixelBounds.Right - dialog.ActualWidth * dpi.DpiScaleX));
-        double top = Math.Clamp(origin.Y, pixelBounds.Top,
-            Math.Max(pixelBounds.Top, pixelBounds.Bottom - dialog.ActualHeight * dpi.DpiScaleY));
-        if (constrainWidth && Math.Abs(left - origin.X) > .5) dialog.Left += (left - origin.X) / dpi.DpiScaleX;
-        if (Math.Abs(top - origin.Y) > .5) dialog.Top += (top - origin.Y) / dpi.DpiScaleY;
+        var size = new Size(dialog.ActualWidth * dpi.DpiScaleX, dialog.ActualHeight * dpi.DpiScaleY);
+        var position = ClampOrigin(origin, size, pixelBounds);
+        if (constrainWidth && Math.Abs(position.X - origin.X) > .5) dialog.Left += (position.X - origin.X) / dpi.DpiScaleX;
+        if (Math.Abs(position.Y - origin.Y) > .5) dialog.Top += (position.Y - origin.Y) / dpi.DpiScaleY;
     }
 
     public static void Track(Window dialog, bool constrainWidth = true, Action? onFit = null)
@@ -121,7 +124,10 @@ public static class WindowWorkArea
         {
             if (PresentationSource.FromVisual(dialog) is not null) FitCurrentArea();
         };
-        dialog.DpiChanged += (_, _) => FitCurrentArea();
+        dialog.DpiChanged += (_, _) => dialog.Dispatcher.InvokeAsync(() =>
+        {
+            if (dialog.IsLoaded && PresentationSource.FromVisual(dialog) is not null) FitCurrentArea();
+        }, DispatcherPriority.Loaded);
     }
 
     [StructLayout(LayoutKind.Sequential)]

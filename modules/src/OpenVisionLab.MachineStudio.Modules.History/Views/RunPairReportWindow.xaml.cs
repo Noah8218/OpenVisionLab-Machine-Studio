@@ -66,16 +66,17 @@ public partial class RunPairReportWindow : Window
             [
                 new(T("Camera.ResultSource"), WithIdentifier(Value("disposition", "verdictSource"), "builtIn", "Camera.Inspection.Provider.BuiltIn")),
                 new(T("RunResult.Products"), Join(Value("disposition", "productVerdict"), Availability("productMatch"))),
-                new(T("RunHistory.Exit"), Join(Value("disposition", "exitRoute"), Value("disposition", "exitPositionId"))),
-                new(T("Seq.Insert.Kind.Pusher"), Value("disposition", "pusherId")),
+                new(T("RunHistory.Exit"), Value("disposition", "exitRoute")),
                 new(T("ImgBatch.SweepArea"), Value("disposition", "defectAreaSquareMillimeters", " mm²")),
                 new(T("ImgBatch.AreaLabel"), Value("disposition", "measuredAreaLimitMm2", " mm²")),
                 new(T("Camera.HeightData"), Nested("disposition", "heightMeasurement", "peakMillimeters", " mm")),
             ];
             Acquisition =
             [
-                new(T("CaptureCond.Tab"), Join(Value("acquisition", "conditionName"), Value("acquisition", "conditionId"), Availability("captureContext"))),
-                new(T("RunHistory.Target"), Value("acquisition", "totalFeedCount")),
+                new(T("CaptureCond.Tab"), Join(Value("acquisition", "conditionName"), Availability("captureContext"))),
+                new(T("RunReport.Configured"), Value("acquisition", "totalFeedCount")),
+                new(T("RunReport.Feeds"), Value("acquisition", "targetFeedCount")),
+                new(T("RunReport.Actual"), Value("acquisition", "actualFeedCount")),
                 new(T("Shell.RunSettings.NgRuleLabel"), WithIdentifier(Value("acquisition", "ngSampleRule"), "Every3", "Shell.Run.Dialog.NgEvery3")),
                 new(T("RunHistory.FeedKind"), FeedKind()),
                 new(T("Camera.Capture.Parameter.Seed"), Nested("acquisition", "numericalInput", "seed")),
@@ -113,6 +114,9 @@ public partial class RunPairReportWindow : Window
             Details =
             [
                 new(T("SupportDiagnostics.Run"), side.RunId),
+                new(T("RunHistory.Exit"), Value("disposition", "exitPositionId")),
+                new(T("Seq.Insert.Kind.Pusher"), Value("disposition", "pusherId")),
+                new(T("CaptureCond.Tab"), Value("acquisition", "conditionId")),
                 new(T("Axis.RecipeName"), Join(Value("identity", "recipeName"), Availability("appliedRecipe"))),
                 new(T("Camera.SelectedCamera"), side.CameraId),
                 new(T("RunHistory.Acquisition"), Join(side.AcquisitionId, side.FrameId ?? Missing)),
@@ -173,7 +177,7 @@ public partial class RunPairReportWindow : Window
         private static string Missing => T("RunHistory.Missing");
 
         private static string WithIdentifier(string value, string identifier, string labelKey) =>
-            string.Equals(value, identifier, StringComparison.Ordinal) ? $"{T(labelKey)} · {value}" : value;
+            string.Equals(value, identifier, StringComparison.Ordinal) ? T(labelKey) : value;
 
         private static string Join(params string[] values)
         {

@@ -898,8 +898,8 @@
                     </scene:MachineSceneViewport>
                 </Border>
                 <!-- spec5:758 라이브러리 끌기 중 커서가 장면 밖이면 보이는 안내(장면 위에서는 뷰포트가 좌표 안내를 직접 그린다). 문구와 표시는 코드 숨김이 정한다. -->
-                <Border x:Name="LibraryDropOutsideGuide" Panel.ZIndex="25" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,14" Padding="6,3" CornerRadius="{DynamicResource Ovl.Radius.Control}" Background="#CC0B1220">
-                    <TextBlock x:Name="LibraryDropOutsideGuideText" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.text}" />
+                <Border x:Name="LibraryDropOutsideGuide" Panel.ZIndex="25" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,14" Padding="6,3" CornerRadius="{DynamicResource Ovl.Radius.Control}" Background="{DynamicResource Ovl.cta-bg}">
+                    <TextBlock x:Name="LibraryDropOutsideGuideText" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.accent-fg}" />
                 </Border>
                 <scene:MachineScene3DViewport x:Name="Scene3DPreviewViewport" EditGuides="{Binding Layout.SceneGuides}"
                                               PlacementRevision="{Binding Layout.PlacementRevision}"
@@ -979,6 +979,7 @@
                                         <Condition Binding="{Binding Layout.SelectedComponentEditor.Teaching.IsRangeMode}" Value="False" />
                                     </MultiDataTrigger.Conditions>
                                     <Setter Property="TeachingTarget" Value="{Binding Layout.SelectedComponentEditor.Teaching.TargetPreview}" />
+                                    <Setter Property="TeachingMove" Value="{Binding Layout.SelectedComponentEditor.Teaching.MovePreview}" />
                                 </MultiDataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -998,10 +999,34 @@
                     </b:Interaction.Behaviors>
                 </scene:MachineScene3DViewport>
                 <!-- 시안 v24 E15: 속성 칸을 고쳤지만 [변경 적용] 전이면 그 초안 모양(장치 외곽 · 카메라 시야)을 청록 점선과 "적용 전"으로 겹쳐 그린다. 누르기는 받지 않는다. -->
-                <scene:SceneDraftPreviewLayer x:Name="EquipmentDraftPreview" Panel.ZIndex="20" Scene3D="{Binding ElementName=Scene3DPreviewViewport}" Scene2D="{Binding ElementName=SceneViewport}" />
+                <scene:SceneDraftPreviewLayer x:Name="EquipmentDraftPreview" Panel.ZIndex="20" Scene3D="{Binding ElementName=Scene3DPreviewViewport}" Scene2D="{Binding ElementName=SceneViewport}">
+                    <StackPanel Orientation="Horizontal" Visibility="Collapsed" Background="{DynamicResource Ovl.panel}">
+                        <Button x:Name="SceneStopStep" Command="{Binding OpenStopTargetCommand}" CommandParameter="step"
+                                Style="{StaticResource Ovl.Button.Large}" Foreground="{DynamicResource Ovl.bad}"
+                                ToolTip="{loc:Loc Alarm.GoToCauseShortcut}" AutomationProperties.Name="{loc:Loc Alarm.BandGoCause}">
+                            <TextBlock MaxWidth="184" TextTrimming="CharacterEllipsis" />
+                        </Button>
+                        <Button x:Name="SceneStopDevice" Command="{Binding OpenStopTargetCommand}" CommandParameter="device"
+                                Style="{StaticResource Ovl.Button.Large}" Margin="4,0,0,0" Content="{loc:Loc Shell.Properties}" />
+                    </StackPanel>
+                    <Button x:Name="SceneStopPoint" Width="28" Height="28" Cursor="Hand" Focusable="False" Visibility="Collapsed"
+                            ToolTip="{loc:Loc Alarm.GoToCauseShortcut}" AutomationProperties.Name="{loc:Loc Alarm.BandGoCause}"
+                            Command="{Binding OpenStopTargetCommand}" CommandParameter="step">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Ellipse x:Name="HitArea" Fill="Transparent" />
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="HitArea" Property="Stroke" Value="{DynamicResource Ovl.bad}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </scene:SceneDraftPreviewLayer>
                 <Border x:Name="LineAlignmentCaption" Panel.ZIndex="21" DataContext="{Binding LinePreview, ElementName=SceneViewport}"
                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,54,64,0" Padding="10,8" MaxWidth="400"
-                        IsHitTestVisible="False" BorderBrush="{DynamicResource Accent.Primary}" BorderThickness="1"
+                        IsHitTestVisible="False" BorderBrush="{DynamicResource Ovl.accent}" BorderThickness="1"
                         Background="{DynamicResource Ovl.panel}" CornerRadius="{DynamicResource Ovl.Radius.Field}"
                         TextElement.Foreground="{DynamicResource Ovl.text}" TextElement.FontSize="{DynamicResource Ovl.FontSize.12}">
                     <Border.Style>
@@ -1083,6 +1108,23 @@
                         <Button x:Name="SimulationFit" Style="{StaticResource SimulationViewerButton}"
                                 ContentTemplate="{StaticResource SimulationViewerFitIcon}" ToolTip="{loc:Loc Key=Scene.FitLayout}"
                                 AutomationProperties.Name="{loc:Loc Key=Scene.FitLayout}" Click="OnSimulationFitClick" />
+                        <Button x:Name="SimulationLocateSelection" Click="OnSimulationLocateClick" IsEnabled="{Binding Layout.HasSelection}"
+                                AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}" ToolTipService.ShowOnDisabled="True">
+                            <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SimulationViewerButton}">
+                                <Setter Property="ToolTip" Value="{loc:Loc Key=Simulation.LocateSelection}" />
+                                <Style.Triggers><DataTrigger Binding="{Binding Layout.ViewOptions.CanReturnFromLocate}" Value="True">
+                                    <Setter Property="ToolTip" Value="{loc:Loc Key=Simulation.ReturnFromLocate}" />
+                                </DataTrigger></Style.Triggers>
+                            </Style></Button.Style>
+                            <ovl:OvlIcon Size="16" IsHitTestVisible="False">
+                                <ovl:OvlIcon.Style><Style TargetType="ovl:OvlIcon">
+                                    <Setter Property="Kind" Value="studio.scope" />
+                                    <Style.Triggers><DataTrigger Binding="{Binding Layout.ViewOptions.CanReturnFromLocate}" Value="True">
+                                        <Setter Property="Kind" Value="studio.undo" />
+                                    </DataTrigger></Style.Triggers>
+                                </Style></ovl:OvlIcon.Style>
+                            </ovl:OvlIcon>
+                        </Button>
                         <Border Height="1" Background="{DynamicResource Ovl.line}" Margin="0,2,0,4" />
                         <RadioButton x:Name="SimulationOblique" Style="{StaticResource SimulationViewerToggle}"
                                      ContentTemplate="{StaticResource SimulationViewerObliqueIcon}" GroupName="SimulationViewerMode"
@@ -1206,48 +1248,55 @@
                         Visibility="{Binding ShowLineFormPick, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <ScrollViewer x:Name="LineFormPickScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.15}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=LineForm.Title}" />
-                        <TextBlock Margin="0,1.7,0,0" FontSize="{DynamicResource Ovl.FontSize.12.5}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
-                                   Text="{loc:Loc Key=LineForm.Hint}" />
-                        <!-- 시안 SK_FORMS · .sk-forms(H:5655) repeat(auto-fit, minmax(120px, 1fr)) · 간격 8 px: 형태 4개(로봇 픽 앤 플레이스 포함) 다음에 [빈 화면에서 직접].
-                             넓으면 같은 너비 5칸 한 줄, 칸이 120 px보다 좁아지면 다음 줄로 넘긴다. 최소 칸 127.8 = 단추 120 + 오른쪽 간격 7.8
-                             (마지막 칸의 간격 7.8은 카드 오른쪽 안쪽 여백 9.6과 합쳐 왼쪽과 같은 17.4가 된다). 줄 사이 간격은 단추 아래 여백 7.8. -->
-                        <ItemsControl x:Name="LineFormChoices" Margin="0,9.6,0,0" Focusable="False">
-                            <ItemsControl.Resources>
-                                <CollectionViewSource x:Key="LineFormButtonSource" Source="{Binding LineFormButtons}" />
-                            </ItemsControl.Resources>
-                            <ItemsControl.ItemsSource>
-                                <CompositeCollection>
-                                    <CollectionContainer Collection="{Binding Source={StaticResource LineFormButtonSource}}" />
-                                    <Button MinHeight="138" Margin="0,0,7.8,7.8" Padding="9.6" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
-                                            Command="{Binding StartEmptySceneCommand}"
-                                            AutomationProperties.Name="{loc:Loc Key=LineForm.Direct}">
-                                        <StackPanel>
-                                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=LineForm.Direct}" />
-                                            <TextBlock Margin="0,4.3,0,0" FontSize="{DynamicResource Ovl.FontSize.11}" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=LineForm.DirectHint}" />
-                                        </StackPanel>
-                                    </Button>
-                                </CompositeCollection>
-                            </ItemsControl.ItemsSource>
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Ovl.Button}" Margin="8,0,8,0"
+                                    Command="{Binding StartEmptySceneCommand}" Content="{loc:Loc Key=LineForm.Direct}"
+                                    ToolTip="{loc:Loc Key=LineForm.DirectHint}" AutomationProperties.HelpText="{loc:Loc Key=LineForm.DirectHint}" />
+                            <TextBlock FontSize="{DynamicResource Ovl.FontSize.15}" FontWeight="{DynamicResource Ovl.FontWeight.Title}"
+                                       Foreground="{DynamicResource Ovl.text}" Text="{loc:Loc Key=LineForm.Title}" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" ToolTip="{loc:Loc Key=LineForm.Hint}" />
+                        </DockPanel>
+                        <UniformGrid Columns="2" KeyboardNavigation.DirectionalNavigation="Contained">
+                            <Button x:Name="InspectionLineButton" Margin="0,12,8,0" Padding="12,8"
+                                    Style="{StaticResource Ovl.Button.Large}" HorizontalContentAlignment="Left"
+                                    Command="{Binding PickLineFormCommand}" CommandParameter="inspection-conveyor"
+                                    AutomationProperties.Name="{loc:Loc Key=LineForm.Inspection}"
+                                    AutomationProperties.HelpText="{loc:Loc Key=LineForm.InspectionParts}">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Loc Key=LineForm.Inspection}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" Text="{loc:Loc Key=LineForm.InspectionParts}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="SortingLineButton" Margin="0,12,8,0" Padding="12,8"
+                                    Style="{StaticResource Ovl.Button.Large}" ToolTip="{loc:Loc Key=LineForm.SortTip}" ToolTipService.ShowOnDisabled="True" HorizontalContentAlignment="Left"
+                                    Command="{Binding PickLineFormCommand}" CommandParameter="inspection-sort"
+                                    AutomationProperties.Name="{loc:Loc Key=LineForm.Sort}"
+                                    AutomationProperties.HelpText="{loc:Loc Key=LineForm.SortParts}">
+                                <StackPanel>
+                                    <TextBlock Text="{loc:Loc Key=LineForm.Sort}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" Text="{loc:Loc Key=LineForm.SortParts}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                        <ItemsControl x:Name="LineFormChoices" Margin="0,10,0,0" Focusable="False" ItemsSource="{Binding LineFormButtons}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <ovl:OvlResponsiveCardPanel MinimumCardWidth="127.8" MaximumColumns="5" />
+                                    <ovl:OvlResponsiveCardPanel MinimumCardWidth="127.8" MaximumColumns="4" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button MinHeight="138" Margin="0,0,7.8,7.8" Padding="8.7" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                                             Command="{Binding DataContext.PickLineFormCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding Key}"
-                                            AutomationProperties.Name="{Binding Name}">
+                                            CommandParameter="{Binding Key}" ToolTip="{loc:Loc Key=LineForm.Footer}"
+                                            AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Devices}">
                                         <StackPanel>
                                             <Border Height="64" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}" BorderBrush="{DynamicResource Ovl.line2}" Background="{DynamicResource Ovl.panel}">
                                                 <Viewbox Stretch="Uniform" IsHitTestVisible="False" Focusable="False">
                                                     <ContentControl Content="{Binding Converter={StaticResource LineFormPictureConverter}}" IsHitTestVisible="False" Focusable="False" />
                                                 </Viewbox>
                                             </Border>
-                                            <TextBlock Margin="0,3.5,0,0" FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{Binding Name}" />
+                                            <TextBlock Margin="0,3.5,0,0" FontSize="{DynamicResource Ovl.FontSize.13}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" TextWrapping="Wrap" Text="{Binding Name}" />
                                             <TextBlock Margin="0,4.3,0,0" FontSize="{DynamicResource Ovl.FontSize.11}" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource Ovl.muted}" Text="{Binding Devices}" />
                                         </StackPanel>
@@ -1255,7 +1304,6 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.11}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{loc:Loc Key=LineForm.Footer}" />
                     </StackPanel>
                     </ScrollViewer>
                 </Border>
@@ -1867,17 +1915,19 @@
                     </Border>
                 </Grid>
 
-                <Grid Panel.ZIndex="21"
+            </Grid>
+
+                <Grid Grid.Row="1" Panel.ZIndex="21"
                       Visibility="{Binding DataContext.IsEquipmentSlotsPanelOpen, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibilityConverter}}"
                       DataContext="{Binding UnitSettings}"
                       AutomationProperties.Name="{loc:Tr 유닛 설정}"
                       FocusManager.IsFocusScope="True"
                       FocusManager.FocusedElement="{Binding ElementName=UnitSettingsNameBox}">
                     <Border Background="{DynamicResource Ovl.bg}" Opacity="0.82" />
-                    <Border Width="460"
+                    <Border
                             MaxWidth="460"
                             Margin="20"
-                            HorizontalAlignment="Center"
+                            HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
                             Background="{DynamicResource Ovl.raised}"
                             BorderBrush="{DynamicResource Ovl.line2}"
@@ -1886,77 +1936,88 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                             <Border Padding="22,18" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
                                 <TextBlock FontSize="{DynamicResource Ovl.FontSize.Title}" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" Text="{loc:Tr 유닛 설정}" TextWrapping="Wrap" />
                             </Border>
-                            <StackPanel Grid.Row="1" Margin="22,18">
-                                <StackPanel Visibility="{Binding ShowUnitPicker, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,12">
-                                    <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 유닛}" />
-                                    <ComboBox MinHeight="36" AutomationProperties.Name="{loc:Tr 유닛}" ItemsSource="{Binding Units}"
-                                              DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" />
-                                </StackPanel>
-                                <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.UnitName}" />
-                                <TextBox x:Name="UnitSettingsNameBox" MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.UnitName}" MaxLength="60"
-                                         Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowReceiveFromChoice, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Sequence.UnitReceiveFrom}" />
-                                    <ComboBox x:Name="EquipmentUnitReceiveFromCombo" MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitReceiveFrom}"
-                                              ItemsSource="{Binding ReceiveFromOptions}" DisplayMemberPath="Text" SelectedValuePath="Id"
-                                              SelectedValue="{Binding SelectedReceiveFromUnitId, Mode=TwoWay}" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0"><CheckBox VerticalAlignment="Center" Content="{loc:Loc Key=Scene.PlaceProductOnJig}" AutomationProperties.Name="{loc:Loc Key=Scene.PlaceProductOnJig}"
-                                          IsChecked="{Binding FixedEnabled, Mode=TwoWay}" /><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Tip.R5ZK10.Tray}" ToolTip="{loc:Loc Key=Tip.R5ZK10.TrayTip}" AutomationProperties.HelpText="{loc:Loc Key=Tip.R5ZK10.TrayTip}" /></StackPanel>
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.FixedProductX}" />
-                                        <TextBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.FixedProductX}"
-                                                 Text="{Binding XText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Margin="22,12">
+                                    <StackPanel Visibility="{Binding ShowUnitPicker, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,0,0,12">
+                                        <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 유닛}" />
+                                        <ComboBox MinHeight="36" AutomationProperties.Name="{loc:Tr 유닛}" ItemsSource="{Binding Units}"
+                                                  DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.FixedProductY}" />
-                                        <TextBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.FixedProductY}"
-                                                 Text="{Binding YText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.UnitName}" />
+                                    <TextBox x:Name="UnitSettingsNameBox" MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.UnitName}" MaxLength="60"
+                                             Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <StackPanel Margin="0,12,0,0" Visibility="{Binding ShowReceiveFromChoice, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                        <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Sequence.UnitReceiveFrom}" />
+                                        <ComboBox x:Name="EquipmentUnitReceiveFromCombo" MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Sequence.UnitReceiveFrom}"
+                                                  ItemsSource="{Binding ReceiveFromOptions}" DisplayMemberPath="Text" SelectedValuePath="Id"
+                                                  SelectedValue="{Binding SelectedReceiveFromUnitId, Mode=TwoWay}" />
+                                        <CheckBox Margin="0,8,0,0" Content="{loc:Loc Key=Layout.Handoff.Link}"
+                                                  Visibility="{Binding CanLinkHandoff, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                                  IsChecked="{Binding LinkHandoff}" />
+                                        <StackPanel Margin="0,6,0,0" Visibility="{Binding LinkHandoff, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Text="{Binding HandoffRoute}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                            <Expander Margin="0,6,0,0" Header="{loc:Loc Key=Layout.Belt.Steps}">
+                                                <TextBlock Text="{Binding HandoffImpact}" TextWrapping="Wrap" Margin="6,4" />
+                                            </Expander>
+                                        </StackPanel>
                                     </StackPanel>
-                                </Grid>
-                                <TextBlock Margin="0,12,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.JigMount}" />
-                                <ComboBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.JigMount}" ItemsSource="{Binding JigAxes}"
-                                          DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding SelectedJigAxisId, Mode=TwoWay}" />
-                                <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
-                                           AutomationProperties.Name="{loc:Loc Key=Scene.JigMountPreview}" Text="{Binding JigPreviewText}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding JigPreviewText}" Value="">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
-                                           Text="{loc:Loc Key=Scene.PlaceProductNote}" />
-                                <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" TextWrapping="Wrap">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ErrorText}" Value="">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0"><CheckBox VerticalAlignment="Center" Content="{loc:Loc Key=Scene.PlaceProductOnJig}" AutomationProperties.Name="{loc:Loc Key=Scene.PlaceProductOnJig}"
+                                              IsChecked="{Binding FixedEnabled, Mode=TwoWay}" /><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Tip.R5ZK10.Tray}" ToolTip="{loc:Loc Key=Tip.R5ZK10.TrayTip}" AutomationProperties.HelpText="{loc:Loc Key=Tip.R5ZK10.TrayTip}" /></StackPanel>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.FixedProductX}" />
+                                            <TextBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.FixedProductX}"
+                                                     Text="{Binding XText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Margin="0,0,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.FixedProductY}" />
+                                            <TextBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.FixedProductY}"
+                                                     Text="{Binding YText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Margin="0,12,0,5" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Scene.JigMount}" />
+                                    <ComboBox MinHeight="36" AutomationProperties.Name="{loc:Loc Key=Scene.JigMount}" ItemsSource="{Binding JigAxes}"
+                                              DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding SelectedJigAxisId, Mode=TwoWay}" />
+                                    <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
+                                               AutomationProperties.Name="{loc:Loc Key=Scene.JigMountPreview}" Text="{Binding JigPreviewText}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding JigPreviewText}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap"
+                                               Text="{loc:Loc Key=Scene.PlaceProductNote}" />
+                                    <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ErrorText}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </ScrollViewer>
                             <Border Grid.Row="2" Padding="22,16" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,1,0,0">
                                 <DockPanel LastChildFill="False">
                                     <Button DockPanel.Dock="Left" Command="{Binding MoveAllCommand}" Content="{loc:Loc Key=Scene.MoveWholeUnit}" Style="{StaticResource Ovl.Button.Subtle}" />
@@ -1967,8 +2028,6 @@
                         </Grid>
                     </Border>
                 </Grid>
-
-            </Grid>
 
                 <Grid x:Name="EquipmentFooterRegion">
                     <Grid.Style>
@@ -2262,7 +2321,7 @@
                             <TextBlock x:Name="SimulationScopeCaption" Text="{loc:Loc Key=R40.SimulationObserveTarget}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Caption}" LineHeight="15" LineStackingStrategy="BlockLineHeight"
                                        Foreground="{DynamicResource Ovl.muted}" Margin="0,0,0,3" />
                             <Grid>
-                                <ComboBox x:Name="SimulationUnitSelector" Height="32" Padding="9,5" FontFamily="{DynamicResource Ovl.Font.Base}"
+                                <ComboBox x:Name="SimulationUnitSelector" shell:ShellScale.MatchPopupScale="True" Height="32" Padding="9,5" FontFamily="{DynamicResource Ovl.Font.Base}"
                                           ToolTip="{Binding Layout.SceneTitleText}" AutomationProperties.HelpText="{Binding Layout.SceneTitleText}"
                                           AutomationProperties.Name="{loc:Loc Key=R40.SimulationObserveTarget}"
                                           ItemsSource="{Binding Layout.UnitOverviewItems}"

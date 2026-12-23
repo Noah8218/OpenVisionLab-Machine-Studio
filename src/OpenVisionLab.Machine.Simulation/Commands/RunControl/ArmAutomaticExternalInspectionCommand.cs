@@ -65,6 +65,7 @@ public sealed class ArmAutomaticExternalInspectionCommand : SimulationCommand
     }
 
     public IReadOnlyList<OwnedHeightInspectionArm> OwnedHeightBindings { get; init; } = [];
+    public IReadOnlyList<AutomaticImageInspectionRoute> ImageRoutes { get; init; } = [];
 
     public IReadOnlyCollection<string> NumericalCameraIds { get; }
 

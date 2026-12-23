@@ -113,6 +113,10 @@ internal sealed class SceneDrawableOverlay
         // The 2D backdrop owns the opaque scene gradient. Keep it out of the overlay.
         _content.Children.Remove(_background);
         _content.Background = Brushes.Transparent;
+        // A resized popup root can still have its previous arrange size for a layout pass.
+        // Anchor the fixed-size layer at the origin instead of centering it in the old slot.
+        _content.HorizontalAlignment = HorizontalAlignment.Left;
+        _content.VerticalAlignment = VerticalAlignment.Top;
         _content.Width = _anchor.ActualWidth;
         _content.Height = _anchor.ActualHeight;
         for (DependencyObject? element = _anchor; element is not null; element = LogicalTreeHelper.GetParent(element))
@@ -202,6 +206,8 @@ internal sealed class SceneDrawableOverlay
         _drawable?.Dispose();
         _drawable = null;
         _drawableLayer = null;
+        _content.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
+        _content.ClearValue(FrameworkElement.VerticalAlignmentProperty);
         _content.ClearValue(FrameworkElement.WidthProperty);
         _content.ClearValue(FrameworkElement.HeightProperty);
         _content.ClearValue(FrameworkElement.LayoutTransformProperty);

@@ -80,6 +80,9 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
     public string TimeText => string.Format(CultureInfo.InvariantCulture, "{0:0.00} s / {1:0.00} s", _time, _timeline.Total);
     public string PlayText => OpenVisionLanguageService.T(_isPlaying ? "Seq.Playback.Pause" : "Seq.Playback.Play");
     public string? SelectedStepId => _editor.SelectedStep?.Id;
+    public string SelectedInterval => SelectedStepId is { } step &&
+        Timeline.Items.FirstOrDefault(item => item.StepId == step) is { } item
+        ? $"{item.Index + 1:00} · {item.Name}    {item.Start:0.###}–{item.End:0.###} s" : string.Empty;
     /// <summary>고른 스텝에 적용 전 변경이 있는지(트랙 블록 점선 테두리).</summary>
     public bool HasPendingDraft => _editor.HasPendingStepDraft;
     public string? SequenceId => _editor.SelectedSequence?.Id;
@@ -260,6 +263,7 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
                     SetTime(item.Start);
                 _lastSelectedStepId = _editor.SelectedStep?.Id;
                 OnPropertyChanged(nameof(SelectedStepId));
+                OnPropertyChanged(nameof(SelectedInterval));
                 QueueRebuild();
                 break;
             case nameof(SequenceEditorViewModel.HasPendingStepDraft):
@@ -300,6 +304,7 @@ public sealed class SequencePlaybackViewModel : ViewModelBase, IDisposable
         if (_time > _timeline.Total) _time = 0;
         _previewSignature = string.Empty;
         OnPropertyChanged(nameof(Timeline));
+        OnPropertyChanged(nameof(SelectedInterval));
         OnPropertyChanged(nameof(HasTimeline));
         OnPropertyChanged(nameof(Total));
         OnPropertyChanged(nameof(TimeText));

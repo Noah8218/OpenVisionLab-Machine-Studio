@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Input;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Sequences;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -79,6 +80,23 @@ public sealed class UnitBlueprintCloneDialogViewModel : ViewModelBase
     public string DialogTitle => FromLibrary ? OpenVisionLanguageService.T("ProcessLibrary.Place") : IsTemplate ? OpenVisionLanguageService.T("ProcessTemplate.Title") : OpenVisionLanguageService.Tr("현재 유닛 복제");
     public string ApplyText => IsTemplate || FromLibrary ? OpenVisionLanguageService.T("ProcessTemplate.Place") : OpenVisionLanguageService.Tr("복제");
     public string IntroText { get; private set; } = string.Empty;
+    public string TemplateHelp => IsTemplate && SelectedTemplateIndex >= 0
+        ? OpenVisionLanguageService.T($"ProcessTemplate.{(ProcessTemplate)SelectedTemplateIndex}.Help")
+        : string.Empty;
+
+    private static string DescribeProcess(MachineProjectDocument recipe)
+    {
+        var cameras = recipe.Sequences.SelectMany(sequence => sequence.Steps)
+            .Where(step => step.Action == SequenceStepAction.TriggerCamera)
+            .Select(step => step.TargetId).Distinct().Count();
+        if (cameras == 0)
+            return OpenVisionLanguageService.T("ProcessTemplate.NoCapture");
+
+        var sorted = recipe.Stations.Single().Units.Single().Goal?.Kind == "sort";
+        return string.Format(CultureInfo.CurrentCulture,
+            OpenVisionLanguageService.T(sorted ? "ProcessTemplate.SplitExit" : "ProcessTemplate.SharedExit"), cameras);
+    }
+
     public string TemplateNote => OpenVisionLanguageService.T(_target == _destination ? "ProcessTemplate.Edit"
         : _target.Stations.Count == 0 ? "ProcessTemplate.Empty" : "ProcessTemplate.First");
     public IReadOnlyList<string> TemplateNames { get; } = [];
@@ -89,8 +107,7 @@ public sealed class UnitBlueprintCloneDialogViewModel : ViewModelBase
         {
             if (value < 0 || value >= TemplateNames.Count || !SetProperty(ref _selectedTemplateIndex, value)) return;
             var kind = (ProcessTemplate)value;
-            IntroText = OpenVisionLanguageService.T($"ProcessTemplate.{kind}.Help");
-            OnPropertyChanged(nameof(IntroText));
+            OnPropertyChanged(nameof(TemplateHelp));
             var name = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("ProcessTemplate.Name"), TemplateNames[value]);
             bool useSuggestion = _suggestedName == NewUnitName;
             _suggestedName = name;
@@ -100,12 +117,15 @@ public sealed class UnitBlueprintCloneDialogViewModel : ViewModelBase
             try
             {
                 _source = ProcessTemplates.Build(kind, _suggestedName, _target.Simulation.FixedStepMilliseconds);
+                IntroText = DescribeProcess(_source);
                 _templateError = _destination.MaterialFlow.Enabled ? null : OpenVisionLanguageService.T("ProcessTemplate.Flow");
             }
             catch (InvalidOperationException)
             {
+                IntroText = string.Empty;
                 _templateError = OpenVisionLanguageService.T("ProcessTemplate.Invalid");
             }
+            OnPropertyChanged(nameof(IntroText));
             Refresh();
         }
     }

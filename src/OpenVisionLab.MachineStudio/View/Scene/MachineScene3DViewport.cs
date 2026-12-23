@@ -136,6 +136,16 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         set => SetValue(EditGuidesProperty, value);
     }
 
+    public static readonly DependencyProperty TeachingMoveProperty = DependencyProperty.Register(
+        nameof(TeachingMove), typeof(StudioTeachingMovePreview), typeof(MachineScene3DViewport),
+        new PropertyMetadata(null, (owner, _) => ((MachineScene3DViewport)owner)._pickLayer.InvalidateVisual()));
+
+    public StudioTeachingMovePreview? TeachingMove
+    {
+        get => (StudioTeachingMovePreview?)GetValue(TeachingMoveProperty);
+        set => SetValue(TeachingMoveProperty, value);
+    }
+
     public static readonly DependencyProperty TeachingTargetProperty = DependencyProperty.Register(
         nameof(TeachingTarget), typeof(IStudioAxisTargetPreview), typeof(MachineScene3DViewport), new PropertyMetadata(null, OnTeachingTargetChanged));
     public static readonly DependencyProperty SelectedItemProperty = DependencyProperty.Register(
@@ -351,6 +361,8 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private WriteableBitmap? _frameBitmap;
     private Scene3DRenderTarget? _target;
     private Scene3DSharedSurface? _sharedSurface;
+    private Scene3DSharedSurface? _dragSurface;
+    private bool _dragSurfaceUnavailable;
     private SceneNativeDrawable? _nativeDrawable;
     private bool _nativePresentationFailed;
     private string? _loggedRenderSummary;
@@ -446,6 +458,11 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     // 이름표가 피할 다른 장치 몸체(SceneLabelPlacement.IsBodyObstacle): 화면 볼록 껍질(+4 px)과 그 범위. LayoutLabels가 매 프레임 채운다.
     private readonly List<(string PartId, Point[] Hull, Rect Box)> _bodyHulls = [];
     private readonly List<Rect> _placedLabels = [];
+    // 티칭 손잡이 이동선을 따라 예약한 작은 칸. LayoutLabels가 _placedLabels 맨 앞에 먼저 넣으므로(그때 목록은 비어 있다) 앞의 _teachingCells.Count개가 이 칸이다.
+    // 이름표 후보 검사는 이 칸도 피하지만, 연결·신호 글자(SceneEditGuides)에는 넘기지 않는다.
+    private readonly List<Rect> _teachingCells = [];
+    // 연결·신호 글자가 직전에 놓인 자리(글자 문구별). 숫자 상자·손잡이가 움직이는 끌기 중에는 글자가 이 자리에 머문다.
+    private readonly Dictionary<string, Rect> _guidePins = [];
     // 놓은 이름표의 지시선(시작 · 끝). 뒤 이름표가 이 선 위에 놓이지 않게 FitsLabel이 본다. UpdateLabels가 매 프레임 비운다.
     private readonly List<(Point From, Point To)> _placedLeaders = [];
     private Brush _selectedTextBrush = Brushes.Black, _unitLabelBrush = Brushes.Gray, _feedLabelBrush = Brushes.Gray, _okLabelBrush = Brushes.Gray, _ngLabelBrush = Brushes.Gray, _pushLabelBrush = Brushes.Gray, _sceneTextBrush = Brushes.Gray, _textBrush = Brushes.Black, _mutedBrush = Brushes.Gray, _onBrush = Brushes.Green, _faultBrush = Brushes.Red, _accentBrush = Brushes.Teal;
@@ -952,6 +969,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     internal bool IsGlReady => _glReady;
 
     internal Scene3DModel Model => _model;
+    internal bool IntersectsSceneLabel(Rect bounds) => _placedLabels.Any(label => label.IntersectsWith(bounds));
 
     internal double ViewYawDegrees => _yaw;
 
@@ -1062,7 +1080,13 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                     _sharedSurface.FrontBufferAvailable += OnFrontBufferAvailable;
                 }
                 shared = _sharedSurface;
-                if (!shared.TryLock(lockTimeout)) return false;
+                if (!shared.TryLock(lockTimeout))
+                {
+                    // WPF가 이전 화면을 복사 중일 때만 이동용 표면 하나를 재사용한다.
+                    if (_movePhase != MovePhase.Moving || !shared.Image.IsFrontBufferAvailable ||
+                        !TrySwapDragSurface(source.Handle, target, shared)) return false;
+                    shared = _sharedSurface!;
+                }
             }
             try
             {
@@ -1131,6 +1155,29 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         return true;
     }
 
+    private bool TrySwapDragSurface(nint window, Scene3DRenderTarget target, Scene3DSharedSurface current)
+    {
+        if (_dragSurfaceUnavailable) return false;
+        try
+        {
+            _dragSurface ??= new Scene3DSharedSurface(window, target);
+        }
+        catch (Exception ex) when (ex is Win32Exception or System.Runtime.InteropServices.COMException
+            or InvalidOperationException or NotSupportedException)
+        {
+            _dragSurfaceUnavailable = true;
+            new ConsoleLogger().Log($"[Scene3D] Drag buffer unavailable, using one surface: {ex.Message}");
+            return false;
+        }
+
+        if (!_dragSurface.TryLock(NoWait)) return false;
+        current.FrontBufferAvailable -= OnFrontBufferAvailable;
+        _sharedSurface = _dragSurface;
+        _dragSurface = current;
+        _sharedSurface.FrontBufferAvailable += OnFrontBufferAvailable;
+        return true;
+    }
+
     private void OnFrontBufferAvailable(object? sender, EventArgs args)
     {
         if (IsActive) RequestRender();
@@ -1143,7 +1190,11 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         _sharedSurface = null;
         shared.FrontBufferAvailable -= OnFrontBufferAvailable;
         _frame.Source = null;
-        shared.Dispose();
+        _dragSurfaceUnavailable = false;
+        var spare = _dragSurface;
+        _dragSurface = null;
+        try { shared.Dispose(); }
+        finally { spare?.Dispose(); }
     }
 
     private readonly record struct CameraView(double Yaw, double Pitch, double Distance, double X, double Y, double Z, bool Moved, Size Size);
@@ -1330,7 +1381,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         viewport.RebuildModel();
     }
 
-    // 보이지 않는 동안에는 GL 문맥도 구독도 만들지 않는다(Collapsed 크기 0에서 FBO를 만들지 않기 위함).
+    // 개요에서 장치 보기를 준비해도 렌더 대상과 구독은 화면이 보일 때만 만든다.
     private bool IsActive => IsLoaded && IsVisible;
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -1398,7 +1449,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         ObserveSnapshots(SnapshotSource);
         ObserveCollection(ItemsSource as INotifyCollectionChanged);
         var created = false;
-        if (_gl is null && !IsFailed)
+        if (!_glReady && !IsFailed)
         {
             CreateGlContext();
             created = true;
@@ -1583,14 +1634,35 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             new ConsoleLogger().Log($"[Scene3D] context release failed: {failure}");
     }
 
+    // The large line map has no drawable yet. Prepare only context-bound resources for its first unit.
+    internal void PrepareUnitView()
+    {
+        if (!IsLoaded || IsVisible || _gl is not null || IsFailed || _nativeDrawable is not null || _hostWindowClosed) return;
+        try
+        {
+            _gl = Scene3DGlSupport.CreateCoreContext(out var renderer);
+            GlRenderer = renderer;
+            _pipeline = new Scene3DGl4Pipeline(_gl);
+        }
+        catch (Exception error)
+        {
+            // A later visible activation must still get the normal initialization and fallback path.
+            ReleaseGlContext();
+            new ConsoleLogger().Log($"[Scene3D] Unit preview preparation skipped: {error.Message}");
+        }
+    }
+
     private void CreateGlContext()
     {
         try
         {
             if (_nativeDrawable is { ChildHandle: 0 }) return;
-            _gl = Scene3DGlSupport.CreateCoreContext(out var renderer, _nativeDrawable?.ChildHandle ?? 0);
-            _nativeDrawable?.ConfigureSwap();
-            GlRenderer = renderer;
+            if (_gl is null)
+            {
+                _gl = Scene3DGlSupport.CreateCoreContext(out var renderer, _nativeDrawable?.ChildHandle ?? 0);
+                _nativeDrawable?.ConfigureSwap();
+                GlRenderer = renderer;
+            }
             _glReady = true;
             Children.Insert(0, _frame);
             Children.Insert(1, _guideCanvas);
@@ -2203,7 +2275,8 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private void UpdateHoverToolTip(Point point)
     {
         string? text = null;
-        if (IsTargetHit(point)) text = OpenVisionLanguageService.T("Teaching.TargetGripHelp");
+        if (PickSession is { } session) text = session.Preview(PickTarget(session, point));
+        else if (IsTargetHit(point)) text = OpenVisionLanguageService.T("Teaching.TargetGripHelp");
         else if (ItemsSource?.Any(item => item.Component?.Kind == LayoutComponentKind.DigitalIo) == true
             && ItemAt(point)?.Component?.Kind == LayoutComponentKind.DigitalIo)
             text = OpenVisionLanguageService.T("Scene3D.IoPointTip", "조명 · 트리거 입력 · 타워램프처럼 입력 · 출력 신호 점을 묶은 장치", "A device that groups input/output signal points, such as a light, trigger input, or tower lamp");
@@ -2903,7 +2976,11 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private static void OnPickSessionChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
         var viewport = (MachineScene3DViewport)element;
-        if (e.OldValue is ScenePickSession old) old.Changed -= viewport.OnPickSessionStateChanged;
+        if (e.OldValue is ScenePickSession old)
+        {
+            old.Changed -= viewport.OnPickSessionStateChanged;
+            viewport.ClearValue(ToolTipProperty);
+        }
         viewport.ClosePickMenu();
         System.Windows.Automation.AutomationProperties.SetHelpText(viewport, (e.NewValue as ScenePickSession)?.Hint ?? string.Empty);
         if (e.NewValue is ScenePickSession session)
@@ -2961,13 +3038,16 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         if (PickSession is not { } session) return false;
         if (!session.IsValid) { session.Cancel(); return false; }
         ClosePickMenu();
-        var hit = GetPickBounds().Where(pair => pair.Value.Contains(point) && pair.Key != session.SubjectId).Select(pair => pair.Key)
-            .OrderByDescending(session.IsCandidate).FirstOrDefault();
+        var hit = PickTarget(session, point);
         if (hit is null) return true;
         var name = ItemsSource?.FirstOrDefault(item => (item.Component?.Id ?? item.Id) == hit)?.Name ?? hit;
         if (session.Click(hit, name) == ScenePickClickResult.MenuOpened) ShowPickMenu(session, point);
         return true;
     }
+
+    private string? PickTarget(ScenePickSession session, Point point) =>
+        GetPickBounds().Where(pair => pair.Value.Contains(point) && pair.Key != session.SubjectId).Select(pair => pair.Key)
+            .OrderByDescending(session.IsCandidate).FirstOrDefault();
 
     private void ShowPickMenu(ScenePickSession session, Point point)
     {
@@ -3071,6 +3151,9 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
 
     internal Rect? TeachingTargetLabelBounds { get; private set; }
 
+    /// <summary>마지막으로 그린 연결·신호 글자 상자. 연결 표시가 없거나 자리를 못 찾으면 비어 있다.</summary>
+    internal IReadOnlyList<Rect> EditGuideLabelBounds { get; private set; } = [];
+
     private void DrawTeachingTarget(DrawingContext context)
     {
         TeachingTargetLabelBounds = null;
@@ -3090,25 +3173,109 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             context.DrawLine(outline, tip, tip - side * unit * 5 + normal * 5);
             context.DrawLine(outline, tip, tip - side * unit * 5 - normal * 5);
         }
+    }
+
+    // 목표 숫자 상자는 손잡이 아래(21 px)와 위 두 자리 중 이미 놓은 이름표와 겹치지 않는 쪽에 둔다(아래 우선).
+    // 끄는 중(_dragPreview가 있음)에는 두 자리가 다 막혀도 숫자를 그려야 하므로 컨트롤 안에 드는 자리에 그대로 둔다. 끌지 않을 때만 두 자리가 모두 막히면 그리지 않는다(null).
+    // 고른 자리는 연결 글자(SceneEditGuides)가 피하게 먼저 넘기므로 연결 글자와는 겹치지 않는다.
+    private (FormattedText Text, Rect Bounds)? ChooseTeachingTargetLabel(IReadOnlyList<Rect> occupied)
+    {
+        if (TeachingGripCenter is not { } grip || ActiveTravel is not { } travel) return null;
         var value = (_dragPreview ?? travel.Min + TeachingTarget!.TargetFraction!.Value * (travel.Max - travel.Min)).ToString("0.######", CultureInfo.CurrentCulture);
         var text = new FormattedText($"◇ {value} mm", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
             new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 13, _textBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        var label = new Rect(grip.X - text.Width / 2 - 7, grip.Y + 21, text.Width + 14, text.Height + 6);
-        if (label.Bottom > ActualHeight) label.Y = grip.Y - 21 - label.Height;
-        label.X = Math.Clamp(label.X, 0, Math.Max(0, ActualWidth - label.Width));
-        TeachingTargetLabelBounds = label;
-        context.DrawRoundedRectangle(face, outline, label, 4, 4);
-        context.DrawText(text, label.TopLeft + new Vector(7, 3));
+        var below = new Rect(grip.X - text.Width / 2 - 7, grip.Y + 21, text.Width + 14, text.Height + 6);
+        below.X = Math.Clamp(below.X, 0, Math.Max(0, ActualWidth - below.Width));
+        var above = below;
+        above.Y = grip.Y - 21 - below.Height;
+        var control = new Rect(0, 0, ActualWidth, ActualHeight);
+        bool Free(Rect candidate) => control.Contains(candidate) && !occupied.Any(other => other.IntersectsWith(candidate));
+        if (Free(below)) return (text, below);
+        if (Free(above)) return (text, above);
+        return _dragPreview is null ? null : (text, control.Contains(below) ? below : above);
+    }
+
+    // A hollow dot is the existing step target, the arrow points to the draft. Neither accepts input.
+    private void DrawTeachingMove(DrawingContext context, List<Rect> occupied)
+    {
+        if (TeachingMove is not { } move || ActiveTravel is not { } travel || move.AxisId != travel.AxisId ||
+            _targetDrag is not null || !double.IsFinite(move.Before) || !double.IsFinite(move.After) ||
+            Math.Min(move.Before, move.After) < travel.Min || Math.Max(move.Before, move.After) > travel.Max ||
+            ProjectTravel(travel) is not { } track || travel.Max <= travel.Min) return;
+
+        Point At(double value) => track.Start + track.Span * ((value - travel.Min) / (travel.Max - travel.Min));
+        var start = At(move.Before);
+        var end = At(move.After);
+        var direction = end - start;
+        if (direction.Length < 1) return;
+        direction.Normalize();
+        var side = new Vector(-direction.Y, direction.X);
+        var accent = new Pen(_accentBrush, 2);
+        var halo = new SolidColorBrush(_haloColor);
+        var delta = new Vector(-track.Span.Y, track.Span.X) * (20 / track.Span.Length);
+        var bounds = new Rect(RenderSize);
+        bounds.Inflate(-6, -6);
+        bool Fits(Vector shift)
+        {
+            var box = new Rect(start + shift, end + shift);
+            if (!bounds.Contains(box)) return false;
+            box.Inflate(6, 6);
+            return !occupied.Any(other => box.IntersectsWith(other));
+        }
+
+        if (!Fits(delta)) delta = -delta;
+        if (!Fits(delta)) return;
+        var reserved = new Rect(start + delta, end + delta);
+        reserved.Inflate(6, 6);
+        occupied.Add(reserved);
+        var guide = new Pen(_mutedBrush, 1) { DashStyle = DashStyles.Dot };
+        context.DrawLine(guide, start, start + delta);
+        context.DrawLine(guide, end, end + delta);
+        start += delta;
+        end += delta;
+        context.DrawLine(new Pen(halo, 5), start, end);
+        context.DrawLine(accent, start, end);
+        context.DrawEllipse(halo, new Pen(_mutedBrush, 1.5), start, 4, 4);
+        double head = Math.Min(7, (end - start).Length / 2);
+        context.DrawLine(accent, end, end - direction * head + side * 4);
+        context.DrawLine(accent, end, end - direction * head - side * 4);
     }
 
     private void DrawPickOverlay(DrawingContext context)
     {
         DrawTeachingTarget(context);
         if (IsArchivedEventScene) ArchivedProductPath?.Draw(this, context);
+        // 이동선 예약 칸(_teachingCells)은 이름표 후보 검사용이라 연결 글자에는 넘기지 않는다. 손잡이 자리만 따로 비운다.
+        var placed = new List<Rect>(_placedLabels.Skip(_teachingCells.Count));
+        if (TeachingGripCenter is { } gripCenter && ActiveTravel is not null) placed.Add(new Rect(gripCenter.X - 16, gripCenter.Y - 16, 32, 32));
+        TeachingTargetLabelBounds = null;
+        var targetLabel = ChooseTeachingTargetLabel(placed);
+        if (targetLabel is { } chosen) placed.Add(chosen.Bounds);
+        DrawTeachingMove(context, placed);
+        EditGuideLabelBounds = [];
         if (EditGuides is { } guides && IsDesignMode && UseEquipmentPresentation && PickSession is null && ItemsSource is { } items)
         {
-            SceneEditGuides.Draw(this, context, guides, items, (x, y) => ProjectToScreen(x, y, 0),
-                id => _model.GetPartBounds(id) is { } box ? ProjectToScreen(box.CenterX, box.CenterY, box.MaxZ) : null, _placedLabels, plan: false);
+            (Point Head, Point Mount)? ProjectMount(LayoutSceneLink link)
+            {
+                if (_model.CameraMounts is not { } mounts || !mounts.TryGetValue(link.SubjectId, out var match) ||
+                    match.StageId != link.TargetId) return null;
+                if (ProjectToScreen(match.HeadX, match.HeadY, match.HeadZ) is { } head &&
+                    ProjectToScreen(match.CarriageX, match.CarriageY, match.CarriageZ) is { } mount)
+                    return (head, mount);
+                return null;
+            }
+
+            EditGuideLabelBounds = SceneEditGuides.Draw(this, context, guides, items, (x, y) => ProjectToScreen(x, y, 0),
+                id => _model.GetPartBounds(id) is { } box ? ProjectToScreen(box.CenterX, box.CenterY, box.MaxZ) : null, placed, plan: false,
+                pins: _guidePins, reusePins: _dragPreview is not null, preferClear: BuildGuidePreferClear(), bodyHulls: _bodyHulls,
+                projectMount: _model.CameraMounts is null ? null : ProjectMount);
+        }
+        else _guidePins.Clear();
+        if (targetLabel is { } number)
+        {
+            TeachingTargetLabelBounds = number.Bounds;
+            context.DrawRoundedRectangle(new SolidColorBrush(_haloColor), new Pen(_accentBrush, 2), number.Bounds, 4, 4);
+            context.DrawText(number.Text, number.Bounds.TopLeft + new Vector(7, 3));
         }
         if (HasObservedSequenceOverlay && SnapshotSource?.Latest is { } snapshot)
         {
@@ -3122,17 +3289,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         else ObservedSequenceConnectionOverlay.Stop(this);
         if (PickSession is not { } session) return;
         if (!session.IsValid) { _ = Dispatcher.InvokeAsync(session.Cancel); return; }
-        // 후보도 주체도 아닌 장치는 불투명도 .28: 짙은 막을 72 %(255 × .72 ≈ 184) 덮어 장치가 28 %만 비치게 한다(2D와 같은 값).
-        static Brush Frozen(Color color) { var brush = new SolidColorBrush(color); brush.Freeze(); return brush; }
-        var dim = Frozen(Color.FromArgb(184, 15, 23, 42));
-        var under = new Pen(Frozen(Color.FromRgb(15, 23, 42)), 5); under.Freeze();
-        var line = new Pen(Frozen(Color.FromRgb(20, 184, 166)), 2.5); line.Freeze();
-        foreach (var (id, rect) in GetPickBounds())
-        {
-            if (id == session.SubjectId) continue;
-            if (session.IsCandidate(id)) { context.DrawRectangle(null, under, rect); context.DrawRectangle(null, line, rect); }
-            else context.DrawRectangle(dim, null, rect);
-        }
+        MachineSceneViewport.DrawPickCandidates(this, context, session, GetPickBounds());
     }
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
@@ -3616,15 +3773,37 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         visual.NameRun.FontSize = fontSize;
         visual.NoteRun.FontSize = visual.StatusRun.FontSize = fontSize;
         visual.Text = visual.NameRun.Text + visual.NoteRun.Text + visual.StatusRun.Text;
+        visual.Box.MinWidth = 0;
         visual.Size = MeasureFresh(visual.Box);
-        if (material && visual.Halo.GetRenderedBounds() is { IsEmpty: false } painted)
+        if ((material || selected) && visual.Halo.GetRenderedBounds() is { IsEmpty: false } painted)
         {
-            // 재료 상태/칸 주석은 길다. 실제 그리는 윤곽과 후광까지 기존 충돌 회피에 예약한다.
+            // 재료 상태/칸 주석과 선택 이름표는 실제 그리는 윤곽·후광과 FormattedText 폭이 상자 안에 완전히 들어오도록 예약한다.
             var padding = visual.Box.Padding;
-            visual.Size = new Size(Math.Max(visual.Size.Width, padding.Left + painted.Right + padding.Right),
-                Math.Max(visual.Size.Height, padding.Top + painted.Bottom + padding.Bottom));
+            var contentRight = selected ? Math.Max(painted.Right, MeasureLabelTextWidth(visual)) : painted.Right;
+            visual.Size = new Size(Math.Max(visual.Size.Width, Math.Ceiling(padding.Left + contentRight + padding.Right)),
+                Math.Max(visual.Size.Height, Math.Ceiling(padding.Top + painted.Bottom + padding.Bottom)));
+            if (selected) visual.Box.MinWidth = visual.Size.Width;
         }
         visual.Halo.InvalidateVisual();
+    }
+
+    private double MeasureLabelTextWidth(LabelVisual visual)
+    {
+        if (visual.Box.Child is not Panel panel || panel.Children.Count < 2 || panel.Children[1] is not TextBlock textBlock) return 0;
+        var runs = textBlock.Inlines.OfType<Run>().Where(run => !string.IsNullOrEmpty(run.Text)).ToArray();
+        if (runs.Length == 0) return 0;
+        var formatted = new FormattedText(string.Concat(runs.Select(run => run.Text)), CultureInfo.CurrentUICulture, textBlock.FlowDirection,
+            new Typeface(textBlock.FontFamily, textBlock.FontStyle, textBlock.FontWeight, textBlock.FontStretch),
+            textBlock.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var start = 0;
+        foreach (var run in runs)
+        {
+            formatted.SetFontSize(run.FontSize, start, run.Text.Length);
+            formatted.SetFontWeight(run.FontWeight, start, run.Text.Length);
+            start += run.Text.Length;
+        }
+
+        return formatted.Width;
     }
 
     // 글자 · 글자 크기를 바꾼 직후 상자를 바로 Measure하면 WPF는 무효화된 TextBlock 위의 Border · Grid가 아직 유효하다고 보고 예전 측정값을 돌려준다
@@ -3751,6 +3930,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         var started = Stopwatch.GetTimestamp();
         _visibleLabels.Clear();
         _placedLabels.Clear();
+        _teachingCells.Clear();
         _placedLeaders.Clear();
         _supportBoxes.Clear();
         _bodyHulls.Clear();
@@ -4092,13 +4272,10 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         var camera = GetCameraFrame();
         var control = new Rect(0, 0, ActualWidth, ActualHeight);
         // 끄는 동안 안내가 따라 움직이지 않도록 손잡이와 목표 숫자가 지나는 자리를 미리 비운다.
-        var teachingBand = Rect.Empty;
         if (ActiveTravel is { } travel && ProjectTravel(travel) is { } track)
         {
-            teachingBand = new Rect(track.Start, track.Start + track.Span);
-            teachingBand.Inflate(60, 19);
-            teachingBand.Height += 34;
-            _placedLabels.Add(teachingBand);
+            AddTeachingCells(track.Start, track.Start + track.Span);
+            _placedLabels.AddRange(_teachingCells);
         }
         _labelAvoid.Clear();
         AddAvoidRect(LabelHeaderElement);
@@ -4143,7 +4320,15 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             var isPlate = part.Kind == LayoutItemKind.MachineFrame;
             var anchorX = isPlate ? bounds.MinX + 10 : bounds.CenterX;
             var anchorY = isPlate ? bounds.MaxY - 12 : bounds.CenterY;
-            if (!TryProject(anchorX, anchorY, bounds.MaxZ, camera, out var anchor, out var depth) || !control.Contains(anchor)) continue;
+            if (!TryProject(anchorX, anchorY, bounds.MaxZ, camera, out var anchor, out var depth)) continue;
+            if (!control.Contains(anchor))
+            {
+                // 고른 장치는 윗면 가운데가 컨트롤 밖이어도 몸체 일부가 보이면 이름표를 단다(확대해 큰 축이 한쪽으로 잘린 경우). 기준점을 보이는 부분 안쪽으로 당긴다.
+                if (!isSelected || !TryGetScreenBox(part.Id, camera, out var visible)) continue;
+                visible.Intersect(control);
+                if (visible.IsEmpty) continue;
+                anchor = new Point(Math.Clamp(anchor.X, visible.Left, visible.Right), Math.Clamp(anchor.Y, visible.Top, visible.Bottom));
+            }
             _labelCandidates.Add(new LabelCandidate(part, anchor, depth, isSelected, part.Id));
         }
 
@@ -4166,6 +4351,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         _labelCandidates.Sort(static (left, right) => left.IsSelected != right.IsSelected ? right.IsSelected.CompareTo(left.IsSelected)
             : IsProduct(left.Part) != IsProduct(right.Part) ? IsProduct(right.Part).CompareTo(IsProduct(left.Part))
             : left.Part.PickRank != right.Part.PickRank ? left.Part.PickRank.CompareTo(right.Part.PickRank) : left.Depth.CompareTo(right.Depth));
+        List<int>? crowded = null;
         foreach (var candidate in _labelCandidates)
         {
             // 실행 표시 글자는 선택 이름표 다음, 나머지 이름표 전에 자리를 잡는다(시안 순서).
@@ -4175,11 +4361,25 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             var visual = GetLabelVisual(candidate.Part.Id);
             bool alarm = context?.AlarmPartId == candidate.Part.Id;
             ApplyLabelText(visual, candidate.Part, candidate.IsSelected, selectedCode, alarm);
+            bool peripheral = IsCompactLabelArea && SelectedItem?.UnitId is { Length: > 0 } selectedUnit &&
+                candidate.Part.UnitId is { Length: > 0 } unit && selectedUnit != unit &&
+                !candidate.IsSelected && !alarm && candidate.Part.Tone == Scene3DStatusTone.Normal &&
+                !IsProduct(candidate.Part) && !IsPriorityMarkerKey(candidate.Part.Id);
+            visual.Box.Opacity = peripheral ? 0.78 : 1;
+            visual.Leader.Opacity = peripheral ? 0.55 : 1;
             var plate = candidate.Part.Kind == LayoutItemKind.MachineFrame;
             var anchor = candidate.Anchor;
             var ownBox = TryGetScreenBox(candidate.OwnerId, camera, out var ownerBox) ? ownerBox : Rect.Empty;
             var simulationSelected = UsesSimulationSelectionStyle && candidate.IsSelected && TryGetScreenBox(candidate.Part.Id, camera, out _);
-            var labelControl = simulationSelected ? new Rect(4, 4, Math.Max(0, ActualWidth - 8), Math.Max(0, ActualHeight - 8)) : control;
+            var labelControl = control;
+            if (candidate.IsSelected)
+            {
+                var marginX = visual.Size.Width + 2 * SelectedLabelEdgeMargin <= ActualWidth ? SelectedLabelEdgeMargin
+                    : simulationSelected && visual.Size.Width + 8 <= ActualWidth ? 4 : 0;
+                var marginY = visual.Size.Height + 2 * SelectedLabelEdgeMargin <= ActualHeight ? SelectedLabelEdgeMargin
+                    : simulationSelected && visual.Size.Height + 8 <= ActualHeight ? 4 : 0;
+                labelControl = new Rect(marginX, marginY, Math.Max(0, ActualWidth - 2 * marginX), Math.Max(0, ActualHeight - 2 * marginY));
+            }
             // 축척 막대 · 축 표시 · 선택 테두리 · 손잡이(_softAvoid)는 약한 조건이다: 첫 회차는 그것도 피해 몸체를 피하는 자리(가운데 → 양 끝 → 자기 몸체)만 보고,
             // 없으면 그 조건을 풀고 예전 순서 전체를 다시 본다(시각 QA S-02 · S-09 · E-08). 이 조건 때문에 이름표가 숨거나 몸체 위로 가지 않게 한다.
             var (option, rect) = (-1, default(Rect));
@@ -4196,7 +4396,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                 anchor = candidate.Anchor;
                 (option, rect) = simulationSelected
                     ? TryPlaceSimulationLabel(ownBox, visual.Size, candidate.Part.Id, labelControl, out anchor)
-                    : TryPlaceLabel(candidate.Anchor, visual.Size, plate, candidate.Part.Id, control, candidate.OwnerId, priority, maxSideGap);
+                    : TryPlaceLabel(candidate.Anchor, visual.Size, plate, candidate.Part.Id, labelControl, candidate.OwnerId, priority, maxSideGap);
                 // 긴 부품(순위 1: 컨베이어 · 축 · 회전 테이블 · 로봇)은 가운데가 다 막히면 긴 축 양 끝 윗면 기준점에서 같은 후보를 다시 시도한다(p2m 2).
                 // 다른 장치 몸체를 피하는 자리(가운데 → 양 끝 → 자기 몸체 아래 · 위 · 옆)를 먼저 찾고, 없으면 몸체 겹침을 허용하는 예전 자리(가운데 → 양 끝)로 돌아간다.
                 if (option < 0 && candidate.Part.PickRank == 1) (option, rect) = TryPlaceAtLongAxisEnds(candidate, visual.Size, plate, labelControl, camera, avoidBodies: true, ref anchor);
@@ -4241,9 +4441,18 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                 }
 
                 (option, rect) = (0, GetLabelRect(0, candidate.Anchor, visual.Size));
-                // 푸셔 방향 등 필수 안내도 원래 자리로 돌아가기 전에 이동 구간 양쪽의 빈 줄을 찾는다.
-                if (rect.IntersectsWith(teachingBand) && TryPlaceBesideTravel(rect, teachingBand, labelControl) is { } free)
+                // 기준점이 가장자리로 당겨진 고른 장치 이름표는 컨트롤 안쪽 여백 안에 들도록 민다.
+                if (candidate.IsSelected && !labelControl.Contains(rect))
+                {
+                    var dx = rect.Width <= labelControl.Width ? Math.Clamp(rect.X, labelControl.Left, labelControl.Right - rect.Width) - rect.X : 0;
+                    var dy = rect.Height <= labelControl.Height ? Math.Clamp(rect.Y, labelControl.Top, labelControl.Bottom - rect.Height) - rect.Y : 0;
+                    rect.Offset(dx, dy);
+                }
+                if (OccupiedLabelArea(rect, _teachingCells) is { IsEmpty: false } nearTravel && TryPlaceBeside(rect, nearTravel, labelControl) is { } free)
                     rect = free;
+                // 먼저 옮기면 뒤의 센서 이름표가 놓일 자리를 잃는다. 선택한 장치는 그대로 둔다.
+                if (!candidate.IsSelected && !OccupiedLabelArea(rect, _placedLabels).IsEmpty)
+                    (crowded ??= []).Add(_visibleLabels.Count);
             }
 
             Canvas.SetLeft(visual.Box, rect.X);
@@ -4264,7 +4473,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
                     body = new Point(Math.Clamp(end.X - 12, ownBox.Left, ownBox.Right), ownBox.Top);
                 }
                 (visual.Leader.X1, visual.Leader.Y1, visual.Leader.X2, visual.Leader.Y2) = (body.X, body.Y, end.X, end.Y);
-                visual.Leader.Stroke = _selectedTextBrush;
+                visual.Leader.Stroke = _accentBrush;
                 visual.Leader.StrokeThickness = 0.8;
                 visual.Leader.StrokeDashArray = null;
             }
@@ -4294,10 +4503,26 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
             visual.Used = visual.Shown = true;
             // 고른 장치 이름표(18 px · SemiBold)는 글자 윤곽 · 후광이 측정 상자보다 1~2 px 밖으로 나온다. 뒤 이름표가 그 바로 밑에 붙어 한 덩어리로 읽히지 않게
             // 둘레에 여유를 더 둔다(시각 QA S-02: "투입"이 선택 이름표에 붙음). 고른 이름표 자신의 자리는 바뀌지 않는다.
-            _placedLabels.Add(candidate.IsSelected ? Rect.Inflate(rect, SelectedLabelClearance, SelectedLabelClearance) : rect);
+            double clearance = candidate.IsSelected ? SelectedLabelClearance + (IsCompactLabelArea ? 4 : 0)
+                : IsCompactLabelArea && selectedId is not null ? 1 : 0;
+            _placedLabels.Add(clearance > 0 ? Rect.Inflate(rect, clearance, clearance) : rect);
             // 뒤에 놓는 이름표가 이 지시선 위에 앉지 않게 선분을 남긴다(시각 QA S-02: 치수 이름표 지시선이 다른 글자를 세로로 가름).
             if (leader) _placedLeaders.Add((new Point(visual.Leader.X1, visual.Leader.Y1), new Point(visual.Leader.X2, visual.Leader.Y2)));
             _visibleLabels.Add((candidate.Part.Id, rect, visual.Text));
+        }
+
+        if (crowded is null) return;
+        foreach (var index in crowded)
+        {
+            var (id, bounds, text) = _visibleLabels[index];
+            var occupied = OccupiedLabelArea(bounds, _placedLabels);
+            if (TryPlaceBeside(bounds, occupied, control) is not { } moved) continue;
+            var box = _labelVisuals[id].Box;
+            Canvas.SetLeft(box, moved.X);
+            Canvas.SetTop(box, moved.Y);
+            _placedLabels.Remove(bounds);
+            _placedLabels.Add(moved);
+            _visibleLabels[index] = (id, moved, text);
         }
     }
 
@@ -4311,6 +4536,7 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     private bool _outlineAvoidActive;
     private readonly List<(Point From, Point To)> _outlineLines = [];
     private const double SelectedLabelClearance = 4;
+    private const double SelectedLabelEdgeMargin = 6;
 
     // 시각 QA S-02 · S-09 · E-08: 축척 막대(눈금 · 글자 포함)와 축 표시(+X · +Y · +Z 선과 글자)를 약하게 피할 요소로 넣는다.
     // 자리는 같은 프레임에서 먼저 실행한 UpdateGuides가 정한 값이다. 축 선은 비스듬해 감싸는 상자 대신 선분으로 넣는다.
@@ -4492,9 +4718,10 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
     // 긴 부품의 긴 축 양 끝 윗면 기준점에서 같은 후보를 시도한다. 맞는 자리를 찾으면 anchor를 그 끝으로 바꾼다.
     private (int Option, Rect Rect) TryPlaceAtLongAxisEnds(in LabelCandidate candidate, Size size, bool plate, Rect control, in CameraFrame camera, bool avoidBodies, ref Point anchor)
     {
+        var viewport = new Rect(0, 0, ActualWidth, ActualHeight);
         foreach (var (endX, endY, endZ) in _model.GetLongAxisEnds(candidate.Part.Id))
         {
-            if (!TryProject(endX, endY, endZ, camera, out var endAnchor, out _) || !control.Contains(endAnchor)) continue;
+            if (!TryProject(endX, endY, endZ, camera, out var endAnchor, out _) || !viewport.Contains(endAnchor)) continue;
             var placed = avoidBodies
                 ? TryPlaceLabel(endAnchor, size, plate, candidate.Part.Id, control, candidate.OwnerId, candidate.IsSelected)
                 : TryPlaceLabel(endAnchor, size, plate, candidate.Part.Id, control, null);
@@ -4562,11 +4789,95 @@ public sealed class MachineScene3DViewport : Grid, IMachineSceneEditingSurface, 
         };
     }
 
-    private Rect? TryPlaceBesideTravel(Rect label, Rect travel, Rect control)
+    // 이동선을 이 길이(px)마다 잘라 칸 하나로 예약한다. 축 정렬인 선에서는 칸을 이어 붙인 범위가 선 전체의 경계 사각형과 같다.
+    private const double TeachingCellStep = 24;
+    // 손잡이(반지름 16)와 목표 숫자 상자(손잡이 아래 21~45 px)가 지나는 범위: 좌우 60, 위 19, 아래 34를 더한다.
+    // 아래 상자가 컨트롤 밖으로 나가는 자리는 숫자 상자가 손잡이 위로 가므로 아래 대신 위쪽을 28 px 더 비운다(ChooseTeachingTargetLabel과 같은 규칙).
+    private const double TeachingNumberBelowReach = 53;
+
+    private void AddTeachingCells(Point start, Point end)
+    {
+        _teachingCells.Clear();
+        int count = (int)Math.Clamp(Math.Ceiling((end - start).Length / TeachingCellStep), 1, 1_000_000);
+        // 컨트롤을 좌우 60 · 위아래 53 넓힌 범위와 만나지 않는 칸은 어떤 후보와도 겹칠 수 없으므로 만들지 않는다.
+        // 이동선이 아주 길거나 크게 확대된 경우에도 칸 수가 화면 크기에 비례하도록, 이동선과 그 범위가 겹치는 구간의 칸 번호만 돈다.
+        var reach = new Rect(-60, -TeachingNumberBelowReach, ActualWidth + 120, ActualHeight + 2 * TeachingNumberBelowReach);
+        if (!TryClipLine(start, end, reach, out var enter, out var leave)) return;
+        int first = Math.Clamp((int)Math.Floor(enter * count) + 1, 1, count), last = Math.Clamp((int)Math.Ceiling(leave * count), 1, count);
+        for (int index = first; index <= last; index++)
+        {
+            var previous = start + (end - start) * (index - 1) / count;
+            var next = start + (end - start) * index / count;
+            var cell = new Rect(previous, next);
+            cell.Inflate(60, 19);
+            if (Math.Max(previous.Y, next.Y) + TeachingNumberBelowReach > ActualHeight)
+            {
+                cell.Y -= 28;
+                cell.Height += 28;
+            }
+            else cell.Height += 34;
+            if (cell.IntersectsWith(reach)) _teachingCells.Add(cell);
+        }
+    }
+
+    // 선분 start→end가 사각형 안에 있는 매개변수 구간(0~1)을 구한다(Liang–Barsky). 만나지 않으면 false.
+    private static bool TryClipLine(Point start, Point end, Rect box, out double enter, out double leave)
+    {
+        (enter, leave) = (0, 1);
+        var delta = end - start;
+        foreach (var (p, q) in new[] { (-delta.X, start.X - box.Left), (delta.X, box.Right - start.X), (-delta.Y, start.Y - box.Top), (delta.Y, box.Bottom - start.Y) })
+        {
+            if (p == 0)
+            {
+                if (q < 0) return false;
+                continue;
+            }
+
+            double t = q / p;
+            if (p < 0) enter = Math.Max(enter, t);
+            else leave = Math.Min(leave, t);
+            if (enter > leave) return false;
+        }
+
+        return true;
+    }
+
+    // 이동선 예약 칸(_teachingCells) 중 좌우 화면 밖으로 나간 칸은 목표 숫자 상자가 화면 안쪽 가장자리(폭 약 98 px)로 밀려 그려지므로,
+    // 연결 글자가 그 가장자리 띠도 미리 피해 끌기 중 숫자 상자와 부딪혀 튀지 않게 한다. 이름표 배치(_placedLabels)에는 쓰지 않는다.
+    private IReadOnlyList<Rect> BuildGuidePreferClear()
+    {
+        if (_teachingCells.Count == 0 || ActualWidth <= 0 || ActualHeight <= 0) return _teachingCells;
+        const double clampedNumberBandWidth = 98;
+        List<Rect>? expanded = null;
+        foreach (var cell in _teachingCells)
+        {
+            if (cell.Bottom < 0 || cell.Top > ActualHeight) continue;
+            Rect? edgeBand = null;
+            if (cell.Left < 0 && cell.Right < clampedNumberBandWidth)
+                edgeBand = new Rect(0, cell.Top, Math.Min(clampedNumberBandWidth, ActualWidth), cell.Height);
+            else if (cell.Right > ActualWidth && cell.Left > ActualWidth - clampedNumberBandWidth)
+                edgeBand = new Rect(Math.Max(0, ActualWidth - clampedNumberBandWidth), cell.Top, Math.Min(clampedNumberBandWidth, ActualWidth), cell.Height);
+            if (edgeBand is null) continue;
+            expanded ??= new List<Rect>(_teachingCells);
+            expanded.Add(edgeBand.Value);
+        }
+
+        return expanded ?? (IReadOnlyList<Rect>)_teachingCells;
+    }
+
+    private static Rect OccupiedLabelArea(Rect label, List<Rect> cells)
+    {
+        var near = Rect.Empty;
+        foreach (var cell in cells)
+            if (cell.IntersectsWith(label)) near.Union(cell);
+        return near;
+    }
+
+    private Rect? TryPlaceBeside(Rect label, Rect occupied, Rect control)
     {
         if (label.Width > control.Width) return null;
         double x = Math.Clamp(label.X, control.Left, control.Right - label.Width);
-        double above = travel.Top - label.Height - 5, below = travel.Bottom + 5;
+        double above = occupied.Top - label.Height - 5, below = occupied.Bottom + 5;
         bool preferBelow = Math.Abs(label.Y - below) <= Math.Abs(label.Y - above);
         while (above >= control.Top || below + label.Height <= control.Bottom)
         {

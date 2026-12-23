@@ -13,7 +13,8 @@ internal static class RunPairFacts
     private static readonly string[] Identity = Words("recipeName buildIdentity cameraRecipeId runtimeGeneration acquisitionOrdinal productId imageSetId imageSetItemIndex imageSetGenId captureOrigin recordedByteLength recordedSha256 appliedRecipeSha256 archiveFileSha256");
     private static readonly string[] Timing = Words("startedAtUtc endedAtUtc startedSimulationSeconds endedSimulationSeconds captureTick firstObservedTick lastObservedTick fixedStepMilliseconds frameReadyEventTick exitEventTick runStartTick");
     private static readonly string[] Disposition = Words("captureVerdict verdictSource productVerdict productState exitRoute exitPositionId pusherId truth ngSample inspectionId recordedDecision defectAreaSquareMillimeters defectPixels measuredAreaLimitMm2 heightMeasurement externalStatus externalOutcome resultDocumentSha256");
-    private static readonly string[] Acquisition = Words("conditionId conditionName batchId ngSampleInjected totalFeedCount ngSampleRule exposureUs gainDb exposureDelayMilliseconds transferDelayMilliseconds trigger scanLength scanSpeed numericalInput captureContext conditionSettings");
+    private static readonly string[] LegacyAcquisition = Words("conditionId conditionName batchId ngSampleInjected totalFeedCount ngSampleRule exposureUs gainDb exposureDelayMilliseconds transferDelayMilliseconds trigger scanLength scanSpeed numericalInput captureContext conditionSettings");
+    private static readonly string[] Acquisition = [.. LegacyAcquisition, "targetFeedCount", "actualFeedCount"];
     private static readonly string[] Inspection = Words("provider mode method version confirmedVersion roi2D maxDefectAreaSquareMillimeters heightNominalMillimeters heightToleranceMillimeters maxInvalidRatio algorithmId algorithmVersion");
     private static readonly string[] Availability = Words("captureContext inspectionEvidence appliedRecipe productMatch");
     private static readonly string[] Height = Words("millimetersPerPixelX millimetersPerPixelY validSampleCount invalidSampleCount peakMillimeters notMeasurableReason");
@@ -147,7 +148,8 @@ internal static class RunPairFacts
                 ("resultDocumentSha256", Text(external, "resultDocumentSha256") is { } digest && IsSha(digest) ? digest : null)),
             ["acquisition"] = Group(Acquisition,
                 ("conditionId", Known(run.CondId)), ("conditionName", Known(run.CondName)), ("batchId", Known(run.BatchId)),
-                ("ngSampleInjected", run.NgSampleInjected), ("totalFeedCount", Scalar(flow, "totalFeedCount")),
+                ("ngSampleInjected", run.NgSampleInjected), ("totalFeedCount", FeedCount(Field(flow, "totalFeedCount"))),
+                ("targetFeedCount", run.TargetFeedCount), ("actualFeedCount", run.ActualFeedCount),
                 ("ngSampleRule", RecordedSamplingRule(Field(flow, "ngSampleRule"))),
                 ("exposureUs", Scalar(camera, "exposureUs")), ("gainDb", Scalar(camera, "gainDb")),
                 ("exposureDelayMilliseconds", Scalar(camera, "exposureDelayMilliseconds")),
@@ -163,13 +165,22 @@ internal static class RunPairFacts
         };
     }
 
-    internal static void Validate(IReadOnlyDictionary<string, JsonElement> facts, RunPairOriginal original, string role)
+    internal static bool HasFeedCounts(IReadOnlyDictionary<string, JsonElement> facts) =>
+        facts.TryGetValue("acquisition", out var group) && IsObject(group) &&
+        (group.TryGetProperty("targetFeedCount", out _) || group.TryGetProperty("actualFeedCount", out _));
+
+    internal static void Validate(IReadOnlyDictionary<string, JsonElement> facts, RunPairOriginal original, string role, bool hasFeedCounts)
     {
         if (facts.Count != 6) throw Error("invalidPackage", role);
         ValidateGroup(Require("identity"), Identity, role);
         ValidateGroup(Require("timing"), Timing, role);
         ValidateGroup(Require("disposition"), Disposition, role);
-        ValidateGroup(Require("acquisition"), Acquisition, role);
+        var acquisition = Require("acquisition");
+        ValidateGroup(acquisition, hasFeedCounts ? Acquisition : LegacyAcquisition, role);
+        if (hasFeedCounts && (!IsFeedCount(acquisition.GetProperty("totalFeedCount")) ||
+                              !IsFeedCount(acquisition.GetProperty("targetFeedCount")) ||
+                              !IsFeedCount(acquisition.GetProperty("actualFeedCount"))))
+            throw Error("invalidPackage", role);
         ValidateGroup(Require("inspection"), Inspection, role);
         ValidateGroup(Require("availability"), Availability, role);
 
@@ -319,6 +330,9 @@ internal static class RunPairFacts
 
     private static object? Numeric(JsonElement value, string key) => Field(value, key) is { ValueKind: JsonValueKind.Number } number
         ? Scalar(number) : null;
+    private static int? FeedCount(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int count) ? count : null;
+    private static bool IsFeedCount(JsonElement value) => value.ValueKind == JsonValueKind.Null || FeedCount(value) is not null;
     private static object? Scalar(JsonElement value, string key) => Scalar(Field(value, key));
     private static object? Scalar(JsonElement value) => IsScalar(value) ? value : null;
     private static double? Finite(double? value) => value is double number && double.IsFinite(number) ? number : null;

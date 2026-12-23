@@ -285,8 +285,8 @@
                         BorderBrush="{DynamicResource Ovl.line}" Background="{DynamicResource Ovl.n0}">
                     <StackPanel>
                         <!-- 머리 아무 데나 누르면 접기/펴기(Background가 있어야 빈 곳도 눌린다). chevron 단추는 키보드 · 보조 기술용이고 Click을 처리해 머리 핸들러가 겹쳐 실행되지 않는다. -->
-                        <DockPanel Height="21" Margin="0,0,0,5" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnStageHeaderClick">
-                            <Button DockPanel.Dock="Right" Margin="6,0,0,0" Width="18" Height="18" MinHeight="18" Padding="0" VerticalAlignment="Center"
+                        <DockPanel MinHeight="{DynamicResource Ovl.Size.Control.Small}" Margin="0,0,0,2" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnStageHeaderClick">
+                            <Button DockPanel.Dock="Right" Margin="6,0,0,0" Width="{DynamicResource Ovl.Size.Control.Small}" Height="{DynamicResource Ovl.Size.Control.Small}" MinHeight="0" Padding="0" VerticalAlignment="Center"
                                     Style="{StaticResource Ovl.Button.Icon.Small}" Background="Transparent" BorderThickness="0"
                                     Visibility="{Binding HasSteps, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     Command="{Binding DataContext.ToggleStageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

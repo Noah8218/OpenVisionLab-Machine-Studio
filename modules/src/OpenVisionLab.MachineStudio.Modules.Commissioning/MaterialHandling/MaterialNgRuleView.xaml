@@ -11,6 +11,6 @@
         <TextBlock x:Name="NgRuleLabelTextBlock" Text="{Binding NgRuleLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
         <ComboBox x:Name="NgRuleComboBox" Style="{DynamicResource FieldCombo}" ItemsSource="{Binding NgRuleOptions}" SelectedIndex="{Binding NgRuleIndex}" IsEnabled="{Binding IsNgEditable}" AutomationProperties.Name="{Binding NgRuleLabelText}" />
         <TextBlock x:Name="NgNoteTextBlock" Text="{Binding NgNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
-        <TextBlock x:Name="NgSeedNoteTextBlock" Text="{Binding NgSeedNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
+        <TextBlock Visibility="{Binding ShowNgSeed, Converter={StaticResource BooleanToVisibilityConverter}}" x:Name="NgSeedNoteTextBlock" Text="{Binding NgSeedNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
     </StackPanel>
 </UserControl>

@@ -128,6 +128,34 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
         return _layout.Items.SingleOrDefault(item => ReferenceEquals(item.Component, matches[0]));
     }
 
+    private (LayoutItem Item, string? Sequence, string? Step)? _equipmentChoice;
+
+    internal void RememberEquipmentChoice()
+    {
+        _equipmentChoice = !_isApplyingSequenceStepSelection && _layout.SelectedItem is { } item
+            ? (item, _sequenceEditor.SelectedSequence?.Id, _sequenceEditor.SelectedStep?.Id) : null;
+    }
+
+    internal void EnterSequenceWorkspace()
+    {
+        var choice = _equipmentChoice;
+        _equipmentChoice = null;
+        if (choice is not { } last || !ReferenceEquals(last.Item, _layout.SelectedItem) ||
+            last.Sequence != _sequenceEditor.SelectedSequence?.Id || last.Step != _sequenceEditor.SelectedStep?.Id)
+        {
+            SelectSequenceStepTarget();
+            return;
+        }
+
+        if (_layout.SelectionCount != 1 || _sequenceEditor.HasPendingStepDraft || _sequenceEditor.IsStepTestBusy) return;
+        var references = _layout.EquipmentSelectionStepReferences;
+        if (references.Any(r => r.SequenceId == last.Sequence && r.StepId == last.Step)) return;
+        var matches = references.Where(r => _sequenceEditor.Sequences.Any(s => s.Id == r.SequenceId &&
+            (last.Item.UnitId is null || s.UnitId == last.Item.UnitId))).ToArray();
+        if (matches.Select(r => r.SequenceId).Distinct().Take(2).Count() != 1) return;
+        _sequenceEditor.SelectStep(matches[0].SequenceId, matches[0].StepId);
+    }
+
     internal void SelectSequenceStepTarget()
     {
         if (_disposed != 0 || _sequenceEditor.SelectedStep is not { } step || FindSequenceStepSceneItemId(step) is not { } itemId) return;
@@ -166,6 +194,8 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
                     : item.Component is null && item.Kind == LayoutItemKind.Camera && string.Equals(item.Id, step.TargetId, StringComparison.Ordinal),
             SequenceStepAction.SetSignal or SequenceStepAction.WaitSignal or SequenceStepAction.IfSignal =>
                 item.Component is not null && string.Equals(item.BehaviorBindingId, signalDeviceId, StringComparison.Ordinal),
+            SequenceStepAction.TransferUnitWorkpiece or SequenceStepAction.EjectUnitWorkpiece or SequenceStepAction.FeedUnitWorkpiece =>
+                item.Component is not null && item.Id == step.TargetId,
             _ => false
         }).Take(2).ToArray();
         return matches.Length == 1 ? matches[0].Id : null;
@@ -285,7 +315,8 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
             _sequenceEditor.SelectStep(step.Id);
         }
 
-        _properties.ShowNode(node);
+        // A layout-originated selection updates the property pane once, after the tree follows it.
+        if (!_isApplyingLayoutSelection) _properties.ShowNode(node);
         SetAxisDriveTuningEditor(node?.Model is VirtualAxisDefinition axis
             ? new AxisDriveTuningEditorViewModel(axis, _onAxisDefinitionChanged, _canEditAxisDefinition)
             : null);
@@ -295,14 +326,13 @@ internal sealed class ProjectSelectionSynchronizationWorkflow : ViewModelBase, I
             : null);
         _setStatus(node is null ? OpenVisionLanguageService.T("Shell.Status.Ready") : string.Format(System.Globalization.CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Shell.Status.Selected"), node.DisplayName));
 
-        _notifyTreeSelectionChanged(node?.Kind == TreeNodeKind.Axis);
+        if (!_isApplyingLayoutSelection) _notifyTreeSelectionChanged(node?.Kind == TreeNodeKind.Axis);
     }
 
     private void OnLayoutPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is not nameof(MachineLayoutViewModel.SelectedItem) and
-            not nameof(MachineLayoutViewModel.SelectionCount) and
-            not nameof(MachineLayoutViewModel.SelectedItems))
+        // SelectedItems is published once after both the primary item and the selection order are settled.
+        if (args.PropertyName != nameof(MachineLayoutViewModel.SelectedItems))
         {
             return;
         }

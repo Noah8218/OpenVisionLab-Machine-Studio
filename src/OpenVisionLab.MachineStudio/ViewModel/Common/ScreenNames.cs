@@ -18,6 +18,33 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// </summary>
 public static class ScreenNames
 {
+    internal static string ExampleLabel(MachineProjectDocument project, string kind, string id, string name) =>
+        OpenVisionLanguageService.DefaultLabel($"Example.{kind}.{OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(project)}.{id}", name);
+
+    public static IReadOnlyDictionary<string, string> LayoutPartLabels(MachineProjectDocument project)
+    {
+        var layout = ActiveLayout(project);
+        var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (layout is null) return labels;
+        var tags = DeviceDisplayTag.ForLayout(project, layout);
+        foreach (var part in layout.Components)
+        {
+            var name = string.IsNullOrWhiteSpace(part.Name) || part.Name == part.Id || part.Name == part.BehaviorBindingId
+                ? OpenVisionLanguageService.T("ScreenName.UnnamedDevice")
+                : ExampleLabel(project, "Part", part.Id, part.Name);
+            labels[part.Id] = tags.TryGetValue(part.Id, out var tag) && tag.Length > 0 ? $"{name} · {tag}" : name;
+        }
+        return labels;
+    }
+
+    internal static string MountLabel(MachineProjectDocument project, MachineLayoutDefinition layout, string axisId)
+    {
+        var stage = layout.Components.FirstOrDefault(item => item.BehaviorBindingId == axisId &&
+            item.Kind is LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage);
+        var name = AxisName(project, axisId);
+        return stage is null ? name : ExampleLabel(project, "Part", stage.Id, name);
+    }
+
     private static readonly Regex WorkpieceOrdinal = new(@"/WP(\d+)$", RegexOptions.CultureInvariant);
     private static readonly Regex FrameOrdinal = new(@"/frame/(\d+)$", RegexOptions.CultureInvariant);
 
@@ -96,14 +123,15 @@ public static class ScreenNames
     /// 장치 · 축에 묶인 배치 부품의 이름. <paramref name="bindingId"/>에 묶인 부품(종류 필터를 통과한 것)이 배치에 정확히 하나이고 이름이 비지 않을 때만 그 이름,
     /// 아니면 null. 같은 장치를 부품 둘이 함께 쓰면 어느 이름도 대표하지 않으므로 정의 이름을 쓰게 한다.
     /// </summary>
-    internal static string? BoundPartName(MachineLayoutDefinition? layout, string? bindingId, Func<LayoutComponentKind, bool>? kindFilter = null)
+    internal static string? BoundPartName(MachineLayoutDefinition? layout, string? bindingId, Func<LayoutComponentKind, bool>? kindFilter = null, MachineProjectDocument? project = null)
     {
         if (layout is null || string.IsNullOrEmpty(bindingId)) return null;
         var parts = layout.Components
             .Where(component => string.Equals(component.BehaviorBindingId, bindingId, StringComparison.Ordinal)
                 && (kindFilter is null || kindFilter(component.Kind)))
             .Take(2).ToArray();
-        return parts.Length == 1 && !string.IsNullOrWhiteSpace(parts[0].Name) ? parts[0].Name : null;
+        if (parts.Length != 1 || string.IsNullOrWhiteSpace(parts[0].Name)) return null;
+        return project is null ? parts[0].Name : ExampleLabel(project, "Part", parts[0].Id, parts[0].Name);
     }
 
     /// <summary>
@@ -225,7 +253,7 @@ public static class ScreenNames
     {
         if (string.IsNullOrEmpty(channelId)) return Target(project, channelId);
         var name = RobotSignalDisplayName.TryGet(project, channelId)
-            ?? SequenceAuthoringTargetCatalog.SignalNames(project).GetValueOrDefault(channelId)
+            ?? SequenceAuthoringTargetCatalog.SignalNames(project, channelId).GetValueOrDefault(channelId)
             ?? ChannelName(project, channelId);
         return string.IsNullOrWhiteSpace(name) ? Target(project, channelId) : name;
     }
@@ -242,7 +270,7 @@ public static class ScreenNames
     // 레시피에 있는 장치일 때만 부품 이름을 찾는다. 지워진 장치에 묶인 부품이 남아 있어도 "레시피에 없는 장치"로 보이게 한다.
     private static string? BoundDeviceName(MachineProjectDocument? project, string? deviceId) =>
         project is null || string.IsNullOrEmpty(deviceId) || !project.Devices.Any(device => device.Id == deviceId) ? null
-        : BoundPartName(ActiveLayout(project), deviceId);
+        : BoundPartName(ActiveLayout(project), deviceId, project: project);
 
     /// <summary>
     /// 로봇 티칭 점의 화면 이름. 예전 레시피 · 예제는 NG 놓기 점(P3)을 "NG Place"(생성기 기본 이름)로 저장했다. 이 이름은 카탈로그 글로 보인다(역할 실습 R1: 3D 장면에 영어로 보였다).
@@ -273,11 +301,11 @@ public static class ScreenNames
         var axis = project.Axes.FirstOrDefault(item => item.Id == targetId);
         if (axis is not null && AxisName(project, axis.Id) is var axisName && !string.IsNullOrWhiteSpace(axisName)) return axisName;
         var part = project.Layouts.SelectMany(layout => layout.Components).FirstOrDefault(item => item.Id == targetId || item.BehaviorBindingId == targetId);
-        if (!string.IsNullOrWhiteSpace(part?.Name)) return part.Name;
+        if (!string.IsNullOrWhiteSpace(part?.Name)) return ExampleLabel(project, "Part", part.Id, part.Name);
         // 레시피에 있지만 이름이 빈 부품 · 축은 ID 대신 "이름 없는 장치".
         if (part is not null || axis is not null) return T("ScreenName.UnnamedDevice");
         var unit = project.Stations.SelectMany(station => station.Units).FirstOrDefault(item => item.Id == targetId);
-        if (!string.IsNullOrWhiteSpace(unit?.Name)) return unit.Name;
+        if (!string.IsNullOrWhiteSpace(unit?.Name)) return ExampleLabel(project, "Unit", unit.Id, unit.Name);
         return project.Sequences.Any(sequence => sequence.Id == targetId) ? Sequence(project, targetId) : null;
     }
 
@@ -345,17 +373,26 @@ public static class ScreenNames
     {
         if (string.IsNullOrEmpty(stepId)) return T("RunHistory.Missing");
         var sequence = recipe?.Sequences.FirstOrDefault(item => item.Id == sequenceId);
-        return sequence is null ? T("ScreenName.UnknownStep") : Step(sequence, stepId);
+        return sequence is null ? T("ScreenName.UnknownStep") : StepWithSource(sequence, stepId, OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(recipe!));
     }
 
-    public static string Step(SequenceDefinition sequence, string stepId)
+    public static string StepAction(SequenceStepAction action) => action == SequenceStepAction.Loop
+        ? T("Seq.Kind.Loop") : OpenVisionLanguageService.T($"Sequence.Action.{action}", string.Empty, string.Empty);
+
+    internal static string StepLabel(SequenceStepDefinition step, string? sequenceId, string? source)
+    {
+        if (string.IsNullOrWhiteSpace(step.Name) || step.Name == step.Id) return StepAction(step.Action);
+        return source is null ? step.Name : OpenVisionLanguageService.DefaultLabel($"Example.Step.{source}.{sequenceId}.{step.Id}", step.Name);
+    }
+
+    public static string Step(SequenceDefinition sequence, string stepId) => StepWithSource(sequence, stepId, null);
+
+    internal static string StepWithSource(SequenceDefinition sequence, string stepId, string? source)
     {
         var index = sequence.Steps.FindIndex(step => step.Id == stepId);
         if (index < 0) return T("ScreenName.UnknownStep");
         var step = sequence.Steps[index];
-        var name = step.Name == step.Id
-            ? OpenVisionLanguageService.T($"Sequence.Action.{step.Action}", string.Empty, string.Empty)
-            : step.Name;
+        var name = StepLabel(step, sequence.Id, source);
         var number = "#" + (index + 1).ToString("00", CultureInfo.InvariantCulture);
         return string.IsNullOrWhiteSpace(name) ? number : number + " " + name;
     }

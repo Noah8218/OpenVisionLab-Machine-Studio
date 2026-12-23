@@ -6,10 +6,13 @@ using OpenVisionLab;
 using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
+using OpenVisionLab.Machine.Extensibility;
 using OpenVisionLab.Machine.Sequence.Authoring;
 using OpenVisionLab.Machine.Simulation.Axis;
+using OpenVisionLab.Machine.Simulation.Readiness;
 using OpenVisionLab.MachineStudio.Extensibility;
 using OpenVisionLab.MachineStudio.Modules.Commissioning.Axis;
+using OpenVisionLab.MachineStudio.ViewModel;
 
 namespace OpenVisionLab.MachineStudio.Modules.Commissioning.Teaching;
 
@@ -22,27 +25,63 @@ public sealed class AxisTeachingRow : ViewModelBase
     private bool _isSelected;
     private bool _hasNameError;
     private bool _hasValueError;
+    private string _rowError = string.Empty;
+    internal bool FocusNameOnLoad { get; set; }
 
     internal AxisTeachingRow(AxisTeachingTableViewModel owner, string name, string valueText)
     {
         _owner = owner; _name = name; _valueText = valueText;
     }
 
-    public string Name { get => _name; set { if (SetProperty(ref _name, value ?? string.Empty)) { RefreshLabels(); _owner.OnRowEdited(); } } }
-    public string ValueText { get => _valueText; set { if (SetProperty(ref _valueText, value ?? string.Empty)) _owner.OnRowEdited(); } }
+    // 배치 잠금 중에는 표 쪽에서도 쓰기를 거부한다(칸의 읽기 전용 표시만 믿지 않는다). 거부하면 칸 글을 저장된 값으로 되돌린다.
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            if (!_owner.IsEditable) { OnPropertyChanged(nameof(Name)); return; }
+            if (SetProperty(ref _name, value ?? string.Empty)) { RefreshLabels(); _owner.OnRowEdited(); }
+        }
+    }
+    public string ValueText
+    {
+        get => _valueText;
+        set
+        {
+            if (!_owner.IsEditable) { OnPropertyChanged(nameof(ValueText)); return; }
+            if (SetProperty(ref _valueText, value ?? string.Empty)) _owner.OnRowEdited();
+        }
+    }
+    /// <summary>이름·값 칸의 읽기 전용 여부와 행 선택 단추의 사용 여부. 표의 편집 가능 여부를 그대로 따른다.</summary>
+    public bool IsEditable => _owner.IsEditable;
+    public bool IsReadOnly => !_owner.IsEditable;
+    /// <summary>읽기 전용일 때만 이름·값 칸에 보이는 도움말. 편집 가능하면 null이라 아무것도 뜨지 않는다.</summary>
+    public string? LockedHint => _owner.IsEditable ? null : OpenVisionLanguageService.T("Teaching.LockedHint");
+    internal void RefreshEditable() { OnPropertyChanged(nameof(IsEditable)); OnPropertyChanged(nameof(IsReadOnly)); OnPropertyChanged(nameof(LockedHint)); }
     /// <summary>표에 보이는 1부터 시작하는 순번. 검색으로 걸러도 원래 순번을 보인다.</summary>
     public int Number => _owner.Rows.IndexOf(this) + 1;
     public string NumberText => Number.ToString(CultureInfo.CurrentCulture);
+    public bool ShowMoveActions => !_owner.IsRenaming(this);
     public string UsageText => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.MoveCount"), _owner.Moves(_name).Count());
     public string MoveAction => OpenVisionLanguageService.T(_owner.Moves(_name).Any() ? "Teaching.MoveOpen" : "Teaching.MoveAdd");
     public ICommand ConnectMoveCommand => _owner.ConnectMoveCommand;
     public bool ShowMoveReview => _owner.MoveRow == this;
+    public ICommand? ApplyReviewedMoveCommand => ShowMoveReview ? _owner.ApplyMoveCommand : null;
     public string SelectLabel => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("티칭 위치 {0} 선택"), Number);
     public string NameLabel => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("티칭 위치 {0} 이름"), Number);
     public string ValueLabel => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.PositionValue"), Number, _owner.Unit);
     public string MenuLabel => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("티칭 위치 {0} 작업"), Number);
-    public bool IsSelected { get => _isSelected; set { if (SetProperty(ref _isSelected, value) && value) _owner.Select(this); } }
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (value && !_owner.IsEditable) { OnPropertyChanged(nameof(IsSelected)); return; }
+            if (SetProperty(ref _isSelected, value) && value) _owner.Select(this);
+        }
+    }
     public bool HasNameError { get => _hasNameError; internal set => SetProperty(ref _hasNameError, value); }
+    public string RowError { get => _rowError; internal set => SetProperty(ref _rowError, value); }
     public bool HasValueError { get => _hasValueError; internal set => SetProperty(ref _hasValueError, value); }
     // 행 메뉴(⋯)는 팝업이라 표의 DataContext를 찾아 올라가기 어렵다. 행이 표의 명령을 그대로 내보인다.
     public ICommand RecordCommand => _owner.RecordCommand;
@@ -53,7 +92,9 @@ public sealed class AxisTeachingRow : ViewModelBase
     {
         OnPropertyChanged(nameof(Number)); OnPropertyChanged(nameof(NumberText)); OnPropertyChanged(nameof(SelectLabel));
         OnPropertyChanged(nameof(NameLabel)); OnPropertyChanged(nameof(ValueLabel)); OnPropertyChanged(nameof(MenuLabel)); OnPropertyChanged(nameof(UsageText));
+        OnPropertyChanged(nameof(ShowMoveActions));
         OnPropertyChanged(nameof(MoveAction)); OnPropertyChanged(nameof(ShowMoveReview));
+        OnPropertyChanged(nameof(ApplyReviewedMoveCommand));
     }
 }
 
@@ -71,6 +112,8 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     private readonly MachineProjectDocument _project;
     private readonly VirtualAxisDefinition _axis;
     private readonly Func<bool> _canEdit;
+    private readonly EventHandler _requery;
+    private bool _lastEditable;
     private readonly IStudioHost? _host;
     private IStudioTextDraft? _field;
     private bool _syncing;
@@ -80,6 +123,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     private int _pageIndex;
     private int _allPageIndex;
     private string _errorText = string.Empty;
+    private AxisTeachingRow? _invalidRow;
     private string _noticeText = string.Empty;
     private AxisTeachingRow? _selected;
     private AxisTeachingRow? _reviewRow;
@@ -89,6 +133,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     private readonly Dictionary<AxisTeachingRow, (string Name, double Value)> _originalRows = [];
     private readonly Dictionary<string, double> _originalPositions = new(StringComparer.Ordinal);
     private IReadOnlyList<TeachingPositionChange> _changes = [];
+    private IReadOnlyList<TeachingStepTarget> _singleChangeTargets = [];
     private bool _batchRequested;
     private IReadOnlyList<AxisTeachingRow> _pageRows = [];
 
@@ -96,10 +141,14 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     internal AxisTeachingTableViewModel(IStudioHost? host, StudioAxisTeachingTarget target)
     {
         _host = host; _project = target.Project; _axis = target.Axis; ComponentId = target.ComponentId; _canEdit = target.CanEdit;
+        // 호스트가 잠금 변화를 알려 주지 않으므로 명령과 같은 시점(CommandManager 재조회)에 편집 가능 여부를 다시 읽는다. WPF는 이 처리기를 약한 참조로 잡는다.
+        _lastEditable = _canEdit();
+        _requery = (_, _) => RefreshEditableState();
+        CommandManager.RequerySuggested += _requery;
         if (host is not null)
             CurrentPosition = () => host.RunState.CurrentAxis is { State: AxisState.Idle or AxisState.Stopped, Velocity: 0, DriveAlarmActive: false } current
                 && current.Id == _axis.Id && ReferenceEquals(host.Selection.Axis, _axis) ? current.Position : null;
-        AddCommand = new RelayCommand(_ => AddRow(), _ => _canEdit() && !_isRangeMode);
+        AddCommand = new RelayCommand(_ => AddRowAndFocus(), _ => _canEdit() && !_isRangeMode);
         ToggleRangeModeCommand = new RelayCommand(_ => IsRangeMode = !IsRangeMode);
         ResetViewCommand = new RelayCommand(_ => ResetView());
         ClearSearchCommand = new RelayCommand(_ => SearchText = string.Empty);
@@ -124,7 +173,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     public FrameworkElement ToolbarView => CommissioningModule.CreateTeachingToolbar(this);
     public FrameworkElement BodyView => CommissioningModule.CreateTeachingBody(this);
     public IStudioAxisTargetPreview? TargetPreview => _host is null ? null : CommissioningModule.AxisViewModelFor(_host);
-    public string Unit => string.IsNullOrWhiteSpace(_axis.Unit) ? "mm" : _axis.Unit;
+    public string Unit => _axis.ResolveUnit();
     /// <summary>"기록"(현재값 기록)이 읽는 시뮬레이션 축의 현재 위치. 화면이 연결하며, 축 상태가 없으면 null이다.</summary>
     public Func<double?>? CurrentPosition { get; set; }
 
@@ -170,21 +219,55 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         }
     }
     public string EmptyText => Rows.Count > 0
-        ? OpenVisionLanguageService.Tr("검색 결과가 없습니다. 검색을 해제하면 전체 위치를 볼 수 있습니다.")
-        : OpenVisionLanguageService.Tr("위치를 추가하고 이름과 값을 입력하세요.");
+        ? OpenVisionLanguageService.Tr("일치하는 위치가 없습니다.")
+        : OpenVisionLanguageService.Tr("등록된 위치가 없습니다.");
     public bool HasNoPageRows => _pageRows.Count == 0;
-    public string ErrorText { get => _errorText; private set { if (SetProperty(ref _errorText, value)) OnPropertyChanged(nameof(HasError)); } }
+    public string ErrorText { get => _errorText; private set => SetError(value, null); }
+    public bool ShowTableError => HasError && (_invalidRow is null || !_pageRows.Contains(_invalidRow));
+
+    private void SetError(string message, AxisTeachingRow? row)
+    {
+        if (_invalidRow is not null && _invalidRow != row) _invalidRow.RowError = string.Empty;
+        _invalidRow = row;
+        if (row is not null) row.RowError = message;
+        if (SetProperty(ref _errorText, message, nameof(ErrorText))) OnPropertyChanged(nameof(HasError));
+        OnPropertyChanged(nameof(ShowTableError));
+    }
     public bool HasError => _errorText.Length > 0;
     /// <summary>기록 같은 동작의 결과 안내. 다음 편집에서 지운다.</summary>
     public string NoticeText { get => _noticeText; private set { if (SetProperty(ref _noticeText, value)) OnPropertyChanged(nameof(HasNotice)); } }
     public bool HasNotice => _noticeText.Length > 0;
     public AxisTeachingRow? SelectedRow => _selected;
-    public bool HasStepReview => _review is not null && !IsBatchReview;
+    public bool HasStepReview => _review is not null && !IsBatchReview && Links.Count == 0;
     public RelayCommand ReviewBatchCommand { get; }
     public AxisTeachingBatchReview? Batch { get; private set; }
+    public AxisTeachingCaptureImpact CaptureImpact { get; } = new();
+    public TeachingCaptureOffsetChange? PendingCaptureOffset => CaptureImpact.SelectedOffset;
+    private StudioTeachingMovePreview? _movePreview;
+    public StudioTeachingMovePreview? MovePreview
+    {
+        get => _movePreview;
+        private set => SetProperty(ref _movePreview, value);
+    }
     public bool IsBatchReview => _batchRequested;
-    public bool CanApplySelection => !IsBatchReview || Batch?.Positions.Any(position => position.Included) == true;
-    public bool CanReviewBatch => !_batchRequested && _changes.Count == 1 && _canEdit();
+    public IReadOnlyList<TeachingLinkChoice> Links { get; private set; } = [];
+    public IReadOnlyList<(TeachingStepTarget Target, string? NewName)> PendingLinks =>
+        Links.Select(link => (link.Target, link.Relink ? link.NewName : null)).ToArray();
+    public bool CanApplySelection => Links.All(link => link.Relink || link.Unlink) &&
+        (!IsBatchReview || Batch?.Positions.Any(position => position.Included) == true);
+    public bool CanReviewBatch => !IsBatchReview && _canEdit() && _singleChangeTargets.Any(target => !ReferenceEquals(target.Step, _review?.Step));
+    public bool HasRetainedStepSummary => CanReviewBatch && _review?.PositionName != _changes[0].Name;
+    public string RetainedStepSummary
+    {
+        get
+        {
+            if (!HasRetainedStepSummary) return string.Empty;
+            if (_singleChangeTargets is [var target])
+                return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.SingleStepRetained"),
+                    target.Number, target.OriginalGoal, Unit);
+            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.MultipleStepsRetained"), _singleChangeTargets.Count);
+        }
+    }
     public TeachingStepTarget? PendingStepTarget => IncludeStep ? _review : null;
     public bool IncludeStep
     {
@@ -195,6 +278,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
             if (!SetProperty(ref _includeStep, value)) return;
             OnPropertyChanged(nameof(PendingStepTarget));
             OnPropertyChanged(nameof(StepReviewText));
+            RefreshCaptureImpact();
         }
     }
 
@@ -207,9 +291,9 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         {
             if (_review is not { } review) return string.Empty;
             if (!TryReviewValue(out var value)) return OpenVisionLanguageService.T("Teaching.ReviewChanged");
-            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Teaching.StepComparison"),
-                review.PositionName, review.OriginalPosition, value, Unit, review.Number, review.OriginalGoal,
-                IncludeStep ? value : review.OriginalGoal);
+            string key = IncludeStep ? "Teaching.StepComparison" : "Teaching.StepComparisonRetained";
+            return string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key),
+                review.PositionName, review.OriginalPosition, value, Unit, review.Number, review.OriginalGoal, value);
         }
     }
 
@@ -220,6 +304,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         _reviewRow = _review is null ? null : Rows.FirstOrDefault(row => row.Name == _review.PositionName);
         if (_reviewRow is not null) Reveal(_reviewRow);
         RefreshStepReview();
+        RefreshBatchOffer();
     }
 
     private bool TryReviewValue(out double value)
@@ -274,6 +359,9 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
 
     public void Detach()
     {
+        CommandManager.RequerySuggested -= _requery;
+        MovePreview = null;
+        CaptureImpact.Clear();
         ClearMoveReview();
         if (_field is not null) _field.PropertyChanged -= OnFieldPropertyChanged;
         _field = null;
@@ -296,13 +384,25 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         RefreshBatch();
     }
 
+    private IEnumerable<(SequenceDefinition Sequence, SequenceStepDefinition Step, string? NewName)> ChangedLinks()
+    {
+        var names = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var name in _originalPositions.Keys) names[name] = null;
+        foreach (var row in Rows)
+            if (_originalRows.TryGetValue(row, out var original)) names[original.Name] = row.Name.Trim();
+
+        foreach (var sequence in _project.Sequences)
+        foreach (var step in sequence.Steps)
+            if (step.Action == SequenceStepAction.MoveAxis && step.TargetId == _axis.Id &&
+                step.TeachingPositionName is { } name && names.TryGetValue(name, out var next) && name != next)
+                yield return (sequence, step, next);
+    }
+
     private void RefreshBatch()
     {
-        if (_host is null) return;
         var changes = new List<TeachingPositionChange>();
         bool validNumbers = true;
-        bool sameRows = Rows.Count == _originalRows.Count && Rows.Count == _originalPositions.Count
-            && Rows.Select(row => row.Name).Distinct(StringComparer.Ordinal).Count() == Rows.Count;
+        bool sameRows = Rows.Count == _originalRows.Count && Rows.Count == _originalPositions.Count;
         foreach (var row in Rows)
         {
             if (!_originalRows.TryGetValue(row, out var original))
@@ -310,31 +410,68 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
                 sameRows = false;
                 continue;
             }
-            if (row.Name != original.Name) sameRows = false;
             if (!TryParse(row.ValueText, out var value))
             {
                 validNumbers = false;
                 continue;
             }
-            if (value != original.Value) changes.Add(new(original.Name, original.Value, value));
+            string name = row.Name.Trim();
+            if (value != original.Value || name != original.Name)
+                changes.Add(new(original.Name, original.Value, value) { NewName = name });
         }
-        if (changes.Count > 1 || !sameRows && changes.Count > 0) _batchRequested = true;
-        if (changes.Count == 0 && sameRows && validNumbers) _batchRequested = false;
-        _changes = sameRows && validNumbers ? changes : [];
+        if (_host is not null)
+        {
+            int changedValues = changes.Count(change => change.Before != change.After);
+            bool renamed = changes.Any(change => change.Name != change.NewName);
+            if (changedValues > 1 || changedValues > 0 && (!sameRows || renamed)) _batchRequested = true;
+            if (changedValues == 0 && sameRows && validNumbers) _batchRequested = false;
+        }
+
+        var links = new List<TeachingLinkChoice>();
+        if (!IsBatchReview)
+            foreach (var (sequence, step, next) in ChangedLinks())
+            {
+                if (TeachingStepTarget.FromStep(sequence, step.Id, _axis) is not { } target) continue;
+                var label = $"{ScreenNames.Sequence(_project, sequence.Id)} · {ScreenNames.Step(sequence, step.Id)}";
+                links.Add(new(target, next, label, Unit, () => OnPropertyChanged(nameof(CanApplySelection))));
+            }
+        Links = links;
+        OnPropertyChanged(nameof(Links));
+        if (_host is null)
+        {
+            OnPropertyChanged(nameof(HasStepReview));
+            OnPropertyChanged(nameof(CanApplySelection));
+            return;
+        }
+
+        bool validDraft = sameRows && ValidateRows(_axis.SoftLimitMin ?? 0, _axis.SoftLimitMax ?? 300, out _, out _, markRows: false);
+        _changes = validDraft ? changes : [];
+        _singleChangeTargets = !IsBatchReview && _changes.Count == 1
+            && _changes[0].Name == _changes[0].NewName
+            ? AxisTeachingBatchReview.FindChangedTargets(_project, _axis, _changes).Select(item => item.Target).ToArray()
+            : [];
         if (Batch is not null) Batch.PropertyChanged -= OnSelectionChanged;
         Batch = IsBatchReview && _changes.Count > 0 ? new AxisTeachingBatchReview(_project, _axis, _changes) : null;
-        if (!validNumbers && sameRows)
+        if ((!validNumbers || IsBatchReview && !validDraft) && sameRows)
             ValidateRows(_axis.SoftLimitMin ?? 0, _axis.SoftLimitMax ?? 300, out _, out _);
-        else if (IsBatchReview && Batch is null) ErrorText = OpenVisionLanguageService.T("Teaching.BatchStructure");
-        else if (ErrorText == OpenVisionLanguageService.T("Teaching.BatchStructure")) ErrorText = string.Empty;
+        else if (IsBatchReview && Batch is null) ErrorText = OpenVisionLanguageService.T("Teaching.BatchExistingPositionsOnly");
+        else if (ErrorText == OpenVisionLanguageService.T("Teaching.BatchExistingPositionsOnly")) ErrorText = string.Empty;
         if (Batch is not null) Batch.PropertyChanged += OnSelectionChanged;
         if (IsBatchReview) IncludeStep = false;
         OnPropertyChanged(nameof(Batch));
         OnPropertyChanged(nameof(CanApplySelection));
         OnPropertyChanged(nameof(IsBatchReview));
-        OnPropertyChanged(nameof(CanReviewBatch));
         OnPropertyChanged(nameof(HasStepReview));
         OnPropertyChanged(nameof(CanIncludeStep));
+        RefreshBatchOffer();
+        RefreshCaptureImpact();
+    }
+
+    private void RefreshBatchOffer()
+    {
+        OnPropertyChanged(nameof(CanReviewBatch));
+        OnPropertyChanged(nameof(HasRetainedStepSummary));
+        OnPropertyChanged(nameof(RetainedStepSummary));
         ReviewBatchCommand.RaiseCanExecuteChanged();
     }
 
@@ -343,21 +480,50 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         if (args.PropertyName != nameof(AxisTeachingBatchReview.Summary)) return;
         ErrorText = string.Empty;
         OnPropertyChanged(nameof(CanApplySelection));
+        RefreshCaptureImpact();
+    }
+
+    private void RefreshCaptureImpact()
+    {
+        IReadOnlyList<(TeachingStepTarget Target, double Value)> moves = [];
+        if (_canEdit())
+        {
+            if (IsBatchReview && Batch is { } batch)
+                moves = batch.Positions.Where(position => position.Included)
+                    .SelectMany(position => position.Steps.Where(step => step.Included)
+                        .Where(step => step.Target.OriginalGoal != position.Change.After)
+                        .Select(step => (step.Target, position.Change.After))).ToArray();
+            else if (IncludeStep && _review is { } target && TryReviewValue(out var value))
+                moves = [(target, value)];
+        }
+        var distinct = moves.Select(move => (Before: move.Target.OriginalGoal, After: move.Value)).Distinct().Take(2).ToArray();
+        MovePreview = distinct is [var pair] && pair.Before != pair.After
+            ? new StudioTeachingMovePreview(_axis.Id, pair.Before, pair.After) : null;
+        _ = CaptureImpact.RefreshAsync(_project, moves, MachineModules.Current.Get<ICaptureFitCheck>());
     }
 
     public bool TryApplyBatch()
     {
         if (!IsBatchReview || _field is null || !_canEdit() || _host is null) return false;
         if (!ValidateRows(_axis.SoftLimitMin ?? 0, _axis.SoftLimitMax ?? 300, out var values, out _)) return false;
-        if (Batch is not { } review || !review.MatchesAxis(_axis) || _changes.Any(change => !values.TryGetValue(change.Name, out var value) || value != change.After))
+        if (Batch is not { } review || !review.MatchesAxis(_axis) || _changes.Any(change => !values.TryGetValue(change.NewName, out var value) || value != change.After))
         {
-            ErrorText = OpenVisionLanguageService.T("Teaching.BatchStructure");
+            ErrorText = OpenVisionLanguageService.T("Teaching.BatchExistingPositionsOnly");
             return false;
         }
-        var selected = review.GetSelection(_axis);
+        var selected = review.GetSelection(_axis, _originalPositions) with { CaptureOffset = PendingCaptureOffset };
         if (selected.Positions.Count == 0)
         {
             ErrorText = OpenVisionLanguageService.T("Teaching.BatchEmpty");
+            return false;
+        }
+        var renames = selected.Positions.ToDictionary(change => change.Name, change => change.NewName, StringComparer.Ordinal);
+        var uniqueNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in _originalPositions.Keys)
+        {
+            var finalName = renames.GetValueOrDefault(name, name);
+            if (uniqueNames.Add(finalName)) continue;
+            ErrorText = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.Tr("위치 이름 \"{0}\"이 중복됩니다."), finalName);
             return false;
         }
         if (!_host.Editing.TryApplyTeachingBatch(selected))
@@ -399,7 +565,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     {
         ClearMoveReview();
         if (_field is null) return;
-        if (HasStepReview) RefreshStepReview();
+        if (_review is not null) RefreshStepReview();
         RefreshBatch();
         _syncing = true;
         try { _field.Value = string.Join("; ", Rows.Select(row => row.Name.Trim() + "=" + row.ValueText.Trim())); }
@@ -414,7 +580,18 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     {
         var valid = ValidateRows(min, max, out var teaching, out error);
         positions = teaching;
-        if (valid && IncludeStep && !TryReviewValue(out _))
+        if (IsBatchReview) return valid;
+        if (valid && Links.Any(link => !link.Relink && !link.Unlink))
+        {
+            ErrorText = error = OpenVisionLanguageService.T("Teaching.LinkRequired");
+            return false;
+        }
+        // Recheck the entire set, including moves added after the user made a choice.
+        if (valid && (!ChangedLinks().Select(link => (link.Step, link.NewName))
+                .SequenceEqual(Links.Select(link => (link.Target.Step, link.NewName))) ||
+            Links.Any(link => !link.Target.IsCurrent(_project, _axis) ||
+                link.Relink && (link.NewName is null || !teaching.ContainsKey(link.NewName))) ||
+            IncludeStep && !TryReviewValue(out _)))
         {
             ErrorText = error = OpenVisionLanguageService.T("Teaching.ReviewChanged");
             return false;
@@ -440,7 +617,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         if (markRows)
         {
             foreach (var row in Rows) { row.HasNameError = ReferenceEquals(row, bad) && badField == "name"; row.HasValueError = ReferenceEquals(row, bad) && badField == "value"; }
-            ErrorText = error;
+            SetError(error, bad);
             if (bad is not null) Reveal(bad);
         }
         return bad is null;
@@ -454,6 +631,9 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     public RelayCommand ApplyMoveCommand { get; }
     public RelayCommand CancelMoveCommand { get; }
     public string MoveReviewText { get; private set; } = string.Empty;
+
+    internal bool IsRenaming(AxisTeachingRow row) =>
+        _originalRows.TryGetValue(row, out var old) && old.Name != row.Name.Trim();
 
     internal IEnumerable<(string SequenceId, string StepId)> Moves(string name)
     {
@@ -529,7 +709,7 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     internal void UseAsAxisTarget(AxisTeachingRow row)
     {
         var value = row.ValueText.Trim();
-        if (_host is null || value.Length == 0) return;
+        if (_host is null || value.Length == 0 || !_canEdit()) return;
         CommissioningModule.AxisViewModelFor(_host).AxisTargetPositionText = value;
     }
 
@@ -552,6 +732,11 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     }
 
     /// <summary>읽을 수 있는 현재 위치만 제안한다. 위치를 모르면 사용자가 직접 입력한다.</summary>
+    private void AddRowAndFocus()
+    {
+        if (AddRow() is { } row) row.FocusNameOnLoad = true;
+    }
+
     internal AxisTeachingRow? AddRow()
     {
         if (!_canEdit()) return null;
@@ -591,33 +776,33 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
     private void Record(AxisTeachingRow? row)
     {
         if (row is null || !_canEdit() || !Rows.Contains(row)) return;
-        if (CurrentPosition?.Invoke() is not { } position || !CanRecord(position))
+        if (CurrentPosition?.Invoke() is not { } position || !StagePosition(row, position))
         {
             NoticeText = OpenVisionLanguageService.T("Teaching.RecordUnavailable");
-            return;
         }
-        StagePosition(row, position);
     }
 
     public bool TryStageRecordedPosition(string name, double position)
     {
-        if (string.IsNullOrWhiteSpace(name) || !CanRecord(position)) return false;
+        if (string.IsNullOrWhiteSpace(name)) return false;
         var matches = Rows.Where(row => row.Name.Trim() == name).Take(2).ToArray();
         if (matches.Length != 1 || _axis.TeachingPositions?.ContainsKey(name) != true) return false;
-        StagePosition(matches[0], position);
-        return true;
+        return StagePosition(matches[0], position);
     }
 
-    private bool CanRecord(double position) => _field is not null && _canEdit() && double.IsFinite(position)
+    private bool InRange(double position) => double.IsFinite(position)
         && position >= (_axis.SoftLimitMin ?? 0) && position <= (_axis.SoftLimitMax ?? 300);
 
-    private void StagePosition(AxisTeachingRow row, double position)
+    private bool StagePosition(AxisTeachingRow row, double position)
     {
+        double rounded = Math.Round(position, 2);
+        if (_field is null || !_canEdit() || !InRange(position) || !InRange(rounded)) return false;
         IsRangeMode = false;
         row.IsSelected = true;
         Reveal(row);
-        row.ValueText = Format(Math.Round(position, 2));
+        row.ValueText = Format(rounded);
         NoticeText = OpenVisionLanguageService.T("Teaching.RecordDraft");
+        return true;
     }
 
     private static string CopyName(IEnumerable<string> names, string source)
@@ -678,15 +863,33 @@ public sealed class AxisTeachingTableViewModel : ViewModelBase, IStudioAxisTeach
         _pageRows = filtered.Skip(_pageIndex * PageSize).Take(PageSize).ToArray();
         foreach (var row in Rows) row.RefreshLabels();
         OnPropertyChanged(nameof(PageRows)); OnPropertyChanged(nameof(HasNoPageRows)); OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(ShowTableError));
         OnPropertyChanged(nameof(PageCount)); OnPropertyChanged(nameof(PagerText));
         PreviousPageCommand.RaiseCanExecuteChanged(); NextPageCommand.RaiseCanExecuteChanged();
     }
 
+    /// <summary>배치 잠금 여부를 읽는 현재 값. 이름·값 칸과 행 선택 단추의 사용 여부가 이 값을 따른다.</summary>
+    public bool IsEditable => _canEdit();
+
+    private void RefreshEditableState()
+    {
+        var editable = _canEdit();
+        if (editable == _lastEditable) return;
+        _lastEditable = editable;
+        OnPropertyChanged(nameof(IsEditable));
+        foreach (var row in Rows) row.RefreshEditable();
+        OnPropertyChanged(nameof(CanIncludeStep));
+        RefreshBatchOffer();
+        RefreshCaptureImpact();
+    }
+
     public void RefreshEditability()
     {
+        RefreshEditableState();
         ConnectMoveCommand.RaiseCanExecuteChanged();
         ApplyMoveCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanIncludeStep));
+        RefreshBatchOffer();
         AddCommand.RaiseCanExecuteChanged(); DuplicateCommand.RaiseCanExecuteChanged(); RemoveCommand.RaiseCanExecuteChanged(); RecordCommand.RaiseCanExecuteChanged();
     }
 

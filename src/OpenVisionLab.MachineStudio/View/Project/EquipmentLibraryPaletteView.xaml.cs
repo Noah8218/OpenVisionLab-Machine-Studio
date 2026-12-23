@@ -214,8 +214,10 @@ public partial class EquipmentLibraryPaletteView : UserControl
         var compactBelt = card.IsBeltConveyorPreview && Window.GetWindow(this)?.ActualWidth <= 1400;
         var pictureHeight = card.IsBeltConveyorPreview && !compactBelt ? 126 : DeviceCardLayoutRule.PictureHeight;
         var cardWidth = card.IsBeltConveyorPreview ? compactBelt ? 254 : 292 : DeviceCardLayoutRule.NarrowWidth;
-        _card.Tag = new DeviceCardLayoutRule.CardLayout(pictureHeight, cardWidth);
-        if (card.IsAvailable && SceneRangeInPalette() is { } scene) _card.Tag = DeviceCardLayoutRule.Resolve(MeasureCard(), scene.Height, pictureHeight, cardWidth);
+        var placement = (DataContext as MainViewModel)?.PalettePlacementText(card) ?? card.PreviewPressLine;
+        _card.Tag = new DeviceCardLayoutRule.CardLayout(pictureHeight, cardWidth) { PlacementText = placement };
+        if (card.IsAvailable && SceneRangeInPalette() is { } scene)
+            _card.Tag = DeviceCardLayoutRule.Resolve(MeasureCard(), scene.Height, pictureHeight, cardWidth) with { PlacementText = placement };
         _cardHeight = MeasureCard();
         _cardButton = button;
         PlaceCard();

@@ -31,7 +31,23 @@ public sealed class SequenceTrackPaneView : UserControl
             if (Scroll.Template?.FindName("PART_VerticalScrollBar", Scroll) is System.Windows.Controls.Primitives.ScrollBar bar) bar.MinWidth = 0;
         };
         SetResourceReference(BackgroundProperty, "Surface.Panel");
-        Content = Scroll;
+        var selection = new TextBlock
+        {
+            Margin = new Thickness(8, 2, 8, 3),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = FontWeights.SemiBold
+        };
+        selection.SetResourceReference(TextBlock.ForegroundProperty, "Ovl.cta-bg");
+        selection.SetResourceReference(TextBlock.FontSizeProperty, "Ovl.FontSize.Label");
+        selection.SetBinding(TextBlock.TextProperty, new Binding("SequencePlayback.SelectedInterval"));
+        selection.SetBinding(ToolTipProperty, new Binding("Text") { Source = selection });
+        var style = new Style(typeof(TextBlock));
+        var empty = new DataTrigger { Binding = new Binding("Text") { RelativeSource = RelativeSource.Self }, Value = "" };
+        empty.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+        style.Triggers.Add(empty);
+        selection.Style = style;
+        DockPanel.SetDock(selection, Dock.Top);
+        Content = new DockPanel { Children = { selection, Scroll } };
         // 연필 · 블록 더블클릭: 블록 아래(공간이 없으면 위 · 옆)에 편집 칸을 띄운다(시안 v24 트랙 자리 규칙).
         Canvas.EditRequested += (_, request) =>
         {

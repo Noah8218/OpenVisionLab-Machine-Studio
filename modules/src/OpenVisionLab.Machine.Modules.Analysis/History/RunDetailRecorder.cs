@@ -12,6 +12,9 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
 {
     private readonly long _activeGeneration;
     private readonly double _startedSeconds;
+    private SimulationSnapshot _motionPrevious;
+    private readonly Dictionary<(string Id, bool Axis), TimeSpan> _motion = [];
+    private bool _motionIncomplete;
     private readonly IReadOnlyDictionary<string, string?> _sequenceUnitIds;
     private readonly RunTimingRecorder? _timing;
     private readonly List<RunSceneEvent> _sceneEvents = [];
@@ -46,6 +49,7 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
         IReadOnlyDictionary<string, string?> sequenceUnitIds, SimulationSnapshot snapshot, SimulationSnapshot? previous, bool sequenceRunning)
     {
         _startedSeconds = snapshot.SimulationTime.TotalSeconds;
+        _motionPrevious = snapshot;
         _activeGeneration = snapshot.RuntimeGeneration;
         _sequenceUnitIds = sequenceUnitIds;
         _timing = sequenceRunning ? new(snapshot.SimulationTime, context.SortDeadlines ?? []) : null;
@@ -60,9 +64,14 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
                 MoveAxisStep { WaitForCompletion: true } move => move.AxisId,
                 _ => null
             }))).Where(item => item.Axis is not null).ToDictionary(item => item.Key, item => item.Axis!);
+        // Compiled compound waits include the primary signal. A timeout belongs to the group, not one member.
+        var signalWaits = (configuration?.Sequences ?? []).SelectMany(sequence =>
+            sequence.Steps.OfType<WaitSignalStep>().Where(wait => wait.Condition is null)
+                .SelectMany(wait => (wait.Signals?.Select(signal => signal.SignalId) ?? [wait.SignalId])
+                    .Select(id => (id, (sequence.Id, wait.Id)))));
         var axisWaits = _axisCompletionSteps.Select(item => (item.Value, item.Key));
         _conditionTargets = conditionTargets.Select(item => (item.TargetId, (item.Step.SequenceId!, item.Step.StepId!)))
-            .Concat(axisWaits).GroupBy(item => item.Item2)
+            .Concat(axisWaits).Concat(signalWaits).GroupBy(item => item.Item2)
             .ToDictionary(group => group.Key, group => group.Select(item => item.Item1).Distinct(StringComparer.Ordinal).ToArray());
         _conditionSeatingSteps = conditionTargets.Where(target => target.IsSeating)
             .Select(target => (target.Step.SequenceId!, target.Step.StepId!)).ToHashSet();
@@ -70,7 +79,7 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
             .Where(step => _conditionTargets.ContainsKey((sequence.Id, step.Id)))
             .Select(step => (Key: (sequence.Id, step.Id), Target: step switch
             {
-                WaitSignalStep { Condition: null } wait => wait.SignalId,
+                WaitSignalStep { Condition: null, Signals: null } wait => wait.SignalId,
                 MoveAxisStep move => move.AxisId,
                 WaitAxisDoneStep wait => wait.AxisId,
                 TriggerCameraStep trigger => trigger.CameraId,
@@ -81,8 +90,43 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
 
     public IRunTimingRecorder? Timing => _timing;
 
+    // Each interval belongs to the preceding conveyor state or a measured position change.
+    private void ObserveMotion(SimulationSnapshot current)
+    {
+        var previous = _motionPrevious;
+        _motionPrevious = current;
+        if (_motionIncomplete) return;
+        var elapsed = current.SimulationTime - previous.SimulationTime;
+        if (current.TickIndex == previous.TickIndex && elapsed == TimeSpan.Zero) return;
+        if (current.RuntimeGeneration != _activeGeneration || current.TickIndex != previous.TickIndex + 1 ||
+            elapsed <= TimeSpan.Zero || current.Axes.Count != previous.Axes.Count ||
+            current.LayoutComponents.Count != previous.LayoutComponents.Count)
+        {
+            _motionIncomplete = true;
+            return;
+        }
+        for (var i = 0; i < current.Axes.Count; i++)
+        {
+            var axis = current.Axes[i];
+            var prior = previous.Axes[i];
+            if (axis.Id != prior.Id) { _motionIncomplete = true; return; }
+            if (axis.Position != prior.Position) Add(axis.Id, true);
+        }
+        for (var i = 0; i < current.LayoutComponents.Count; i++)
+        {
+            var part = current.LayoutComponents[i];
+            var prior = previous.LayoutComponents[i];
+            if (part.Id != prior.Id) { _motionIncomplete = true; return; }
+            if (prior.ConveyorRunning == true && prior.ConveyorSpeedUnitsPerSecond is > 0 ||
+                part.CylinderState is not null && part.MotionProgress is double now && prior.MotionProgress is double then && now != then)
+                Add(part.Id, false);
+        }
+        void Add(string id, bool axis) => _motion[(id, axis)] = _motion.GetValueOrDefault((id, axis)) + elapsed;
+    }
+
     public void Observe(SimulationSnapshot snapshot, IReadOnlySet<string> sequenceIds)
     {
+        ObserveMotion(snapshot);
         if (snapshot.RuntimeGeneration == _activeGeneration && snapshot.MutualSignalWaits.Count > 0)
             _lastSignalWait = (snapshot.TickIndex, snapshot.SimulationTime.TotalSeconds, snapshot.MutualSignalWaits);
         RecordSteps(snapshot, sequenceIds);
@@ -250,6 +294,8 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
                 .ToDictionary(sequence => sequence.SequenceId, sequence => sequence.CompletedCycles, StringComparer.Ordinal) : null;
         return record with
         {
+            DeviceMotion = _motionIncomplete || _motionPrevious.SimulationTime.TotalSeconds <= _startedSeconds ? null :
+                _motion.Select(pair => new RunDeviceMotion(pair.Key.Id, pair.Key.Axis, pair.Value)).ToArray(),
             Steps = _steps.Count == 0 ? null : _steps.ToArray(),
             StepDurations = _durations.Count == 0 ? null : _durations.Select(pair =>
                 new RunStepDuration(pair.Key.Sequence, pair.Key.Step, pair.Value.Count, pair.Value.Total)).ToArray(),
@@ -258,7 +304,8 @@ internal sealed class RunDetailRecorder : IRunDetailRecorder
             ConditionSteps = _conditionStepsTruncated ? null : _conditionSteps.ToArray(),
             AxisSequenceCycles = _conditionStepsTruncated ? null : axisCycles,
             SignalWaits = _lastSignalWait is { } wait ? wait.Pairs.Select(pair => new RunSignalWaitRecord(wait.Tick,
-                wait.Seconds - _startedSeconds, ArchiveWait(pair.First), ArchiveWait(pair.Second))).ToArray() : [],
+                wait.Seconds - _startedSeconds, ArchiveWait(pair.First), ArchiveWait(pair.Second))
+                { Additional = pair.Additional?.Select(ArchiveWait).ToArray() }).ToArray() : [],
             TimingEvidence = _timing?.Finish(),
             UnitEventRanges = _unitEventRanges.Values.ToArray(),
             RobotMoves = _robotMoves.Count == 0 ? null : _robotMoves.ToArray(),

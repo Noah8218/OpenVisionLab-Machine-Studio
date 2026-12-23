@@ -66,6 +66,8 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
 {
     private const int RetentionLimit = 200;
     private readonly List<SimulationEvent> _events = [];
+    private readonly Dictionary<string, int> _categoryCounts = new(StringComparer.Ordinal);
+    private readonly List<string> _recentCategories = [];
     private readonly Func<SimulationEvent, string> _sourceText;
     private readonly Func<SimulationEvent, string, string> _messageText;
     private string _selectedCategory = string.Empty;
@@ -151,15 +153,34 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
     internal void Add(SimulationEvent runtimeEvent)
     {
         ArgumentNullException.ThrowIfNull(runtimeEvent);
+        string category = runtimeEvent.Category;
+        bool categoriesChanged = false;
+        if (!string.IsNullOrEmpty(category))
+        {
+            _categoryCounts[category] = _categoryCounts.GetValueOrDefault(category) + 1;
+            if (_recentCategories.Count == 0 || _recentCategories[0] != category)
+            {
+                _recentCategories.Remove(category);
+                _recentCategories.Insert(0, category);
+                categoriesChanged = true;
+            }
+        }
+
         _events.Insert(0, runtimeEvent);
         if (_events.Count > RetentionLimit)
         {
             var removed = _events[^1];
             _events.RemoveRange(RetentionLimit, _events.Count - RetentionLimit);
+            if (!string.IsNullOrEmpty(removed.Category) && --_categoryCounts[removed.Category] == 0)
+            {
+                _categoryCounts.Remove(removed.Category);
+                _recentCategories.Remove(removed.Category);
+                categoriesChanged = true;
+            }
             if (MatchesFilter(removed)) Items.RemoveAt(Items.Count - 1);
         }
 
-        RebuildFilterOptions();
+        if (categoriesChanged) RebuildFilterOptions();
         if (MatchesFilter(runtimeEvent)) Items.Insert(0, CreateItem(runtimeEvent));
         NotifyPresentationChanged();
     }
@@ -167,6 +188,8 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
     internal void Clear()
     {
         _events.Clear();
+        _categoryCounts.Clear();
+        _recentCategories.Clear();
         _selectedCategory = string.Empty;
         _selectedSeverity = null;
         Items.Clear();
@@ -219,16 +242,9 @@ internal sealed class RuntimeTimelineViewModel : ViewModelBase
     private void RebuildFilterOptions()
     {
         var categoryKeys = new List<string> { string.Empty };
-        var seen = new HashSet<string>(StringComparer.Ordinal) { string.Empty };
-        foreach (SimulationEvent item in _events)
-        {
-            if (seen.Add(item.Category))
-            {
-                categoryKeys.Add(item.Category);
-            }
-        }
+        categoryKeys.AddRange(_recentCategories);
 
-        if (!string.IsNullOrEmpty(_selectedCategory) && seen.Add(_selectedCategory))
+        if (!string.IsNullOrEmpty(_selectedCategory) && !_categoryCounts.ContainsKey(_selectedCategory))
         {
             categoryKeys.Add(_selectedCategory);
         }

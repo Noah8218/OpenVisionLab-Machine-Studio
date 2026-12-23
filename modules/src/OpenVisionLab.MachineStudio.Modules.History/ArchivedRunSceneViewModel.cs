@@ -10,6 +10,7 @@ using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Simulation.History;
+using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.MachineStudio.Model;
 
@@ -53,6 +54,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         SelectPinCommand = new RelayCommand(parameter => { if (parameter is ArchivedScenePin { Events.Count: 1 } pin) Select(pin.First); });
         SelectEventCommand = new RelayCommand(parameter => { if (parameter is RunSceneEvent item) SelectAny(item, "RunHistory.Scene.PinNote"); });
         SelectAlarmCommand = new RelayCommand(parameter => { if (parameter is ArchivedSceneAlarmPoint point) SelectAny(point.Event, "RunHistory.Scene.AlarmNote"); });
+        SelectBeforeAlarmCommand = new RelayCommand(SelectBeforeAlarm, CanSelectBeforeAlarm);
         ToggleSignalsCommand = new RelayCommand(_ => SetSignalView(!IsSignalView));
     }
 
@@ -66,6 +68,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     public RelayCommand SelectEventCommand { get; }
     /// <summary>알람 시점 단추. 필터 밖 알람이면 전체 필터로 바꾼다.</summary>
     public RelayCommand SelectAlarmCommand { get; }
+    public RelayCommand SelectBeforeAlarmCommand { get; }
     public RelayCommand ToggleSignalsCommand { get; }
     public SceneSnapshotStore Snapshots { get; } = new();
 
@@ -160,6 +163,71 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         SetSignalView(false);
         return true;
     }
+
+    internal bool OpenCycleScene(MachineRunRecord run, RunCycleBreakdown.Cycle cycle, RunStepRecord? longestStep, bool exactStep = false)
+    {
+        if (!ReferenceEquals(run, _record) || _project?.Sequences.Where(item => item.Id == cycle.SequenceId).Take(2).ToArray() is not [var sequence]
+            || sequence.Steps.Count == 0)
+            return false;
+        bool InCycle(RunSceneEvent item) => HasSceneTime(item) && item.Scene.ValueKind == JsonValueKind.Object &&
+            item.SimulationSeconds >= cycle.StartSeconds && item.SimulationSeconds <= cycle.EndSeconds;
+
+        var timeline = TimelineFor(run);
+        var scene = longestStep is not null && timeline?.SceneFor(longestStep) is { } capture && InCycle(capture) ? capture : null;
+        if (scene is null)
+        {
+            string prefix = sequence.Id + " · ";
+            var stepMessages = sequence.Steps.Select(step => prefix + step.Id).Append(prefix).ToHashSet(StringComparer.Ordinal);
+            var endpoints = (run.UnitEventRanges ?? []).Where(range => sequence.UnitId is { Length: > 0 } && range.UnitId == sequence.UnitId)
+                .SelectMany(range => new[] { range.First, range.Last });
+            var candidates = (run.SceneEvents ?? []).Concat(endpoints).Where(item => InCycle(item) && item.Kind == "unit-step" &&
+                    stepMessages.Contains(item.Message) &&
+                    (item.SimulationSeconds > cycle.StartSeconds || item.Message == prefix + sequence.Steps[0].Id))
+                .DistinctBy(item => (item.Ordinal, item.Tick, item.Message, item.Scene.GetRawText())).ToArray();
+            if (exactStep && longestStep is not null)
+            {
+                var visits = cycle.Intervals.Where(i => i.StepId == longestStep.StepId && i.End == longestStep.EndSeconds).Take(2).ToArray();
+                if (visits is not [var visit]) return false;
+                candidates = candidates.Where(item => item.Message == prefix + longestStep.StepId &&
+                    item.SimulationSeconds >= visit.End - visit.Duration - 1e-7 && item.SimulationSeconds < visit.End).ToArray();
+                if (candidates.Length != 1) return false;
+            }
+            var exact = candidates.Where(item => item.Message == prefix + cycle.LongestStepId).Take(2).ToArray();
+            if (exact.Length > 1 || exact.Length == 0 && candidates.Length > 1) return false;
+            scene = exact.FirstOrDefault() ?? candidates.FirstOrDefault();
+        }
+        if (scene is null && sequence.UnitId is { Length: > 0 } unit && run.TimingEvidence is { Truncated: false } timing)
+        {
+            var ids = timing.Events.Where(item => item.UnitId == unit && item.SequenceId == cycle.SequenceId && item.Time >= 0 &&
+                    run.StartedSimulationSeconds + TimeSpan.FromTicks(item.Time).TotalSeconds > cycle.StartSeconds &&
+                    run.StartedSimulationSeconds + TimeSpan.FromTicks(item.Time).TotalSeconds <= cycle.EndSeconds)
+                .Select(item => item.ProductId).OfType<string>().Where(id => id.Length > 0).Distinct().Take(2).ToArray();
+            if (ids is [var product] && timing.Products.Count(item => item.Id == product) == 1 &&
+                timeline?.Observations(product).Select(point => point.Scene)
+                .Where(item => InCycle(item) && item.SimulationSeconds > cycle.StartSeconds && HasProductInUnit(item.Scene, unit, product))
+                .Take(2).ToArray() is [var recorded]) scene = recorded;
+        }
+        if (scene is null || CreateSceneSnapshot(scene, ReadSceneSignals(scene, _project)) is null) return false;
+
+        bool scopeChanged = RestoreFullSceneEvents(run);
+        if (IndexOf(AllEvents, scene) < 0)
+        {
+            _events = AllEvents.Append(scene).OrderBy(item => item.SimulationSeconds).ThenBy(item => item.Tick).ToArray();
+            RefreshAlarmPoints();
+            scopeChanged = true;
+        }
+        SelectAny(scene, "RunHistory.Scene.PinNote", scopeChanged);
+        SetSignalView(false);
+        return ReferenceEquals(SelectedEvent, scene) && HasPose;
+    }
+
+    private static bool HasProductInUnit(JsonElement scene, string unit, string product) =>
+        TryReadUniqueProperty(scene, nameof(RunScenePose.Slots), out var slots) && slots.ValueKind == JsonValueKind.Array &&
+        slots.EnumerateArray().Where(slot => slot.ValueKind == JsonValueKind.Object &&
+            TryReadUniqueProperty(slot, nameof(UnitMaterialSlotSnapshot.UnitId), out var id) && id.ValueKind == JsonValueKind.String && id.GetString() == unit)
+            .Take(2).ToArray() is [var observed] &&
+        TryReadUniqueProperty(observed, nameof(UnitMaterialSlotSnapshot.InstanceId), out var instance) &&
+        instance.ValueKind == JsonValueKind.String && instance.GetString() == product;
 
     public string Filter
     {
@@ -406,10 +474,35 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
 
     private void RefreshAlarmPoints()
     {
-        AlarmPoints = AllEvents.Where(item => LaneOf(item) == "alert").OrderBy(item => item.SimulationSeconds)
-            .Select(item => new ArchivedSceneAlarmPoint(string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.AlarmPoint"), item.SimulationSeconds), item)).ToArray();
+        var alarms = new List<ArchivedSceneAlarmPoint>();
+        // Unit step endpoints also hold synchronous poses. Only an earlier tick can show a pre-alarm state.
+        var endpoints = (_record?.UnitEventRanges ?? []).SelectMany(range => new[] { range.First, range.Last })
+            .Where(item => item is { Kind: "unit-step" });
+        RunSceneEvent? previous = null;
+        foreach (var group in AllEvents.Concat(endpoints).GroupBy(item => item.SimulationSeconds).OrderBy(group => group.Key))
+        {
+            foreach (var alarm in group.Where(item => LaneOf(item) == "alert"))
+            {
+                var label = string.Format(CultureInfo.CurrentCulture, T("RunHistory.Scene.AlarmPoint"), alarm.SimulationSeconds);
+                alarms.Add(new(label, alarm, HasSceneTime(alarm) && previous?.Tick < alarm.Tick ? previous : null));
+            }
+            previous = group.LastOrDefault(item => HasSceneTime(item) && item.Scene.ValueKind == JsonValueKind.Object) ?? previous;
+        }
+        AlarmPoints = alarms;
         OnPropertyChanged(nameof(AlarmPoints));
         OnPropertyChanged(nameof(HasAlarmPoints));
+        SelectBeforeAlarmCommand.RaiseCanExecuteChanged();
+    }
+
+    private bool CanSelectBeforeAlarm(object? parameter) => parameter is ArchivedSceneAlarmPoint { Previous: not null } point
+        && AlarmPoints.Any(current => ReferenceEquals(current, point));
+
+    private void SelectBeforeAlarm(object? parameter)
+    {
+        if (!CanSelectBeforeAlarm(parameter) || parameter is not ArchivedSceneAlarmPoint { Previous: { } previous }) return;
+        bool addEndpoint = IndexOf(AllEvents, previous) < 0;
+        if (addEndpoint) _events = AllEvents.Append(previous).OrderBy(item => item.SimulationSeconds).ToArray();
+        SelectAny(previous, "RunHistory.Scene.AlarmNote", addEndpoint);
     }
 
     internal void RefreshLocalization()
@@ -490,27 +583,9 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     private void ApplyEvent()
     {
         _sceneSignals = ReadSceneSignals(_current, _project);
-        var hasPose = false;
-        if (_project is not null && Items.Any(item => item.Component is not null)
-            && SelectedEvent is { Scene.ValueKind: JsonValueKind.Object } item && HasSceneTime(item))
-        {
-            try
-            {
-                var pose = _sceneSignals is null ? DeserializeSceneWithoutSignals(item.Scene) : item.Scene.Deserialize<RunScenePose>();
-                if (pose is { Axes: not null, Parts: not null, Slots: not null, Robots: not null, Workpieces: not null }
-                    && pose.Parts.All(part => part is not null) && pose.Parts.Select(part => part.Id).Distinct(StringComparer.Ordinal).Count() == pose.Parts.Count
-                    && pose.Slots.All(slot => slot is not null) && pose.Slots.Select(slot => slot.UnitId).Distinct(StringComparer.Ordinal).Count() == pose.Slots.Count)
-                {
-                    Snapshots.Publish((pose with { Signals = _sceneSignals ?? [] }).ToSnapshot(item.Tick, item.SimulationSeconds));
-                    hasPose = true;
-                }
-            }
-            catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException)
-            {
-                // The run remains readable when an event lacks a supported pose.
-            }
-        }
-        HasPose = hasPose;
+        var snapshot = SelectedEvent is { } item ? CreateSceneSnapshot(item, _sceneSignals) : null;
+        if (snapshot is not null) Snapshots.Publish(snapshot);
+        HasPose = snapshot is not null;
         OnPropertyChanged(nameof(SelectedEvent));
         OnPropertyChanged(nameof(EventHeadingText));
         OnPropertyChanged(nameof(EventMessageText));
@@ -519,6 +594,25 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
         BuildTraceCaptures();
         RefreshSignalView();
         NotifyTimeline();
+    }
+
+    private SimulationSnapshot? CreateSceneSnapshot(RunSceneEvent item, IReadOnlyList<RunDigitalSignalPose>? signals)
+    {
+        if (_project is null || !Items.Any(layoutItem => layoutItem.Component is not null) ||
+            item.Scene.ValueKind != JsonValueKind.Object || !HasSceneTime(item)) return null;
+        try
+        {
+            var pose = signals is null ? DeserializeSceneWithoutSignals(item.Scene) : item.Scene.Deserialize<RunScenePose>();
+            if (pose is { Axes: not null, Parts: not null, Slots: not null, Robots: not null, Workpieces: not null }
+                && pose.Parts.All(part => part is not null) && pose.Parts.Select(part => part.Id).Distinct(StringComparer.Ordinal).Count() == pose.Parts.Count
+                && pose.Slots.All(slot => slot is not null) && pose.Slots.Select(slot => slot.UnitId).Distinct(StringComparer.Ordinal).Count() == pose.Slots.Count)
+                return (pose with { Signals = signals ?? [] }).ToSnapshot(item.Tick, item.SimulationSeconds);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException)
+        {
+            // The run remains readable when an event lacks a supported pose.
+        }
+        return null;
     }
 
     private static RunScenePose? DeserializeSceneWithoutSignals(JsonElement scene)
@@ -534,7 +628,7 @@ public sealed class ArchivedRunSceneViewModel : ViewModelBase
     private static bool HasSceneTime(RunSceneEvent item) => item.Tick >= 0 && item.SimulationSeconds >= 0
         && item.SimulationSeconds <= TimeSpan.MaxValue.TotalSeconds;
 
-    private static IReadOnlyList<RunDigitalSignalPose>? ReadSceneSignals(RunSceneEvent? item, MachineProjectDocument? project)
+    internal static IReadOnlyList<RunDigitalSignalPose>? ReadSceneSignals(RunSceneEvent? item, MachineProjectDocument? project)
     {
         if (item is null || item.Scene.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null) return [];
         if (item.Scene.ValueKind != JsonValueKind.Object || !TryReadUniqueProperty(item.Scene, nameof(RunScenePose.Signals), out var signals)) return null;
@@ -846,7 +940,10 @@ public sealed class ArchivedSceneSignal(string name, string direction, string id
 }
 
 /// <summary>알람 시점 단추 하나(시안 r41TraceAlarm). Label은 "알람 5.60 s".</summary>
-public sealed record ArchivedSceneAlarmPoint(string Label, RunSceneEvent Event);
+public sealed record ArchivedSceneAlarmPoint(string Label, RunSceneEvent Event, RunSceneEvent? Previous = null)
+{
+    public string BeforeName => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("RunHistory.Scene.BeforeAlarmName"), Label);
+}
 
 /// <summary>당시 상태의 촬영 선택지 하나. Label은 목록 글, Caption은 이미지 아래 설명, IsStepReference는 이 이벤트가 가리킨 촬영.</summary>
 // 목록 선택이 값 비교로 흔들리지 않게 참조 비교 클래스로 둔다(이벤트마다 새 목록을 만든다).

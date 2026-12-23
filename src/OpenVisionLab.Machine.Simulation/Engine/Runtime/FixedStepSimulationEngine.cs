@@ -17,6 +17,7 @@ using OpenVisionLab.Machine.Simulation.Workpieces;
 using OpenVisionLab.Machine.Simulation.History;
 using OpenVisionLab.Machine.Core.History;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Compilation;
 using OpenVisionLab.Machine.Simulation.Engine.Features;
 
@@ -554,6 +555,14 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
             return;
         }
 
+        if (_runtimeState.PendingImageInspections.Count > 0)
+        {
+            Emit("Vision", "AutomaticExternalInspectionTimedOut",
+                $"External image inspection timed out: elapsedMs={FormatMilliseconds(elapsed)}; limitMs={FormatMilliseconds(timeout)}.");
+            CloseImageInspectionRun("A required external image result timed out.");
+            return;
+        }
+
         var camera = Cameras.FirstOrDefault(candidate =>
             candidate.State == VirtualCameraState.AwaitingExternalResult);
         var cameraSnapshot = camera?.CaptureSnapshot();
@@ -758,7 +767,7 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
             return Accept(command, failureDetail);
         }
 
-        var admission = camera.ApplyGeneratedImage(command.Frame);
+        var admission = camera.ApplyGeneratedImage(command.Frame, command.Judgment);
         if (!admission.IsApplied)
         {
             return Reject(
@@ -785,6 +794,17 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
     {
         foreach (var camera in Cameras.Where(camera => _runtimeState.OwnedHeightBindings.ContainsKey(camera.Id)
             && camera.CaptureSnapshot().WaitingForExternalResult))
+            camera.Fault();
+        SequenceRuntime.AbortUnitRun();
+        _runtimeState.UnitMaterialFlow?.CancelTransfers();
+        AbortSequenceAndPauseAfterClosure(_activeSequenceId ?? string.Empty);
+        Emit("AutomaticRun", "AutomaticExternalInspectionFailedClosed", detail);
+        Emit("AutomaticRun", "AutomaticRunAborted", detail);
+    }
+
+    private void CloseImageInspectionRun(string detail)
+    {
+        foreach (var camera in Cameras.Where(camera => camera.State == VirtualCameraState.AwaitingExternalResult))
             camera.Fault();
         SequenceRuntime.AbortUnitRun();
         _runtimeState.UnitMaterialFlow?.CancelTransfers();
@@ -1421,6 +1441,9 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         if (!localResponse && _cameraExecutionConditions?.UsesLocalExternalResponder == true)
             return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The active run accepts only its local simulation replies.");
 
+        if (command.ImageAcquisition is not null && !_runtimeState.PendingImageInspections.ContainsKey(command.ExpectedCorrelation.CameraId))
+            return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The external image acquisition is closed.");
+
         if (!localResponse && _runMode != SimulationRunMode.Paused)
         {
             return Reject(
@@ -1482,6 +1505,30 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                 command,
                 SimulationCommandErrorCode.CameraNotFound,
                 $"Virtual camera '{expected.CameraId}' was not found.");
+        }
+
+        bool imageInspection = _runtimeState.AutomaticExternalInspectionEnabled && _runtimeState.AutomaticImageRoutes.Length > 0
+            || command.ImageAcquisition is not null;
+        if (imageInspection)
+        {
+            if (!_runtimeState.PendingImageInspections.TryGetValue(camera.Id, out var pending))
+                return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The external image acquisition is closed.");
+            var acquired = pending.Acquisition;
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(pending.StartedAt) >= pending.Timeout)
+            {
+                FailAutomaticExternalInspectionTimeout(AutomaticExternalInspectionClosureReason.WallTimeout, pending.Timeout,
+                    System.Diagnostics.Stopwatch.GetElapsedTime(pending.StartedAt));
+                return Reject(command, SimulationCommandErrorCode.ExternalInspectionNotPending, "The external image acquisition timed out.");
+            }
+            if (localResponse || command.ImageAcquisition != acquired
+                || expected.SequenceId != acquired.Route.SequenceId || expected.StepId != acquired.Route.TriggerStepId
+                || expected.AcquisitionId != acquired.AcquisitionId || expected.FrameId != acquired.AcquisitionId
+                || expected.InputSha256 != acquired.InputSha256 || expected.Modality != "TwoD" || expected.InputKind != "Image"
+                || camera.CurrentWorkpieceInstanceId != acquired.ProductId
+                || _runtimeState.UnitMaterialFlow?.InstanceId(acquired.Route.UnitId) != acquired.ProductId
+                || _runtimeState.UnitMaterialFlow?.ImageInspectionPath(acquired.Route.UnitId)?.IsAwaiting(acquired) != true)
+                return Reject(command, SimulationCommandErrorCode.ExternalInspectionCorrelationMismatch,
+                    "The result does not match the active external image acquisition.");
         }
 
         if (localResponse && (_cameraExecutionConditions?.RejectionReason(command, camera) ??
@@ -1581,6 +1628,11 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                 _runtimeState.CompleteOwnedHeightInspection(camera.Id);
                 if (_runtimeState.IsAutomaticExternalInspectionWaiting) return Accept(command, detail);
             }
+            else if (imageInspection)
+            {
+                _runtimeState.CompleteImageInspectionResponse(camera.Id);
+                if (_runtimeState.IsAutomaticExternalInspectionWaiting) return Accept(command, detail);
+            }
             else
                 _runtimeState.ClearAutomaticExternalRequestPublished();
             var userPaused = SequenceRuntime.DebugState.CreateSnapshot().PauseReason
@@ -1606,6 +1658,11 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
             if (registeredHeight)
             {
                 CloseOwnedHeightRun(detail);
+                return Accept(command, detail);
+            }
+            if (imageInspection)
+            {
+                CloseImageInspectionRun(detail);
                 return Accept(command, detail);
             }
 
@@ -1666,6 +1723,10 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                     || binding.RecipeSha256.Length != 64 || !binding.RecipeSha256.All(Uri.IsHexDigit)))))
             return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "Owned height inspection requires all current lane bindings.");
 
+        var imageRoutes = command.ImageRoutes.ToArray();
+        if (imageRoutes.Length > 0 && (authored.Count > 0 || !AreValidImageInspectionRoutes(command, imageRoutes)))
+            return Reject(command, SimulationCommandErrorCode.AutomaticRunStartRejected, "External image inspection requires unambiguous blocking unit captures.");
+
         if (!_runtimeState.TryArmAutomaticExternalInspection(
             command.SequenceId,
             command.Sources,
@@ -1680,6 +1741,7 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         }
 
         _runtimeState.OwnedHeightBindings = bindings.ToDictionary(binding => binding.Route.CameraId, StringComparer.Ordinal);
+        _runtimeState.AutomaticImageRoutes = imageRoutes;
 
         if (isAutomaticExternalInspectionRearm)
         {
@@ -1757,6 +1819,13 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         {
             CloseOwnedHeightRun("The owned height inspection run was stopped.");
             return Accept(command, "The owned height inspection run was stopped.");
+        }
+        if (command is AbortSequenceCommand imageAbort && _runtimeState.AutomaticExternalInspectionEnabled
+            && _runtimeState.AutomaticImageRoutes.Length > 0
+            && (imageAbort.SequenceId == _activeSequenceId || _runtimeState.AutomaticImageRoutes.Any(route => route.SequenceId == imageAbort.SequenceId)))
+        {
+            CloseImageInspectionRun("The external image inspection run was stopped.");
+            return Accept(command, "The external image inspection run was stopped.");
         }
 
         var outcome = _sequenceCommandHandler.Apply(
@@ -2011,7 +2080,33 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                 var location = new StepLocation(activeProgramId, sequenceSnapshot.CurrentStepId);
                 var stepTick = new SimulationSequenceStepTick(tickPoint, tickSequenceId, activeProgramId,
                     SequenceRuntime.CompiledSequences.GetValueOrDefault(activeProgramId), unitId, sequenceSnapshot, productBefore);
+                bool tracksImagePath = _runtimeState.AutomaticExternalInspectionEnabled && _runtimeState.AutomaticImageRoutes.Length > 0;
+                var imagePath = tracksImagePath && unitId is not null ? materialFlow?.ImageInspectionPath(unitId) : null;
+                CompiledSequenceStep? currentStep = null;
+                if (tracksImagePath && sequenceSnapshot.CurrentStepId is { } stepId
+                    && stepTick.ActiveProgram?.TryGetStep(stepId, out currentStep) == true)
+                {
+                    if (sequenceSnapshot.ElapsedInStep == TimeSpan.Zero && currentStep is TriggerCameraStep trigger
+                        && IsBlockingExternalImageCamera(trigger.CameraId))
+                    {
+                        var route = _runtimeState.AutomaticImageRoutes.FirstOrDefault(candidate => candidate.UnitId == unitId
+                            && candidate.SequenceId == activeProgramId && candidate.TriggerStepId == stepId);
+                        if (route is null || imagePath?.Require(route) != true)
+                        {
+                            CloseImageInspectionRun("A required image inspection could not be assigned to the product in its unit.");
+                            break;
+                        }
+                    }
+                    if (productBefore is not null && currentStep is UnitOperationStep { Action: SequenceStepAction.EjectUnitWorkpiece }
+                        && (imagePath is null || imagePath.HasPending))
+                    {
+                        CloseImageInspectionRun("A product reached the exit before all required image inspections completed.");
+                        break;
+                    }
+                }
                 _features.BeforeSequenceStep(stepTick);
+                var cycleOffset = AutomaticRunRuntime.IsActive && _activeSequenceId == tickSequenceId
+                    ? AutomaticRunRuntime.CompletedCycleCount * sequenceSnapshot.RepeatCount : 0;
                 var context = new DeterministicSequenceRuntimeContext(
                     SignalHub,
                     Axes,
@@ -2045,22 +2140,39 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
                                     cameraId, unitId, componentId, instanceId, useUnitSlot)
                                 : null)
                         : null,
-                    recordAcceptedCapture: _runRecorder.RecordAcceptedSequenceCapture,
-                    cycleOffset: AutomaticRunRuntime.IsActive && _activeSequenceId == tickSequenceId
-                        ? AutomaticRunRuntime.CompletedCycleCount * sequenceSnapshot.RepeatCount : 0,
+                    recordAcceptedCapture: RecordAcceptedSequenceCapture,
+                    cycleOffset: cycleOffset,
                     signalSourceFaultProvider: signalId => _runtimeState.MachineLayout?.IndexTableFault(signalId),
                     executionConditions: _executionConditions,
                     location: location,
                     cameraConditions: _cameraExecutionConditions,
                     timing: _runRecorder.Timing,
                     recordAnalogComparison: _runRecorder.RecordAnalogComparison);
-                var execution = executor.Tick(_settings.FixedStep, context);
+                // A replay mismatch must stop even when this step or a parent call has an error route.
+                var execution = MatchesReplayCapture(stepTick, cycleOffset)
+                    ? executor.Tick(_settings.FixedStep, context)
+                    : executor.Interrupt("Saved capture path changed.", "RunHistory.Replay.PathInterrupted",
+                        new SequenceContextError(SequenceContextErrorCode.Rejected, "No matching recorded capture."));
                 var productAfter = unitId is null ? null : materialFlow?.PendingHandoffProduct(unitId, sequenceSnapshot.CurrentStepId)
                     ?? pendingBefore ?? materialFlow?.InstanceId(unitId);
                 _features.AfterSequenceTick(stepTick, execution, productAfter);
+                if (imagePath is not null && execution.Transitioned && execution.Error is not null
+                    && execution.Snapshot.Status == SequenceExecutionStatus.Running)
+                {
+                    _runRecorder.RecordConditionStep(sequenceSnapshot, execution, productBefore, productAfter, eventTime, _settings.FixedStep, true, _runtimeState.Axes);
+                    CloseImageInspectionRun("An execution error interrupted the product inspection path.");
+                    break;
+                }
                 bool stoppedOnFault = false;
                 if (execution.Transitioned)
                 {
+                    if (imagePath is not null && unitId is not null && execution.Error is null)
+                    {
+                        if (currentStep is WaitVisionResultStep wait && wait.FailureStepId != wait.NextStepId && execution.CurrentStepId == wait.FailureStepId)
+                            imagePath.AllowReinspection(unitId, wait.CameraId);
+                        if (currentStep is BranchInspectionStep branch && branch.FailureStepId != branch.NextStepId && execution.CurrentStepId == branch.FailureStepId)
+                            imagePath.AllowReinspection(unitId, cameraId: null);
+                    }
                     var previousSequenceId = execution.PreviousSequenceId ?? tickSequenceId;
                     var currentSequenceId = execution.CurrentSequenceId ?? tickSequenceId;
                     var transitionMessage = string.Equals(
@@ -2139,6 +2251,19 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         PublishSnapshot();
     }
 
+    private bool MatchesReplayCapture(in SimulationSequenceStepTick tick, long cycleOffset)
+    {
+        if (tick.Snapshot.CurrentStepId is not { } id || tick.ActiveProgram is not { } program
+            || !program.TryGetStep(id, out var step) || step is not TriggerCameraStep trigger) return true;
+        var camera = Cameras.FirstOrDefault(item => item.Id == trigger.CameraId);
+        if (camera?.Configuration.ReplayLocations is not { } locations) return true;
+        if (camera.AcceptedCaptureCount >= locations.Count || camera.Configuration.ImageSet?.Items.Count != locations.Count
+            || camera.Configuration.PixelInspection?.Kind == CameraPixelInspectionKind.Text) return false;
+        var expected = locations[(int)camera.AcceptedCaptureCount];
+        return expected.SequenceId == tick.ActiveProgramId && expected.StepId == id && expected.UnitId == tick.UnitId
+            && expected.Cycle == cycleOffset + tick.Snapshot.CompletedCycles + 1;
+    }
+
     private bool PauseForAutomaticExternalInspectionIfNeeded(
         long eventTick,
         TimeSpan eventTime)
@@ -2153,6 +2278,8 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
 
         if (_runtimeState.OwnedHeightBindings.Count > 0)
             return PauseForOwnedHeightInspection(eventTick, eventTime);
+        if (_runtimeState.AutomaticImageRoutes.Length > 0)
+            return PauseForImageInspections(eventTick, eventTime);
 
         var camera = Cameras.FirstOrDefault(candidate =>
             candidate.State == VirtualCameraState.AwaitingExternalResult);
@@ -2221,6 +2348,74 @@ public sealed partial class FixedStepSimulationEngine : ISimulationEngine, ISimu
         _runtimeState.MarkAutomaticExternalRequestPublished(pending.Min(item => item.Timeout));
         Emit("Vision", "AutomaticExternalInspectionRequestReady",
             $"Automatic external height inspection waiting for {string.Join(", ", pending.Select(item => item.Acquisition.Route.CameraId))}.",
+            tickIndex: eventTick, simulationTime: eventTime);
+        return true;
+    }
+
+    private bool AreValidImageInspectionRoutes(ArmAutomaticExternalInspectionCommand command, AutomaticImageInspectionRoute[] routes) =>
+        _runtimeState.UnitMaterialFlow?.Enabled == true && command.SequenceId == AutomaticRunRuntime.Configuration?.SequenceId
+        && command.Sources.Count == 0 && command.SingleStaticSourceTimeout is null
+        && command.NumericalCameraIds.ToHashSet(StringComparer.Ordinal).SetEquals(routes.Select(route => route.CameraId))
+        && routes.DistinctBy(route => (route.SequenceId, route.WaitStepId)).Count() == routes.Length
+        && routes.GroupBy(route => route.CameraId).All(camera => camera.Select(route => route.SequenceId).Distinct(StringComparer.Ordinal).Count() == 1
+            && IsBlockingExternalImageCamera(camera.Key))
+        && SequenceRuntime.CompiledSequences.Values.Where(sequence => sequence.UnitId is not null).All(sequence =>
+            sequence.Steps.OfType<TriggerCameraStep>().Where(step => IsBlockingExternalImageCamera(step.CameraId)).All(step =>
+                routes.Any(route => route.SequenceId == sequence.Id && route.TriggerStepId == step.Id)))
+        && routes.All(route => SequenceRuntime.CompiledSequences.TryGetValue(route.SequenceId, out var sequence)
+            && sequence.UnitId == route.UnitId
+            && sequence.TryGetStep(route.TriggerStepId, out var triggerStep)
+            && triggerStep is TriggerCameraStep trigger && trigger.CameraId == route.CameraId
+            && trigger.RecipeId == route.CameraRecipe && trigger.NextStepId == route.WaitStepId
+            && sequence.TryGetStep(route.WaitStepId, out var waitStep)
+            && waitStep is WaitVisionResultStep wait && wait.CameraId == route.CameraId && wait.Timeout > TimeSpan.Zero);
+
+    private bool IsBlockingExternalImageCamera(string cameraId) => Cameras.Any(camera => camera.Id == cameraId
+        && camera.InspectionProvider == CameraInspectionProvider.External2D && !camera.SkipsExternalInspection);
+
+    private void RecordAcceptedSequenceCapture(string camera, string acquisition, string? unit, string sequence, string step, long cycle)
+    {
+        _runRecorder.RecordAcceptedSequenceCapture(camera, acquisition, unit, sequence, step, cycle);
+        if (_runtimeState.AutomaticExternalInspectionEnabled
+            && _runtimeState.AutomaticImageRoutes.FirstOrDefault(route => route.UnitId == unit && route.SequenceId == sequence
+                && route.TriggerStepId == step && route.CameraId == camera) is { } route)
+            _runtimeState.ImageInspectionCaptures[camera] = (route, acquisition);
+    }
+
+    private bool PauseForImageInspections(long eventTick, TimeSpan eventTime)
+    {
+        long startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var camera in Cameras.Where(camera => camera.State == VirtualCameraState.AwaitingExternalResult))
+        {
+            var frame = camera.CaptureSnapshot();
+            if (!_runtimeState.ImageInspectionCaptures.Remove(camera.Id, out var capture)
+                || frame.CurrentAcquisitionId != capture.AcquisitionId || frame.FrameEvidence is not { } evidence
+                || evidence.FrameId != capture.AcquisitionId || frame.WorkpieceId is not { } productId
+                || _runtimeState.UnitMaterialFlow?.InstanceId(capture.Route.UnitId) != productId
+                || !SequenceRuntime.TryGetCurrentVisionWaitTimeout(capture.Route.SequenceId, out var sequenceId, out var waitId, out var timeout)
+                || sequenceId != capture.Route.SequenceId || waitId != capture.Route.WaitStepId)
+            {
+                CloseImageInspectionRun("An external image acquisition did not match its armed unit and wait step.");
+                return true;
+            }
+
+            if (camera.ExternalResultTimeoutSeconds is { } seconds) timeout = TimeSpan.FromSeconds(seconds);
+            var wallTimeout = ResolveAutomaticExternalInspectionWallTimeout(_settings.AutomaticExternalInspectionWallTimeout, timeout);
+            int timeoutMs = (int)Math.Clamp(Math.Ceiling(wallTimeout.TotalMilliseconds), 1, int.MaxValue);
+            var acquisition = new AutomaticImageInspectionAcquisition(capture.Route, productId, capture.AcquisitionId, evidence.ContentSha256, timeoutMs);
+            if (_runtimeState.UnitMaterialFlow?.ImageInspectionPath(capture.Route.UnitId)?.Bind(acquisition) != true)
+            {
+                CloseImageInspectionRun("An external image acquisition did not match a pending inspection for its product.");
+                return true;
+            }
+            _runtimeState.PendingImageInspections.Add(camera.Id, new(acquisition, wallTimeout, startedAt));
+        }
+
+        var pending = _runtimeState.PendingImageInspections.Values;
+        if (pending.Count == 0) return false;
+        _runMode = SimulationRunMode.Paused;
+        _runtimeState.MarkAutomaticExternalRequestPublished(pending.Min(item => item.Timeout));
+        Emit("Vision", "AutomaticExternalInspectionRequestReady", "The automatic run is awaiting external image results.",
             tickIndex: eventTick, simulationTime: eventTime);
         return true;
     }

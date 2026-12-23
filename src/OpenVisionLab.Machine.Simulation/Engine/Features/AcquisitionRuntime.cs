@@ -90,15 +90,21 @@ public static class AcquisitionRuntime
 
     public static bool ExternalInspectionAvailable { get; private set; }
 
+    public static bool RequiresExternalInspection(MachineProjectDocument project) =>
+        project.Devices.Any(device => IsExternal(device.Camera?.Inspection));
+
+    private static bool IsExternal(CameraInspectionDefinition? inspection) =>
+        inspection?.Provider is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D;
+
     private static bool MissingInspection(CameraInspectionDefinition? inspection) =>
-        !ExternalInspectionAvailable && inspection?.Provider is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D;
+        !ExternalInspectionAvailable && IsExternal(inspection);
 
     internal static bool HasAdvancedInput(DeviceDefinition device) => device.Camera is { } camera &&
         (camera.ImageSetId is not null || camera.Generator is not null || camera.ProductSampleViews is not null
             || camera.ApprovedHeightDeviationLimitMillimeters is not null || Compilation.MachineProjectRuntimeCompiler.IsRegisteredHeightReference(device));
 
     public static bool RequiresModule(MachineProjectDocument project) =>
-        project.Devices.Any(device => MissingInspection(device.Camera?.Inspection)) || !IsAvailable &&
+        !ExternalInspectionAvailable && RequiresExternalInspection(project) || !IsAvailable &&
         (project.Devices.Any(device => device.Camera?.ScanLength is not null || HardwareLineScanProfile.IsEnabled(device)
             || device.Camera?.PixelInspection is not null || HasAdvancedInput(device))
         || project.Sequences.Any(sequence => sequence.Steps.Any(step => step.Action is SequenceStepAction.CorrectPose

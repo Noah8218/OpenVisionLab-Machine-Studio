@@ -71,7 +71,7 @@
                     </StackPanel>
                 </ScrollViewer>
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}" Background="{DynamicResource Ovl.chrome}">
-                    <Button x:Name="CloseButton" HorizontalAlignment="Right" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True" IsDefault="True"
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" HorizontalAlignment="Right" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True" IsDefault="True"
                             AutomationProperties.Name="{loc:Tr 닫기}" Click="OnCloseClick" />
                 </Border>
             </Grid>

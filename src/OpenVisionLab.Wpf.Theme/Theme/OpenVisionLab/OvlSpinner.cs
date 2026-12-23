@@ -35,8 +35,18 @@ public sealed class OvlSpinner : FrameworkElement
         RenderTransformOrigin = new Point(0.5, 0.5);
         Focusable = false;
         IsHitTestVisible = false;
-        Loaded += (_, _) => Update();
-        Unloaded += (_, _) => Halt();
+        Loaded += (_, _) =>
+        {
+            // 실행 중 동작 줄이기 전환을 받는다. 구독은 Loaded에서 걸고 Unloaded에서 풀어 컨트롤이 쌓이지 않게 한다.
+            OvlMotion.PreferenceChanged -= OnPreferenceChanged;
+            OvlMotion.PreferenceChanged += OnPreferenceChanged;
+            Update();
+        };
+        Unloaded += (_, _) =>
+        {
+            OvlMotion.PreferenceChanged -= OnPreferenceChanged;
+            Halt();
+        };
         IsVisibleChanged += (_, _) => Update();
     }
 
@@ -66,6 +76,13 @@ public sealed class OvlSpinner : FrameworkElement
         }
         arc.Freeze();
         dc.DrawGeometry(null, new Pen(ArcBrush, Stroke), arc);
+    }
+
+    // 설정 알림 스레드가 UI 스레드가 아닐 수 있어 Dispatcher로 넘긴다.
+    private void OnPreferenceChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess()) Update();
+        else _ = Dispatcher.InvokeAsync(Update);
     }
 
     private void Update()

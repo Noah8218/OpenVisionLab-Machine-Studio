@@ -322,7 +322,7 @@
                 <!-- 시안: 점을 누르면 설정의 검사 연동 분류를 연다. 오른쪽에는 톱니바퀴를 두지 않는다.
                      시안 v26 V12: 3. 비전 설정에서는 이 자리가 연동 상태 하나(연동 안 함 · 연동 대기 · 연동 오류)이고, 누르면 속성 열 "검사 프로그램 연동" 묶음을 연다. -->
                 <!-- 테마 약한 단추(Ovl.Button.Subtle): 올림 · 누름 · 포커스 고리는 테마 템플릿이 그린다. 글은 상태 줄 글과 같은 보통 굵기(Label)다. -->
-                <Button x:Name="StatusVerdictModeButton" Click="OnStatusVerdictModeClick" Padding="6,0" MinHeight="0" Height="20" Focusable="True"
+                <Button x:Name="StatusVerdictModeButton" Click="OnStatusVerdictModeClick" Padding="6,0" MinHeight="0" Height="22" Focusable="True"
                         AutomationProperties.Name="{loc:Tr 검사 연동 설정 열기}">
                     <Button.Style><Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}"><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Label}" /><Setter Property="Command" Value="{Binding OpenSettingsCommand}" /><Setter Property="CommandParameter" Value="link" />
                         <Style.Triggers><DataTrigger Binding="{Binding Navigation.IsInspectionWorkspace}" Value="True"><Setter Property="Command" Value="{x:Null}" /><Setter Property="AutomationProperties.Name" Value="{loc:Loc Key=V26Vis.LinkIndicatorTip}" /></DataTrigger></Style.Triggers></Style></Button.Style>

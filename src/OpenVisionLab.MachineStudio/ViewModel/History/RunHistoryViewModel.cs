@@ -88,7 +88,7 @@ public partial class RunHistoryViewModel : ViewModelBase, IDisposable
         get => _selected;
         set
         {
-            if (_refreshingSearch && value is null) return;
+            if (value is { IsRestored: true } || _refreshingSearch && value is null) return;
             _followLatestRecipeId = null;
             if (!SetProperty(ref _selected, value)) return;
             _traceProductIds = null;
@@ -283,7 +283,7 @@ public partial class RunHistoryViewModel : ViewModelBase, IDisposable
     internal Task<RunCaptureRecord> ReadCaptureSourceAsync(string? projectPath, RunCaptureRecord capture, CancellationToken token) => RunCaptureSources.ReadAsync(projectPath, capture, token);
     internal Task RecordingCompletion => _recordingTask;
 
-    internal void LoadProject()
+    internal virtual void LoadProject()
     {
         _followLatestRecipeId = null;
         SearchText = string.Empty;
@@ -313,14 +313,15 @@ public partial class RunHistoryViewModel : ViewModelBase, IDisposable
             finally { _storeGate.Release(); }
             if (_disposed || recipeId != _project().Id) return;
             var selectedId = Selected?.Record.Id;
-            var comparedId = ComparedRun?.Record.Id;
+            var compared = ComparedRun;
             var followLatest = _followLatestRecipeId == recipeId;
             Runs.Clear();
             foreach (var record in result.Records) Runs.Add(new(record));
             foreach (var record in _pending.Values.Where(record => record.RecipeId == recipeId && !result.Records.Any(saved => saved.Id == record.Id))) Runs.Insert(0, new(record));
             Selected = Runs.FirstOrDefault(run => run.Record.Id == selectedId) ?? Runs.FirstOrDefault();
             if (followLatest) SelectLatestSessionRun();
-            ComparedRun = ComparisonRuns.FirstOrDefault(run => run.Record.Id == comparedId);
+            ComparedRun = compared is null ? null : ComparisonRuns.FirstOrDefault(run =>
+                compared.IsRestored ? ReferenceEquals(run, compared) : !run.IsRestored && run.Record.Id == compared.Record.Id);
             StatusText = result.Errors.Count > 0 ? T("RunHistory.ReadFailed") + " " + string.Join(Environment.NewLine, result.Errors)
                 : HasPendingSaves ? T("RunHistory.SaveFailed") : string.Empty;
             OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(LatestRunStatusText));
@@ -679,6 +680,7 @@ public sealed class RunHistoryEntry(MachineRunRecord record) : ViewModelBase
     private bool _appliedRecipeLoaded;
 
     public MachineRunRecord Record { get; private set; } = record;
+    internal bool IsRestored { get; init; }
     public bool HasCylinderStopText => Record.CylinderStop is not null
         || Record is { Outcome: "Faulted", HeightAcquisitionFault: null }
             && CylinderStopPresentation.IsCylinderWait(AppliedRecipe, Record.FaultSequenceId, Record.FaultStepId);
@@ -706,7 +708,9 @@ public sealed class RunHistoryEntry(MachineRunRecord record) : ViewModelBase
     /// <summary>"실행 #3".</summary>
     public string RunText => ScreenNames.Run(Number);
     /// <summary>"실행 #3 · 2026-12-03 16:57:46"(삭제 확인 · 비교 머리).</summary>
-    public string RunLabel => ScreenNames.RunAt(Number, Record.StartedAtUtc);
+    public string RunLabel => IsRestored
+        ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("RunHistory.RestoredLabel"), Title)
+        : ScreenNames.RunAt(Number, Record.StartedAtUtc);
     /// <summary>목록 카드 굵은 줄 "실행 #3 · 정상 완료"(시안 H:6522 "실행 #n · 상태").</summary>
     public string NumberedOutcome => RunText + " · " + Outcome;
     /// <summary>목록 카드 도움말 "원래 ID: …"(지원 · 진단용).</summary>

@@ -218,7 +218,7 @@
                                             <DataTemplate>
                                                 <Button Style="{StaticResource RecipeStartSavedItemStyle}" Margin="0,0,0,3"
                                                         Command="{Binding DataContext.OpenRecentRecipeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Path}">
+                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Hint}" AutomationProperties.HelpText="{Binding Hint}">
                                                     <Grid>
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" />

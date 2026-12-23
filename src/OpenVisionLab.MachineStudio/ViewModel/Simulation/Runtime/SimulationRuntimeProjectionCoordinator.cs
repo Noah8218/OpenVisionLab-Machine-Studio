@@ -21,7 +21,8 @@ internal sealed class SimulationRuntimeProjectionCoordinator
     private readonly Action<bool> _setRunning;
     private readonly Action<SimulationSnapshot> _refreshManualProjection;
     private readonly Action _refreshCameraProjection;
-    private bool _isApplyingProjection;
+    // A nested or concurrent refresh must not release another refresh’s edit guard.
+    private int _projectionDepth;
 
     internal SimulationRuntimeProjectionCoordinator(
         Action<SimulationSnapshot> applyParticipantSnapshot,
@@ -54,7 +55,7 @@ internal sealed class SimulationRuntimeProjectionCoordinator
     internal SimulationRuntimeSnapshotProjection CurrentProjection { get; private set; } =
         SimulationRuntimeSnapshotProjection.Empty;
 
-    internal bool IsApplyingProjection => _isApplyingProjection;
+    internal bool IsApplyingProjection => Volatile.Read(ref _projectionDepth) > 0;
 
     internal void Apply(
         SimulationSnapshot snapshot,
@@ -63,22 +64,23 @@ internal sealed class SimulationRuntimeProjectionCoordinator
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(selection);
 
-        CurrentProjection = SimulationRuntimeSnapshotProjection.Create(snapshot, selection);
-        _setRunning(CurrentProjection.IsRunning);
+        var projection = SimulationRuntimeSnapshotProjection.Create(snapshot, selection);
+        CurrentProjection = projection;
+        _setRunning(projection.IsRunning);
         _applyParticipantSnapshot(snapshot);
-        _isApplyingProjection = true;
+        Interlocked.Increment(ref _projectionDepth);
         try
         {
-            _simulationWorkspace.EnsureScenarioTarget(CurrentProjection.ScenarioTargetIds);
+            _simulationWorkspace.EnsureScenarioTarget(projection.ScenarioTargetIds);
             _simulationWorkspace.UpdateFinalEquipmentTargets(
-                CurrentProjection.FinalEquipmentTargetIds);
+                projection.FinalEquipmentTargetIds);
             if (MachineModules.Current.Get<IConditionsShellModule>() is { } conditions)
                 _simulationWorkspace.EnsureScheduledFaultTarget(conditions.GetScheduledFaultTargets(snapshot, _simulationWorkspace).Select(target => target.Id).ToArray());
-            _simulationWorkspace.EnsureRecoverySequence(CurrentProjection.RecoverySequenceIds);
+            _simulationWorkspace.EnsureRecoverySequence(projection.RecoverySequenceIds);
         }
         finally
         {
-            _isApplyingProjection = false;
+            Interlocked.Decrement(ref _projectionDepth);
         }
 
         _digitalIo.ApplySnapshot(snapshot);

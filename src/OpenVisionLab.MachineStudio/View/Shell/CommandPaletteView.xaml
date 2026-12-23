@@ -43,6 +43,26 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </Grid>
+                <Expander x:Name="EditTrail" DockPanel.Dock="Top" Margin="16,0,16,10"
+                          Header="{loc:Loc Key=Edit.Trail.Title}"
+                          DataContext="{Binding Palette, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Grid Margin="4,4,4,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Button Content="{Binding UndoEntry.Label}" Style="{StaticResource Ovl.Button}" HorizontalAlignment="Left"
+                                Command="{Binding ExecuteEntryCommand}" CommandParameter="{Binding UndoEntry}" />
+                        <Button Grid.Column="2" Content="{Binding RedoEntry.Label}" Style="{StaticResource Ovl.Button}" HorizontalAlignment="Left"
+                                Command="{Binding ExecuteEntryCommand}" CommandParameter="{Binding RedoEntry}" />
+                        <ScrollViewer Grid.Row="1" Grid.ColumnSpan="3" MaxHeight="128" Margin="0,6,0,0"
+                                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding UndoHistory}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="2" Text="{Binding RedoHistory}" TextWrapping="Wrap" />
+                            </Grid>
+                        </ScrollViewer>
+                    </Grid>
+                </Expander>
                 <Expander x:Name="ShortcutSettings" DockPanel.Dock="Top" Margin="16,0,16,12"
                           Header="{loc:Loc Key=Shortcut.Title}" AutomationProperties.AutomationId="ShortcutSettings"
                           DataContext="{Binding Palette, RelativeSource={RelativeSource AncestorType=UserControl}}">

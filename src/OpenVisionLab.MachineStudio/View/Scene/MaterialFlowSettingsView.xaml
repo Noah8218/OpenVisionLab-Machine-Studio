@@ -123,7 +123,7 @@
                                                             </StackPanel.Style>
                                                             <TextBlock Text="{loc:Loc MaterialFlow.ExitRoute}" Foreground="{DynamicResource Ovl.muted}" />
                                                             <ComboBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Route}"
-                                                                      MinHeight="36" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
+                                                                      MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
                                                         </StackPanel>
                                                         <StackPanel Visibility="{Binding IsBuffer, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                             <TextBlock Style="{StaticResource Ovl.Text.Secondary.Wrap}"><Run Text="{loc:Loc MaterialSlots.ReceivingUnit}" /><Run Text=" · " /><Run Text="{Binding ReceivingUnitName, Mode=OneWay}" /></TextBlock>
@@ -146,18 +146,18 @@
                             <StackPanel Margin="0,12,8,0" IsEnabled="{Binding CanEdit}">
                                 <TextBlock Text="{loc:Loc MaterialFlow.SaveHint}" Margin="0,8,0,16" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.ProductName}" Foreground="{DynamicResource Ovl.muted}" />
-                                <TextBox x:Name="MaterialWorkpieceNameTextBox" Text="{Binding WorkpieceName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.ProductName}" />
+                                <TextBox x:Name="MaterialWorkpieceNameTextBox" Text="{Binding WorkpieceName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.ProductName}" />
                                 <CheckBox Content="{loc:Loc MaterialFlow.EnableTransfer}" IsChecked="{Binding Enabled}" Margin="0,0,0,14" AutomationProperties.Name="{loc:Loc MaterialFlow.EnableTransfer}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.RepeatCountHint}" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
-                                <TextBox Text="{Binding RepeatCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UsesLegacyRepeats}" MaxLength="3" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.RepeatCount}" />
+                                <TextBox Text="{Binding RepeatCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UsesLegacyRepeats}" MaxLength="3" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.RepeatCount}" />
                                 <CheckBox Content="{loc:Loc MaterialFlow.UseTotalSupply}" IsChecked="{Binding UseTotalFeedCount}" Margin="0,8,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.UseTotalSupply}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.TotalSupply}" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
-                                <TextBox Text="{Binding TotalFeedCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UseTotalFeedCount}" MaxLength="3" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.TotalSupply}" />
+                                <TextBox Text="{Binding TotalFeedCount, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding UseTotalFeedCount}" MaxLength="3" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.TotalSupply}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.SupplyCompletionHint}" Margin="0,0,0,12" Style="{StaticResource Ovl.Text.Secondary.Wrap}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.OkRoute}" Foreground="{DynamicResource Ovl.muted}" />
-                                <TextBox Text="{Binding OkRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.OkRoute}" />
+                                <TextBox Text="{Binding OkRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.OkRoute}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.NgRoute}" Foreground="{DynamicResource Ovl.muted}" />
-                                <TextBox Text="{Binding NgRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.NgRoute}" />
+                                <TextBox Text="{Binding NgRoute, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.NgRoute}" />
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
@@ -170,9 +170,9 @@
                     <TextBlock Text="{Binding ValidationText}" TextWrapping="Wrap" Margin="0,0,0,4"
                                Foreground="{DynamicResource Ovl.text}" AutomationProperties.LiveSetting="Polite" />
                     <WrapPanel HorizontalAlignment="Right">
-                        <Button Content="{loc:Loc Shell.Defaults}" Command="{Binding ResetCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
-                        <Button Content="{loc:Loc Project.Cancel}" Command="{Binding CancelCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
-                        <Button Content="{loc:Loc MaterialFlow.Apply}" Command="{Binding ApplyCommand}" Style="{StaticResource Ovl.Button.Primary}"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" Content="{loc:Loc Shell.Defaults}" Command="{Binding ResetCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" Content="{loc:Loc Project.Cancel}" Command="{Binding CancelCommand}" Style="{StaticResource Ovl.Button}" Margin="0,0,6,4" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" Content="{loc:Loc MaterialFlow.Apply}" Command="{Binding ApplyCommand}" Style="{StaticResource Ovl.Button.Primary}"
                                 Margin="0,0,0,4" AutomationProperties.Name="{loc:Loc MaterialFlow.ApplySettings}" />
                     </WrapPanel>
                 </StackPanel>

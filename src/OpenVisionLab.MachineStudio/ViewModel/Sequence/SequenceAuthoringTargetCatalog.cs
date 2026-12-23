@@ -97,7 +97,7 @@ internal sealed class SequenceAuthoringTargetCatalog
     {
         var targets = new List<SequenceAuthoringTarget>();
         targets.AddRange(project.Stations.SelectMany(station => station.Units).Select(unit =>
-            new SequenceAuthoringTarget(unit.Id, TargetDisplayName(UnitName(unit), unit.Id), SequenceAuthoringTargetKind.Unit)));
+            new SequenceAuthoringTarget(unit.Id, TargetDisplayName(UnitName(project, unit), unit.Id), SequenceAuthoringTargetKind.Unit)));
         var signalNames = BuildSignalNames(project, layout);
         var channelTags = DeviceDisplayTag.ForChannels(project);
         targets.AddRange(project.Channels
@@ -286,7 +286,8 @@ internal sealed class SequenceAuthoringTargetCatalog
     }
 
     /// <summary>현재 배치 기준 신호 이름(채널 ID → "장치 이름 · 라벨"). 장치에 묶인 채널만 들어 있다. 장치별 스텝 표의 [신호] 보기가 쓴다(시안 signalsOf).</summary>
-    internal static IReadOnlyDictionary<string, string> SignalNames(MachineProjectDocument project) => BuildSignalNames(project, GetActiveLayout(project));
+    internal static IReadOnlyDictionary<string, string> SignalNames(MachineProjectDocument project, string? onlyChannel = null) =>
+        BuildSignalNames(project, GetActiveLayout(project), onlyChannel);
 
     /// <summary>
     /// 시안 v26 R04: 타이밍 차트 줄 이름. 기록 태그(신호 채널 ID, 축은 "축 ID.pos")를 장치 이름으로 바꾼다(예: 검사 컨베이어 · 카메라 이송 축).
@@ -303,26 +304,30 @@ internal sealed class SequenceAuthoringTargetCatalog
     }
 
     // spec5:1856 신호 이름 = 장치 이름 + " · " + 라벨(실행 · 전진 명령 · 전진 완료 · 후진 완료 · 감지 · 출력 · 입력). 신호 대기 자동 이름에 쓴다.
-    private static Dictionary<string, string> BuildSignalNames(MachineProjectDocument project, MachineLayoutDefinition? layout)
+    private static Dictionary<string, string> BuildSignalNames(MachineProjectDocument project, MachineLayoutDefinition? layout, string? onlyChannel = null)
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         void Add(string? channelId, DeviceDefinition device, string labelKey)
         {
-            if (!string.IsNullOrEmpty(channelId))
+            if (!string.IsNullOrEmpty(channelId) && (onlyChannel is null || channelId == onlyChannel))
                 names.TryAdd(channelId, $"{DeviceDisplayName(layout, device)} · {OpenVisionLanguageService.T(labelKey)}");
         }
         foreach (var device in project.Devices)
         {
             Add(device.Conveyor?.RunCommandChannelId, device, "Seq.SignalLabel.Run");
             // 역할 실습 R1(웨이퍼, 2026-12-06) D4: 진공 흡착(프리셋 vacuum)은 같은 신호를 진공 ON 명령 · 흡착 확인 · 해제 확인으로 부른다.
-            bool vacuum = layout?.Components.Any(part => part.BehaviorBindingId == device.Id && part.Kind == LayoutComponentKind.PneumaticCylinder && part.Preset == "vacuum") == true;
+            bool vacuum = device.Cylinder is { } cylinder &&
+                (onlyChannel is null || onlyChannel == cylinder.ExtendCommandChannelId || onlyChannel == cylinder.ExtendedSensorChannelId || onlyChannel == cylinder.RetractedSensorChannelId) &&
+                layout?.Components.Any(part => part.BehaviorBindingId == device.Id && part.Kind == LayoutComponentKind.PneumaticCylinder && part.Preset == "vacuum") == true;
             Add(device.Cylinder?.ExtendCommandChannelId, device, vacuum ? "Seq.SignalLabel.VacuumOn" : "Seq.SignalLabel.CylinderExtend");
             Add(device.Cylinder?.ExtendedSensorChannelId, device, vacuum ? "Seq.SignalLabel.VacuumHeld" : "Seq.SignalLabel.Extended");
             Add(device.Cylinder?.RetractedSensorChannelId, device, vacuum ? "Seq.SignalLabel.VacuumReleased" : "Seq.SignalLabel.Retracted");
             Add(device.Sensor?.OutputChannelId, device, "Seq.SignalLabel.Detect");
             if (device.Kind == DeviceKind.IoBlock)
                 foreach (string channelId in device.ChannelIds)
-                    Add(channelId, device, project.Channels.FirstOrDefault(channel => channel.Id == channelId)?.Kind == ChannelKind.DigitalInput ? "Seq.SignalLabel.Input" : "Seq.SignalLabel.Output");
+                    if (onlyChannel is null || onlyChannel == channelId)
+                        Add(channelId, device, project.Channels.FirstOrDefault(channel => channel.Id == channelId)?.Kind == ChannelKind.DigitalInput ? "Seq.SignalLabel.Input" : "Seq.SignalLabel.Output");
+            if (onlyChannel is not null && names.Count > 0) break;
         }
         return names;
     }
@@ -337,9 +342,12 @@ internal sealed class SequenceAuthoringTargetCatalog
         return target.Name.EndsWith(suffix, StringComparison.Ordinal) ? target.Name[..^suffix.Length] : target.Name;
     }
 
-    private static string UnitName(MachineUnitDefinition unit) => string.IsNullOrWhiteSpace(unit.SlotName)
-        ? unit.Name
-        : string.IsNullOrWhiteSpace(unit.Name) ? unit.SlotName : $"{unit.Name} / {unit.SlotName}";
+    private static string UnitName(MachineProjectDocument project, MachineUnitDefinition unit)
+    {
+        var name = ScreenNames.ExampleLabel(project, "Unit", unit.Id, unit.Name);
+        if (string.IsNullOrWhiteSpace(unit.SlotName)) return name;
+        return string.IsNullOrWhiteSpace(name) ? unit.SlotName : $"{name} / {unit.SlotName}";
+    }
 
     private static string BoundPartName(MachineLayoutDefinition? layout, string id, string fallback, SequenceAuthoringTargetKind kind) =>
         ScreenNames.BoundPartName(layout, id, kind == SequenceAuthoringTargetKind.Axis

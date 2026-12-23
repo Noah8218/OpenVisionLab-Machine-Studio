@@ -32,18 +32,30 @@
             <Setter Property="Padding" Value="8,4" /><Setter Property="Margin" Value="4,0,0,0" />
         </Style>
         <DataTemplate x:Key="SignalWaitPath">
+            <DataTemplate.Resources>
+                <Style x:Key="SignalWaitButton" TargetType="Button" BasedOn="{StaticResource ObservationButton}">
+                    <Setter Property="AutomationProperties.Name">
+                        <Setter.Value>
+                            <MultiBinding StringFormat="{}{0} · {1}">
+                                <Binding Path="Content" RelativeSource="{RelativeSource Self}" />
+                                <Binding Path="Text" />
+                            </MultiBinding>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </DataTemplate.Resources>
             <StackPanel Margin="0,6,0,0">
                 <TextBlock Text="{Binding Text, Converter={StaticResource KoreanWordWrappingConverter}}" TextWrapping="Wrap" />
                 <WrapPanel Margin="-4,4,0,0">
-                    <Button Content="{loc:Loc SignalWait.OpenWait}" Style="{StaticResource ObservationButton}"
+                    <Button Content="{loc:Loc SignalWait.OpenWait}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.OpenMutualWaitStepCommand, RelativeSource={RelativeSource AncestorType=local:SimulationObservationView}}" CommandParameter="{Binding Wait}" />
-                    <Button Content="{loc:Loc SignalWait.OpenSignal}" Style="{StaticResource ObservationButton}"
+                    <Button Content="{loc:Loc SignalWait.OpenSignal}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.OpenMutualWaitSignalCommand, RelativeSource={RelativeSource AncestorType=local:SimulationObservationView}}" CommandParameter="{Binding SignalId}" />
-                    <Button Content="{loc:Loc SignalWait.OpenWriter}" Style="{StaticResource ObservationButton}"
+                    <Button Content="{loc:Loc SignalWait.OpenWriter}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.OpenMutualWaitStepCommand, RelativeSource={RelativeSource AncestorType=local:SimulationObservationView}}" CommandParameter="{Binding Writer}" />
                     <Button Content="{loc:Loc SignalWait.OpenTimeout}" CommandParameter="{Binding Timeout}"
                             Command="{Binding DataContext.OpenMutualWaitStepCommand, RelativeSource={RelativeSource AncestorType=local:SimulationObservationView}}">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource ObservationButton}"><Style.Triggers>
+                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SignalWaitButton}"><Style.Triggers>
                             <DataTrigger Binding="{Binding Timeout}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                         </Style.Triggers></Style></Button.Style>
                     </Button>
@@ -111,8 +123,7 @@
                             <Border Margin="0,0,0,8" Padding="8" BorderThickness="1" BorderBrush="{DynamicResource Ovl.warn}" CornerRadius="{DynamicResource Ovl.Radius.Control}">
                                 <StackPanel>
                                     <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
-                                    <ContentPresenter Content="{Binding First}" ContentTemplate="{StaticResource SignalWaitPath}" />
-                                    <ContentPresenter Content="{Binding Second}" ContentTemplate="{StaticResource SignalWaitPath}" />
+                                    <ItemsControl ItemsSource="{Binding Paths}" ItemTemplate="{StaticResource SignalWaitPath}" />
                                 </StackPanel>
                             </Border>
                         </DataTemplate></ItemsControl.ItemTemplate>

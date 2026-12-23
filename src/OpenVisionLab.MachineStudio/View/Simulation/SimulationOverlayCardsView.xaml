@@ -67,7 +67,6 @@
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
         </Style>
-        <Style x:Key="OverlayCard.RowText" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}" />
         <Style x:Key="OverlayCard.AlarmCount" TargetType="Run">
             <Setter Property="Text" Value="{Binding RunHistory.LatestAlarmStopCount, Mode=OneWay}" />
             <Style.Triggers>
@@ -252,8 +251,9 @@
                                 <Style TargetType="ScrollViewer" BasedOn="{StaticResource Ovl.ScrollViewer.Thin}">
                                     <Setter Property="MaxHeight" Value="138" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value=""><Setter Property="MaxHeight" Value="120" /></DataTrigger>
-                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value="{x:Null}"><Setter Property="MaxHeight" Value="120" /></DataTrigger>
+                                        <!-- 대기 줄이 없을 때도 그 높이(18)를 투명 여백으로 남겨 카드 높이를 한 가지로 둔다(스텝마다 카드가 18 px 늘고 줄던 문제). -->
+                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value=""><Setter Property="MaxHeight" Value="120" /><Setter Property="Margin" Value="0,0,0,18" /></DataTrigger>
+                                        <DataTrigger Binding="{Binding SimulationProgressWaitText}" Value="{x:Null}"><Setter Property="MaxHeight" Value="120" /><Setter Property="Margin" Value="0,0,0,18" /></DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </ScrollViewer.Style>
@@ -269,7 +269,7 @@
                                         <StackPanel>
                                         <StackPanel Orientation="Horizontal" Height="20">
                                             <TextBlock Width="22" FontSize="{DynamicResource Ovl.FontSize.11}" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="{Binding NumberText}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Style.Triggers><DataTrigger Binding="{Binding IsPassed}" Value="True"><Setter Property="Text" Value="✓" /><Setter Property="Foreground" Value="{DynamicResource Ovl.ok}" /></DataTrigger><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Text" Value="{Binding NumberText}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></DataTrigger><DataTrigger Binding="{Binding StopKind}" Value="alarm"><Setter Property="Text" Value="!" /><Setter Property="Foreground" Value="{DynamicResource Ovl.bad}" /></DataTrigger><DataTrigger Binding="{Binding StopKind}" Value="stop"><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}"><Style.Triggers><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+                                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Label}"><Style.Triggers><DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Ovl.text}" /><Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
                                         </StackPanel>
                                         <!-- 사용자 결정 2026-12-05(D1 b): 현재 스텝이 기다리는 중이면 "무엇을 · 목표 대기 · 지금 실제 · 경과 / 제한" 한 줄(MainViewModel.SimulationProgressWaitText).
                                              현재 스텝이 아니거나 기다리는 스텝이 아니면 접힌다. 줄이 넘치면 줄임표로 자르고 전체 글은 도움말로 보인다. -->
@@ -402,7 +402,7 @@
                                     </Button.Style>
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /></Grid.ColumnDefinitions>
-                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.11}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock FontSize="{DynamicResource Ovl.FontSize.11}" Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" />
                                         <TextBlock x:Name="RecentCameraSelectedMark" Grid.Column="1" Text="✓" HorizontalAlignment="Right" FontSize="{DynamicResource Ovl.FontSize.11}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
@@ -586,11 +586,11 @@
                                             </Style>
                                         </Border.Style>
                                     </Border>
-                                    <TextBlock Grid.Column="1" Style="{StaticResource OverlayCard.RowText}" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Item.CurrentName}" ToolTip="{Binding Item.CurrentName}" />
+                                    <TextBlock Grid.Column="1" Style="{StaticResource Ovl.Text.Label}" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Item.CurrentName}" ToolTip="{Binding Item.CurrentName}" />
                                     <!-- 사용자 결정 2026-12-05(D4 b): 장비 목록 · 속성 열과 같은 화면 태그(CV-01 · AX-01 …). 0부터 세는 채널 코드는 진단용 도움말에만 둔다.
                                          글꼴도 장비 배치 목록의 태그(EquipmentOutlineView: 본문 글꼴 11 · muted · 보통 굵기)와 같게 한다(시안 v28 "목록 카드 태그를 다른 화면과 같게", 시각 QA S-08). -->
                                     <TextBlock x:Name="SimulationDeviceRowCode" Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding DisplayTag, Mode=OneWay}" ToolTip="{Binding ChannelCodeToolTip, Mode=OneWay}" />
-                                    <TextBlock x:Name="SimulationDeviceRowState" Grid.Column="3" Style="{StaticResource OverlayCard.RowText}" Margin="8,0,0,0" Text="{Binding StateText, Mode=OneWay}" />
+                                    <TextBlock x:Name="SimulationDeviceRowState" Grid.Column="3" Style="{StaticResource Ovl.Text.Label}" Margin="8,0,0,0" Text="{Binding StateText, Mode=OneWay}" />
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -692,7 +692,7 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Style="{StaticResource OverlayCard.RowText}" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Title}" ToolTip="{Binding Title}" />
+                                    <TextBlock Style="{StaticResource Ovl.Text.Label}" VerticalAlignment="Center" Foreground="{DynamicResource Ovl.text}" TextTrimming="CharacterEllipsis" Text="{Binding Title}" ToolTip="{Binding Title}" />
                                     <ovl:OvlBadge x:Name="SimulationValidationRowState" Grid.Column="1" Margin="8,0,0,0" Kind="Status" Tone="{Binding RowStateTone}" Content="{Binding RowStateText}" />
                                 </Grid>
                             </DataTemplate>

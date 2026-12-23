@@ -36,7 +36,7 @@ public sealed class SequenceSensorCommandDraftViewModel : ViewModelBase
     private const double MaxTimeoutSeconds = 120;
 
     private readonly SequenceEditorViewModel _editor;
-    private readonly IReadOnlyDictionary<string, string> _deviceTags;
+    private readonly IReadOnlyDictionary<string, string> _partLabels;
     private readonly IReadOnlyDictionary<string, string> _channelTags;
     private bool _isDraftStage;
     private SensorCommandSource? _selectedSource;
@@ -59,7 +59,7 @@ public sealed class SequenceSensorCommandDraftViewModel : ViewModelBase
             else if (TryApply()) CloseRequested?.Invoke();
         });
         // 시안처럼 장치는 "CV-01", 신호는 "SEN-01.det" 꼬리표로 보인다(저장 ID는 그대로).
-        _deviceTags = DeviceDisplayTag.ForDevices(editor.Project);
+        _partLabels = ScreenNames.LayoutPartLabels(editor.Project);
         _channelTags = DeviceDisplayTag.ForChannels(editor.Project);
         var parts = UnitParts();
         Sources = parts.SelectMany(InputSignals).ToArray();
@@ -207,21 +207,21 @@ public sealed class SequenceSensorCommandDraftViewModel : ViewModelBase
     {
         if (Device(part) is not { } device) yield break;
         if (part.Kind == LayoutComponentKind.DigitalSensor && device.Sensor?.OutputChannelId is { Length: > 0 } detect)
-            yield return new($"{part.Name} · {Tr("감지")}", part, detect);
+            yield return new($"{_partLabels.GetValueOrDefault(part.Id, part.Name)} · {Tr("감지")}", part, detect);
         if (part.Kind == LayoutComponentKind.PneumaticCylinder && device.Cylinder is { } cylinder)
         {
-            if (cylinder.ExtendedSensorChannelId is { Length: > 0 } extended) yield return new($"{part.Name} · {Tr("전진 완료")}", part, extended);
-            if (cylinder.RetractedSensorChannelId is { Length: > 0 } retracted) yield return new($"{part.Name} · {Tr("후진 완료")}", part, retracted);
+            if (cylinder.ExtendedSensorChannelId is { Length: > 0 } extended) yield return new($"{_partLabels.GetValueOrDefault(part.Id, part.Name)} · {Tr("전진 완료")}", part, extended);
+            if (cylinder.RetractedSensorChannelId is { Length: > 0 } retracted) yield return new($"{_partLabels.GetValueOrDefault(part.Id, part.Name)} · {Tr("후진 완료")}", part, retracted);
         }
         if (part.Kind == LayoutComponentKind.DigitalIo)
-            foreach (var input in Channels(device, ChannelKind.DigitalInput)) yield return new($"{part.Name} · {Tr("입력")}", part, input);
+            foreach (var input in Channels(device, ChannelKind.DigitalInput)) yield return new($"{_partLabels.GetValueOrDefault(part.Id, part.Name)} · {Tr("입력")}", part, input);
     }
 
     // 시안 r43WireSelect의 명령 대상: 출력 신호가 있는 장치(컨베이어 실행 · 실린더 전진 명령 · I/O 출력)와 카메라.
     private SensorCommandTarget? CommandTarget(LayoutComponentDefinition part)
     {
         if (Device(part) is not { } device) return null;
-        string display = $"{part.Name} / {_deviceTags.GetValueOrDefault(device.Id) ?? part.Id}";
+        string display = _partLabels.GetValueOrDefault(part.Id, part.Name);
         if (part.Kind == LayoutComponentKind.Camera && device.Camera is not null) return new(display, part, null, device);
         string? output = part.Kind switch
         {

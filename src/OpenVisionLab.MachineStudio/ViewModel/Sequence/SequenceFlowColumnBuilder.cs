@@ -12,7 +12,7 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 public sealed record SequenceFlowColumn(string Name, int Depth, IReadOnlyList<SequenceTaskGroupViewModel> Groups)
 {
     public int StepCount => Groups.Sum(group => group.Steps.Count);
-    public string StepCountText => string.Format(OpenVisionLanguageService.T("Seq.Flow.StepCount"), StepCount);
+    public string StepCountText => string.Format(OpenVisionLanguageService.T(StepCount == 1 ? "Seq.Flow.OneStep" : "Seq.Flow.StepCount"), StepCount);
     // 노드는 두 하위 열에 열 우선으로 채운다(시안 상태 20: 4개 = 2행, 7개 = 4행).
     public int SubColumns => Groups.Count > 1 ? 2 : 1;
     public int Rows => (Groups.Count + 1) / 2;

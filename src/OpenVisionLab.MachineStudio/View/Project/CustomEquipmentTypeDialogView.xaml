@@ -28,19 +28,19 @@
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,8,0">
                                 <TextBlock Text="{loc:Tr 이름}" Margin="0,0,0,4" />
-                                <TextBox x:Name="TypeNameBox" Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                <TextBox x:Name="TypeNameBox" Style="{StaticResource Ovl.TextBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}"
                                          Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Tr 이름}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,8,0">
                                 <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Category}" Margin="0,0,0,4" />
-                                <ComboBox Style="{StaticResource Ovl.ComboBox}" MinHeight="28" ItemsSource="{Binding CategoryChoices}"
+                                <ComboBox Style="{StaticResource Ovl.ComboBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" ItemsSource="{Binding CategoryChoices}"
                                           DisplayMemberPath="Text" SelectedValuePath="Id" SelectedValue="{Binding Category}"
                                           AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Category}" />
                             </StackPanel>
                         </UniformGrid>
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Action}" Margin="0,0,0,4" />
-                            <ComboBox x:Name="ActionBox" Style="{StaticResource Ovl.ComboBox}" MinHeight="28" ItemsSource="{Binding ActionChoices}"
+                            <ComboBox x:Name="ActionBox" Style="{StaticResource Ovl.ComboBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" ItemsSource="{Binding ActionChoices}"
                                       DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Action}"
                                       AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Action}" />
                         </StackPanel>
@@ -53,7 +53,7 @@
                                     <StackPanel Margin="0,0,8,6">
                                         <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,0,0,4" />
                                         <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding Label}"
-                                                 Style="{StaticResource Ovl.TextBox}" MinHeight="28" />
+                                                 Style="{StaticResource Ovl.TextBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -71,13 +71,13 @@
                             <StackPanel Margin="0,0,8,0" Visibility="{Binding ShowsMotion, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Text="{loc:Loc Key=Equipment.CustomType.MotionSeconds}" Margin="0,0,0,4" />
                                 <TextBox x:Name="MotionBox" Text="{Binding MotionText, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                         Style="{StaticResource Ovl.TextBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}"
                                          AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.MotionSeconds}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="{loc:Loc Key=Equipment.CustomType.Description}" Margin="0,0,0,4" />
                                 <TextBox x:Name="DescriptionBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
-                                         Style="{StaticResource Ovl.TextBox}" MinHeight="28"
+                                         Style="{StaticResource Ovl.TextBox}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}"
                                          AutomationProperties.Name="{loc:Loc Key=Equipment.CustomType.Description}" />
                             </StackPanel>
                         </UniformGrid>
@@ -115,9 +115,9 @@
                 </ScrollViewer>
                 <DockPanel Grid.Row="2">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="CloseTypeButton" Command="{Binding CloseCommand}" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button}" />
-                        <Button x:Name="SaveTypeButton" Command="{Binding SaveCommand}" Content="{loc:Tr 저장}"
-                                Style="{StaticResource Ovl.Button}" Margin="8,0,0,0" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseTypeButton" Command="{Binding CloseCommand}" Content="{loc:Tr 닫기}" Style="{StaticResource Ovl.Button}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="SaveTypeButton" Command="{Binding SaveCommand}" Content="{loc:Tr 저장}"
+                                Style="{StaticResource Ovl.Button.Primary}" Margin="8,0,0,0" />
                     </StackPanel>
                     <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                Foreground="{DynamicResource Ovl.bad}" VerticalAlignment="Center" Margin="0,0,8,0" />

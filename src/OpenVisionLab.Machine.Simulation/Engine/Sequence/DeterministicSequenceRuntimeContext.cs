@@ -659,6 +659,12 @@ internal sealed class DeterministicSequenceRuntimeContext : ISequenceRuntimeCont
                 _emit("Vision", "CameraInspectionNoJudgment", "No judgment (capture only) — excluded from branching", _eventTick, _eventTime);
             return read;
         }
+        if (_unitId is not null && read.IsSuccess && read.State is SequenceVisionResultState.Passed or SequenceVisionResultState.Failed
+            && _unitMaterialFlow?.ImageInspectionPath(_unitId) is { } imagePath && imagePath.Manages(cameraId)
+            && !imagePath.Consume(_location.SequenceId, _location.StepId, cameraId, acquisitionId, snapshot.Result?.WorkpieceInstanceId,
+                read.State, snapshot.Result?.ExternalResultEvidence))
+            return SequenceVisionResultReadResult.Failure(SequenceContextErrorCode.Rejected,
+                "The external image result does not match the required product inspection step.");
         if (_unitId is not null && _unitMaterialFlow is not null && read.IsSuccess
             && _unitMaterialFlow.TryRecordInspection(_unitId, cameraId, snapshot.Result?.WorkpieceInstanceId, read.State)
             && snapshot.Result is { WorkpieceInstanceId: { } product } result)

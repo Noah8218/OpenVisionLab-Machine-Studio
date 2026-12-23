@@ -23,7 +23,7 @@
             <Setter Property="ContentTemplate">
                 <Setter.Value>
                     <DataTemplate>
-                        <TextBlock Text="{Binding}" FontSize="11" />
+                        <TextBlock Text="{Binding}" FontSize="{DynamicResource Ovl.FontSize.12}" />
                     </DataTemplate>
                 </Setter.Value>
             </Setter>

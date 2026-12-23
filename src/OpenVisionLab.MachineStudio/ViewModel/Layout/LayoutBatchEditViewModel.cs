@@ -12,18 +12,18 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
     private readonly MachineLayoutViewModel _layout;
     private readonly MachineProjectDocument _project;
     private readonly (LayoutItem Item, DeviceDefinition Device)[] _targets;
-    private readonly bool _sensor;
+    private readonly LayoutComponentKind _kind;
     private double[] _before = [];
     private string _value = string.Empty;
     private int _field;
 
     private LayoutBatchEditViewModel(MachineLayoutViewModel layout, MachineProjectDocument project,
-        (LayoutItem Item, DeviceDefinition Device)[] targets, bool sensor)
+        (LayoutItem Item, DeviceDefinition Device)[] targets, LayoutComponentKind kind)
     {
         _layout = layout;
         _project = project;
         _targets = targets;
-        _sensor = sensor;
+        _kind = kind;
         ApplyCommand = new RelayCommand(_ => Apply(), _ => CanApply);
         CancelCommand = new RelayCommand(_ => Reset());
         Reset();
@@ -31,9 +31,19 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
 
     public RelayCommand ApplyCommand { get; }
     public RelayCommand CancelCommand { get; }
-    public string[] Fields => _sensor
-        ? [OpenVisionLanguageService.T("R24.Field.onDelay"), OpenVisionLanguageService.T("R24.Field.offDelay")]
-        : [OpenVisionLanguageService.T("R24.Field.speed")];
+    public string[] Fields => _kind switch
+    {
+        LayoutComponentKind.DigitalSensor => [OpenVisionLanguageService.T("R24.Field.onDelay"), OpenVisionLanguageService.T("R24.Field.offDelay")],
+        LayoutComponentKind.Camera => [OpenVisionLanguageService.T("Vision.CardLabelExposure"), OpenVisionLanguageService.T("Vision.CardLabelGain")],
+        LayoutComponentKind.PneumaticCylinder => [OpenVisionLanguageService.T("Properties.ExtendDuration") + " (ms)", OpenVisionLanguageService.T("Properties.RetractDuration") + " (ms)"],
+        _ => [OpenVisionLanguageService.T("R24.Field.speed")]
+    };
+    public string Unit => _kind switch
+    {
+        LayoutComponentKind.Camera => _field == 0 ? "µs" : "dB",
+        LayoutComponentKind.Conveyor => "mm/s",
+        _ => "ms"
+    };
 
     public int Field
     {
@@ -59,7 +69,13 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
         {
             if (_layout.SelectedComponentEditor?.HasPendingInspectorDraft == true) return Format("Conflict");
             if (_value.Length == 0 || TryRead(out _)) return string.Empty;
-            return _sensor ? Format("Integer") : Format("Number", 1, 3000);
+            return _kind switch
+            {
+                LayoutComponentKind.DigitalSensor => Format("Integer"),
+                LayoutComponentKind.PneumaticCylinder => Format("Travel", _project.Simulation.FixedStepMilliseconds),
+                LayoutComponentKind.Camera => _field == 0 ? Format("Exposure") : Format("Number", VirtualCameraDefinition.MinGainDb, VirtualCameraDefinition.MaxGainDb),
+                _ => Format("Number", 1, 3000)
+            };
         }
     }
 
@@ -70,7 +86,7 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
             var valid = TryRead(out var next);
             return _targets.Select((row, index) =>
                 $"{LayoutPlacementImpact.Name(_layout, row.Item)}   {_before[index]}" +
-                (valid ? $" → {next}" : string.Empty) + (_sensor ? " ms" : " mm/s")).ToArray();
+                (valid ? $" → {next}" : string.Empty) + " " + Unit).ToArray();
         }
     }
 
@@ -81,26 +97,47 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
     {
         if (project is null || selection.Count < 2) return null;
         var kind = selection[0].Component?.Kind;
-        if (kind is not (LayoutComponentKind.DigitalSensor or LayoutComponentKind.Conveyor)) return null;
-        var sensor = kind == LayoutComponentKind.DigitalSensor;
+        if (kind is null) return null;
         var targets = new List<(LayoutItem, DeviceDefinition)>();
         var bindings = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in selection)
         {
             if (item.Component?.Kind != kind || item.BehaviorBindingId is not { Length: > 0 } binding || !bindings.Add(binding) ||
                 project.Devices.Where(device => device.Id == binding).Take(2).ToArray() is not [var device] ||
-                (sensor ? device.Sensor is null : device.Conveyor is null)) return null;
+                !Supports(kind.Value, device)) return null;
             targets.Add((item, device));
         }
-        return new(layout, project, targets.ToArray(), sensor);
+        return new(layout, project, targets.ToArray(), kind.Value);
     }
 
-    private double Read(DeviceDefinition device) => !_sensor ? device.Conveyor!.SpeedUnitsPerSecond
-        : _field == 0 ? device.Sensor!.OnDelayMilliseconds : device.Sensor!.OffDelayMilliseconds;
+    private static bool Supports(LayoutComponentKind kind, DeviceDefinition device) => kind switch
+    {
+        LayoutComponentKind.DigitalSensor => device.Sensor is not null,
+        LayoutComponentKind.Conveyor => device.Conveyor is not null,
+        LayoutComponentKind.Camera => device.Camera is not null,
+        LayoutComponentKind.PneumaticCylinder => device.Cylinder is not null,
+        _ => false
+    };
 
-    private bool TryRead(out double value) =>
-        double.TryParse(Value, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
-        (_sensor ? value is >= 0 and <= 2000 && value == Math.Truncate(value) : value is >= 1 and <= 3000);
+    private double Read(DeviceDefinition device) => _kind switch
+    {
+        LayoutComponentKind.DigitalSensor => _field == 0 ? device.Sensor!.OnDelayMilliseconds : device.Sensor!.OffDelayMilliseconds,
+        LayoutComponentKind.Camera => _field == 0 ? device.Camera!.EffectiveExposureUs : device.Camera!.GainDb ?? 0,
+        LayoutComponentKind.PneumaticCylinder => _field == 0 ? device.Cylinder!.ExtendDurationMilliseconds : device.Cylinder!.RetractDurationMilliseconds,
+        _ => device.Conveyor!.SpeedUnitsPerSecond
+    };
+
+    private bool TryRead(out double value)
+    {
+        if (!double.TryParse(Value, NumberStyles.Float, CultureInfo.CurrentCulture, out value)) return false;
+        return _kind switch
+        {
+            LayoutComponentKind.DigitalSensor => value is >= 0 and <= 2000 && value == Math.Truncate(value),
+            LayoutComponentKind.Camera => _field == 0 ? VirtualCameraDefinition.IsValidExposure(value) : VirtualCameraDefinition.IsValidGain(value),
+            LayoutComponentKind.PneumaticCylinder => value is > 0 and <= 600000 && value % _project.Simulation.FixedStepMilliseconds == 0,
+            _ => value is >= 1 and <= 3000
+        };
+    }
 
     private void Reset()
     {
@@ -108,6 +145,7 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
         _value = string.Empty;
         OnPropertyChanged(nameof(Value));
         OnPropertyChanged(nameof(Current));
+        OnPropertyChanged(nameof(Unit));
         Refresh();
     }
 
@@ -123,7 +161,7 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
         if (!CanApply || !TryRead(out var value)) return;
         if (!_layout.SelectedItems.SequenceEqual(_targets.Select(row => row.Item)) ||
             _targets.Where((row, index) => row.Item.BehaviorBindingId != row.Device.Id ||
-                !_project.Devices.Contains(row.Device) || (_sensor ? row.Device.Sensor is null : row.Device.Conveyor is null) ||
+                !_project.Devices.Contains(row.Device) || row.Item.Component?.Kind != _kind || !Supports(_kind, row.Device) ||
                 Read(row.Device) != _before[index]).Any())
         {
             _layout.StatusNotice?.Invoke(Format("Stale"));
@@ -135,12 +173,24 @@ public sealed class LayoutBatchEditViewModel : ViewModelBase
             foreach (var (_, device) in _targets)
             {
                 if (Read(device) == value) continue;
-                if (!_sensor) device.Conveyor!.SpeedUnitsPerSecond = value;
-                else
+                switch (_kind)
                 {
-                    if (_field == 0) device.Sensor!.OnDelayMilliseconds = (int)value;
-                    else device.Sensor!.OffDelayMilliseconds = (int)value;
-                    device.Sensor.UseMillisecondDelays = true;
+                    case LayoutComponentKind.Camera:
+                        if (_field == 0) device.Camera!.ExposureMicroseconds = (int)value;
+                        else device.Camera!.GainDb = value;
+                        break;
+                    case LayoutComponentKind.PneumaticCylinder:
+                        if (_field == 0) device.Cylinder!.ExtendDurationMilliseconds = (int)value;
+                        else device.Cylinder!.RetractDurationMilliseconds = (int)value;
+                        break;
+                    case LayoutComponentKind.DigitalSensor:
+                        if (_field == 0) device.Sensor!.OnDelayMilliseconds = (int)value;
+                        else device.Sensor!.OffDelayMilliseconds = (int)value;
+                        device.Sensor.UseMillisecondDelays = true;
+                        break;
+                    case LayoutComponentKind.Conveyor:
+                        device.Conveyor!.SpeedUnitsPerSecond = value;
+                        break;
                 }
             }
         });

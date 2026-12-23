@@ -16,6 +16,7 @@ public sealed class PropertiesViewModel : ViewModelBase
 {
     private readonly ObservableCollection<PropertyItem> _items = new();
     private object? _currentModel;
+    internal Func<MachineProjectDocument>? Project { get; init; }
 
     public PropertiesViewModel()
     {
@@ -145,8 +146,12 @@ public sealed class PropertiesViewModel : ViewModelBase
     {
         _items.Clear();
         _items.Add(new PropertyItem(LocalizeLabel("Type"), LocalizeValue(component.Kind.ToString()), LocalizeCategory("Metadata")));
-        _items.Add(new PropertyItem(LocalizeLabel("Id"), component.Id, LocalizeCategory("Metadata")));
-        _items.Add(new PropertyItem(LocalizeLabel("Name"), component.Name, LocalizeCategory("General")));
+        var project = Project?.Invoke();
+        var tag = project is null ? null : DeviceDisplayTag.ForLayout(project, ScreenNames.ActiveLayout(project)).GetValueOrDefault(component.Id);
+        _items.Add(new PropertyItem(OpenVisionLanguageService.T("Properties.DeviceTag"), component.Id, LocalizeCategory("Metadata"))
+            { DisplayOverride = string.IsNullOrEmpty(tag) ? "—" : tag });
+        _items.Add(new PropertyItem(LocalizeLabel("Name"), component.Name, LocalizeCategory("General"))
+            { DisplayOverride = project is null ? null : ScreenNames.ExampleLabel(project, "Part", component.Id, component.Name) });
         _items.Add(new PropertyItem(LocalizeLabel("X"), component.Transform.X.ToString("G6"), LocalizeCategory("Transform"), true));
         _items.Add(new PropertyItem(LocalizeLabel("Y"), component.Transform.Y.ToString("G6"), LocalizeCategory("Transform"), true));
         _items.Add(new PropertyItem(
@@ -159,7 +164,8 @@ public sealed class PropertiesViewModel : ViewModelBase
         _items.Add(new PropertyItem(
             LocalizeLabel("Behavior"),
             component.BehaviorBindingId ?? LocalizeValue("Static"),
-            LocalizeCategory("Simulation")));
+            LocalizeCategory("Simulation"))
+            { DisplayOverride = component.BehaviorBindingId is not { } binding ? null : ScreenNames.Target(project, binding) });
     }
 
     public void ShowNode(TreeNodeViewModel? node)

@@ -174,7 +174,7 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
             markProjectChanged ?? throw new ArgumentNullException(nameof(markProjectChanged)),
             _setStatus,
             _log,
-            _visionExecutionEvidence.RefreshContext,
+            () => _visionExecutionEvidence.RefreshContext(notifyParent: false),
             () => NotifyPresentationChanged(),
             localize ?? throw new ArgumentNullException(nameof(localize)));
         // 소스를 바꾸는 편집기 셋이 같은 적용 경로를 쓰고, 적용되면 종류 라디오 · 세트 줄을 다시 읽는다.
@@ -189,7 +189,7 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
             SourceApplied(result);
             if (result is { IsApplied: true, CameraId.Length: > 0 })
                 ProjectImageSourceApplied?.Invoke(result.CameraId);
-        });
+        }) { ApplyDefinitionChange = _applyDefinitionChange };
         CaptureEditor = new CameraCaptureEditorViewModel(canEditCapture ?? (() => false), SourceApplied) { ApplyDefinitionChange = _applyDefinitionChange };
         if (AcquisitionRuntime.IsAvailable)
             ImageSets = MachineModules.Current.GetAll<IStudioImageSetsContribution>().FirstOrDefault()?.Create(new ImageSetsContext(this, SourceApplied,
@@ -208,7 +208,7 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
         Selection = new(
             _projectAccessor,
             cameraId => { ImageSourceEditor.SelectCamera(cameraId); ImageSets?.SelectCamera(cameraId); CaptureEditor.SelectCamera(cameraId); },
-            _visionExecutionEvidence.RefreshContext,
+            () => _visionExecutionEvidence.RefreshContext(notifyParent: false),
             applyCurrentSnapshot ?? throw new ArgumentNullException(nameof(applyCurrentSnapshot)),
             name =>
             {
@@ -1051,8 +1051,8 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
         {
             if (!AcquisitionRuntime.IsAvailable || !CanEditCameraMount || SelectedVirtualCamera?.Camera is not { } camera) { NotifyPresentationChanged(invalidateCommands: false); return; }
             var scan = value == 1 ? LayoutComponentPresetCatalog.Find("cam-line")?.ScanLength ?? 120 : (double?)null;
-            if (camera.ScanLength != scan) { camera.ScanLength = scan; _markProjectChanged(); }
-            NotifyPresentationChanged(invalidateCommands: false);
+            if (camera.ScanLength != scan) CommitCameraSetting(() => camera.ScanLength = scan);
+            else NotifyPresentationChanged(invalidateCommands: false);
         }
     }
     // 하드웨어 종류(spec5 R5ZR7②): 2D 계열만 라인스캔 ↔ 2D 에어리어를 고른다(3D는 읽기 전용 칸). 종류 = ScanLength 유무.
@@ -1117,9 +1117,8 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
             if (!AcquisitionRuntime.IsAvailable || !CanEditCameraMount || IsSelectedHardwareBeltScan || SelectedVirtualCamera?.Camera is not { ScanLength: not null } camera) { NotifyPresentationChanged(invalidateCommands: false); return; }
             if (!(NumericExpression.TryEvaluate(value, out var v) && double.IsFinite(v) && v > 0))
             { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
-            camera.ScanLength = v;
-            _markProjectChanged();
-            NotifyPresentationChanged(invalidateCommands: false);
+            if (camera.ScanLength != v) CommitCameraSetting(() => camera.ScanLength = v);
+            else NotifyPresentationChanged(invalidateCommands: false);
         }
     }
     // 스캔 속도(mm/s): 비우면 null(이송 장치 속도를 씀). 0 이하 · 숫자 아님은 거부한다.
@@ -1136,8 +1135,8 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
                 { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
                 speed = v;
             }
-            if (camera.ScanSpeed != speed) { camera.ScanSpeed = speed; _markProjectChanged(); }
-            NotifyPresentationChanged(invalidateCommands: false);
+            if (camera.ScanSpeed != speed) CommitCameraSetting(() => camera.ScanSpeed = speed);
+            else NotifyPresentationChanged(invalidateCommands: false);
         }
     }
     public string SelectedCameraScanSummaryText
@@ -1263,23 +1262,49 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
             if (w > 2000 || h > 2000) { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
             next = next with { FieldOfViewWidth = w, FieldOfViewHeight = h };
         }
-        camera.Geometry = next;
-        _markProjectChanged();
+        if (camera.Geometry != next) CommitCameraSetting(() => camera.Geometry = next);
+        else NotifyPresentationChanged(invalidateCommands: false);
+    }
+
+    // These edits share the ROI history path. They must not regenerate the unit sequence.
+    internal Action PrepareHistoryRestore()
+    {
+        var selected = SelectedCameraId;
+        var keepDraft = ImageSourceEditor.IsDirty;
+        return () =>
+        {
+            if (selected == SelectedCameraId && !keepDraft) ImageSourceEditor.RefreshAppliedSource();
+            ImageSets?.RefreshSourceState();
+            CaptureEditor.RefreshAppliedSettings();
+            NotifyPresentationChanged(invalidateCommands: false);
+        };
+    }
+
+    internal Action? RecordedSourceChanged
+    {
+        set => _imageSourceApplicationWorkflow.RecordedSourceChanged = value;
+    }
+
+    internal Func<Action, bool>? ApplyCameraSetting { get; set; }
+
+    private void CommitCameraSetting(Action change)
+    {
+        if (ApplyCameraSetting is { } apply) apply(change);
+        else if (_applyDefinitionChange is { } fallback) fallback(change);
+        else { change(); _markProjectChanged(); }
         NotifyPresentationChanged(invalidateCommands: false);
     }
 
-    // 노출 시간(µs, 정수 1~1,000,000, 기본 5000) · 게인(dB, 0~48). 범위 밖이면 저장하지 않는다.
     public string SelectedCameraExposureText
     {
-        get => (SelectedVirtualCamera?.Camera?.ExposureMicroseconds ?? 5000).ToString(System.Globalization.CultureInfo.CurrentCulture);
+        get => (SelectedVirtualCamera?.Camera?.EffectiveExposureUs ?? 0).ToString(System.Globalization.CultureInfo.CurrentCulture);
         set
         {
             if (!CanEditCameraMount || SelectedVirtualCamera?.Camera is not { } camera) { NotifyPresentationChanged(invalidateCommands: false); return; }
-            if (!(NumericExpression.TryEvaluate(value, out var v) && double.IsFinite(v) && v == Math.Truncate(v) && v is >= 1 and <= 1_000_000))
+            if (!(NumericExpression.TryEvaluate(value, out var v) && VirtualCameraDefinition.IsValidExposure(v)))
             { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
-            camera.ExposureMicroseconds = (int)v;
-            _markProjectChanged();
-            NotifyPresentationChanged(invalidateCommands: false);
+            if (camera.EffectiveExposureUs != v) CommitCameraSetting(() => camera.ExposureMicroseconds = (int)v);
+            else NotifyPresentationChanged(invalidateCommands: false);
         }
     }
     public string SelectedCameraGainText
@@ -1288,11 +1313,10 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
         set
         {
             if (!CanEditCameraMount || SelectedVirtualCamera?.Camera is not { } camera) { NotifyPresentationChanged(invalidateCommands: false); return; }
-            if (!(NumericExpression.TryEvaluate(value, out var v) && double.IsFinite(v) && v is >= 0 and <= 48))
+            if (!(NumericExpression.TryEvaluate(value, out var v) && VirtualCameraDefinition.IsValidGain(v)))
             { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
-            camera.GainDb = v;
-            _markProjectChanged();
-            NotifyPresentationChanged(invalidateCommands: false);
+            if ((camera.GainDb ?? 0) != v) CommitCameraSetting(() => camera.GainDb = v);
+            else NotifyPresentationChanged(invalidateCommands: false);
         }
     }
 
@@ -1322,9 +1346,9 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
         if (!(Dbl(lookY, -1000, 1000, ref cy) & Dbl(fovW, 10, 2000, ref fw) & Dbl(fovH, 10, 2000, ref fh) & Int(resW, ref rw) & Int(resH, ref rh)))
         { _setStatus(OpenVisionLanguageService.T("R24.InvalidSettings")); NotifyPresentationChanged(invalidateCommands: false); return; }
         // FOV를 직접 넣으면 f = 0(수동 FOV 지정)이 되어 다음 WD 변경이 입력값을 덮어쓰지 않는다.
-        camera.Geometry = geometry with { CenterY = cy, FieldOfViewWidth = fw, FieldOfViewHeight = fh, ResolutionWidth = rw, ResolutionHeight = rh, LensF = fovW is not null || fovH is not null ? 0 : geometry.LensF };
-        _markProjectChanged();
-        NotifyPresentationChanged(invalidateCommands: false);
+        var next = geometry with { CenterY = cy, FieldOfViewWidth = fw, FieldOfViewHeight = fh, ResolutionWidth = rw, ResolutionHeight = rh, LensF = fovW is not null || fovH is not null ? 0 : geometry.LensF };
+        if (camera.Geometry != next) CommitCameraSetting(() => camera.Geometry = next);
+        else NotifyPresentationChanged(invalidateCommands: false);
     }
 
     // B3: 가져온 이미지 크기로 카메라 해상도를 바꾼다(16~8192 px, 잠금 중이거나 같은 값이면 바꾸지 않는다). 정의 변경 경로가 있으면 Ctrl+Z 한 번으로 되돌린다.
@@ -1369,15 +1393,16 @@ public sealed partial class CameraCommissioningViewModel : ViewModelBase, IDispo
         var fov = camera.NumericalInput?.FieldOfView ?? 120;
         var geometry = old ?? new CameraGeometryDefinition(fov, fov, camera.SingleImageSource?.Width ?? 128, camera.SingleImageSource?.Height ?? 128, camera.NumericalInput?.AxisId, 0, 0);
         // 축을 비우는 선택("고정")은 ReleaseMount와 같은 길이다(자리 옮김 + AxisId null · OffsetX 0).
-        if (axisText is not null && axisId.Length == 0) ReleaseMount(project, device);
-        else camera.Geometry = geometry with { AxisId = axisId.Length == 0 ? null : axisId, OffsetX = offsetX };
-        if (!double.IsNaN(newY))
+        CommitCameraSetting(() =>
         {
-            if (component is not null && layout is not null) new LayoutComponentPlacementService().Place(project, layout, component, component.Transform.X, newY, snapToGrid: false);
-            else device.MountPosition = device.MountPosition with { Y = newY };
-        }
-        _markProjectChanged();
-        NotifyPresentationChanged(invalidateCommands: false);
+            if (axisText is not null && axisId.Length == 0) ReleaseMount(project, device);
+            else camera.Geometry = geometry with { AxisId = axisId.Length == 0 ? null : axisId, OffsetX = offsetX };
+            if (!double.IsNaN(newY))
+            {
+                if (component is not null && layout is not null) new LayoutComponentPlacementService().Place(project, layout, component, component.Transform.X, newY, snapToGrid: false);
+                else device.MountPosition = device.MountPosition with { Y = newY };
+            }
+        });
     }
 
     // 장착 풀기(spec5 R5Z2): 카메라 부품을 이송대 X + 축 홈 위치 + 기존 OffsetX 자리로 옮겨 그 자리에 고정하고 장착 축(AxisId)과 OffsetX를 비운다. 이송대 · 축을 못 찾으면 자리는 그대로 둔다.

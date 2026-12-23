@@ -195,17 +195,10 @@ public sealed class SimulationRuntimeConfiguration
                 MaxInvalidRatio = heightJudgment?.MaxInvalidRatio
             }
             : null;
-        return new VirtualCameraConfiguration(
-            source.Id,
-            source.Name,
-            source.ExposureTicks,
-            source.TransferTicks,
-            source.PlaceholderDecision,
-            source.NumericalInput,
-            source.ImageSet,
-            source.ImageGenerator,
-            source.ScanConveyorId,
-            inspection: source.Inspection is { } inspection ? new CameraInspectionDefinition
+        // Preserve all camera settings by default. Only override normalized or mutable inputs.
+        return source with
+        {
+            Inspection = source.Inspection is { } inspection ? new CameraInspectionDefinition
             {
                 Provider = inspection.Provider,
                 Mode = inspection.Mode,
@@ -220,23 +213,9 @@ public sealed class SimulationRuntimeConfiguration
                     Name = target.Name
                 } : null
             } : null,
-            scanAxisId: source.ScanAxisId,
-            scanSpeed: source.ScanSpeed,
-            scanLength: source.ScanLength,
-            triggerInputChannelId: source.TriggerInputChannelId,
-            triggerInputName: source.TriggerInputName,
-            strobeLightChannelId: source.StrobeLightChannelId,
-            autoTriggerInput: source.AutoTriggerInput,
-            imageJudgment: imageJudgment)
-        {
-            SampleImage = source.SampleImage,
-            IndustrialSurface = source.IndustrialSurface,
-            IndustrialDraw = source.IndustrialDraw,
-            IndustrialReplayKeys = source.IndustrialReplayKeys,
-            ContinuousLightChannelId = source.ContinuousLightChannelId,
-            SamplesFixedJigFieldOfView = source.SamplesFixedJigFieldOfView,
-            RequiresAdvancedInput = source.RequiresAdvancedInput,
-            InspectPartialField = source.InspectPartialField,
+            ImageJudgment = imageJudgment,
+            IndustrialReplayKeys = source.IndustrialReplayKeys?.ToArray(),
+            ReplayLocations = source.ReplayLocations?.ToArray(),
             PixelInspection = source.PixelInspection is { } pixels ? pixels with { } : null,
         };
     }

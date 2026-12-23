@@ -22,12 +22,14 @@ internal sealed class UnitBlueprintWorkflow
     private readonly Func<string?> _preferredUnitId;
     private readonly Func<bool> _canEdit;
     private readonly Func<string, Action, bool> _applyStationChange;
+    private readonly Action<string> _completeTemplateSequence;
     private readonly Action<string?, bool> _afterChange;
     private readonly Action<string> _toast;
     private readonly Action<string> _log;
 
     internal UnitBlueprintWorkflow(Func<MachineProjectDocument> project, Func<long> revision, Func<string?> preferredUnitId, Func<bool> canEdit,
-        Func<string, Action, bool> applyStationChange, Action<string?, bool> afterChange, Action<string> toast, Action<string> log,
+        Func<string, Action, bool> applyStationChange, Action<string> completeTemplateSequence, Action<string?, bool> afterChange,
+        Action<string> toast, Action<string> log,
         UnitBlueprintLibraryStore? store = null)
     {
         _project = project;
@@ -35,6 +37,7 @@ internal sealed class UnitBlueprintWorkflow
         _preferredUnitId = preferredUnitId;
         _canEdit = canEdit;
         _applyStationChange = applyStationChange;
+        _completeTemplateSequence = completeTemplateSequence;
         _afterChange = afterChange;
         _toast = toast;
         _log = log;
@@ -113,10 +116,14 @@ internal sealed class UnitBlueprintWorkflow
         }
 
         var title = fromLibrary ? OpenVisionLanguageService.T("ProcessLibrary.Place") : templateTarget is null ? OpenVisionLanguageService.Tr("유닛 청사진 복제") : OpenVisionLanguageService.T("ProcessTemplate.Title");
+        bool emptyTemplate = false;
         if (!_applyStationChange(title, () =>
         {
-            if (templateTarget is not null && ProcessTemplates.IsEmpty(project)) ProcessTemplates.PrepareEmpty(project);
+            emptyTemplate = templateTarget is not null && ProcessTemplates.IsEmpty(project);
+            if (emptyTemplate) ProcessTemplates.PrepareEmpty(project);
             UnitBlueprintCloner.Apply(project, plan);
+            if (emptyTemplate && project.Sequences is [{ UnitId: { } unitId }] && unitId == plan.Unit.Id)
+                _completeTemplateSequence(unitId);
         }))
         {
             error = templateTarget is null ? OpenVisionLanguageService.Tr("복제를 적용하지 못했습니다. 원본은 유지됩니다.")
@@ -126,7 +133,10 @@ internal sealed class UnitBlueprintWorkflow
 
         _afterChange(plan.Unit.Id, templateTarget is not null);
         _log($"Unit blueprint cloned · {plan.Unit.Id} · {plan.Components.Count} components · {plan.StepCount} steps · {plan.IdMap.Count} ids · external {string.Join(",", plan.ExternalReferences)}");
-        _toast(templateTarget is null && !fromLibrary ? OpenVisionLanguageService.Tr("유닛을 복제했습니다 · 실행 취소 가능") : OpenVisionLanguageService.T("ProcessTemplate.Placed"));
+        var toast = templateTarget is null && !fromLibrary ? OpenVisionLanguageService.Tr("유닛을 복제했습니다 · 실행 취소 가능") : OpenVisionLanguageService.T("ProcessTemplate.Placed");
+        if (emptyTemplate && project.Simulation.AutomaticRun is null && plan.Sequences.Count == 1)
+            toast += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("RunCheck.Fix.UseUnitSequence"), plan.Unit.Name);
+        _toast(toast);
         return true;
     }
 

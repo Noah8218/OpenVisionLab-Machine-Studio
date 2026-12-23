@@ -3,13 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Modules.Learning"
              x:Name="Root" Width="300"
-             FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="12" Foreground="{DynamicResource Ovl.text}"
+             FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}"
              AutomationProperties.AutomationId="TutorialPanel" AutomationProperties.Name="{loc:Loc Key=Tutorial.FollowAlong}" AutomationProperties.LiveSetting="Polite">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="TutorialBoolVisibility" />
-        <!-- 머리 단추: Ovl.Button.Tiny(MinHeight 22) + 여백 7,1 · 글자 muted -->
+        <!-- 머리 단추: Ovl.Button.Tiny + 공통 소형 높이 · 글자 muted -->
         <Style x:Key="HeadButton" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Tiny}">
-            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="MinHeight" Value="{DynamicResource Ovl.Size.Control.Small}" />
             <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
             <Setter Property="Background" Value="{DynamicResource Ovl.panel}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" />
@@ -46,7 +47,18 @@
         <StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock Style="{StaticResource MutedHead}" TextWrapping="Wrap" Text="{Binding HeaderText, ElementName=Root}" />
+                <TextBlock TextWrapping="Wrap">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedHead}">
+                            <Setter Property="Text" Value="{Binding HeaderText, ElementName=Root}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HeaderText, ElementName=Root}" Value="">
+                                    <Setter Property="Text" Value="{loc:Loc Key=Tutorial.FollowAlong}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Grid.Column="1" Style="{StaticResource MutedHead}" Margin="8,0,8,0" Text="{Binding TaskProgressText, ElementName=Root}" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <Button x:Name="CollapseButton" Style="{StaticResource HideWhenCollapsed}" Click="OnCollapseClick" Content="{loc:Loc Key=Tutorial.LevelOneCollapse}"
@@ -58,7 +70,7 @@
                 </StackPanel>
             </Grid>
             <StackPanel Style="{StaticResource ShowWhenExpanded}">
-                <TextBlock FontSize="13" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding InstructionText, ElementName=Root}"
+                <TextBlock FontSize="{DynamicResource Ovl.FontSize.Body}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{Binding InstructionText, ElementName=Root}"
                            AutomationProperties.AutomationId="TutorialPanelInstruction" />
                 <TextBlock FontSize="{DynamicResource Ovl.FontSize.11.5}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Margin="0,2,0,0" Text="{Binding CheckText, ElementName=Root}"
                            AutomationProperties.AutomationId="TutorialPanelCheck" />

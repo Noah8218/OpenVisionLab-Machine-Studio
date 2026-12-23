@@ -41,6 +41,8 @@ public sealed class SimulationSnapshot
     public IReadOnlyList<AnalogSignalSnapshot> AnalogSignals { get; }
     public IReadOnlyList<SequenceExecutionSnapshot> Sequences { get; }
     public IReadOnlyList<VirtualCameraSnapshot> Cameras { get; }
+    [JsonIgnore]
+    public ImmutableArray<AutomaticImageInspectionAcquisition> PendingImageInspections { get; internal set; } = [];
     public AutomaticRunSnapshot AutomaticRun { get; }
     public IReadOnlyList<LayoutComponentSnapshot> LayoutComponents { get; }
     public IReadOnlyDictionary<string, object> Extensions { get; }

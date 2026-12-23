@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text;
+using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.Machine.Persistence.Projects;
@@ -238,6 +239,58 @@ public sealed class ProjectDocumentFileStore
             }
 
             return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads the explicit camera inspection settings from a small primary document for the recent list.</summary>
+    public static IReadOnlyList<CameraInspectionProvider>? TryReadCameraInspectionProviders(string path)
+    {
+        // ponytail: bound synchronous startup I/O. Larger recipes keep the existing ID and run count.
+        const int MaxMetadataBytes = 256 * 1024;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            long length = stream.Length;
+            if (length > MaxMetadataBytes) return null;
+
+            var bytes = new byte[(int)length];
+            stream.ReadExactly(bytes);
+            if (stream.ReadByte() != -1) return null;
+
+            int start = bytes.AsSpan().StartsWith("\uFEFF"u8) ? 3 : 0;
+            using var json = JsonDocument.Parse(bytes.AsMemory(start));
+            var root = json.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("devices", out var devices) || devices.ValueKind != JsonValueKind.Array)
+                return null;
+
+            if (root.TryGetProperty("schema", out var schema) &&
+                (schema.ValueKind != JsonValueKind.String || !Version.TryParse(schema.GetString(), out var version) ||
+                 version > Version.Parse(MachineProjectDocument.CurrentSchema)))
+                return null;
+
+            var providers = new SortedSet<CameraInspectionProvider>();
+            foreach (var device in devices.EnumerateArray())
+            {
+                if (device.ValueKind != JsonValueKind.Object) return null;
+                if (!device.TryGetProperty("camera", out var camera) || camera.ValueKind == JsonValueKind.Null) continue;
+
+                // A legacy camera without explicit settings can follow the separate integration settings.
+                if (camera.ValueKind != JsonValueKind.Object ||
+                    !camera.TryGetProperty("inspection", out var inspection) || inspection.ValueKind != JsonValueKind.Object ||
+                    !inspection.TryGetProperty("provider", out var saved))
+                    return null;
+
+                var provider = saved.Deserialize<CameraInspectionProvider>();
+                if (!Enum.IsDefined(provider)) return null;
+                providers.Add(provider);
+            }
+
+            return providers.Count > 0 ? providers.ToArray() : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
         {

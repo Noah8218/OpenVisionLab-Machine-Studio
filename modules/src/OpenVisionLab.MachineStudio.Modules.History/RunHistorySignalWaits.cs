@@ -6,12 +6,17 @@ using OpenVisionLab.Machine.Core.Sequences;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
-public sealed record RecordedWaitDetail(string RunId, string? SequenceId, string? StepId, RunSignalWaitDependency? Signal);
+public sealed record RecordedWaitDetail(string RunId, string? SequenceId, string? StepId, RunSignalWaitDependency? Signal,
+    double? ObservedSeconds = null);
 
 public sealed record RecordedWaitPath(string Text, string Limit, RecordedWaitDetail Wait, RecordedWaitDetail Signal,
     RecordedWaitDetail Writer, RecordedWaitDetail? Timeout);
 
-public sealed record RecordedWaitPair(string Title, string Time, RecordedWaitPath First, RecordedWaitPath Second);
+public sealed record RecordedWaitPair(string Title, string Time, IReadOnlyList<RecordedWaitPath> Paths)
+{
+    public RecordedWaitPath First => Paths[0];
+    public RecordedWaitPath Second => Paths[1];
+}
 
 public sealed partial class RunAnalysisViewModel
 {
@@ -19,33 +24,88 @@ public sealed partial class RunAnalysisViewModel
     private RelayCommand? _selectRecordedWaitDetailCommand;
     private RelayCommand? _openRecordedWaitStepCommand;
 
-    public IReadOnlyList<RecordedWaitPair> RecordedSignalWaits => Selected is { } run && run.Record.SignalWaits is { Count: > 0 } waits
-        ? waits.Select(wait => new RecordedWaitPair(
-            MutualSignalWaitPresentation.TitleText(wait.First.TimeoutStepId, wait.Second.TimeoutStepId,
-                wait.First.RemainingSeconds is not null || wait.Second.RemainingSeconds is not null),
-            string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.ObservedAt"), wait.SecondsSinceRunStart),
-            RecordedPath(run.Record, _appliedRecipe, wait, wait.First, wait.Second.UnitId),
-            RecordedPath(run.Record, _appliedRecipe, wait, wait.Second, wait.First.UnitId))).ToArray() : [];
-
-    public string RecordedWaitStatus => Selected?.Record.SignalWaits switch
+    public IReadOnlyList<RecordedWaitPair> RecordedSignalWaits
     {
-        null => T("RunHistory.SignalWait.Unavailable"),
-        { Count: 0 } => T("RunHistory.SignalWait.NoObservation"),
-        _ => string.Empty
-    };
+        get
+        {
+            if (Selected?.Record is not { SignalWaits: { Count: > 0 } waits } run) return [];
+            var cards = new List<RecordedWaitPair>();
+            foreach (var wait in waits)
+            {
+                if (wait is null || wait.Cycle() is not { Count: > 0 } cycle) continue;
+                string title = MutualSignalWaitPresentation.TitleText(cycle.Count, cycle.Any(edge => edge.TimeoutStepId is not null),
+                    cycle.Any(edge => edge.RemainingSeconds is not null));
+                cards.Add(new(title, string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.ObservedAt"), wait.SecondsSinceRunStart),
+                    cycle.Select((edge, i) => RecordedPath(run, _appliedRecipe, wait, edge, cycle[(i + 1) % cycle.Count].UnitId)).ToArray()));
+            }
+            return cards;
+        }
+    }
+
+    public string RecordedWaitStatus
+    {
+        get
+        {
+            if (Selected?.Record is not { } run) return T("RunHistory.SignalWait.Unavailable");
+            if (run.FaultSequenceId is { } sequence && run.FaultStepId is { } step &&
+                run.ConditionSteps?.Where(s => s.SequenceId == sequence && s.StepId == step &&
+                    s.End == RunConditionStepEnd.TimedOut && s.StopTime is not null).Take(2).ToArray() is [var wait] &&
+                _appliedRecipe is { } recipe && FindWaitStep(recipe, new(run.Id, sequence, step, null)) is
+                    { Action: SequenceStepAction.WaitSignal, TargetId: var target } definition &&
+                wait.AlarmTargetId == target && wait.TargetIds.Contains(target) &&
+                SequenceStepNameBuilder.Signal(definition.Parameter) is bool expected &&
+                wait.StopTime is { } stop && stop >= wait.StartTime)
+            {
+                var lines = new List<string>();
+                var alarm = run.SceneEvents?.Where(scene => scene.Kind == "alarm" &&
+                    Math.Abs(scene.SimulationSeconds - stop.TotalSeconds) < 1e-7).Take(2).ToArray();
+                var actual = alarm is [var scene] ? ArchivedRunSceneViewModel.ReadSceneSignals(scene, recipe)?
+                    .SingleOrDefault(value => value.Id == target) : null;
+                lines.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.TimeoutVisit"),
+                    ScreenNames.Sequence(recipe, sequence), ScreenNames.Step(recipe, sequence, step),
+                    (stop - wait.StartTime).TotalMilliseconds));
+                lines.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.SignalDetail"),
+                    ScreenNames.Signal(recipe, target), actual is null ? T("RunHistory.Missing") : OnOff(actual.Value), OnOff(expected)));
+                var writers = recipe.Sequences.SelectMany(s => s.Steps
+                    .Where(w => w.Action == SequenceStepAction.SetSignal && w.TargetId == target &&
+                        SequenceStepNameBuilder.Signal(w.Parameter) == expected)
+                    .Select(w => (Sequence: s, Step: w))).Take(2).ToArray();
+                if (writers is [var writer])
+                {
+                    lines.Add(string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.WriterCandidate"),
+                        ScreenNames.Sequence(recipe, writer.Sequence.Id), ScreenNames.Step(writer.Sequence, writer.Step.Id)));
+                }
+                else lines.Add(T("RunHistory.SignalWait.CheckSource"));
+                return string.Join(Environment.NewLine, lines);
+            }
+            return run.SignalWaits switch
+            {
+                null => T("RunHistory.SignalWait.Unavailable"),
+                { Count: 0 } => T("RunHistory.SignalWait.NoneRecorded"),
+                var waits when waits.Any(wait => wait is null || wait.Cycle().Count == 0) => T("RunHistory.SignalWait.Unavailable"),
+                _ => string.Empty
+            };
+        }
+    }
 
     public string RecordedWaitDetailText
     {
         get
         {
-            if (_selectedWaitDetail is { Signal: { } signal })
-                return string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.SignalDetail"),
+            if (_selectedWaitDetail is { Signal: { } signal } detail)
+            {
+                string state = string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.SignalDetail"),
                     MutualSignalWaitPresentation.SignalName(_appliedRecipe, signal.SignalId), OnOff(signal.ObservedValue), OnOff(signal.ExpectedValue));
+                if (detail.ObservedSeconds is not { } seconds || !double.IsFinite(seconds) || seconds < 0) return state;
+                return state + Environment.NewLine + string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.WriterAt"),
+                    seconds, ScreenNames.Sequence(_appliedRecipe, signal.WriterSequenceId),
+                    ScreenNames.Step(_appliedRecipe, signal.WriterSequenceId, signal.WriterStepId));
+            }
             if (_selectedWaitDetail is not { } selected) return string.Empty;
             var step = FindWaitStep(_appliedRecipe, selected);
             return string.Format(CultureInfo.CurrentCulture, T("RunHistory.SignalWait.StepDetail"),
                 ScreenNames.Step(_appliedRecipe, selected.SequenceId, selected.StepId),
-                step is null ? T("RunHistory.Missing") : T($"Sequence.Action.{step.Action}"));
+                step is null ? T("RunHistory.Missing") : ScreenNames.StepAction(step.Action));
         }
     }
 
@@ -79,7 +139,8 @@ public sealed partial class RunAnalysisViewModel
         MutualSignalWaitPresentation.PathText(recipe, edge.UnitId, edge.SequenceId, edge.WaitStepId, edge.SignalId,
             edge.ObservedValue, edge.ExpectedValue, peer, edge.WriterSequenceId, edge.WriterStepId),
         RecordedWaitTiming(run, observation, edge),
-        new(run.Id, edge.SequenceId, edge.WaitStepId, null), new(run.Id, null, null, edge), new(run.Id, edge.WriterSequenceId, edge.WriterStepId, null),
+        new(run.Id, edge.SequenceId, edge.WaitStepId, null), new(run.Id, null, null, edge, observation.SecondsSinceRunStart),
+        new(run.Id, edge.WriterSequenceId, edge.WriterStepId, null),
         edge.TimeoutStepId is { } timeout ? new(run.Id, edge.SequenceId, timeout, null) : null);
 
     private static string RecordedWaitTiming(MachineRunRecord run, RunSignalWaitRecord observation, RunSignalWaitDependency edge)

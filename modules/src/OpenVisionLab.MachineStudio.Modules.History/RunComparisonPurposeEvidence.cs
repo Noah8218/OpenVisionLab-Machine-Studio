@@ -12,7 +12,12 @@ internal static class RunComparisonPurposeEvidence
     {
         var before = ReadSettings(baseline.AppliedRecipeJson);
         var after = ReadSettings(selected.AppliedRecipeJson);
-        var intended = purpose == "policy" ? TimeoutChanges(before, after) : T($"RunHistory.Compare.Intended.{purpose}");
+        var intended = purpose switch
+        {
+            "policy" => TimeoutChanges(before, after),
+            "regression" => JudgmentChanges(before, after, baselineCapture, selectedCapture),
+            _ => T($"RunHistory.Compare.Intended.{purpose}")
+        };
         var controls = new List<bool?> { EqualSettings(ProjectControls(before, purpose), ProjectControls(after, purpose)) };
         if (purpose != "input")
         {
@@ -21,7 +26,7 @@ internal static class RunComparisonPurposeEvidence
                 ? string.Equals(baselineHash, selectedHash, StringComparison.OrdinalIgnoreCase) : null);
         }
         return string.Format(CultureInfo.CurrentCulture, T("RunHistory.Compare.PurposeEvidence"),
-            intended, controls.Count(control => control == false), controls.Count(control => control is null));
+            intended.TrimEnd() + Environment.NewLine, controls.Count(control => control == false), controls.Count(control => control is null));
     }
 
     private static JsonObject? ReadSettings(string? json)
@@ -70,6 +75,60 @@ internal static class RunComparisonPurposeEvidence
             }
         }
         return settings;
+    }
+
+    private static string JudgmentChanges(JsonObject? before, JsonObject? after, RunCaptureRecord? left, RunCaptureRecord? right)
+    {
+        if (left is null || right is null || string.IsNullOrWhiteSpace(left.CameraId) || left.CameraId != right.CameraId)
+            return T("RunHistory.Compare.Unpaired");
+
+        var input = string.IsNullOrWhiteSpace(left.ContentSha256) || string.IsNullOrWhiteSpace(right.ContentSha256)
+            ? "InputUnknown" : string.Equals(left.ContentSha256, right.ContentSha256, StringComparison.OrdinalIgnoreCase)
+                ? "InputSame" : "InputChanged";
+        var changes = new List<string>
+        {
+            string.Format(CultureInfo.CurrentCulture, T("RunHistory.Compare.Verdicts"),
+                T($"RunHistory.Compare.{input}"), Verdict(left), Verdict(right))
+        };
+        var a = Camera(before, left.CameraId);
+        var b = Camera(after, right.CameraId);
+        if (a is null || b is null)
+            changes.Add(T("RunHistory.Compare.RulesUnknown"));
+        else
+        {
+            var oldRule = a["imageJudgment"] as JsonObject;
+            var newRule = b["imageJudgment"] as JsonObject;
+            var leftArea = Area(left);
+            var rightArea = Area(right);
+            if (leftArea is not null || rightArea is not null)
+                changes.Add(JsonNode.DeepEquals(leftArea, rightArea)
+                    ? string.Format(CultureInfo.CurrentCulture, T("RunHistory.Compare.SameArea"), Number(leftArea))
+                    : string.Format(CultureInfo.CurrentCulture, T("RunHistory.Compare.MeasuredArea"), Number(leftArea), Number(rightArea)));
+            Add("maxDefectAreaSquareMillimeters", "AreaLimit");
+            Add("heightNominalMillimeters", "Height");
+            Add("heightToleranceMillimeters", "Tolerance");
+            Add("maxInvalidRatio", "InvalidRatio");
+            if (!JsonNode.DeepEquals(oldRule?["roi2D"], newRule?["roi2D"])) changes.Add(T("RunHistory.Compare.RoiChanged"));
+
+            void Add(string field, string key)
+            {
+                var oldValue = oldRule?[field];
+                var newValue = newRule?[field];
+                if (JsonNode.DeepEquals(oldValue, newValue)) return;
+                changes.Add(string.Format(CultureInfo.CurrentCulture, T($"RunHistory.Compare.{key}"), Number(oldValue), Number(newValue)));
+            }
+        }
+        return string.Join(Environment.NewLine, changes);
+
+        static JsonNode? Area(RunCaptureRecord capture) =>
+            ReadSettings(capture.ResultJson)?["InspectionEvidence"] is JsonObject evidence &&
+            evidence["Metrics"] is JsonObject metrics ? metrics["defectAreaSquareMillimeters"] : null;
+        static string Verdict(RunCaptureRecord capture) => capture.Verdict is "OK" or "NG" ? capture.Verdict : T("RunHistory.Missing");
+        static string Number(JsonNode? node) => node is JsonValue value && value.TryGetValue<double>(out var number) && double.IsFinite(number)
+            ? number.ToString(CultureInfo.CurrentCulture) : T("RunHistory.Missing");
+        static JsonObject? Camera(JsonObject? record, string id) =>
+            ReadDevices(record).Where(device => device["id"]?.ToString() == id).Take(2).ToArray() is [var device]
+                ? device["camera"] as JsonObject : null;
     }
 
     private static string TimeoutChanges(JsonObject? before, JsonObject? after)

@@ -1359,7 +1359,7 @@ public sealed class DeterministicMachineLayout
             UnitCarrierAnchorRuntimeConfiguration.PieceWidth, placement.Rotation);
     }
 
-    private static LayoutAabb CreateBounds(double x, double y, double width, double height, double rotation)
+    internal static LayoutAabb CreateBounds(double x, double y, double width, double height, double rotation)
     {
         double radians = rotation * Math.PI / 180d;
         double cosine = Math.Abs(Math.Cos(radians));

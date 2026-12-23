@@ -34,6 +34,11 @@ internal sealed class ImageSetCompiler : IImageSetCompiler
         if (!rawSet && registeredHeight && included.Count != 1)
             throw new ArgumentException("HeightReferenceRegistration: select exactly one active reference item for the camera.");
         List<VirtualCameraImageSetJudgment> judgments = imageSetJudgments?.Where(judgment => judgment is not null && string.Equals(judgment.CameraId, device.Id, StringComparison.Ordinal)).ToList() ?? [];
+        var trial = judgments.FirstOrDefault(j => j.TrialItemIndex.HasValue);
+        if (trial?.TrialItemIndex is int selected && (judgments.Count != 1 || selected < 0 || selected >= included.Count ||
+            set.Origin != ImageSetOrigin.Imported || set.Generation is not null || registeredHeight || camera.ProductSampleViews is not null ||
+            included[selected].File != trial.File || trial.Judgment.Outcome == VirtualCameraImageJudgmentOutcome.NotMeasurable))
+            throw new ArgumentException("Invalid image range selection.");
         var items = new List<VirtualCameraImageSetItem>();
         for (var index = 0; index < included.Count; index++)
         {
@@ -61,7 +66,7 @@ internal sealed class ImageSetCompiler : IImageSetCompiler
                 continue;
             }
             VirtualCameraImageJudgment? judgment = null;
-            if (judgments.Count > 0)
+            if (judgments.Count > 0 && (trial is null || trial.TrialItemIndex == index))
             {
                 judgment = judgments.FirstOrDefault(candidate => string.Equals(candidate.File, item.File, StringComparison.Ordinal)
                     && string.Equals(candidate.Sha256, item.Sha256, StringComparison.OrdinalIgnoreCase))?.Judgment
@@ -80,6 +85,7 @@ internal sealed class ImageSetCompiler : IImageSetCompiler
         return new VirtualCameraImageSet(set.Id, items)
         {
             UseOnlyApprovedInputs = set.Generation is not null,
+            TrialItemIndex = trial?.TrialItemIndex,
             ProductSamples = productSamples,
         };
     }

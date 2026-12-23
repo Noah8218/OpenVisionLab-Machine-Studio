@@ -20,28 +20,32 @@ public sealed class MachineRunRecordFileStore : IRunRecordStore, IRunRecordReten
     public async Task SaveAsync(MachineRunRecord record, CancellationToken cancellationToken = default)
     {
         record.ValidateForRecipe(record.RecipeId);
-        await WriteNewAsync(RecordPath(record.RecipeId, record.Id), JsonSerializer.SerializeToUtf8Bytes(record, Options), cancellationToken)
+        await WriteNewAsync(RecordPath(record.RecipeId, record.Id), record, cancellationToken)
             .ConfigureAwait(false);
     }
 
     public Task SaveCylinderResetAsync(string recipeId, string runId, CylinderStopSignals signals,
         CancellationToken cancellationToken = default) =>
-        WriteNewAsync(RecordPath(recipeId, runId) + ".reset", JsonSerializer.SerializeToUtf8Bytes(signals, Options), cancellationToken);
+        WriteNewAsync(RecordPath(recipeId, runId) + ".reset", signals, cancellationToken);
 
-    private static async Task WriteNewAsync(string path, byte[] utf8, CancellationToken cancellationToken)
+    private static async Task WriteNewAsync<T>(string path, T value, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (File.Exists(path))
         {
             var existing = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-            var json = Encoding.UTF8.GetString(utf8);
+            var json = JsonSerializer.Serialize(value, Options);
             if (existing == json || HasSameJson(existing, json)) return;
             throw new IOException("A different record already has this run ID.");
         }
         var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            await File.WriteAllBytesAsync(temporaryPath, utf8, cancellationToken).ConfigureAwait(false);
+            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await JsonSerializer.SerializeAsync(stream, value, Options, cancellationToken).ConfigureAwait(false);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, path);
         }

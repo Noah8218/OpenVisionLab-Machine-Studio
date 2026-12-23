@@ -13,7 +13,7 @@ namespace OpenVisionLab.MachineStudio.View.Scene;
 /// 위치 칸의 좌표 기준(유닛 · 축 기준일 수 있음)과 장면 좌표가 다를 수 있어, 초안이 없을 때 읽어 둔 값과의 차이만큼 현재 장면 위치에서 옮겨 그린다.
 /// 그리는 장면은 보이는 쪽(3D 미리보기 또는 평면 장면)의 투영을 쓴다. 초안이 있는 동안만(ApplicationIdle 우선순위) 120 ms마다 시점 · 값 변화를 확인한다.
 /// </summary>
-public sealed class SceneDraftPreviewLayer : FrameworkElement
+public sealed partial class SceneDraftPreviewLayer : System.Windows.Controls.Canvas
 {
     public static readonly DependencyProperty Scene3DProperty = DependencyProperty.Register(nameof(Scene3D), typeof(MachineScene3DViewport), typeof(SceneDraftPreviewLayer));
     public static readonly DependencyProperty Scene2DProperty = DependencyProperty.Register(nameof(Scene2D), typeof(MachineSceneViewport), typeof(SceneDraftPreviewLayer));
@@ -26,14 +26,14 @@ public sealed class SceneDraftPreviewLayer : FrameworkElement
 
     public SceneDraftPreviewLayer()
     {
-        IsHitTestVisible = false;
+
         // 시점(3D 회전 · 확대) 변화는 알림이 없어 확인 타이머를 쓴다. 다만 Render 우선순위로 늘 돌면 UI 스레드가 ApplicationIdle에
         // 닿지 못하는 일이 있었다(전체 실행 멈춤 진단 2026-12-04: 켜진 타이머가 이 층 하나, ApplicationIdle 대기만 끝나지 않음).
         // 그래서 1. 장비 배치에서 고른 장치에 미적용 초안이 있을 때만 켜고, 우선순위는 ApplicationIdle로 둔다.
         _timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromMilliseconds(120) };
         _timer.Tick += (_, _) => Refresh();
         IsVisibleChanged += (_, _) => UpdateTimer();
-        Unloaded += (_, _) => { _timer.Stop(); Hook(null); };
+        Unloaded += (_, _) => { _timer.Stop(); UpdateStopEmphasis(null); Hook(null); };
         Loaded += (_, _) => { Hook(DataContext as MainViewModel); UpdateTimer(); };
         DataContextChanged += (_, args) => { Hook(args.NewValue as MainViewModel); UpdateTimer(); };
         // 초안 윤곽 강조색(Ovl.cta-bg)을 OnRender에서 읽으므로 테마 모드 · 색상 팔레트가 바뀌면 다시 그린다.
@@ -77,8 +77,10 @@ public sealed class SceneDraftPreviewLayer : FrameworkElement
             _hookedEditor = editor;
             if (_hookedEditor is not null && IsLoaded) _hookedEditor.PropertyChanged += OnWatchedPropertyChanged;
         }
-        var needed = IsLoaded && IsVisible && main is not null && main.Navigation.IsEquipmentWorkspace && !main.IsRunning
-            && editor is not null && (editor.HasPendingPlacementDraft || editor.HasPendingSettingsDraft);
+        var needed = IsLoaded && IsVisible && main is not null &&
+            (main.Layout.ConveyorLinks.Count > 0 || main.Layout.AlarmDeviceId is not null ||
+             main.Navigation.IsEquipmentWorkspace && !main.IsRunning && (main.Layout.IsHintDragging ||
+             editor is not null && (editor.HasPendingPlacementDraft || editor.HasPendingSettingsDraft)));
         if (needed) { if (!_timer.IsEnabled) _timer.Start(); }
         else if (_timer.IsEnabled) _timer.Stop();
         Refresh();
@@ -94,8 +96,9 @@ public sealed class SceneDraftPreviewLayer : FrameworkElement
     private void Refresh()
     {
         var preview = BuildPreview();
-        var projectionKey = preview is null ? string.Empty : ProjectionKey();
-        var signature = preview is null ? string.Empty : preview.Value.Key + "|" + projectionKey;
+        var flowKey = UpdateFlow();
+        PositionStopActions();
+        var signature = preview is null && flowKey.Length == 0 ? string.Empty : preview?.Key + "|" + flowKey + "|" + ProjectionKey();
         if (signature == _signature) return;
         _signature = signature;
         InvalidateVisual();
@@ -109,6 +112,20 @@ public sealed class SceneDraftPreviewLayer : FrameworkElement
     {
         if (DataContext is not MainViewModel main || !main.Navigation.IsEquipmentWorkspace || main.IsRunning) return null;
         var layout = main.Layout;
+        if (layout.BeltPreview is { } placement)
+        {
+            Point3[] Area(double centerY, double width, double depth, double z) =>
+            [
+                new(placement.X - width / 2, centerY - depth / 2, z),
+                new(placement.X + width / 2, centerY - depth / 2, z),
+                new(placement.X + width / 2, centerY + depth / 2, z),
+                new(placement.X - width / 2, centerY + depth / 2, z)
+            ];
+            return new DraftPreview(placement.ToString(),
+                Area(placement.Y, placement.Width, placement.Depth, placement.Bottom), placement.Top,
+                Area(placement.CenterY, placement.FieldWidth, placement.FieldDepth, 81.5),
+                new Point3(placement.X, placement.Y, placement.Top));
+        }
         if (layout.SelectedComponentEditor is not { } editor || layout.SelectedItem is not { } item || layout.SelectionCount != 1) { _baselineEditor = null; return null; }
         string[] current = [editor.DraftXText, editor.DraftDepthText, editor.DraftBaseElevationText, editor.DraftFootprintWidthText,
             editor.DraftFootprintDepthText, editor.DraftVerticalHeightText, editor.DraftRotationText];
@@ -193,6 +210,7 @@ public sealed class SceneDraftPreviewLayer : FrameworkElement
     protected override void OnRender(DrawingContext context)
     {
         HasPreview = false;
+        DrawFlow(context);
         if (BuildPreview() is not { } preview) return;
         var accent = TryFindResource("Ovl.cta-bg") as Brush ?? new SolidColorBrush(Color.FromRgb(0x0F, 0x76, 0x6E));
         var pen = new Pen(accent, 1.6) { DashStyle = new DashStyle([4, 3], 0) };

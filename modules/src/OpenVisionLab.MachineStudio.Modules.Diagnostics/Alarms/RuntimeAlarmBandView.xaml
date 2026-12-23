@@ -70,6 +70,8 @@
                     <Button x:Name="RuntimeAlarmBandGoToCause" Margin="0,8,8,0" HorizontalAlignment="Left"
                             AutomationProperties.AutomationId="RuntimeAlarmBandGoToCause"
                             Command="{Binding RuntimeAlarmBand.GoToCauseCommand}" Content="{loc:Loc Key=Alarm.BandGoCause}"
+                            AutomationProperties.AcceleratorKey="F8" AutomationProperties.HelpText="{Binding RuntimeAlarmBand.TitleToolTip}"
+                            ToolTip="{loc:Loc Key=Alarm.GoToCauseShortcut}"
                             AutomationProperties.Name="{loc:Loc Key=Alarm.BandGoCause}"
                             Style="{StaticResource RuntimeAlarmBandButtonStyle}"
                             Visibility="{Binding RuntimeAlarmBand.ShowGoToCause, Converter={StaticResource BooleanToVisibilityConverter}}" />

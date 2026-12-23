@@ -277,7 +277,11 @@ public sealed class SequenceStepInsertPopupViewModel : ViewModelBase
         var parts = layout?.Components.Where(part => string.Equals(part.UnitId ?? string.Empty, sequence.UnitId ?? string.Empty, StringComparison.Ordinal)).ToList() ?? [];
         var devices = new List<StepInsertDevice>();
         // 장면 우클릭 메뉴 "스텝 넣기"가 배치 장치 id로 이 창의 장치를 고를 수 있게 ComponentId를 붙인다.
-        void AddFor(LayoutComponentDefinition part, StepInsertDevice device) => devices.Add(device with { ComponentId = part.Id });
+        void AddFor(LayoutComponentDefinition part, StepInsertDevice device) => devices.Add(device with
+        {
+            ComponentId = part.Id,
+            Name = ScreenNames.ExampleLabel(project, "Part", part.Id, device.Name)
+        });
         string unitId = sequence.UnitId ?? string.Empty;
 
         // 명세 순서: 투입구 · 컨베이어 · 센서 · (축) · 카메라 · (실린더) · 배출구 · I/O

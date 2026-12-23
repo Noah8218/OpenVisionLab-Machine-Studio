@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using System.Windows.Threading;
 using OpenVisionLab.Machine.Core.Axes;
@@ -48,6 +49,8 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
     private int _first;
     private int _last;
     private string _repeat = "2";
+    private DeskBranchChoice _branchChoice;
+    private DeskRangeImage? _rangeImage;
 
     public CommissioningDeskViewModel(MainViewModel main)
     {
@@ -66,13 +69,15 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
         Conveyor = Conveyors.FirstOrDefault();
         Input = Inputs.FirstOrDefault();
         History = new CommissioningHistory(main.RunHistory.Selected ?? main.RunHistory.Runs.FirstOrDefault());
+        BranchChoices = [new(null, Text("BranchActual")), new(true, Text("BranchForceOk")), new(false, Text("BranchForceNg"))];
+        _branchChoice = BranchChoices[0];
         SendCommand = new(parameter => SendAsync(parameter as string ?? ""),
             parameter => CanSend(parameter as string ?? ""), _ => Notice = Text("Rejected"));
         ReviewCommand = new(_ => Review(), _ => CanConvert);
         ApplyCommand = new(_ => Apply(), _ => _review is not null && CanConvert);
         ClearCommand = new(_ => Clear(), _ => _recorded.Count > 0 && !Sending);
         RepeatCommand = new(_ => RepeatAsync(), _ => CanEdit && Sequence is not null && Runner is not null,
-            _ => RangeResult = Text("TrialFailed"));
+            _ => RangeResult = WithRangeContext(RangeContext(), Text("TrialFailed")));
         CancelCommand = new(_ => _trial?.Cancel(), _ => _trial is not null);
         LoadSequences();
         if (Runner is null) RangeResult = Text("NoTrial");
@@ -140,31 +145,71 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
     public string RangeResult { get => _rangeResult; private set => SetProperty(ref _rangeResult, value); }
     public IReadOnlyList<DeskChoice> Sequences { get; private set; } = [];
     public IReadOnlyList<DeskChoice> Steps { get; private set; } = [];
+    public IReadOnlyList<DeskBranchChoice> BranchChoices { get; }
+    public IReadOnlyList<DeskRangeImage> RangeImages { get; private set; } = [];
+    public bool HasInspectionBranch => IsRangeSelected && Definition is { } sequence &&
+        sequence.Steps.Take(LastTrialIndex + 1).Any(step => step.Action == SequenceStepAction.BranchInspection);
+    public bool HasRangeImages => RangeImages.Count > 0;
+    public bool IsBranchForced => HasInspectionBranch && BranchChoice.ForcePass.HasValue;
+    public bool CanChooseRangeImage => Idle && !IsBranchForced;
+    public DeskBranchChoice BranchChoice
+    {
+        get => _branchChoice;
+        set
+        {
+            if (_trial is not null || !HasInspectionBranch || value is null || !BranchChoices.Contains(value) ||
+                !SetProperty(ref _branchChoice, value)) return;
+            if (IsBranchForced) SetProperty(ref _rangeImage, null, nameof(RangeImage));
+            OnPropertyChanged(nameof(IsBranchForced));
+            OnPropertyChanged(nameof(CanChooseRangeImage));
+            OnPropertyChanged(nameof(RangeReview));
+            RangeResult = "";
+        }
+    }
+    public DeskRangeImage? RangeImage
+    {
+        get => _rangeImage;
+        set
+        {
+            if (!CanChooseRangeImage || value is not null && !RangeImages.Contains(value) || !SetProperty(ref _rangeImage, value)) return;
+            OnPropertyChanged(nameof(RangeReview));
+            RangeResult = "";
+        }
+    }
     public DeskChoice? Sequence
     {
         get => _sequence;
         set
         {
-            if (!SetProperty(ref _sequence, value)) return;
+            if (_trial is not null || !SetProperty(ref _sequence, value)) return;
             _review = null;
             Log = string.Join(Environment.NewLine, _recorded.Select(step => step.Name));
             Steps = Definition is { } sequence ? sequence.Steps.Where(step => step.Action is not
                 (SequenceStepAction.Complete or SequenceStepAction.None)).Select(step => new DeskChoice(step.Id, ScreenNames.Step(sequence, step.Id))).ToArray() : [];
             OnPropertyChanged(nameof(Steps));
-            First = 0;
-            Last = Math.Min(Steps.Count - 1, 1);
-            RangeResult = "";
-            OnPropertyChanged(nameof(RangeReview));
+            SetProperty(ref _first, 0, nameof(First));
+            SetProperty(ref _last, Math.Min(Steps.Count - 1, 1), nameof(Last));
+            RangeChanged();
             UpdateCommands();
         }
     }
-    public int First { get => _first; set { if (SetProperty(ref _first, value)) RangeChanged(); } }
-    public int Last { get => _last; set { if (SetProperty(ref _last, value)) RangeChanged(); } }
-    public string Repeat { get => _repeat; set { if (SetProperty(ref _repeat, value)) RangeResult = ""; } }
-    public string RangeReview => Definition is not null && First >= 0 && Last > First && Last < Steps.Count
-        ? string.Join(Environment.NewLine, Steps.Take(Last + 1).Select((step, index) =>
-            (index == First ? OpenVisionLanguageService.T("Sequence.Range.Selected") + Environment.NewLine : "") + step.Label))
-        : OpenVisionLanguageService.T("Sequence.Range.Select");
+    public int First { get => _first; set { if (_trial is null && SetProperty(ref _first, value)) RangeChanged(); } }
+    public int Last { get => _last; set { if (_trial is null && SetProperty(ref _last, value)) RangeChanged(); } }
+    public string Repeat { get => _repeat; set { if (_trial is null && SetProperty(ref _repeat, value)) RangeResult = ""; } }
+    public string RangeReview
+    {
+        get
+        {
+            if (!IsRangeSelected || Definition is not { } sequence) return OpenVisionLanguageService.T("Sequence.Range.Select");
+            if (HasInspectionBranch || HasRangeImages)
+            {
+                var trial = PrepareRange(sequence, out var error);
+                return trial?.Review ?? WithRangeContext(RangeContext(), error ?? Text("TrialFailed"));
+            }
+            return string.Join(Environment.NewLine, Steps.Take(Last + 1).Select((step, index) =>
+                (index == First ? OpenVisionLanguageService.T("Sequence.Range.Selected") + Environment.NewLine : "") + step.Label));
+        }
+    }
     public AsyncRelayCommand SendCommand { get; }
     public RelayCommand ReviewCommand { get; }
     public RelayCommand ApplyCommand { get; }
@@ -172,6 +217,8 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
     public AsyncRelayCommand RepeatCommand { get; }
     public RelayCommand CancelCommand { get; }
     private SequenceDefinition? Definition => _project.Sequences.FirstOrDefault(item => item.Id == Sequence?.Id);
+    private bool IsRangeSelected => First >= 0 && Last > First && Last < Steps.Count;
+    private int LastTrialIndex => IsRangeSelected && Definition is { } sequence ? sequence.Steps.FindIndex(step => step.Id == Steps[Last].Id) : -1;
     private static IRecipeDryRun? Runner => MachineModules.Current.Get<IRecipeDryRun>();
     private SimulationSnapshot Snapshot => Main._simulationSession.Engine.CurrentSnapshot;
     private bool Current => !_disposed && _project == Main.CurrentProject && _session == Main._projectLifecycle.SessionId &&
@@ -380,34 +427,73 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
 
     private void RangeChanged()
     {
+        SetProperty(ref _branchChoice, BranchChoices[0], nameof(BranchChoice));
+        SetProperty(ref _rangeImage, null, nameof(RangeImage));
+        int last = LastTrialIndex;
+        RangeImages = last >= 0 && Definition is { } sequence
+            ? SequenceRangeTrial.TrialImages(_project, sequence, last).Select((item, index) =>
+                new DeskRangeImage(item.File, $"{index + 1} · {Path.GetFileName(item.File)}")).ToArray() : [];
+        OnPropertyChanged(nameof(HasInspectionBranch));
+        OnPropertyChanged(nameof(IsBranchForced));
+        OnPropertyChanged(nameof(RangeImages));
+        OnPropertyChanged(nameof(HasRangeImages));
+        OnPropertyChanged(nameof(CanChooseRangeImage));
         OnPropertyChanged(nameof(RangeReview));
         RangeResult = "";
     }
 
+    private SequenceRangeTrial? PrepareRange(SequenceDefinition sequence, out string? error)
+    {
+        var ids = Steps.Skip(First).Take(Last - First + 1).Select(step => step.Id).ToArray();
+        return SequenceRangeTrial.Prepare(_project, sequence, ids, out error, allowStandalone: true,
+            forcePass: HasInspectionBranch ? BranchChoice.ForcePass : null, projectPath: Main.CurrentProjectPath, imageFile: RangeImage?.File);
+    }
+
+    private string RangeContext()
+    {
+        var labels = new List<string>();
+        if (HasInspectionBranch) labels.Add(IsBranchForced ? Text("BranchForcedResult", BranchChoice.Label) : BranchChoice.Label);
+        if (RangeImage is { } image) labels.Add(Text("RangeImageResult", image.Label));
+        return string.Join(Environment.NewLine, labels);
+    }
+
+    private static string WithRangeContext(string context, string details) => context.Length == 0 ? details : context + Environment.NewLine + details;
+
     internal async Task RepeatAsync()
     {
         if (!CanEdit || Runner is not { } runner || Definition is not { } sequence) return;
-        if (!int.TryParse(Repeat, out var repetitions) || repetitions is < 1 or > 100) { RangeResult = Text("Count"); return; }
-        if (First < 0 || Last <= First || Last >= Steps.Count) { RangeResult = OpenVisionLanguageService.T("Sequence.Range.Select"); return; }
-        var ids = Steps.Skip(First).Take(Last - First + 1).Select(step => step.Id).ToArray();
-        var trial = SequenceRangeTrial.Prepare(_project, sequence, ids, out string? error, allowStandalone: true);
-        if (trial is null) { RangeResult = error ?? Text("TrialFailed"); return; }
+        string context = RangeContext();
+        if (!int.TryParse(Repeat, out var repetitions) || repetitions is < 1 or > 100) { RangeResult = WithRangeContext(context, Text("Count")); return; }
+        if (!IsRangeSelected) { RangeResult = OpenVisionLanguageService.T("Sequence.Range.Select"); return; }
+        var trial = PrepareRange(sequence, out var error);
+        if (trial is null) { RangeResult = WithRangeContext(context, error ?? Text("TrialFailed")); return; }
         using var token = _trial = new CancellationTokenSource();
-        UpdateCommands();
+        var results = new List<string>();
+        int started = 0, completed = 0;
+        string Summary(int stopped = 0) => Text("RepeatSummary",
+            repetitions, started, completed, stopped, repetitions - started);
         try
         {
-            var results = new List<string>();
+            RangeResult = WithRangeContext(context, Summary());
+            UpdateCommands();
             for (int i = 1; i <= repetitions && Current; i++)
             {
                 token.Token.ThrowIfCancellationRequested();
+                started++;
                 var outcome = await Task.Run(() => trial.ExecuteAsync(runner, token.Token), token.Token);
                 if (_disposed || !Current) return;
                 results.Add($"{i}/{repetitions} · {outcome.Text}");
-                RangeResult = string.Join(Environment.NewLine, results);
+                if (outcome.Completed) completed++;
+                var details = Summary(started - completed) + Environment.NewLine + string.Join(Environment.NewLine, results);
+                RangeResult = outcome.Completed ? details : WithRangeContext(context, details);
                 if (!outcome.Completed) break;
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { RangeResult += Environment.NewLine + Text("Stopped"); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            results.Add(Text("Stopped"));
+            RangeResult = WithRangeContext(context, Summary(started - completed) + Environment.NewLine + string.Join(Environment.NewLine, results));
+        }
         finally { _trial = null; if (!_disposed) UpdateCommands(); }
     }
 
@@ -465,6 +551,8 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
                 _travel[item.Id] = clearance = LayoutClearance.Check(_project, _layout, item);
             if (clearance.MovingOverlaps(snapshot).FirstOrDefault() is not { } other) continue;
             Overlap = Text("Overlap", snapshot.SimulationTime.TotalSeconds, Choice(item).Label, Choice(other.Part).Label);
+            if (item.VerticalEnvelope is null || other.Part.VerticalEnvelope is null)
+                Overlap += " · " + OpenVisionLanguageService.T("Layout.Clearance.Estimate");
             break;
         }
     }
@@ -472,8 +560,11 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
     internal static string Waits(MachineProjectDocument project, SimulationSnapshot snapshot)
     {
         var lines = new List<string>();
-        foreach (var pair in MutualSignalWaitPresentation.Create(project, snapshot))
-            lines.Add($"{pair.Title}{Environment.NewLine}{pair.First.Text}{Environment.NewLine}{pair.Second.Text}");
+        foreach (var cycle in MutualSignalWaitPresentation.Create(project, snapshot))
+        {
+            lines.Add(cycle.Title);
+            lines.AddRange(cycle.Paths.Select(path => path.Text));
+        }
         foreach (var active in snapshot.Sequences.Where(item => item.Status == SequenceExecutionStatus.Running))
         {
             var sequence = project.Sequences.FirstOrDefault(item => item.Id == (active.ActiveSequenceId ?? active.SequenceId));
@@ -499,6 +590,7 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
     private void UpdateCommands()
     {
         OnPropertyChanged(nameof(Idle));
+        OnPropertyChanged(nameof(CanChooseRangeImage));
         OnPropertyChanged(nameof(IsReviewSuggested));
         SendCommand.RaiseCanExecuteChanged();
         ReviewCommand.RaiseCanExecuteChanged();
@@ -521,3 +613,5 @@ internal sealed class CommissioningDeskViewModel : ViewModelBase, IDisposable
 }
 
 internal sealed record DeskChoice(string Id, string Label);
+internal sealed record DeskBranchChoice(bool? ForcePass, string Label);
+internal sealed record DeskRangeImage(string File, string Label);

@@ -73,7 +73,7 @@ public sealed class SequenceStepEditorItem : ViewModelBase
     internal SequenceStepDefinition CopyDefinition() => JsonSerializer.Deserialize<SequenceStepDefinition>(DefinitionSnapshot)!;
 
     internal SequenceStepEditorItem CreateDraft() => new(CopyDefinition(), _sequenceId, Order, _availableActions,
-        _templateCatalog, _authoringTargets, _workpieceTargets, _expectedStateTargets, _destinationUnits) { AxisDefinitions = AxisDefinitions, StepOrder = StepOrder, StepLabel = StepLabel, CameraLookup = CameraLookup, SequenceSteps = SequenceSteps, MaterialTargets = MaterialTargets };
+        _templateCatalog, _authoringTargets, _workpieceTargets, _expectedStateTargets, _destinationUnits) { ExampleSource = ExampleSource, AxisDefinitions = AxisDefinitions, StepOrder = StepOrder, StepLabel = StepLabel, CameraLookup = CameraLookup, SequenceSteps = SequenceSteps, MaterialTargets = MaterialTargets };
 
     internal void ApplyDraft(SequenceStepDefinition draft)
     {
@@ -172,7 +172,7 @@ public sealed class SequenceStepEditorItem : ViewModelBase
     public string TableNumberRole => OpenVisionLanguageService.T(RequiresPositiveTimeout(Action) ? "Seq.Table.Timeout"
         : Action == SequenceStepAction.Delay ? "Seq.Table.Delay" : "R24.AxisTargetPosition");
     public string TableNumberUnit => RequiresPositiveTimeout(Action) || Action == SequenceStepAction.Delay ? "s"
-        : AxisDefinitions.FirstOrDefault(axis => axis.Id == TargetId)?.Unit ?? string.Empty;
+        : AxisDefinitions.FirstOrDefault(axis => axis.Id == TargetId)?.ResolveUnit() ?? string.Empty;
 
     public string StepListParameterText
     {
@@ -195,7 +195,7 @@ public sealed class SequenceStepEditorItem : ViewModelBase
             if (Action == SequenceStepAction.WaitAxisDone && (string.IsNullOrWhiteSpace(Parameter) || string.Equals(Parameter.Trim(), "axisDone", StringComparison.OrdinalIgnoreCase))) return StepListTimeoutText;
             // 팝업 QA P2-24: 촬영 스텝의 값 "default"는 검사 레시피를 따로 정하지 않았다는 내부 기본값이라 화면에 쓰지 않는다(카드는 "대상 · 촬영"으로 보인다).
             if (Action == SequenceStepAction.TriggerCamera && string.Equals(Parameter?.Trim(), "default", StringComparison.OrdinalIgnoreCase)) return string.Empty;
-            string? unit = Action == SequenceStepAction.MoveAxis ? AxisDefinitions.FirstOrDefault(axis => axis.Id == TargetId)?.Unit : null;
+            string? unit = Action == SequenceStepAction.MoveAxis ? AxisDefinitions.FirstOrDefault(axis => axis.Id == TargetId)?.ResolveUnit() : null;
             return string.IsNullOrEmpty(unit) ? Parameter ?? string.Empty : $"{Parameter} {unit}";
         }
     }
@@ -230,10 +230,12 @@ public sealed class SequenceStepEditorItem : ViewModelBase
     private bool _isListExpanded;
     /// <summary>왼쪽 스텝 목록에서 이 줄 아래 입력이 펼쳐졌는가. 선택과 별개다(직접 접어도 선택은 유지). 한 번에 하나는 SequenceEditorViewModel이 보장한다.</summary>
     public bool IsListExpanded { get => _isListExpanded; internal set => SetProperty(ref _isListExpanded, value); }
+    internal string? ExampleSource { get; init; }
     public string DisplayName => OpenVisionLanguageService.TUserText(
         "sequence",
         $"{_sequenceId}.step.{Id}.name",
-        Name);
+        string.IsNullOrWhiteSpace(Name) ? StepListActionText : ExampleSource is null ? Name
+            : OpenVisionLanguageService.DefaultLabel($"Example.Step.{ExampleSource}.{_sequenceId}.{Id}", Name));
     public string TargetDisplayName
     {
         get
@@ -623,6 +625,12 @@ public sealed class SequenceStepEditorItem : ViewModelBase
         : _delayInvalid ? AuthoringDelayError
         : _invalidRoutes.Count > 0 ? AuthoringRouteError(Action, _invalidRoutes.Contains(nameof(FailureStepId)))
         : string.Empty;
+
+    internal string? InputErrorField => _timeoutInvalid ? nameof(TimeoutMs)
+        : _delayInvalid ? nameof(Parameter)
+        : _invalidRoutes.Contains(nameof(FailureStepId)) ? nameof(FailureStepId)
+        : _invalidRoutes.Contains(nameof(NextStepId)) ? nameof(NextStepId)
+        : _invalidRoutes.Contains(nameof(ErrorStepId)) ? nameof(ErrorStepId) : null;
 
     public bool HasInputError => InputErrorText.Length != 0;
 

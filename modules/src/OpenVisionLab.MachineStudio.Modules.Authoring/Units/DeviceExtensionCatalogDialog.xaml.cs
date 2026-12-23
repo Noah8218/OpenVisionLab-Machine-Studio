@@ -15,6 +15,7 @@ public partial class DeviceExtensionCatalogDialog : Window
     {
         InitializeComponent();
         ScaleRoot.LayoutTransform = new ScaleTransform(scale, scale);
+        WindowWorkArea.Track(this);
         CategoryList.ItemsSource = DeviceExtensionCatalog.Categories();
     }
 

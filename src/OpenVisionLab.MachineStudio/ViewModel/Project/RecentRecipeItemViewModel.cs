@@ -1,3 +1,5 @@
+using OpenVisionLab.Machine.Core.Devices;
+
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
 /// <summary>
@@ -9,9 +11,34 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// </summary>
 public sealed record RecentRecipeItemViewModel(string Name, string Path, bool Exists, int? RunCount = null)
 {
+    internal RecentRecipeItemViewModel(string name, string path, bool exists, int? runCount,
+        IReadOnlyList<CameraInspectionProvider>? inspectionProviders) : this(name, path, exists, runCount)
+    {
+        if (!exists || inspectionProviders is not { Count: > 0 }) return;
+
+        string Label(CameraInspectionProvider provider) => OpenVisionLanguageService.T(provider switch
+        {
+            CameraInspectionProvider.BuiltIn => "RecipeStart.Internal",
+            CameraInspectionProvider.External2D => "RecipeStart.External2D",
+            CameraInspectionProvider.External3D => "RecipeStart.External3D",
+            CameraInspectionProvider.None => "V26Vis.CaptureOnly",
+            _ => throw new ArgumentOutOfRangeException(nameof(inspectionProviders))
+        });
+        var inspection = inspectionProviders.Count == 1 ? Label(inspectionProviders[0])
+            : OpenVisionLanguageService.T("RecipeStart.Mixed");
+        Detail = Detail.Length > 0 ? $"{Detail} · {inspection}" : inspection;
+        var modes = string.Join(", ", inspectionProviders.Select(Label));
+        Hint = string.Format(OpenVisionLanguageService.T("Camera.InspectionSummary.Format"), modes);
+        if (inspectionProviders.Any(p => p is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D))
+            Hint += Environment.NewLine + OpenVisionLanguageService.T("RecipeStart.ExternalHint");
+        Hint += Environment.NewLine + Path;
+    }
+
+    public string Hint { get; } = Path;
+
     /// <summary>
-    /// 이름 아래 줄. 파일이 있으면 "실행 기록 N개"(실행 기록 화면과 같은 보관 수 기준), 파일이 없으면 어느 파일이 없는지 알 수 있게 경로.
-    /// 레시피 ID나 실행 기록 폴더를 읽지 못하면 빈 글이고 화면은 그 줄을 숨긴다.
+    /// 이름 아래 줄. 파일이 있으면 실행 기록 수와 확인할 수 있는 판정 설정, 파일이 없으면 경로.
+    /// 표시할 값이 없으면 화면은 그 줄을 숨긴다.
     /// </summary>
     public string Detail { get; } = !Exists ? Path
         : RunCount is int count ? string.Format(OpenVisionLanguageService.T("RecipeStart.SavedRuns"), count)

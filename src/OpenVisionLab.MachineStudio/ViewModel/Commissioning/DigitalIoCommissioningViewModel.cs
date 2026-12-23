@@ -237,13 +237,14 @@ public sealed class DigitalIoCommissioningViewModel : ViewModelBase, IDisposable
     internal static IReadOnlyDictionary<string, string> BuildChannelCodes(MachineProjectDocument project)
     {
         var codes = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var entry in IoChannelAddressing.Assign(project))
+        var entries = IoChannelAddressing.Assign(project);
+        foreach (var entry in entries)
         {
             codes.TryAdd(
                 IoChannelAddressing.SignalId(entry.Component, entry.Device),
                 FormatChannelCode(entry));
         }
-        foreach (var tag in BuildLiveIoTags(project)) codes.TryAdd(tag.Key, tag.Value.ChannelCode);
+        foreach (var tag in BuildLiveIoTags(project, entries)) codes.TryAdd(tag.Key, tag.Value.ChannelCode);
         return codes;
     }
 
@@ -251,10 +252,12 @@ public sealed class DigitalIoCommissioningViewModel : ViewModelBase, IDisposable
         (entry.Direction == IoDirection.Input ? "DI" : "DO") + "-" + entry.Address.ToString("00", CultureInfo.InvariantCulture);
 
     // 라이브 표는 레시피 부품 순서의 보드 신호를 먼저 표시한다. 연결할 수 없는 신호도 원래 ID순으로 표시한다.
-    internal static Dictionary<string, LiveIoTag> BuildLiveIoTags(MachineProjectDocument project)
+    internal static Dictionary<string, LiveIoTag> BuildLiveIoTags(MachineProjectDocument project) =>
+        BuildLiveIoTags(project, IoChannelAddressing.Assign(project));
+
+    private static Dictionary<string, LiveIoTag> BuildLiveIoTags(MachineProjectDocument project, IReadOnlyList<IoChannelAddressing.Entry> entries)
     {
         var tags = new Dictionary<string, LiveIoTag>(StringComparer.Ordinal);
-        var entries = IoChannelAddressing.Assign(project);
         var inputCodes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var entry in entries.Where(entry => entry.Direction == IoDirection.Input))
         {

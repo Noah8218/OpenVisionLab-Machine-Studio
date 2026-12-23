@@ -10,7 +10,7 @@
     <Border x:Name="ScaleRoot" Margin="14">
         <Border x:Name="Card" Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
                     <!-- 팝업 QA P2-26: 창 제목은 메뉴 이름(보기·창 › 장치 확장 도감 · 읽기 전용)과 같게 쓴다. -->
                     <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{loc:Tr 장치 확장 도감 · 읽기 전용}" />

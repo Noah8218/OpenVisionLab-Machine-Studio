@@ -143,6 +143,7 @@ public partial class StudioTitleBar : UserControl
 
     private void DetachRunMotion()
     {
+        _runActive = false;
         if (_runMain is null) return;
         _runMain.PropertyChanged -= OnRunMainPropertyChanged;
         _runMain.RunHistory.PropertyChanged -= OnRunHistoryPropertyChanged;
@@ -238,8 +239,29 @@ public partial class StudioTitleBar : UserControl
     {
         OpenVisionLanguageService.LanguageChanged -= OnTitleBarLanguageChanged;
         OpenVisionLanguageService.LanguageChanged += OnTitleBarLanguageChanged;
+        OvlMotion.PreferenceChanged -= OnMotionPreferenceChanged; // 실행 중 동작 줄이기가 바뀌면 빛줄기를 다시 맞춘다(켜면 정지, 끄면 재시작).
+        OvlMotion.PreferenceChanged += OnMotionPreferenceChanged;
         AttachRunMotion();
         UpdateWidthFlags();
+    }
+
+    // 이벤트는 설정 변경을 받은 스레드에서 올 수 있으므로 자기 스레드가 아니면 Dispatcher로 넘긴다.
+    private void OnMotionPreferenceChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess()) ApplyMotionPreference();
+        else _ = Dispatcher.InvokeAsync(ApplyMotionPreference);
+    }
+
+    private void ApplyMotionPreference()
+    {
+        if (!IsLoaded) return;
+        if (_runActive) { SetRunBarVisible(true); return; }
+        if (OvlMotion.IsReduced)
+        {
+            RunProgressBar.BeginAnimation(OpacityProperty, null);
+            RunProgressBar.Opacity = 0;
+        }
+        ApplyRunShim();
     }
 
     private void OnTitleBarSizeChanged(object sender, SizeChangedEventArgs e)
@@ -342,6 +364,7 @@ public partial class StudioTitleBar : UserControl
     private void OnTitleBarUnloaded(object sender, RoutedEventArgs e)
     {
         OpenVisionLanguageService.LanguageChanged -= OnTitleBarLanguageChanged;
+        OvlMotion.PreferenceChanged -= OnMotionPreferenceChanged;
         DetachRunMotion();
         RunOutcomeFlash.BeginAnimation(OpacityProperty, null);
         RunProgressShimShift.BeginAnimation(TranslateTransform.XProperty, null);

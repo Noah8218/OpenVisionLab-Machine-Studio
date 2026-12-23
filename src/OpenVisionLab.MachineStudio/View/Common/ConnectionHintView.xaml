@@ -1,0 +1,10 @@
+<UserControl x:Class="OpenVisionLab.MachineStudio.View.Common.ConnectionHintView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False" IsTabStop="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowHint" />
+    </UserControl.Resources>
+    <TextBlock Text="{Binding ConnectionHint}" Visibility="{Binding HasConnectionHint, Converter={StaticResource ShowHint}}"
+               Margin="0,3,0,0" TextWrapping="Wrap" Style="{StaticResource Ovl.Text.Caption}" />
+</UserControl>

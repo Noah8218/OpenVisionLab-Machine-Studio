@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using OpenVisionLab.MachineStudio.Theme;
 using OpenVisionLab.MachineStudio.ViewModel;
 
 namespace OpenVisionLab.MachineStudio.View.Inspector;
@@ -296,28 +297,16 @@ public partial class RightToolRegionView
         return last;
     }
 
-    /// <summary>200 ms 옅은 청록 바탕을 보였다가 걷는다. 동작 줄이기 설정이면 움직임 없이 잠깐 보이고 지운다.</summary>
-    private void Flash(FrameworkElement target)
+    // Keep the field's local brush, binding and theme resource intact, even on repeated navigation.
+    private static void Flash(FrameworkElement target)
     {
-        var color = TryFindResource("Color.Accent.Soft") is Color soft ? soft : Color.FromRgb(0xD8, 0xF0, 0xEC);
-        var brush = new SolidColorBrush(color);
-        void Set(Brush? value)
+        var highlight = new BooleanAnimationUsingKeyFrames
         {
-            switch (target)
-            {
-                case Panel panel: panel.Background = value; break;
-                case Border border: border.Background = value; break;
-                case TextBlock block: block.Background = value; break;
-                case Control control: control.Background = value ?? control.Background; break;
-            }
-        }
-        var previous = target switch { Panel panel => panel.Background, Border border => border.Background, TextBlock block => block.Background, _ => null };
-        Set(brush);
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 900 : 200) };
-        if (SystemParameters.ClientAreaAnimation)
-            brush.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(200) });
-        timer.Tick += (_, _) => { timer.Stop(); Set(previous); };
-        timer.Start();
+            Duration = TimeSpan.FromMilliseconds(900),
+            FillBehavior = FillBehavior.Stop
+        };
+        highlight.KeyFrames.Add(new DiscreteBooleanKeyFrame(true, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        target.BeginAnimation(OvlPulse.IsTargetProperty, highlight);
     }
 
     // ── E21 · E22 입력 키 규칙 ──────────────────────────────────────────────────
@@ -325,6 +314,22 @@ public partial class RightToolRegionView
     private void OnInspectorPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.OriginalSource is not TextBox box || box.AcceptsReturn || FindAncestor<ComboBox>(box) is not null) return;
+        // The teaching table owns Enter navigation, Esc and the active row's review shortcut.
+        if (FindAncestor<ItemsControl>(box)?.DataContext is OpenVisionLab.MachineStudio.Extensibility.IStudioAxisTeachingEditor) return;
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control &&
+            box.DataContext is LayoutComponentEditorViewModel editor && ReferenceEquals(editor, EquipmentPlacementApplyButton.DataContext))
+        {
+            e.Handled = true;
+            if (e.IsRepeat || box.IsReadOnly || !EquipmentPlacementApplyButton.IsVisible || !EquipmentPlacementApplyButton.IsEnabled) return;
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            if (editor.HasPendingInspectorDraft && editor.ApplyEquipmentPlacementDraftCommand.CanExecute(null))
+            {
+                editor.ApplyEquipmentPlacementDraftCommand.Execute(null);
+                if (box.IsKeyboardFocusWithin && !editor.HasPendingInspectorDraft) _textAtFocus[box] = box.Text;
+                FocusFirstInvalidField();
+            }
+            return;
+        }
         if (e.Key == Key.Enter)
         {
             // E21: Enter는 그 칸의 초안을 확정할 뿐 다음 칸으로 넘어가거나 적용하지 않는다.
@@ -335,7 +340,7 @@ public partial class RightToolRegionView
         else if (e.Key == Key.Escape && _textAtFocus.TryGetValue(box, out var original) && box.Text != original)
         {
             // E22: Esc는 가장 안쪽 하나만 — 입력 중인 칸을 들어올 때 값으로 되돌린다(열린 선택 목록은 콤보가 먼저 닫는다).
-            box.Text = original;
+            box.SetCurrentValue(TextBox.TextProperty, original);
             box.CaretIndex = box.Text.Length;
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             e.Handled = true;
@@ -343,11 +348,13 @@ public partial class RightToolRegionView
     }
 
     /// <summary>E21: [변경 적용]이 칸 오류로 막히면 첫 잘못된 칸으로 초점을 옮긴다(명령은 Click 뒤에 실행되므로 한 박자 뒤에 본다).</summary>
-    private void OnApplyInspectorClick(object sender, RoutedEventArgs e) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+    private void OnApplyInspectorClick(object sender, RoutedEventArgs e) => FocusFirstInvalidField();
+
+    private void FocusFirstInvalidField() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
     {
         if (DataContext is not MainViewModel { Layout.SelectedComponentEditor: { } editor } || !(editor.HasPlacementValidationErrors || editor.HasSettingsValidationErrors)) return;
         if (DesignInspectorScrollViewer.Content is not DependencyObject content) return;
-        var invalid = Descendants(content).OfType<TextBox>().FirstOrDefault(box => box.Tag is string error && error.Length > 0 && IsAvailable(box));
+        var invalid = Descendants(content).OfType<TextBox>().FirstOrDefault(box => (box.Tag is true or string { Length: > 0 }) && IsAvailable(box));
         if (invalid is not null) RevealElement(invalid, focusInput: true);
     });
 

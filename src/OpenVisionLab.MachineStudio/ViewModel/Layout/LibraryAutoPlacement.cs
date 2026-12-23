@@ -211,12 +211,15 @@ internal static class LibraryAutoPlacement
         return cv is null ? null : (cv.Transform.Y + cv.Size.Height / 2 + 12, cv.Transform.Y, cv.Size.Height);
     }
 
-    /// <summary>spec5:716 클릭 추가 배출구: 같은 유닛에 NG가 아닌 다른 배출구(경로 OK · 공용 · 없음)가 없으면 "OK 배출구"(OK), 있으면 "NG 배출 박스"(NG). 저장 이름은 한국어 고정.</summary>
+    internal static string OkExitName => OpenVisionLanguageService.T("InspectionExample.OkExit");
+    internal static string NgExitName => OpenVisionLanguageService.T("SequenceGeneration.NgExitName");
+
+    /// <summary>같은 유닛의 첫 배출구는 OK, 기존 양품·공용 배출구가 있으면 NG다. 기본 이름은 추가할 때만 번역한다.</summary>
     internal static (string Name, string Route) ExitNameAndRoute(MachineLayoutDefinition layout, LayoutComponentDefinition added) =>
         layout.Components.Any(item => !ReferenceEquals(item, added) && item.Kind == LayoutComponentKind.ExitPosition
             && string.Equals(item.UnitId, added.UnitId, StringComparison.Ordinal) && !string.Equals(item.MaterialRoute, "NG", StringComparison.Ordinal))
-            ? ("NG 배출 박스", "NG")
-            : ("OK 배출구", "OK");
+            ? (NgExitName, "NG")
+            : (OkExitName, "OK");
 
     // I/O 점 블록 · 디지털 I/O 줄: X = x0 + 70×n, 같은 묶음과 겹치지 않는 첫 n(30칸까지, ±5000 mm 안). 없으면 첫 칸.
     private static (double X, double Y) Row(LayoutComponentDefinition added, LayoutComponentDefinition[] peers, string? group, double x0, double y, ConveyorFrame? belt = null)
@@ -559,6 +562,29 @@ internal static class LibraryAutoPlacement
     /// spec5 R5T1: 컨베이어가 있는 유닛의 축에 안 단 라이브러리 카메라 X = 첫 컨베이어 길이 가운데. 컨베이어가 없거나 축 장착이면 null(기존 자리).
     /// 이 값을 정한 뒤 CameraShift · JigCameraShift의 겹침 이동이 이어서 적용된다.
     /// </summary>
+    internal static double? CameraPlacementX(MachineProjectDocument project, MachineLayoutDefinition layout,
+        LayoutComponentDefinition camera, bool useConveyorLeadingEdge) =>
+        CameraStopX(project, layout, camera) ?? CameraSensorStopX(layout, camera)
+        ?? CameraCenterX(layout, camera, useConveyorLeadingEdge);
+
+    // A single straight line has a deterministic mounting point. Do not guess between belts or axis mounts.
+    internal static (LayoutComponentDefinition Belt, double X, double Y)? InspectionSpot(
+        MachineProjectDocument project, MachineLayoutDefinition layout, string unitId, LayoutComponentKind kind)
+    {
+        if (kind is not (LayoutComponentKind.Camera or LayoutComponentKind.DigitalSensor)) return null;
+        var peers = layout.Components.Where(item => item.UnitId == unitId).ToArray();
+        if (peers.Where(item => item.Kind == LayoutComponentKind.Conveyor).ToArray() is not [var belt] ||
+            belt.Transform.RotationDegrees != 0 || peers.Any(item => item.Kind is LayoutComponentKind.RotaryStage or LayoutComponentKind.LinearStage) ||
+            kind == LayoutComponentKind.Camera && peers.Any(item => item.Kind is LayoutComponentKind.Camera or LayoutComponentKind.PneumaticCylinder))
+            return null;
+        var part = new LayoutComponentDefinition { Kind = kind, UnitId = unitId };
+        if (Compute(layout, part, true) is not { } spot) return null;
+        double x = kind == LayoutComponentKind.Camera ? CameraPlacementX(project, layout, part, true) ?? spot.X : spot.X;
+        if (!double.IsFinite(x) || !double.IsFinite(spot.Y) || Math.Abs(x - belt.Transform.X) > belt.Size.Width / 2 ||
+            Math.Abs(x) > 5000 || Math.Abs(spot.Y) > 5000) return null;
+        return (belt, x, spot.Y);
+    }
+
     internal static double? CameraCenterX(MachineLayoutDefinition layout, LayoutComponentDefinition camera, bool useConveyorLeadingEdge = false)
     {
         if (camera.MountedOnComponentId is not null) return null;

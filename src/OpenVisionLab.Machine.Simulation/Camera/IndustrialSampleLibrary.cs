@@ -33,7 +33,7 @@ public static class IndustrialSampleLibrary
     {
         get
         {
-            if (PreferenceFile is not { } file) return null;
+            if (PreferenceFile is not { } file || (!File.Exists(file) && !Directory.Exists(file))) return null;
             try { return File.ReadAllText(file); }
             catch (FileNotFoundException) { return null; }
             catch (DirectoryNotFoundException) { return null; }

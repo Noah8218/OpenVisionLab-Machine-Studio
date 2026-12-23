@@ -91,7 +91,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
     internal bool TryAdd(LayoutComponentKind kind, double? worldX = null, double? worldY = null, NumericalCameraInputKind? cameraInputKind = null, Action<string>? onAdded = null, string? presetId = null, string? name = null, bool libraryAutoPlace = false, string? unitId = null, string? materialRoute = null, StepInsertPosition? stepPosition = null, string? feedConveyorId = null, bool equipmentMenu = false, bool cardDefaultName = false) =>
         TryAdd(false, kind, worldX, worldY, cameraInputKind, onAdded, presetId, name, libraryAutoPlace, unitId, materialRoute, stepPosition, feedConveyorId, equipmentMenu: equipmentMenu, cardDefaultName: cardDefaultName);
 
-    internal bool TryAdd(bool useConveyorLeadingEdge, LayoutComponentKind kind, double? worldX = null, double? worldY = null, NumericalCameraInputKind? cameraInputKind = null, Action<string>? onAdded = null, string? presetId = null, string? name = null, bool libraryAutoPlace = false, string? unitId = null, string? materialRoute = null, StepInsertPosition? stepPosition = null, string? feedConveyorId = null, bool paletteQuickAdd = false, bool equipmentMenu = false, bool cardDefaultName = false)
+    internal bool TryAdd(bool useConveyorLeadingEdge, LayoutComponentKind kind, double? worldX = null, double? worldY = null, NumericalCameraInputKind? cameraInputKind = null, Action<string>? onAdded = null, string? presetId = null, string? name = null, bool libraryAutoPlace = false, string? unitId = null, string? materialRoute = null, StepInsertPosition? stepPosition = null, string? feedConveyorId = null, bool paletteQuickAdd = false, bool equipmentMenu = false, bool cardDefaultName = false, LayoutComponentDefinition? inspectionBelt = null)
     {
         if (!_isSceneEditable()
             || _isApplyingProject()
@@ -122,7 +122,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
         var result = _authoringService.TryAdd(
             targetProject,
             kind,
-            _layout.SelectedItem?.Id,
+            inspectionBelt?.Id ?? _layout.SelectedItem?.Id,
             worldX,
             worldY,
             targetUnitId,
@@ -149,7 +149,9 @@ internal sealed class LayoutAuthoringMutationWorkflow
             component.Name = name = cardName;
         }
         // spec5:761 센서를 컨베이어 윗면에 놓으면 X는 놓은 자리, 기둥은 컨베이어 앞 옆, 감지 중심 · 폭은 컨베이어에 맞춘다(같은 변경이라 Ctrl+Z 한 번).
-        if (kind == LayoutComponentKind.DigitalSensor && worldX is { } beltX && worldY is { } beltY && _layout.Definition is { } beltLayout
+        if (inspectionBelt is not null)
+            PlaceInspectionDevice(targetProject, result.Layout!, component, inspectionBelt);
+        else if (kind == LayoutComponentKind.DigitalSensor && worldX is { } beltX && worldY is { } beltY && _layout.Definition is { } beltLayout
             && LibraryAutoPlacement.SensorOnConveyor(beltLayout, component, beltX, beltY) is { } onBelt)
         {
             new LayoutComponentPlacementService().Place(_projectAccessor(), beltLayout, component, beltX, onBelt.Y, snapToGrid: false);
@@ -259,11 +261,11 @@ internal sealed class LayoutAuthoringMutationWorkflow
             alignStatus = ioMove.Notice();
         // spec5:762: 드롭한 카메라도 자동 장착을 쓴다. 보는 점 Y(CenterY)는 놓은 자리 Y, 장착되면 X는 축이 정하고 고정이면 놓은 자리 X.
         var scanJig = paletteQuickAdd && !worldX.HasValue ? TrySetPaletteScanJig(component) : null;
-        var autoMountStatus = scanJig is null && kind == LayoutComponentKind.Camera
+        var autoMountStatus = inspectionBelt is null && scanJig is null && kind == LayoutComponentKind.Camera
             ? ApplyCameraAutoMount(component, worldX.HasValue ? component.Transform.Y : null) : null;
         // spec5 R5T1 · R5T1b · 720: 축에 안 단 카메라는 시퀀스로 예측한 정지 X, 시퀀스가 예측을 못 하면 첫 센서 기준 round10 정지 X, 센서도 없으면 컨베이어 가운데 X로 둔다(Y 그대로). 아래 겹침 이동은 이 X를 기준으로 한다.
         if (libraryAutoPlace && !worldX.HasValue && kind == LayoutComponentKind.Camera && _layout.Definition is { } centerLayout
-            && (LibraryAutoPlacement.CameraStopX(_projectAccessor(), centerLayout, component) ?? LibraryAutoPlacement.CameraSensorStopX(centerLayout, component) ?? LibraryAutoPlacement.CameraCenterX(centerLayout, component, useConveyorLeadingEdge)) is { } centerX)
+            && LibraryAutoPlacement.CameraPlacementX(_projectAccessor(), centerLayout, component, useConveyorLeadingEdge) is { } centerX)
             new LayoutComponentPlacementService().Place(_projectAccessor(), centerLayout, component, centerX, component.Transform.Y, snapToGrid: false);
         // spec5 R5ZN0: 회전 테이블 유닛 카메라의 기본 칸이 첫 배출 칸 이후면 투입 칸 다음 첫 빈 칸으로 옮긴다.
         if (libraryAutoPlace && !worldX.HasValue && kind == LayoutComponentKind.Camera && _layout.Definition is { } slotLayout)
@@ -339,7 +341,9 @@ internal sealed class LayoutAuthoringMutationWorkflow
                 stepNotice = Localized("Layout.Library.StepInserted", insertedSteps[0].Id, string.Join(" → ", insertedSteps.Select(step => step.Name)));
             }
         }
-        else if (libraryAutoPlace && !LibraryDefaultSteps.AutoConnect) _history.CommitDeviceOnly(before);
+        else if (libraryAutoPlace && (!LibraryDefaultSteps.AutoConnect ||
+            inspectionBelt is not null && !BeltPlacementViewModel.CanGenerate(targetProject, result.Layout!, inspectionBelt)))
+            _history.CommitDeviceOnly(before);
         else if (paletteQuickAdd && autoUnitId is not null && component.Kind != LayoutComponentKind.MachineFrame
             && _projectAccessor().Stations.SelectMany(station => station.Units).FirstOrDefault(unit => unit.Id == autoUnitId) is { } paletteUnit)
         {
@@ -973,6 +977,25 @@ internal sealed class LayoutAuthoringMutationWorkflow
     internal static LayoutComponentDefinition? ChainEndStage(IReadOnlyList<LayoutComponentDefinition> components, LayoutComponentDefinition start, LayoutComponentDefinition camera) =>
         UnitSequenceGenerator.FindCameraMountEnd(components, start, camera);
 
+    internal static void PlaceInspectionDevice(MachineProjectDocument project, MachineLayoutDefinition layout,
+        LayoutComponentDefinition part, LayoutComponentDefinition belt)
+    {
+        var device = project.Devices.First(item => item.Id == part.BehaviorBindingId);
+        double y = belt.Transform.Y;
+        if (part.Kind == LayoutComponentKind.DigitalSensor)
+        {
+            device.Sensor!.DetectionCenterY = y;
+            part.Size.Height = belt.Size.Height;
+            y += belt.Size.Height / 2 + 12;
+        }
+        else
+        {
+            part.MountedOnComponentId = null;
+            SetGeometry(device, null, 0, y);
+        }
+        new LayoutComponentPlacementService().Place(project, layout, part, belt.Transform.X, y, snapToGrid: false);
+    }
+
     private static void SetGeometry(DeviceDefinition? device, string? axisId, double offsetX, double? centerY = null)
     {
         if (device is null) return;
@@ -1100,17 +1123,14 @@ internal sealed class LayoutAuthoringMutationWorkflow
         _updateRunToolAvailability();
         _refreshDefinitionPresentation(null);
         var removedCount = result.RemovedComponents.Count;
-        var priorEditName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = removedCount == 1
+        using (_layout.EditHistory.BeginEdit(removedCount == 1
             ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(withSteps ? "Layout.EditName.DeleteWithSteps" : "Layout.EditName.Delete"), result.RemovedComponents[0].Name)
-            : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(withSteps ? "Layout.EditName.DeleteManyWithSteps" : "Layout.EditName.DeleteMany"), removedCount);
-        try
+            : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(withSteps ? "Layout.EditName.DeleteManyWithSteps" : "Layout.EditName.DeleteMany"), removedCount)))
         {
             if (!requireSelection) _history.CommitWithoutGeneration(before, sequenceBefore);
             else if (automaticStepNames is { Count: > 0 }) _history.CommitDeviceRemoval(before, sequenceBefore, automaticStepNames);
             else _history.Commit(before, sequenceBefore);
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorEditName; }
         // spec5:795 참조가 없어 확인 없이 지운 장치 한 개: 토스트 [실행 취소]는 이력 실행 취소 1회와 같다(6초 뒤 알림만 닫히고 삭제는 그대로).
         if (impacts.Count == 0 && removedCount == 1)
         {
@@ -1193,9 +1213,8 @@ internal sealed class LayoutAuthoringMutationWorkflow
     private void CommitGroupEdit(LayoutAuthoringState before, string nameKey)
     {
         _markProjectChanged();
-        LayoutAuthoringHistoryViewModel.PendingEditName = OpenVisionLanguageService.T(nameKey);
-        try { _history.CommitDeviceOnly(before); }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = null; }
+        using (_layout.EditHistory.BeginEdit(OpenVisionLanguageService.T(nameKey)))
+            _history.CommitDeviceOnly(before);
         _layout.NotifyGroupsChanged();
     }
 
@@ -1211,7 +1230,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
         if (kind == LayoutComponentKind.ExitPosition)
         {
             if (!string.Equals(materialRoute, "NG", StringComparison.Ordinal)) return null;
-            const string ngExit = "NG 배출 박스";
+            var ngExit = LibraryAutoPlacement.NgExitName;
             var taken = layout.Components.Where(item => !ReferenceEquals(item, component) && string.Equals(item.UnitId, component.UnitId, StringComparison.Ordinal))
                 .Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
             if (!taken.Contains(ngExit)) return ngExit;
@@ -1232,7 +1251,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
     internal static void ApplyCardDefaultName(MachineProjectDocument project, MachineLayoutDefinition layout, LayoutComponentDefinition component, string? presetId,
         NumericalCameraInputKind? cameraInputKind, int previousDeviceCount)
     {
-        const string okExit = "OK 배출구";
+        var okExit = LibraryAutoPlacement.OkExitName;
         var cardName = component.Kind == LayoutComponentKind.ExitPosition && string.Equals(component.MaterialRoute, "OK", StringComparison.Ordinal)
             ? layout.Components.Any(item => !ReferenceEquals(item, component) && item.UnitId == component.UnitId && item.Name == okExit) ? null : okExit
             : CardDefaultName(layout, component, component.Kind, presetId, cameraInputKind, component.MaterialRoute);
@@ -1241,7 +1260,7 @@ internal sealed class LayoutAuthoringMutationWorkflow
         NameNewDevicesAfterComponent(project, component, previousDeviceCount);
     }
 
-    private static void NameNewDevicesAfterComponent(MachineProjectDocument project, LayoutComponentDefinition component, int previousDeviceCount)
+    internal static void NameNewDevicesAfterComponent(MachineProjectDocument project, LayoutComponentDefinition component, int previousDeviceCount)
     {
         if (string.IsNullOrWhiteSpace(component.Name)) return;
         foreach (var device in project.Devices.Skip(previousDeviceCount).Where(device => device.Id == component.BehaviorBindingId

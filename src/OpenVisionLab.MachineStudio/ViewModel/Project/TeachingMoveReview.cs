@@ -5,6 +5,7 @@ using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Extensibility;
+using OpenVisionLab.Machine.Sequence.Authoring;
 using OpenVisionLab.Machine.Simulation.Axis;
 using OpenVisionLab.Machine.Simulation.Sequences;
 
@@ -18,6 +19,7 @@ internal sealed class TeachingMoveReview : ViewModelBase
 {
     private readonly MachineProjectDocument _project;
     private readonly VirtualAxisDefinition _axis;
+    private readonly SequenceDefinition _sequence;
     private readonly SequenceStepDefinition _step;
     private readonly TeachingMove _move;
     private readonly string _axisId;
@@ -26,6 +28,7 @@ internal sealed class TeachingMoveReview : ViewModelBase
     private readonly string _parameter;
     private readonly double _goal;
     private readonly string _unit;
+    private readonly AxisKind _axisKind;
     private readonly Dictionary<string, double> _positions;
     private readonly Func<bool> _canEdit;
     private readonly RelayCommand _apply;
@@ -35,7 +38,7 @@ internal sealed class TeachingMoveReview : ViewModelBase
     private CancellationTokenSource? _trial;
     private string _result = string.Empty;
 
-    private TeachingMoveReview(MachineProjectDocument project, VirtualAxisDefinition axis, SequenceStepDefinition step, TeachingMove move,
+    private TeachingMoveReview(MachineProjectDocument project, VirtualAxisDefinition axis, SequenceDefinition sequence, SequenceStepDefinition step, TeachingMove move,
         string componentId, double goal, Func<bool> canEdit, Action<TeachingMoveReview> accept)
     {
         _project = project;
@@ -43,7 +46,9 @@ internal sealed class TeachingMoveReview : ViewModelBase
         _axisId = axis.Id;
         _componentId = componentId;
         _unit = axis.Unit;
+        _axisKind = axis.Kind;
         _positions = new(axis.TeachingPositions ?? [], StringComparer.Ordinal);
+        _sequence = sequence;
         _step = step;
         _move = move;
         _name = step.TeachingPositionName!;
@@ -107,7 +112,7 @@ internal sealed class TeachingMoveReview : ViewModelBase
             if (ChooseExisting && Existing is null) return T("TeachReview.Pick");
             if (Plan() is not { } plan) return T("TeachReview.Invalid");
             string name = _name == plan.Name ? _name : $"{_name} → {plan.Name}";
-            var change = F("TeachReview.Impact", name, plan.Taught, _goal, plan.Target, Math.Abs(plan.Target - _goal), _unit);
+            var change = F("TeachReview.Impact", name, plan.Taught, _goal, plan.Target, Math.Abs(plan.Target - _goal), _axis.ResolveUnit());
             return plan.Taught == plan.Target ? change : change + " · " + T("Changeover.GoalDiffers");
         }
     }
@@ -133,7 +138,7 @@ internal sealed class TeachingMoveReview : ViewModelBase
             && item.Kind is LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage).ToArray() ?? [];
         if (stages.Length > 1 || stages.Length == 1 && (string.IsNullOrWhiteSpace(stages[0].Id)
             || layout!.Components.Count(item => item.Id == stages[0].Id) != 1)) return null;
-        return new(project, axis, step, move, stages.FirstOrDefault()?.Id ?? string.Empty, goal, canEdit, accept);
+        return new(project, axis, sequence, step, move, stages.FirstOrDefault()?.Id ?? string.Empty, goal, canEdit, accept);
     }
 
     private static bool ValidName(string name) => name.Length is > 0 and <= 60 && name == name.Trim()
@@ -152,7 +157,8 @@ internal sealed class TeachingMoveReview : ViewModelBase
         if (name is null || !ValidName(name)) return null;
         var value = Method.Action == TeachingAction.Register ? _goal : _positions.GetValueOrDefault(name, double.NaN);
         var target = Method.Action == TeachingAction.Relink ? _goal : value;
-        return InRange(value) && InRange(target) && (Method.Action != TeachingAction.UseValue || value != _goal)
+        return InRange(value) && InRange(target) && TeachingPath.IsMoveInRange(_axis, target, _step, _sequence.Steps)
+            && (Method.Action != TeachingAction.UseValue || value != _goal)
             ? (name, value, target) : null;
     }
 
@@ -165,9 +171,9 @@ internal sealed class TeachingMoveReview : ViewModelBase
         _retest.RaiseCanExecuteChanged();
     }
 
-    private bool IsCurrent() => _canEdit() && _axis.Id == _axisId && _axis.Unit == _unit
+    private bool IsCurrent() => _canEdit() && _axis.Id == _axisId && _axis.Unit == _unit && _axis.Kind == _axisKind
         && _project.Axes.Where(axis => axis.Id == _axisId).ToArray() is [var axis] && ReferenceEquals(axis, _axis)
-        && _project.Sequences.Where(sequence => sequence.Id == _move.SequenceId).ToArray() is [var sequence]
+        && _project.Sequences.Where(sequence => sequence.Id == _move.SequenceId).ToArray() is [var sequence] && ReferenceEquals(sequence, _sequence)
         && sequence.Steps.Where(step => step.Id == _move.StepId).ToArray() is [var step] && ReferenceEquals(step, _step)
         && step.Action == SequenceStepAction.MoveAxis && step.TargetId == _axisId && step.Parameter == _parameter && step.TeachingPositionName == _name
         && (axis.TeachingPositions?.Count ?? 0) == _positions.Count

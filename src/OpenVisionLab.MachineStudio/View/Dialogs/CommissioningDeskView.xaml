@@ -119,6 +119,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid IsEnabled="{Binding Idle}">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition Width="136" /></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.First}" />
                             <ComboBox x:Name="DeskFirst" ItemsSource="{Binding Steps}" SelectedIndex="{Binding First, Mode=TwoWay}" DisplayMemberPath="Label" AutomationProperties.Name="{loc:Loc Desk.First}" Style="{StaticResource Ovl.ComboBox}"  />
@@ -130,6 +131,53 @@
                         <StackPanel Grid.Column="2">
                             <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.Repeat}" />
                             <TextBox x:Name="DeskRepeat" Style="{StaticResource Ovl.TextBox.Interactive}" Text="{Binding Repeat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Desk.Repeat}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="3">
+                            <StackPanel Margin="0,8,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasInspectionBranch}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.BranchRoute}" />
+                                <ComboBox x:Name="DeskBranchRoute" ItemsSource="{Binding BranchChoices}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding BranchChoice, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Desk.BranchRoute}"
+                                          Style="{StaticResource Ovl.ComboBox}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,8,0,0">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasRangeImages}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource Part}" Text="{loc:Loc Desk.RangeImage}" />
+                                <ComboBox x:Name="DeskRangeImage" ItemsSource="{Binding RangeImages}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding RangeImage, Mode=TwoWay}" IsEnabled="{Binding CanChooseRangeImage}"
+                                          AutomationProperties.Name="{loc:Loc Desk.RangeImage}" Style="{StaticResource Ovl.ComboBox}" />
+                                <TextBlock Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="{loc:Loc Desk.RangeImageActualOnly}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsBranchForced}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
                     <WrapPanel Grid.Row="1" Margin="0,10">

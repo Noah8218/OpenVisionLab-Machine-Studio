@@ -232,7 +232,7 @@ internal sealed class VisionExecutionEvidenceViewModel : ViewModelBase, IDisposa
         }
     }
 
-    internal void RefreshContext()
+    internal void RefreshContext(bool notifyParent = true)
     {
         if (IsDisposed)
         {
@@ -257,7 +257,7 @@ internal sealed class VisionExecutionEvidenceViewModel : ViewModelBase, IDisposa
                 },
             _ => ArtifactState.StaleRejected
         };
-        RaiseChanged(invalidateCommands: false);
+        RaiseChanged(invalidateCommands: false, notifyParent: notifyParent);
     }
 
     internal void PersistForProjectPath(string projectPath)
@@ -370,7 +370,7 @@ internal sealed class VisionExecutionEvidenceViewModel : ViewModelBase, IDisposa
         }
     }
 
-    private void RaiseChanged(bool invalidateCommands)
+    private void RaiseChanged(bool invalidateCommands, bool notifyParent = true)
     {
         if (IsDisposed)
         {
@@ -381,7 +381,7 @@ internal sealed class VisionExecutionEvidenceViewModel : ViewModelBase, IDisposa
         OnPropertyChanged(nameof(EvidenceHashText));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(ComparisonText));
-        if (!IsDisposed)
+        if (notifyParent && !IsDisposed)
         {
             _notifyParentPresentationChanged(invalidateCommands);
         }

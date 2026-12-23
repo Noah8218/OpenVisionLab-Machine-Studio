@@ -24,14 +24,14 @@ public sealed class StepInsertPositionViewModel : ViewModelBase
         _project = project;
         _part = part;
         var steps = editor.SelectedSequence?.Steps ?? [];
-        Positions = StepInsertPositionList.Build(steps);
+        Positions = StepInsertPositionList.Build(steps, editor.SelectedSequence?.Id, OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(project));
         _selectedPosition = StepInsertPositionList.DefaultPosition(Positions, steps, selectedStepId);
         InsertCommand = new RelayCommand(_ => Insert(), _ => _selectedPosition is not null);
     }
 
     // 팝업 QA P2-04: 제목에는 장치 이름만 보인다(장치 ID는 내부 키라 쓰지 않는다). 낱말은 다른 곳과 같은 "넣기"다.
     public string Title => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("StepInsertPos.Title", "스텝 넣기 · {0}", "Add steps · {0}"),
-        string.IsNullOrWhiteSpace(_part.Name) ? OpenVisionLanguageService.Tr("장치") : _part.Name);
+        string.IsNullOrWhiteSpace(_part.Name) ? OpenVisionLanguageService.Tr("장치") : ScreenNames.ExampleLabel(_project, "Part", _part.Id, _part.Name));
     public string PositionHeading => OpenVisionLanguageService.T("StepInsertPos.Heading", "넣을 자리", "Where to add");
     public string CancelText => OpenVisionLanguageService.Tr("취소");
     public string InsertText => OpenVisionLanguageService.T("StepInsertPos.Insert", "넣기", "Add");

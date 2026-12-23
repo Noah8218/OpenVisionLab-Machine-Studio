@@ -38,14 +38,25 @@ internal static class Scene3DGlbReader
         var parents = Enumerable.Repeat(-1, gltfNodes.Length).ToArray();
         for (var index = 0; index < gltfNodes.Length; index++)
             if (gltfNodes[index].TryGetProperty("children", out var children))
-                foreach (var child in children.EnumerateArray()) parents[child.GetInt32()] = index;
+                foreach (var child in children.EnumerateArray())
+                {
+                    int id = child.GetInt32();
+                    if ((uint)id >= (uint)parents.Length || parents[id] >= 0)
+                        throw new InvalidDataException("invalid part hierarchy");
+                    parents[id] = index;
+                }
 
         var locals = gltfNodes.Select(LocalMatrix).ToArray();
         var globals = new Matrix4x4[gltfNodes.Length];
         for (var index = 0; index < gltfNodes.Length; index++)
         {
             var matrix = Matrix4x4.Identity;
-            for (var node = index; node >= 0; node = parents[node]) matrix *= locals[node];
+            int depth = 0;
+            for (var node = index; node >= 0; node = parents[node])
+            {
+                if (++depth > parents.Length) throw new InvalidDataException("cyclic part hierarchy");
+                matrix *= locals[node];
+            }
             globals[index] = matrix;
         }
 

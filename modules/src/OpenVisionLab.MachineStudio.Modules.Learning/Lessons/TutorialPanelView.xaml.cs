@@ -5,15 +5,15 @@ namespace OpenVisionLab.MachineStudio.Modules.Learning.Lessons;
 /// <summary>
 /// 역할: 따라 하기 패널(시안 138 `nav#s6Tutor`)의 표시와 단추 이벤트. 값은 모두 DependencyProperty로 받고 단추는 이벤트로만 알린다(진행 판정 · 저장은 하지 않음).
 /// 흐름: 호스트가 문구를 채우고 이벤트를 받아 처리한다. [접기]/[펼치기]는 IsCollapsed를 뒤집은 뒤 CollapseRequested도 올린다.
-/// 상태: 위치는 호스트가 정한다(시안 1920 폭 기준 왼쪽 767 · 위 84). 기본값은 시안 레벨 1 첫 과제의 정적 문구.
+/// 상태: 위치는 호스트가 정한다(시안 1920 폭 기준 왼쪽 767 · 위 84). 과제 정보는 호스트에서 받는다.
 /// 누를 자리 표시(펄스 링)는 테마의 OvlPulse가 그린다.
 /// </summary>
 public partial class TutorialPanelView : System.Windows.Controls.UserControl
 {
-    public static readonly DependencyProperty HeaderTextProperty = Register(nameof(HeaderText), "따라 하기 1/4 · 골라서 실행해 보기");
-    public static readonly DependencyProperty TaskProgressTextProperty = Register(nameof(TaskProgressText), "과제 1/5");
+    public static readonly DependencyProperty HeaderTextProperty = Register(nameof(HeaderText), string.Empty);
+    public static readonly DependencyProperty TaskProgressTextProperty = Register(nameof(TaskProgressText), string.Empty);
     public static readonly DependencyProperty InstructionTextProperty = Register(nameof(InstructionText), string.Empty);
-    public static readonly DependencyProperty CheckTextProperty = Register(nameof(CheckText), "장면에 장치 4개가 그려지면 끝");
+    public static readonly DependencyProperty CheckTextProperty = Register(nameof(CheckText), string.Empty);
     public static readonly DependencyProperty IsCollapsedProperty = DependencyProperty.Register(
         nameof(IsCollapsed), typeof(bool), typeof(TutorialPanelView), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 

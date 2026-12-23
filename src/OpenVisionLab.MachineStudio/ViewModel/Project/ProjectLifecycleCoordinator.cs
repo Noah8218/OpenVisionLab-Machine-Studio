@@ -567,15 +567,29 @@ internal sealed class ProjectLifecycleCoordinator
         }
     }
 
-    private async Task<ProjectSaveLifecycleResult> SaveProjectCoreAsync(string path, bool saveAs = false)
+    private async Task<ProjectSaveLifecycleResult> SaveProjectCoreAsync(string path, bool saveAs = false, bool editorCommitted = false)
     {
-        await _commitFocusedEditor();
-        var receipt = saveAs && CurrentPath is { } source
+        if (!editorCommitted) await _commitFocusedEditor();
+        var source = CurrentPath;
+        if (source is not null && _projectSession.SavedAsBaseline && (saveAs || HasEditedSavedBaseline())
+            && ProjectCopyDestination.TargetsProtectedPath(path, source, source))
+        {
+            throw new IOException(OpenVisionLanguageService.T("Project.BaselineCopyRequired"));
+        }
+
+        var receipt = saveAs && source is not null
             ? await _projectSaveWorkflow.SaveAsWithReceiptAsync(source, path, SessionId, Revision)
             : await _projectSaveWorkflow.SaveWithReceiptAsync(path, SessionId, Revision);
         var result = new ProjectSaveLifecycleResult(receipt, TryApplySave(receipt));
         _onSaveCompleted(result);
         return result;
+    }
+
+    private bool HasEditedSavedBaseline()
+    {
+        if (!_projectSession.SavedAsBaseline || CurrentPath is null) return false;
+        RefreshDirtyState();
+        return HasUnsavedChanges;
     }
 
     private async Task<bool> TrySaveCurrentProjectWithParticipantAsync(bool saveAs)
@@ -589,11 +603,12 @@ internal sealed class ProjectLifecycleCoordinator
     {
         try
         {
-            if (!saveAs && CurrentPath is not null)
+            await _commitFocusedEditor();
+            if (!saveAs && CurrentPath is { } path && !HasEditedSavedBaseline())
             {
                 return new(
                     ProjectSaveAttemptOutcome.Saved,
-                    await SaveProjectCoreAsync(CurrentPath));
+                    await SaveProjectCoreAsync(path, editorCommitted: true));
             }
 
             return await TrySaveProjectAsCoreAsync();
@@ -610,7 +625,6 @@ internal sealed class ProjectLifecycleCoordinator
 
     private async Task<ProjectSaveAttemptResult> TrySaveProjectAsCoreAsync()
     {
-        await _commitFocusedEditor();
         var path = _selectProjectSaveAsPath(CurrentProject.Name);
         if (path is null)
         {

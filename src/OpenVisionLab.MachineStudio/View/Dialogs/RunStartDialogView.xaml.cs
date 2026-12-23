@@ -66,6 +66,17 @@ public partial class RunStartDialogView : Window
     // [시작]의 강조 모양은 같은 단추 안에서 스타일을 바꿔야 해 코드에서 고른다(IsDefault는 바인딩).
     private void ApplyEmphasis() => PrimaryButton.Style = (Style)FindResource(_viewModel.IsStartPrimary ? "Ovl.Button.Primary" : "Ovl.Button");
 
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Handled || e.Key != Key.F6 || Keyboard.Modifiers != ModifierKeys.None || _viewModel.IsBlocking ||
+            !PrimaryButton.IsVisible || !PrimaryButton.IsEnabled) return;
+        e.Handled = true;
+        if (e.IsRepeat) return;
+        if (PrimaryButton.IsKeyboardFocusWithin) FocusFirstFix();
+        else PrimaryButton.Focus();
+    }
+
     private void FocusFirstFix()
     {
         UpdateLayout();

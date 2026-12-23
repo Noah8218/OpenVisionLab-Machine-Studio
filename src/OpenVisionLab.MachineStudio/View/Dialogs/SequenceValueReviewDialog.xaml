@@ -62,9 +62,9 @@
                 </Border>
                 <Border Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button x:Name="CancelGeneration" Content="{loc:Loc Project.Cancel}" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}" />
-                        <Button x:Name="GenerateWithSelection" Content="{loc:Loc Seq.GenWithChoices}" Command="{Binding ConfirmCommand}"
-                                Margin="6,0,0,0" Style="{StaticResource Ovl.Button.Primary}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CancelGeneration" Content="{loc:Loc Project.Cancel}" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="GenerateWithSelection" Content="{loc:Loc Seq.GenWithChoices}" Command="{Binding ConfirmCommand}"
+                                Margin="8,0,0,0" Style="{StaticResource Ovl.Button.Primary}" />
                     </StackPanel>
                 </Border>
             </StackPanel>

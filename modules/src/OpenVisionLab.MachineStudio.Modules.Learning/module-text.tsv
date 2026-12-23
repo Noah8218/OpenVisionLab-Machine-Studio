@@ -83,6 +83,8 @@ Gallery.Industry.Bearing.Title	자동차 · 휠 베어링 검사	Automotive · W
 Gallery.Industry.Bearing.Description	회전 테이블이 베어링을 90°씩 옮깁니다. 파일 → 따라 하기에서 배출과 복귀를 확인하세요.	The table indexes in 90° steps. Check discharge and return in File → Follow along.
 Tutorial.LevelsLead	과제 하나에 동작 하나. 화면이 누를 자리를 가리키고, 끝나면 다음 과제로 넘어갑니다.	One action per task. The screen points to where to click, and when you finish you move on to the next task.
 Tutorial.FollowAlongTitle	따라 하기	Follow along
+Tutorial.SpecSearch	사양서 제목·본문 검색	Search the Korean specification
+Tutorial.ClearSearch	검색어 지우기 (Esc)	Clear search (Esc)
 Tutorial.Level1Title	골라서 실행해 보기	Pick a recipe and run it
 Tutorial.Level1Detail	처음이라면 여기서 · 5분 · 과제 5개	Start here if you're new · 5 min · 5 tasks
 Tutorial.Level2Title	장치 넣고 카메라로 검사	Add devices and inspect with a camera

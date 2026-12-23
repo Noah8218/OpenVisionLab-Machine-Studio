@@ -67,13 +67,20 @@
                     </Border>
                     <!-- 저장 칩(사용자 지적 2026-12-05): 채운 중립 바탕(field-bg) 위 테마 약한 단추. 상태는 점 색만 바꾼다(저장됨 ok · 저장 전 · 미저장 · 초안 warn · 저장 실패 bad).
                          글자는 text, 저장 실패만 bad. 높이 26은 제목 줄 단추와 같은 단계. 아래 DataTrigger는 뒤에 있는 것이 이긴다(저장 실패가 맨 끝). -->
-                    <Button x:Name="TitleSaveStateChip" Margin="11,0,0,0" Height="26" MinHeight="0" MinWidth="0"
+                    <Button x:Name="TitleSaveStateChip" Height="26" MinHeight="0" MinWidth="0"
                             Command="{Binding OpenProjectStateCommand}" AutomationProperties.Name="{loc:Loc Key=Shell.Title.SaveStateTip}">
                         <Button.ToolTip><TextBlock TextWrapping="Wrap" MaxWidth="360"><Run Text="{Binding RecipeTitleText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{loc:Tr 프로그램 저장은 따로 — Ctrl+S (.ovmachine 파일로 저장해도 이 표시는 그대로)}" /></TextBlock></Button.ToolTip>
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}">
                                 <Setter Property="Background" Value="{DynamicResource Ovl.field-bg}" />
                                 <Setter Property="Padding" Value="{DynamicResource Ovl.Pad.Control.Small}" />
+                                <Setter Property="Margin" Value="11,0,0,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsNarrowEnglishWidth, RelativeSource={RelativeSource AncestorType={x:Type shell:StudioTitleBar}}}" Value="True">
+                                        <Setter Property="Margin" Value="3,0,0,0" />
+                                        <Setter Property="Padding" Value="3,0" />
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
                         </Button.Style>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

@@ -20,6 +20,7 @@ public partial class RunSettingsDialogView : Window
         DataContext = viewModel;
         InitializeComponent();
         ScaleRoot.LayoutTransform = new ScaleTransform(scale, scale);
+        WindowWorkArea.Track(this);
     }
 
     private void OnConditionComboLoaded(object sender, RoutedEventArgs e)

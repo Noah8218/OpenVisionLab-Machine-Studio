@@ -4,6 +4,28 @@ Releases use plain version numbers from 0.2.0 on; earlier entries keep their
 development labels. The entries below record versions delivered to the public
 source repository; older history remains in Git.
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- Preview evenly spaced copies of a device and undo the placement as one edit.
+- Edit delays or timeouts for several steps at once and review which move targets will change after teaching a position.
+- Trace circular signal waits across units. Compare cycle times, alarms and product exits across runs of the same recipe.
+
+### Changed
+
+- Review conflicting taught positions when reusing a process block. Check the branch connections and timing of the reject pusher before starting a run.
+- Choose whether to apply a pending wait time, discard it or cancel the run request.
+- Include cycle comparisons in HTML reports. The recipe file format remains at 1.22.
+
+### Fixed
+
+- Report a stopped run correctly even if an earlier cycle completed.
+- Preserve manual sensor waits, signal conditions and array settings when regenerating a unit sequence.
+- Record a direct conveyor handoff on receipt even when the sender does not wait for acknowledgement.
+- Keep captured images visible in narrow panels and restore the simulation view after resizing.
+- Prevent a disabled command from triggering another search match when Enter is pressed.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

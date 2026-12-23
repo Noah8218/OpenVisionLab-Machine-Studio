@@ -6,6 +6,7 @@ using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Authoring;
 using OpenVisionLab.Machine.Sequence.Compilation;
 using OpenVisionLab.Machine.Simulation.Compilation;
+using OpenVisionLab.Machine.Simulation.Workpieces;
 
 namespace OpenVisionLab.Machine.Simulation.Readiness;
 
@@ -55,7 +56,7 @@ public static partial class RunCheckItemBuilder
     /// </summary>
     internal static string StepText(SequenceDefinition? sequence, SequenceStepDefinition step)
     {
-        if (!string.IsNullOrWhiteSpace(step.Name)) return step.Name;
+        if (!string.IsNullOrWhiteSpace(step.Name) && step.Name != step.Id) return step.Name;
         int index = sequence?.Steps.FindIndex(item => item is not null && item.Id == step.Id) ?? -1;
         return index < 0 ? "#" : "#" + (index + 1).ToString("00", CultureInfo.InvariantCulture);
     }
@@ -328,6 +329,7 @@ public static partial class RunCheckItemBuilder
                 (1300, AddUnitChainChecks),
                 (1500, AddExitPositionChecks),
                 (1600, AddExitRouteChecks),
+                (1620, AddSequenceFlowChecks),
                 (1650, AddSensorFlowChecks),
                 (1700, AddUnusedExitChecks),
                 (1800, AddSharedNgPusherChecks),
@@ -452,7 +454,7 @@ public static partial class RunCheckItemBuilder
             items.Add(Item(code, [], target, [new RunCheckFix(RunCheckFixKind.OpenSettings, "OpenEquipment", [], target)], _units.Count == 0 ? "No units to run" : "No sequence steps to run"));
         }
 
-        // 시안(spec5:1975 · 1976): 센서 감지 영역(X ± 폭/2, 중심 Y ± 깊이/2)이 같은 유닛의 어떤 컨베이어와도 겹치지 않으면 오류. 컨베이어 회전은 보지 않는다(shortcut: 회전 컨베이어는 축 정렬 사각형으로 근사, 회전 배치를 지원하면 바꾼다).
+        // Match the runtime sensing zone. Rotated conveyors use a conservative bounding box.
         // 같은 판정의 경고는 오류와 중복이라 내지 않는다. 컨베이어가 없는 유닛은 건너뛴다.
         private void AddSensorZoneChecks(List<RunCheckItem> items)
         {
@@ -460,10 +462,10 @@ public static partial class RunCheckItemBuilder
             {
                 var conveyors = _activeParts.Where(part => part.Kind == LayoutComponentKind.Conveyor && part.UnitId == sensor.UnitId).ToList();
                 if (conveyors.Count == 0) continue;
-                double centerY = _project.Devices.FirstOrDefault(device => device.Id == sensor.BehaviorBindingId)?.Sensor?.DetectionCenterY ?? sensor.Transform.Y;
-                bool overlaps = conveyors.Any(conveyor =>
-                    Math.Abs(sensor.Transform.X - conveyor.Transform.X) <= (sensor.Size.Width + conveyor.Size.Width) / 2
-                    && Math.Abs(centerY - conveyor.Transform.Y) <= (sensor.Size.Height + conveyor.Size.Height) / 2);
+                var centerY = _project.Devices.FirstOrDefault(device => device.Id == sensor.BehaviorBindingId)?.Sensor?.DetectionCenterY;
+                var zone = SensorFlowRule.DetectionZone(sensor, centerY);
+                bool overlaps = conveyors.Any(conveyor => zone.IntersectsInclusive(Layout.DeterministicMachineLayout.CreateBounds(
+                    conveyor.Transform.X, conveyor.Transform.Y, conveyor.Size.Width, conveyor.Size.Height, conveyor.Transform.RotationDegrees)));
                 if (overlaps) continue;
                 var target = ComponentTarget(sensor.Id);
                 items.Add(Item("Sensor.ZoneOffConveyor", [sensor.Name], target, [GoTo("GoToComponent", target)], $"Sensor {sensor.Id}: detection zone does not overlap any conveyor of unit {sensor.UnitId}"));
@@ -778,12 +780,39 @@ public static partial class RunCheckItemBuilder
             }
         }
 
+        private void AddSequenceFlowChecks(List<RunCheckItem> items)
+        {
+            foreach (var sequence in _sequences)
+            {
+                var steps = sequence.Steps;
+                foreach (var problem in SequenceFlowProblems.Find(sequence))
+                {
+                    var step = steps[problem.StepIndex];
+                    var target = StepTarget(sequence, step, "NextStepId");
+                    string[] arguments = problem.Kind == SequenceFlowProblemKind.Cycle
+                        ? [StepName(sequence, step), StepName(sequence, steps[problem.TargetIndex])] : [StepName(sequence, step)];
+                    items.Add(Item($"FlowReadiness.{problem.Kind}", arguments, target, [GoTo("GoToStep", target)],
+                        $"{sequence.Id}: {problem.Kind} at {step.Id}", ProjectDocumentDiagnosticSeverity.Warning));
+                }
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    if (steps[i] is not { Action: SequenceStepAction.BranchInspection, FailureStepId.Length: > 0 } branch
+                        || branch.FailureStepId != (string.IsNullOrWhiteSpace(branch.NextStepId) ? steps.ElementAtOrDefault(i + 1)?.Id : branch.NextStepId)) continue;
+                    var target = StepTarget(sequence, branch, "FailureStepId");
+                    items.Add(Item("FlowReadiness.SameBranch", [StepName(sequence, branch)], target, [GoTo("GoToStep", target)],
+                        $"{sequence.Id}: both verdicts lead to {branch.FailureStepId}", ProjectDocumentDiagnosticSeverity.Warning));
+                }
+            }
+        }
+
         private void AddSensorFlowChecks(List<RunCheckItem> items)
         {
             if (_layoutInvalid || !_project.MaterialFlow.Enabled) return;
             foreach (var sequence in _sequences)
+            foreach (var path in SensorFlowRule.CheckPaths(sequence))
             {
-                if (SensorFlowRule.Analyze(_project, sequence) is not { } flow) continue;
+                if (SensorFlowRule.Analyze(_project, sequence, path) is not { } flow) continue;
+                AddNgExitChecks(items, sequence, path, flow);
                 foreach (var wait in flow.Waits)
                 {
                     if (wait.Issue is null || items.Any(item => item.Code == "Sensor.ZoneOffConveyor" && item.Target.Id == wait.Part.Id)) continue;
@@ -803,6 +832,108 @@ public static partial class RunCheckItemBuilder
                 items.Add(Item(code, [UnitName(_units[sequence.UnitId!])], unit, [GoTo("GoToSequence", unit)],
                     $"Unit {sequence.UnitId}: {code}", ProjectDocumentDiagnosticSeverity.Warning));
             }
+        }
+
+        private void AddNgExitChecks(List<RunCheckItem> items, SequenceDefinition sequence,
+            IReadOnlyList<SequenceStepDefinition> path, SensorFlowRule flow)
+        {
+            if (!flow.HasEjection || path.Where(step => step.Action == SequenceStepAction.EjectUnitWorkpiece).ToArray() is not [var eject]) return;
+            var parts = _activeParts.Where(part => part.UnitId == sequence.UnitId).ToList();
+            var exits = parts.Where(part => part.Kind == LayoutComponentKind.ExitPosition && part.MaterialRoute == "NG").ToList();
+            var namedExit = exits.FirstOrDefault(part => part.Id == eject.TargetId);
+            if (namedExit is null && (eject.TargetId != sequence.UnitId || eject.Parameter != "NG")) return;
+            var belt = parts.Single(part => part.Kind == LayoutComponentKind.Conveyor);
+            string channel = _project.Devices.Single(device => device.Id == belt.BehaviorBindingId).Conveyor!.RunCommandChannelId;
+            var pushers = parts.Where(part => part.Kind == LayoutComponentKind.PneumaticCylinder && part.Preset is not ("gripper" or "vacuum"))
+                .Select(part => (Part: part, Routing: MachineProjectRuntimeCompiler.CreateUnitMaterialPusherConfiguration(_project, part, parts),
+                    LinkedExitId: _project.Devices.FirstOrDefault(device => device.Id == part.BehaviorBindingId)?.Properties?.GetValueOrDefault(MaterialFlowRuntimeProviders.PusherExitKey)))
+                .Where(pair => pair.Routing is not null).ToArray();
+            var commanded = new HashSet<string>(StringComparer.Ordinal);
+            LayoutComponentDefinition? last = null;
+            IReadOnlyList<string>? lastDeclaredExits = null;
+            bool moved = false;
+            foreach (var step in path.TakeWhile(step => step != eject))
+            {
+                if (step.Action is not (SequenceStepAction.SetSignal or SequenceStepAction.SetChannel)
+                    || step.Parameter?.Trim().ToLowerInvariant() is not ("true" or "1")) continue;
+                if (step.TargetId == channel && last is not null) moved = true;
+                var match = pushers.FirstOrDefault(pair => pair.Routing!.ExtendChannelId == step.TargetId);
+                if (match.Part is not { } pusher) continue;
+                commanded.Add(pusher.Id);
+                if (last is not null && last != pusher && !moved)
+                {
+                    var target = new RunCheckTarget(RunCheckTargetKind.Step, step.Id, sequence.Id);
+                    items.Add(Item("FlowReadiness.TwoPushers", [Name(last), Format(last.Transform.X), Name(pusher), Format(pusher.Transform.X)],
+                        target, [GoTo("GoToStep", target), GoTo("GoToComponent", ComponentTarget(pusher.Id))],
+                        $"{sequence.Id}: {last.Id} and {pusher.Id} extend without transport", ProjectDocumentDiagnosticSeverity.Information));
+                }
+                last = pusher;
+                lastDeclaredExits = match.Routing!.DeclaredExitIds;
+                moved = false;
+            }
+
+            var ejectTarget = new RunCheckTarget(RunCheckTargetKind.Step, eject.Id, sequence.Id);
+            var linked = pushers.Where(pair => pair.LinkedExitId is not null).ToArray();
+            if (linked.Length != 0)
+            {
+                // Physical contact belongs to the linked pusher and exit. An X match proves neither.
+                if (linked is [var connection] && (namedExit ?? exits.FirstOrDefault()) is { } selected)
+                {
+                    if (connection.LinkedExitId != selected.Id)
+                        AddPusherWarning("PusherExitMismatch", connection.Part, selected);
+                    else if (!commanded.Contains(connection.Part.Id))
+                        AddPusherWarning("PusherNotCommanded", connection.Part, selected);
+                }
+                return;
+            }
+
+            if (namedExit is not null && last is not null && lastDeclaredExits is not null && !lastDeclaredExits.Contains(namedExit.Id))
+            {
+                AddPusherWarning("PusherExitMismatch", last, namedExit);
+                return;
+            }
+
+            if (exits.Count == 0 && last is not null && !parts.Any(part => part.Kind == LayoutComponentKind.ExitPosition && part.MaterialRoute is "COMMON" or "auto"))
+                items.Add(Item("FlowReadiness.NoNgExit", [Name(last)], ejectTarget, [GoTo("GoToStep", ejectTarget), GoTo("GoToComponent", ComponentTarget(last.Id))],
+                    $"{sequence.Id}: NG pusher {last.Id} without exit", ProjectDocumentDiagnosticSeverity.Warning));
+            // Several exits can be selected by contact or proximity at runtime. Do not guess which one.
+            if (exits.Count != 1 || exits[0].MaterialSlots is not null || exits[0].MaterialConveyorId != belt.Id || !(exits[0].Size.Width > 0)) return;
+            var exit = exits[0];
+            double low = exit.Transform.X - exit.Size.Width / 2, high = exit.Transform.X + exit.Size.Width / 2;
+            var openExit = GoTo("OpenExitZone", ComponentTarget(exit.Id) with { Field = "zone" });
+            if (last is not null && (last.Transform.X < low || last.Transform.X > high))
+                items.Add(Item("FlowReadiness.PusherExit", [Name(last), Format(last.Transform.X), Name(exit), Format(low), Format(high)],
+                    ejectTarget, [GoTo("GoToComponent", ComponentTarget(last.Id)), openExit, GoTo("GoToStep", ejectTarget)],
+                    $"{sequence.Id}: {last.Id} outside {exit.Id}", ProjectDocumentDiagnosticSeverity.Warning));
+            if (flow.EjectStop is not { } stop || !(stop.X < low || stop.X > high) || flow.Waits.Any(wait => wait.Issue is not null)) return;
+
+            string code = "FlowReadiness.NgStop";
+            var arguments = new List<string> { Format(stop.X), Name(exit), Format(low), Format(high) };
+            var fixes = new List<RunCheckFix> { GoTo("GoToStep", ejectTarget), openExit };
+            if (stop.Delay is { } delay && !moved && (last is null || last.Transform.X >= low && last.Transform.X <= high)
+                && !path.SkipWhile(step => step != delay).TakeWhile(step => step != eject)
+                    .Any(step => step.Action is SequenceStepAction.BranchInspection or SequenceStepAction.TriggerCamera or SequenceStepAction.WaitVisionResult))
+            {
+                double duration = Math.Round(stop.Seconds + (exit.Transform.X - stop.X) / stop.Speed, 1, MidpointRounding.AwayFromZero);
+                double predicted = stop.WithDelay(duration);
+                if (duration is > 0 and <= 120 && predicted >= low && predicted <= high && predicted <= belt.Transform.X + belt.Size.Width / 2)
+                {
+                    code = "FlowReadiness.NgStopFix";
+                    arguments.AddRange([StepName(sequence, delay), Format(stop.Seconds), Format(duration), Format(predicted)]);
+                    var delayTarget = StepTarget(sequence, delay, "Parameter");
+                    fixes[0] = GoTo("GoToStep", delayTarget);
+                    fixes.Insert(0, SetValue("SetNgDelay", delayTarget, Format(duration), [Format(stop.Seconds), Format(duration)]));
+                }
+            }
+            items.Add(Item(code, arguments, ejectTarget, fixes, $"{sequence.Id}: predicted X {stop.X} outside {exit.Id}", ProjectDocumentDiagnosticSeverity.Warning));
+
+            void AddPusherWarning(string code, LayoutComponentDefinition pusher, LayoutComponentDefinition selectedExit) =>
+                items.Add(Item($"FlowReadiness.{code}", [Name(pusher), Name(selectedExit)], ejectTarget,
+                    [GoTo("GoToStep", ejectTarget), GoTo("GoToComponent", ComponentTarget(pusher.Id)),
+                        GoTo("OpenExitZone", ComponentTarget(selectedExit.Id) with { Field = "zone" })],
+                    $"{sequence.Id}: {code} at {eject.Id} for {pusher.Id} and {selectedExit.Id}", ProjectDocumentDiagnosticSeverity.Warning));
+
+            static string Name(LayoutComponentDefinition part) => RunAlarmItemBuilder.PartName(part, part.Id);
         }
 
         private void AddUnusedExitChecks(List<RunCheckItem> items)

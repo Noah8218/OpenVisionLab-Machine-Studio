@@ -234,7 +234,7 @@ public sealed class SequenceTrackCanvas : FrameworkElement
             {
                 bool named = BlockLabelFits(item.Name, rect.Width - 8, Text);
                 var label = named
-                    ? Text(item.Name, 10.5, blockText, rect.Width - 8)
+                    ? Text(item.Name, 11.5, blockText, rect.Width - 8)
                     : Text((item.Index + 1).ToString("00", CultureInfo.InvariantCulture), 10.5, blockText);
                 double labelWidth = label.WidthIncludingTrailingWhitespace;
                 // 번호는 블록 가운데에 둔다. 블록이 번호보다 좁으면 쓰지 않는다.
@@ -250,6 +250,13 @@ public sealed class SequenceTrackCanvas : FrameworkElement
         {
             var block = BlockRect(timeline, chosen);
             var pencil = new Rect(Math.Min(ActualWidth - 24, block.Right + 4), block.Top + (block.Height - 22) / 2, 22, 22);
+            bool OverlapsBlock(Rect bounds) => timeline.Items.Any(item => item.LaneId == chosen.LaneId &&
+                item.StepId != chosen.StepId && BlockRect(timeline, item).IntersectsWith(bounds));
+            if (OverlapsBlock(pencil))
+            {
+                var left = new Rect(block.Left - 26, pencil.Top, 22, 22);
+                if (left.Left > TrackLeft && !OverlapsBlock(left)) pencil = left;
+            }
             _pencilRect = pencil;
             dc.DrawRoundedRectangle(panel, new Pen(accent, 1), pencil, 6, 6);
             // Geometry.Parse 결과는 고정(Frozen) 객체라 Transform을 직접 바꿀 수 없다. 그리기 변환으로 옮기고 줄인다.
@@ -291,10 +298,7 @@ public sealed class SequenceTrackCanvas : FrameworkElement
     private static bool BlockLabelFits(string name, double available, Func<string, double, Brush, double, FormattedText> text)
     {
         if (available <= 0 || string.IsNullOrWhiteSpace(name)) return false;
-        if (text(name, 10.5, Brushes.Black, 0).WidthIncludingTrailingWhitespace <= available) return true;
-        var elements = new StringInfo(name);
-        if (elements.LengthInTextElements <= 2) return false;
-        return text(elements.SubstringByTextElements(0, 2) + "…", 10.5, Brushes.Black, 0).WidthIncludingTrailingWhitespace <= available;
+        return text(name, 11.5, Brushes.Black, 0).WidthIncludingTrailingWhitespace <= available;
     }
 
     private Rect HandleRect(SequenceTimeline timeline, SequenceTimelineItem item, double atSeconds)

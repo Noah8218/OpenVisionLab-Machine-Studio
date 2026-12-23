@@ -3,12 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization"
         xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme"
-        Title="{loc:Tr 예제·템플릿 열기}" SizeToContent="Height" Width="668" ResizeMode="NoResize"
+        Title="{loc:Tr 예제·템플릿 열기}" Width="668" ResizeMode="NoResize"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" UseLayoutRounding="False"
         ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FocusManager.FocusedElement="{Binding ElementName=CloseButton}"
+        FocusManager.FocusedElement="{Binding ElementName=ExampleSearch}"
         Foreground="{DynamicResource Ovl.text}"
         AutomationProperties.Name="{loc:Tr 예제·템플릿 열기}" AutomationProperties.AutomationId="ExampleTemplateOpenDialog">
+    <Window.Resources><BooleanToVisibilityConverter x:Key="ExampleVisibility" /></Window.Resources>
     <!-- 바깥 여백 14는 그림자가 잘리지 않게 두는 투명 영역(RunStartDialogView와 같다). 창 높이 상한은 코드에서 정한다(783.5 + 28, 작업 영역 안). -->
     <Border Margin="14">
         <Border Style="{StaticResource Ovl.Dialog.Card}" ovl:OvlMotion.Enter="r85DlgIn">
@@ -22,21 +23,35 @@
                     <TextBlock Style="{StaticResource Ovl.Dialog.Title}" TextWrapping="Wrap" Text="{loc:Tr 예제·템플릿 열기}" />
                 </Border>
                 <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}" Padding="0">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="ExampleTemplateOpenDialog.List">
+                    <DockPanel>
+                        <ovl:OvlSearchBox x:Name="ExampleSearch" DockPanel.Dock="Top" Margin="16,12,16,0"
+                                          Height="{DynamicResource Ovl.Size.Control.Large}" MaxLength="100"
+                                          Placeholder="{loc:Loc Key=Examples.Search}" ClearButtonText="{loc:Loc Key=Examples.Clear}"
+                                          Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}">
+                            <ovl:OvlSearchBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding OpenMatchCommand}" />
+                            </ovl:OvlSearchBox.InputBindings>
+                        </ovl:OvlSearchBox>
+                        <TextBlock DockPanel.Dock="Top" Margin="16,12,16,0" Text="{loc:Loc Key=Examples.Empty}"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource ExampleVisibility}}" AutomationProperties.LiveSetting="Polite" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.AutomationId="ExampleTemplateOpenDialog.List">
                         <ItemsControl x:Name="ExampleList" ItemsSource="{Binding Rows}" Focusable="False" Margin="16"><!-- 시안 `dialog .dbody`는 본문 자신이 스크롤 상자라 여백 16이 스크롤 안쪽이다(목록이 푸터 선까지 잘림). 그래서 본문 여백 대신 목록 여백으로 둔다. -->
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource Ovl.Button.Large}" Margin="0,0,0,6" HorizontalAlignment="Stretch"
+                                    <Button Style="{StaticResource Ovl.Button.Large}" Margin="0,0,0,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                             Command="{Binding DataContext.SelectExampleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
                                             Content="{Binding Caption}" AutomationProperties.Name="{Binding Caption}" AutomationProperties.AutomationId="{Binding AutomationId}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Border>
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button x:Name="CloseButton" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True"
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource Ovl.muted}"
+                                   Text="{loc:Loc Key=Examples.Match}" Visibility="{Binding CanOpenMatch, Converter={StaticResource ExampleVisibility}}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True"
                                 Content="{loc:Tr 닫기}" AutomationProperties.Name="{loc:Tr 닫기}" AutomationProperties.AutomationId="ExampleTemplateOpenDialog.Close" />
                     </StackPanel>
                 </Border>

@@ -399,7 +399,7 @@
             <TabItem Visibility="{Binding Camera.HasImageSets, Converter={StaticResource BooleanToVisibilityConverter}}" Header="{loc:Loc Key=Experiment.ImageSetTab}">
                 <!-- 시안 아래 패널 본문은 스크롤 영역이다(screens/104 dom). 좁은 탭 영역에서는 목록 · 미리보기가 세로 스크롤로 닿는다. -->
                 <ScrollViewer x:Name="ExperimentImageSetScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <Grid Margin="24,24,24,18">
+                <Grid Margin="12,24,12,18">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <StackPanel>
                     <!-- 이미지 세트 모듈이 "로컬 이미지 세트" 목록을 넣는다. -->
@@ -411,8 +411,8 @@
                         <TextBlock Text="{loc:Loc Key=Experiment.CurrentDataHint}" Style="{StaticResource ExperimentText}" />
                     </StackPanel>
                     </StackPanel>
-                    <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition Width="260" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="256">
+                    <DockPanel Grid.Row="1" SizeChanged="OnInputAreaSizeChanged">
+                        <ScrollViewer x:Name="CaptureInputList" DockPanel.Dock="Top" Margin="0,0,0,10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="256">
                             <StackPanel>
                                 <TextBlock x:Name="ExperimentInputsEmpty" Text="{loc:Loc Key=Camera.InputNotAcquired}" Style="{StaticResource ExperimentText}"
                                            Visibility="{Binding Camera.HasCurrentCameraInputs, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
@@ -436,7 +436,7 @@
                                 </ItemsControl>
                             </StackPanel>
                         </ScrollViewer>
-                        <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                             <TextBlock Text="{Binding Camera.CurrentCameraName}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" Margin="0,0,0,7" />
                             <Border Grid.Row="1" MinHeight="202" MaxHeight="360" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" ClipToBounds="True">
                                 <Grid>
@@ -451,7 +451,7 @@
                             <Button x:Name="ExperimentOpenInputButton" Grid.Row="2" Content="{loc:Loc Key=Experiment.OpenCapture}" HorizontalAlignment="Right" Margin="0,9,0,0"
                                     Command="{Binding OpenExperimentCameraInputCommand}" CommandParameter="{Binding Camera.SelectedExecutionInput}" Style="{StaticResource ExperimentButton}" />
                         </Grid>
-                    </Grid>
+                    </DockPanel>
                 </Grid>
                 </ScrollViewer>
             </TabItem>

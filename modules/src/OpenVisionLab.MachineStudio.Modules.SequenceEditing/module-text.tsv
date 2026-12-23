@@ -7,7 +7,7 @@ R24.InvalidNumber	숫자를 입력하세요.	Enter a number.
 R24.StepTeachingUse	티칭 위치 사용	Use teaching position
 R24.StepListValue	설정값	Setting
 R24.StepListStatus	상태	Status
-R24.AddStepHint	선택한 스텝 뒤에 추가합니다. 스텝을 고르지 않았거나 종료 스텝을 골랐으면 종료 스텝 앞에 추가합니다. 추가한 뒤 대상과 설정값을 확인하세요.	Adds after the selected step, or before the end step when no step or the end step is selected. Check the target and settings after adding.
+R24.AddStepHint	선택한 스텝 뒤에 추가합니다. 선택이 없거나 종료 스텝을 고르면 종료 직전에 추가합니다.	Insert after the selected step. With no selection or with the end step selected, insert before the end.
 R24.Inspector.Basic	기본 설정	Basic settings
 R24.Inspector.Additional	추가 설정	Additional settings
 R24.Inspector.AlarmHint	오류가 발생하면 지정한 스텝으로 이동합니다. 미지정이면 현재 스텝을 오류로 처리합니다.	On error, go to the selected step. If unset, this step reports an error.

@@ -16,7 +16,7 @@
                 </Border>
                 <StackPanel Grid.Row="1" Margin="16">
                     <TextBlock Text="{loc:Loc Key=RenameRecipe.NameLabel}" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.muted}" Margin="0,0,0,4" />
-                    <TextBox x:Name="NameTextBox" Height="28" MaxLength="60" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalContentAlignment="Center"
+                    <TextBox x:Name="NameTextBox" Height="{DynamicResource Ovl.Size.Control.Medium}" MaxLength="60" FontSize="{DynamicResource Ovl.FontSize.12}" VerticalContentAlignment="Center"
                              Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=RenameRecipe.NameLabel}" />
                     <TextBlock x:Name="ErrorText" Margin="0,4,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" Foreground="{DynamicResource Ovl.x-danger-bg}" Text="{loc:Loc Key=RenameRecipe.NameRequired}">
                         <TextBlock.Style>

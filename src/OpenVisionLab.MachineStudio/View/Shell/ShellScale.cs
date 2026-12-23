@@ -57,6 +57,29 @@ public static class ShellScale
         element.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (element.IsLoaded) ApplyPopupChildScale(element, popup); });
     }
 
+    public static readonly DependencyProperty MatchPopupScaleProperty = DependencyProperty.RegisterAttached(
+        "MatchPopupScale", typeof(bool), typeof(ShellScale), new PropertyMetadata(false, OnMatchPopupScaleChanged));
+
+    public static bool GetMatchPopupScale(ComboBox combo) => (bool)combo.GetValue(MatchPopupScaleProperty);
+    public static void SetMatchPopupScale(ComboBox combo, bool value) => combo.SetValue(MatchPopupScaleProperty, value);
+
+    private static void OnMatchPopupScaleChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not ComboBox combo) return;
+        combo.DropDownOpened -= OnDropDownOpened;
+        if (e.NewValue is true) combo.DropDownOpened += OnDropDownOpened;
+    }
+
+    private static void OnDropDownOpened(object? sender, EventArgs args)
+    {
+        if (sender is not ComboBox combo) return;
+        combo.Dispatcher.InvokeAsync(() =>
+        {
+            if (combo.IsDropDownOpen && combo.Template?.FindName("PART_Popup", combo) is Popup { Child: FrameworkElement child } popup)
+                ApplyPopupChildScale(child, popup);
+        }, DispatcherPriority.Loaded);
+    }
+
     private static void ApplyPopupChildScale(FrameworkElement element, Popup popup)
     {
         var owner = Window.GetWindow(popup.PlacementTarget ?? (DependencyObject)popup);
@@ -67,6 +90,17 @@ public static class ShellScale
         // WPF Popup은 열릴 때 PlacementTarget에 걸린 배율(ShellRoot 1.15)을 팝업 루트(PopupRoot)에 LayoutTransform으로 이미 곱한다(q96 진단: 루트 1.15 · 자식 1.15 → 1.3225배로 서랍이 창보다 길어져 Y=0).
         // 그래서 루트가 이미 가진 배율을 뺀 나머지만 자식에 건다. 루트에 배율이 없으면(대상이 배율 밖이거나 배율 1일 때 열림) 기존대로 전체를 건다.
         double rootScale = PresentationSource.FromVisual(element)?.RootVisual is FrameworkElement { LayoutTransform: { } root } && root.Value.M11 > 0 ? root.Value.M11 : 1;
+        // A ComboBox popup can still have the previous DPI while its owner has moved.
+        // Match the anchor in physical pixels only on the same monitor.
+        if ((popup.PlacementTarget as ComboBox ?? popup.TemplatedParent as ComboBox) is { } combo &&
+            PresentationSource.FromVisual(combo) is System.Windows.Interop.HwndSource host &&
+            PresentationSource.FromVisual(element) is System.Windows.Interop.HwndSource child)
+        {
+            var anchorDpi = VisualTreeHelper.GetDpi(combo).DpiScaleX;
+            var popupDpi = VisualTreeHelper.GetDpi(element).DpiScaleX;
+            if (anchorDpi != popupDpi && WindowWorkArea.MonitorPixels(host.Handle) == WindowWorkArea.MonitorPixels(child.Handle))
+                scale *= anchorDpi / popupDpi;
+        }
         ApplyDetachedScale(element, Math.Abs(scale - rootScale) < 0.001 ? 1 : scale / rootScale);
     }
 

@@ -1,6 +1,7 @@
 <UserControl x:Class="OpenVisionLab.MachineStudio.View.Dialogs.MaterialNgSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:OpenVisionLab.MachineStudio.View.Common;assembly=OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
              xmlns:ovl="clr-namespace:OpenVisionLab.MachineStudio.Theme;assembly=OpenVisionLab.Wpf.Theme">
     <UserControl.Resources>
@@ -13,16 +14,24 @@
         <Grid Margin="0,9,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="10" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <StackPanel>
-                <TextBlock x:Name="CameraLabelTextBlock" Text="{Binding CameraLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
+                <DockPanel LastChildFill="True">
+                    <common:ContextHelpButton DockPanel.Dock="Right" x:Name="CameraSequence" Margin="4,0,0,0"
+                                              AutomationProperties.Name="{loc:Loc Key=UiHelp.CameraSequence}"
+                                              AutomationProperties.HelpText="{Binding CameraEachNoteText}" />
+                    <TextBlock x:Name="CameraLabelTextBlock" Text="{Binding CameraLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
+                </DockPanel>
                 <ComboBox x:Name="CameraComboBox" Style="{DynamicResource FieldCombo}" ItemsSource="{Binding CameraOptions}" SelectedIndex="{Binding NgCameraIndex}" IsEnabled="{Binding IsCameraEditable}" AutomationProperties.Name="{Binding CameraLabelText}" />
                 <TextBlock x:Name="CameraNoteTextBlock" Text="{Binding CameraNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
-                <TextBlock x:Name="CameraEachNoteTextBlock" Text="{Binding CameraEachNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock x:Name="FileSourceLabelTextBlock" Text="{Binding FileSourceLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
+                <DockPanel LastChildFill="True">
+                    <common:ContextHelpButton DockPanel.Dock="Right" x:Name="DefectPattern" Margin="4,0,0,0"
+                                              AutomationProperties.Name="{loc:Loc Key=UiHelp.DefectPattern}"
+                                              AutomationProperties.HelpText="{Binding FileSourceNote2DText}" />
+                    <TextBlock x:Name="FileSourceLabelTextBlock" Text="{Binding FileSourceLabelText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource FieldLabel}" />
+                </DockPanel>
                 <CheckBox x:Name="FileSourceCheckBox" Style="{StaticResource Ovl.CheckBox}" FontSize="{DynamicResource Ovl.FontSize.Body}" MinHeight="19.5" Foreground="{DynamicResource Ovl.muted}" Content="{Binding FileSourceCheckText}" IsEnabled="False" ToolTip="{Binding NotReadyTooltip}" ToolTipService.ShowOnDisabled="True" />
                 <TextBlock x:Name="FileSourceNoteTextBlock" Text="{Binding FileSourceNoteText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
-                <TextBlock x:Name="FileSourceNote2DTextBlock" Text="{Binding FileSourceNote2DText, Converter={StaticResource WordWrapping}}" Style="{DynamicResource MutedText}" Margin="0,3,0,0" />
             </StackPanel>
         </Grid>
         <WrapPanel x:Name="EachNotePanel" Margin="0,8,0,0" Visibility="{Binding HasEachNote, Converter={StaticResource BooleanToVisibilityConverter}}">

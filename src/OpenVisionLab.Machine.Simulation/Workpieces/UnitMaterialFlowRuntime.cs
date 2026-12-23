@@ -7,6 +7,7 @@ using OpenVisionLab.Machine.Simulation.Layout;
 using OpenVisionLab.Machine.Core.Sequences;
 using OpenVisionLab.Machine.Sequence.Compilation;
 using OpenVisionLab.Machine.Sequence.Runtime;
+using OpenVisionLab.Machine.Simulation.Camera;
 
 namespace OpenVisionLab.Machine.Simulation.Workpieces;
 
@@ -104,6 +105,7 @@ public class UnitMaterialFlowRuntime
     private (string UnitId, string CameraId, GeneratedVisionAggregation Mode)? _generatedVisionReadScope;
     private readonly List<UnitMaterialExitSnapshot> _exits = new();
     private readonly string[] _requiredCameras;
+    private IReadOnlySet<string>? _managedImageCameras;
     // 레시피 NG 카메라 판정용 라인 전체 카메라: 유닛 순서(UnitIds)대로 각 유닛의 촬영 카메라를 잇고, 유닛 목록 밖 카메라를 뒤에 붙인다(중복 없음).
     private int _fixedOkCycles, _fixedNgCycles;
     // 흐름이 꺼진 유닛의 현재 결과 묶음을 센 판정("OK"/"NG"). 배출되면 "EJECTED"로 바꿔 같은 묶음이 다시 세지지 않게 한다.
@@ -214,6 +216,11 @@ public class UnitMaterialFlowRuntime
     public virtual IReadOnlyList<MaterialHandoffSnapshot> Handoffs => [];
     public string? InstanceId(string unitId) => _slots.GetValueOrDefault(unitId)?.Piece?.Id;
 
+    internal void SetProductImageInspectionRoutes(IReadOnlyList<AutomaticImageInspectionRoute> routes) =>
+        _managedImageCameras = routes.Count == 0 ? null : routes.Select(route => route.CameraId).ToHashSet(StringComparer.Ordinal);
+
+    internal ProductImageInspectionPath? ImageInspectionPath(string unitId) => _slots.GetValueOrDefault(unitId)?.Piece?.ImageInspections;
+
     internal int? ProductFeedOrdinal(string unitId, string instanceId) =>
         _slots.GetValueOrDefault(unitId)?.Piece is { } piece && piece.Id == instanceId ? piece.FeedOrdinal : null;
 
@@ -275,10 +282,14 @@ public class UnitMaterialFlowRuntime
         switch (step.Action)
         {
             case SequenceStepAction.FeedUnitWorkpiece:
-                return Feed(step, slot);
+                var feed = Feed(step, slot);
+                if (feed.IsComplete && slot.Piece is { ImageInspections: null } fed && _managedImageCameras is { } cameras)
+                    fed.ImageInspections = new ProductImageInspectionPath(cameras);
+                return feed;
             case SequenceStepAction.ReceiveUnitWorkpiece:
                 return Receive(step, slot, elapsed);
             case SequenceStepAction.TransferUnitWorkpiece:
+                slot.Piece?.ImageInspections?.EndUnitVisit(step.UnitId);
                 return Send(step, slot, elapsed);
             case SequenceStepAction.EjectUnitWorkpiece:
                 if (slot.Piece is { } ejected && IsDroppedProduct?.Invoke(step.UnitId, ejected.Id) == true)
@@ -411,6 +422,7 @@ public class UnitMaterialFlowRuntime
     {
         if (!_slots.ContainsKey(unitId)) return SequenceVisionResultReadResult.Failure(SequenceContextErrorCode.TargetNotFound, "Unit does not exist.");
         var results = Enabled ? _slots[unitId].Piece?.Results : _unitResults[unitId];
+        var imagePath = ImageInspectionPath(unitId);
         var required = _configuration.InspectionCameraIds.GetValueOrDefault(unitId) ?? [];
         bool lineScope = required.Count == 0 && !UsesIndependentFeed;
         if (lineScope) required = _requiredCameras;
@@ -424,9 +436,11 @@ public class UnitMaterialFlowRuntime
             completeScope = branchRequired.Length == required.Count;
             required = branchRequired;
         }
-        if (results is null || required.Count == 0 || required.Any(id => !results.ContainsKey(id)))
+        if (imagePath is not null) required = required.Where(id => !imagePath.Manages(id)).ToArray();
+        if (results is null || imagePath?.HasPending == true || (required.Count == 0 && imagePath?.CompletedCount is null or 0)
+            || required.Any(id => !results.ContainsKey(id)))
             return SequenceVisionResultReadResult.Success(SequenceVisionResultState.NotTriggered);
-        var state = required.Any(id => !results[id]) ? SequenceVisionResultState.Failed : SequenceVisionResultState.Passed;
+        var state = imagePath?.HasNg == true || required.Any(id => !results[id]) ? SequenceVisionResultState.Failed : SequenceVisionResultState.Passed;
         // 분기가 읽은 판정은 소비된 것으로 본다. 그 뒤에 같은 카메라로 다시 찍는 것은 분기 경로의 재검사라 앞 NG를 이어 붙이지 않는다.
         // 결과(results)는 그대로 두므로 재검사 없이 배출하면 분기가 읽은 판정대로 나간다.
         (Enabled ? _slots[unitId].Piece?.UnjudgedNg : _unitUnjudgedNg[unitId])?.ExceptWith(required);
@@ -442,13 +456,22 @@ public class UnitMaterialFlowRuntime
     {
         var slot = pair.Value;
         var piece = slot.Piece;
-        var required = UsesIndependentFeed ? UnitCameraIds(pair.Key) : _requiredCameras;
+        var required = ExitCameras(pair.Key, piece?.ImageInspections);
         var placement = piece is not null ? Placement(piece.Id) : default;
         string? verdict = piece is null || piece.Results.Count == 0 || required.Any(id => !piece.Results.ContainsKey(id))
             ? null : (required.Count == 0 ? piece.Results.Values.Any(passed => !passed) : required.Any(id => !piece.Results[id])) ? "NG" : "OK";
+        int inspectionCount = piece?.Results.Count ?? 0;
+        int requiredCount = required.Count;
+        if (piece?.ImageInspections is { } imagePath)
+        {
+            inspectionCount = required.Count(piece.Results.ContainsKey) + imagePath.CompletedCount;
+            requiredCount += imagePath.RequiredCount;
+            verdict = inspectionCount == 0 || imagePath.HasPending || required.Any(id => !piece.Results.ContainsKey(id))
+                ? null : imagePath.HasNg || required.Any(id => !piece.Results[id]) ? "NG" : "OK";
+        }
         var transport = CaptureTransport(pair.Key, slot);
         return new UnitMaterialSlotSnapshot(pair.Key, piece?.Id, transport.State, transport.Destination,
-            transport.Progress, verdict, piece?.Results.Count ?? 0, required.Count, _configuration.WorkpieceName,
+            transport.Progress, verdict, inspectionCount, requiredCount, _configuration.WorkpieceName,
             NgSample: piece?.NgSample ?? false, Yaw: placement.Rotation)
         {
             Footprint = _configuration.Footprints?.GetValueOrDefault(pair.Key),
@@ -498,10 +521,22 @@ public class UnitMaterialFlowRuntime
     internal bool HasConfirmedExitNg(string unitId, string instanceId)
     {
         if (!Enabled || !_slots.TryGetValue(unitId, out var slot) || slot.Piece is not { } piece || piece.Id != instanceId) return false;
+        if (piece.ImageInspections is { } imagePath)
+        {
+            var otherCameras = ExitCameras(unitId, imagePath);
+            return !imagePath.HasPending && otherCameras.All(piece.Results.ContainsKey)
+                && (imagePath.HasNg || otherCameras.Any(id => !piece.Results[id]));
+        }
         var required = UsesIndependentFeed ? UnitCameraIds(unitId) : _requiredCameras;
         return HasRequiredExitResults(unitId, required, piece.Results, out bool hasNg) && hasNg
             && _configuration.InspectionCameraIds.TryGetValue(unitId, out var cameras)
             && cameras.Any(id => piece.Results.TryGetValue(id, out var passed) && !passed);
+    }
+
+    private IReadOnlyList<string> ExitCameras(string unitId, ProductImageInspectionPath? imagePath)
+    {
+        var required = UsesIndependentFeed ? UnitCameraIds(unitId) : _requiredCameras;
+        return imagePath is null ? required : required.Where(id => !imagePath.Manages(id)).ToArray();
     }
 
     private SequenceUnitOperationResult Eject(UnitOperationStep step, Slot slot, TimeSpan elapsed)
@@ -509,16 +544,25 @@ public class UnitMaterialFlowRuntime
         var placement = slot.Piece is { } seated ? Placement(seated.Id) : default;
         var results = Enabled ? slot.Piece?.Results : _unitResults[step.UnitId];
         if (Enabled && slot.Piece is null) return SequenceUnitOperationResult.Failure("배출할 이번 제품이 없습니다");
-        IReadOnlyList<string> required = UsesIndependentFeed ? UnitCameraIds(step.UnitId)
-            : Enabled ? _requiredCameras : _configuration.InspectionCameraIds.GetValueOrDefault(step.UnitId) ?? [];
+        var imagePath = slot.Piece?.ImageInspections;
+        IReadOnlyList<string> required = Enabled || UsesIndependentFeed ? ExitCameras(step.UnitId, imagePath)
+            : _configuration.InspectionCameraIds.GetValueOrDefault(step.UnitId) ?? [];
         if (results is null) return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
-        if (!HasRequiredExitResults(step.UnitId, required, results, out var hasNg))
-            return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
         bool uninspected = step.Route == "uninspected";
+        bool hasNg;
+        if (imagePath is not null)
+        {
+            if (imagePath.HasPending || !required.All(results.ContainsKey)
+                || (!uninspected && imagePath.RequiredCount == 0 && required.Count == 0))
+                return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
+            hasNg = imagePath.HasNg || required.Any(id => !results[id]);
+        }
+        else if (!HasRequiredExitResults(step.UnitId, required, results, out hasNg))
+            return SequenceUnitOperationResult.Failure(IncompleteInspectionEjectMessage);
         if (uninspected && (!Enabled || slot.Piece is null || required.Count != 0 || results.Count != 0 || step.ExitId is null))
             return SequenceUnitOperationResult.Failure("Uninspected ejection requires a fed product with no camera results or required cameras and a named COMMON exit.");
         // An uninspected line can still use its existing OK exit. This value selects a route only.
-        string? routeVerdict = UsesIndependentFeed && required.Count == 0 ? null : hasNg ? "NG" : "OK";
+        string? routeVerdict = UsesIndependentFeed && required.Count == 0 && imagePath?.RequiredCount is null or 0 ? null : hasNg ? "NG" : "OK";
         if (!uninspected && step.Route != "auto" && step.Route != routeVerdict)
             return SequenceUnitOperationResult.Failure("선택한 배출 경로가 제품 판정과 다릅니다");
         UnitMaterialPositionConfiguration? exit = null;
@@ -554,7 +598,7 @@ public class UnitMaterialFlowRuntime
         }
         if (slot.Piece is { } departed) _placements?.Remove(departed.Id);
         string? verdict = results.Count == 0 ? null
-            : (required.Count == 0 ? results.Values.Any(passed => !passed) : hasNg) ? "NG" : "OK";
+            : (imagePath is null && required.Count == 0 ? results.Values.Any(passed => !passed) : hasNg) ? "NG" : "OK";
         _exits.Add(new UnitMaterialExitSnapshot(slot.Piece?.Id ?? $"{_runId}/cycle{++_ordinal:000}", step.UnitId,
             verdict, exit?.Name ?? (routeVerdict == "NG" ? _configuration.NgRoute : _configuration.OkRoute), slot.Piece?.NgSample ?? false, exit?.Id, destination.PusherId)
         {
@@ -586,6 +630,7 @@ public class UnitMaterialFlowRuntime
 
     internal class Piece(string id, int feedOrdinal, bool ngSample = false, bool ngByOverride = false, int ngOrdinal = 0)
     {
+        internal ProductImageInspectionPath? ImageInspections;
         public string? SourcePositionId;
         public int SourceOrdinal;
         public int? SourceRow;

@@ -233,6 +233,23 @@ public partial class SequenceEditorView : UserControl
         }, DispatcherPriority.Input);
     }
 
+    private void OnBulkTimeVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (sender is not FrameworkElement panel || !IsVisible) return;
+        if (e.NewValue is true)
+        {
+            ProcessFlowTools.IsOverflowOpen = false;
+            return;
+        }
+        if (!panel.IsKeyboardFocusWithin) return;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsVisible || panel.IsVisible || Window.GetWindow(this) is not { IsActive: true }) return;
+            if (BulkTimeOpen.IsVisible && BulkTimeOpen.IsEnabled) BulkTimeOpen.Focus();
+            else if (FlowMoreButton.IsVisible) FlowMoreButton.Focus();
+        }, DispatcherPriority.Input);
+    }
+
     private void OnFlowMoreOpened(object sender, EventArgs e)
     {
         var popup = (Popup)sender;

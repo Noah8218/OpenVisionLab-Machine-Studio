@@ -492,6 +492,20 @@ public static class OpenVisionLanguageService
         return T($"UserText.{scope}.{id}", source, source);
     }
 
+    /// <summary>Translate an installed default only while the saved label still matches its source.</summary>
+    public static string DefaultLabel(string key, string name)
+    {
+        if (CurrentLanguage != OpenVisionLanguage.English || string.IsNullOrEmpty(name)) return name;
+        EnsureLoaded();
+        lock (SyncRoot)
+        {
+            if ((Entries.TryGetValue(key, out var entry) || ModuleEntries.TryGetValue(key, out entry))
+                && string.Equals(name, entry.Korean, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(entry.English))
+                return entry.English;
+        }
+        return name;
+    }
+
     private static void EnsureLoaded()
     {
         if (!loaded)

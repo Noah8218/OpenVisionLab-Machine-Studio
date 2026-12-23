@@ -325,22 +325,30 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         }
     }
 
+    internal Func<Action, bool>? ApplyDefinitionChange { get; set; }
+
     private void Apply()
     {
+        RefreshValidation();
         if (!CanApply || Definition is not { Camera: { } camera } definition)
         {
             return;
         }
 
-        camera.SingleImageSource = new VirtualSingleImageSourceDefinition
+        var input = new VirtualSingleImageSourceDefinition
         {
             SourceRelativePath = _normalizedPath,
             Width = _width,
             Height = _height,
             PixelFormat = NormalizePixelFormat(_pixelFormatText)
         };
+        if (ApplyDefinitionChange is { } apply)
+        {
+            if (!apply(() => camera.SingleImageSource = input)) return;
+        }
+        else camera.SingleImageSource = input;
         _drafts.Remove(definition.Id);
-        _pixelFormatText = camera.SingleImageSource.PixelFormat;
+        _pixelFormatText = input.PixelFormat;
         OnPropertyChanged(nameof(PixelFormatText));
         _pathText = _normalizedPath;
         _needsProjectSave = true;
@@ -348,7 +356,13 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         _sourceApplied(new(
             CameraImageSourceApplicationOutcome.Applied,
             definition.Id,
-            _normalizedPath));
+            _normalizedPath, DefinitionChangeRecorded: ApplyDefinitionChange is not null));
+    }
+
+    internal void RefreshAppliedSource()
+    {
+        if (IsDirty) Synchronize();
+        else RefreshSourceKind();
     }
 
     private void Synchronize()
@@ -375,6 +389,9 @@ public sealed class CameraImageSourceEditorViewModel : ViewModelBase, IDisposabl
         RefreshSourceKind();
         RefreshValidation();
     }
+
+    internal bool HasDraftFor(string cameraId) =>
+        cameraId == _cameraId ? IsDirty : _drafts.ContainsKey(cameraId);
 
     private void PreserveCurrentDraft()
     {

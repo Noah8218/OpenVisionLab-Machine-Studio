@@ -59,8 +59,8 @@
             </ScrollViewer>
             <Border Grid.Row="3" Style="{StaticResource Ovl.Dialog.Footer}" MinHeight="49" CornerRadius="0,0,7,7">
                 <DockPanel>
-                    <Button x:Name="OkButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnCloseClick" />
-                    <Button x:Name="DownloadButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding DownloadCommand}" />
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="OkButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button.Primary}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Click="OnCloseClick" />
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="DownloadButton" DockPanel.Dock="Right" Style="{StaticResource Ovl.Button}" FontSize="{DynamicResource Ovl.FontSize.12}" Padding="14,0" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding DownloadCommand}" />
                     <TextBlock x:Name="NoticeText" FontSize="{DynamicResource Ovl.FontSize.11.5}" Foreground="{DynamicResource Ovl.n7}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>

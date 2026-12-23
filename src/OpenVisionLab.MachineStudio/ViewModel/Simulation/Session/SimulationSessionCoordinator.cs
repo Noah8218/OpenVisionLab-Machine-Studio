@@ -1,4 +1,5 @@
 using OpenVisionLab.Machine.Simulation.Engine;
+using OpenVisionLab.Machine.Simulation.Commands;
 using OpenVisionLab.Machine.Simulation.Events;
 using OpenVisionLab.Machine.Simulation.Snapshots;
 using OpenVisionLab.MachineStudio.ViewModel.Simulation;
@@ -36,6 +37,7 @@ internal sealed record SimulationSessionStartup
     internal Action<SimulationEvent>? OnCanonicalEvent { get; init; }
     internal Action<SimulationEventJournalSnapshot>? OnCanonicalJournalCompleted { get; init; }
     internal Func<CancellationToken, Task<bool>>? PrepareAutomaticExternalInspection { get; init; }
+    internal Func<Func<CancellationToken, Task<SimulationCommandResult>>, CancellationToken, Task<SimulationCommandResult?>>? QualifyAutomaticStart { get; init; }
     internal required SimulationWorkspaceViewModel Workspace { get; init; }
     internal IRunEvidence? RunEvidence { get; init; }
     internal StudioSessionParticipants? Participants { get; init; }
@@ -131,7 +133,8 @@ internal sealed class SimulationSessionCoordinator : IDisposable
                 startup.SetStatus,
                 startup.Log,
                 startup.NotifyCommandsChanged,
-                startup.PrepareAutomaticExternalInspection);
+                startup.PrepareAutomaticExternalInspection,
+                startup.QualifyAutomaticStart);
             _runtimeLoop = new(
                 _engine,
                 startup.Dispatch,

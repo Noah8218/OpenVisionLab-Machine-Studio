@@ -173,7 +173,7 @@ public sealed class AlarmBandViewModel : RuntimeAlarmBandViewModel
     public ICommand ResetAlarmCommand { get; }
     public bool CanResetAlarm { get => _canResetAlarmNow; private set => SetProperty(ref _canResetAlarmNow, value); }
 
-    // "자세히" 접기: 본문 한 줄과 주 단추(고칠 단추가 있으면 그 첫째, 없으면 [원인 스텝으로])만 두고 나머지 단추 · 안내 줄을 접는다. 위 Can* 값은 접힘과 무관하다.
+    // 원인 스텝과 첫 수정 제안은 바로 보이고 추가 조치와 설명만 접는다.
     public bool IsDetailsExpanded { get => _isDetailsExpanded; private set { if (SetProperty(ref _isDetailsExpanded, value)) NotifyDetails(); } }
     public ICommand ToggleDetailsCommand { get; }
     public string DetailsToggleText => OpenVisionLanguageService.T(IsDetailsExpanded ? "Alarm.BandCollapse" : "Alarm.BandDetails");
@@ -183,13 +183,13 @@ public sealed class AlarmBandViewModel : RuntimeAlarmBandViewModel
         get
         {
             var primary = CanApplyPrimaryFix || CanGoToCause;
-            var others = (CanApplyPrimaryFix && CanGoToCause ? 1 : 0) + ExtraFixes.Count + (CanDisableCondition ? 1 : 0)
+            var others = ExtraFixes.Count + (CanDisableCondition && !_faultConditionsOn ? 1 : 0)
                 + (CanSwitchToBuiltIn ? 1 : 0) + (CanOpenIntegration ? 1 : 0) + (IsExternalInspectionError ? 2 : CauseLineText.Length > 0 ? 1 : 0);
             return primary ? others > 0 : others > 1;
         }
     }
     private bool Collapsed => HasDetails && !IsDetailsExpanded;
-    public bool ShowGoToCause => CanGoToCause && (!CanApplyPrimaryFix || !Collapsed);
+    public bool ShowGoToCause => CanGoToCause;
     public bool ShowExtraFixes => !Collapsed;
     // 켜 둔 고장 조건을 끄는 단추는 첫 원인 줄과 함께 접힘과 관계없이 보인다.
     public bool ShowDisableCondition => CanDisableCondition && (!Collapsed || _faultConditionsOn);
