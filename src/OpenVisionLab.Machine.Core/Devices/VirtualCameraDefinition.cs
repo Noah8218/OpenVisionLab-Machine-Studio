@@ -147,6 +147,20 @@ public sealed class VirtualCameraDefinition
     [JsonPropertyName("gainDb")]
     public double? GainDb { get; set; }
 
+    public const int MinExposureUs = 1;
+    public const int MaxExposureUs = 1_000_000;
+    public const int MinGainDb = 0;
+    public const int MaxGainDb = 48;
+
+    // Preserve legacy millisecond values, including those outside the newer editor's range.
+    [JsonIgnore]
+    public long EffectiveExposureUs => ExposureMicroseconds ?? ExposureDelayMilliseconds * 1000L;
+
+    public static bool IsValidExposure(double microseconds) =>
+        microseconds is >= MinExposureUs and <= MaxExposureUs && microseconds == Math.Truncate(microseconds);
+
+    public static bool IsValidGain(double gain) => gain is >= MinGainDb and <= MaxGainDb;
+
     /// <summary>Per-camera inspection provider, result linkage and response timeout; null keeps the single integration setting in charge (old recipes unchanged).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("inspection")]

@@ -109,6 +109,14 @@ public sealed record UnitSequenceRegenerationResult(IReadOnlyList<SequenceStepDe
 /// </summary>
 public static class UnitSequenceGenerator
 {
+    public static LayoutComponentDefinition? FeedConveyor(IEnumerable<LayoutComponentDefinition> parts,
+        Func<LayoutComponentDefinition, bool> hasDrive)
+    {
+        var target = parts.FirstOrDefault(p => p.Kind == LayoutComponentKind.FeedPosition)?.MaterialConveyorId;
+        var belts = parts.Where(p => p.Kind == LayoutComponentKind.Conveyor && hasDrive(p)).ToArray();
+        return belts.FirstOrDefault(p => p.Id == target) ?? belts.FirstOrDefault();
+    }
+
     public const int FeedTimeoutMs = 10000;        // 시안 기본값(현장 값 아님)
     public const int InspectionTimeoutMs = 15000;  // 시안 기본값
     public const int MotionTimeoutMs = 5000;       // 축 · 실린더 완료 대기
@@ -322,7 +330,11 @@ public static class UnitSequenceGenerator
         var declined = stored?.CreatedComponents.Where(item => !componentIds.Contains(item.ComponentId)).Select(item => item.Key).ToList() ?? [];
         var generation = Generate(project, unitId, declined, stepName);
         if (baseline is not null)
+        {
+            if (unit.FixedJigEnabled == true)
+                generation = KeepExplicitFixedProductWaits(generation, current, baseline);
             generation = KeepExplicitNgPusher(generation, current, baseline);
+        }
         var robotChannels = ActiveLayout(project)?.Components.Where(part => part.UnitId == unitId && part.Kind == LayoutComponentKind.Robot)
             .Select(part => (Part: part, Device: project.Devices.FirstOrDefault(device => device.Id == part.BehaviorBindingId)))
             .Where(item => item.Device?.Robot is not null)
@@ -498,6 +510,14 @@ public static class UnitSequenceGenerator
                 if (before.NameMode != after.NameMode) { step.NameMode = after.NameMode; edited++; }
                 if (before.TeachingPositionName != after.TeachingPositionName) { step.TeachingPositionName = after.TeachingPositionName; edited++; }
                 if (before.Parameter != after.Parameter) { step.Parameter = after.Parameter; edited++; }
+                if (before.ProcessName != after.ProcessName) { step.ProcessName = after.ProcessName; edited++; }
+                if (before.ArrayMove != after.ArrayMove) { step.ArrayMove = after.ArrayMove; edited++; }
+                if (before.AnySignal != after.AnySignal) { step.AnySignal = after.AnySignal; edited++; }
+                if (!(before.AdditionalSignals ?? []).SequenceEqual(after.AdditionalSignals ?? []))
+                {
+                    step.AdditionalSignals = after.AdditionalSignals?.ToList();
+                    edited++;
+                }
                 if (before.TimeoutMs != after.TimeoutMs) { step.TimeoutMs = after.TimeoutMs; edited++; }
                 if (before.WaitForAxisCompletion != after.WaitForAxisCompletion) { step.WaitForAxisCompletion = after.WaitForAxisCompletion; edited++; }
                 if (before.EjectionDelayMilliseconds != after.EjectionDelayMilliseconds) { step.EjectionDelayMilliseconds = after.EjectionDelayMilliseconds; edited++; }
@@ -688,6 +708,8 @@ public static class UnitSequenceGenerator
             bool DuplicatesGeneratedStepInPlace(SequenceStepDefinition added)
             {
                 var next = Remap(added.NextStepId);
+                if (added.AnySignal || added.AdditionalSignals is { Count: > 0 } || added.ArrayMove is not null || !string.IsNullOrEmpty(added.ProcessName))
+                    return false;
                 return generated.Any(step => step.Action == added.Action && step.TargetId == added.TargetId && step.Parameter == added.Parameter && step.Name == added.Name
                     && result.Any(kept => kept.Id == step.Id)
                     && (step.Id == next || next is not null && step.NextStepId == next));
@@ -854,6 +876,36 @@ public static class UnitSequenceGenerator
         return id;
     }
 
+    // 투입 직후 수동 감지 대기가 이미 있으면 새 자동 대기만 기준선에서 뺀다. 뒤쪽 재검사와 사용자가 반복한 대기는 그대로 둔다.
+    private static UnitSequenceGenerationResult KeepExplicitFixedProductWaits(UnitSequenceGenerationResult generation,
+        List<SequenceStepDefinition> current, IReadOnlyList<SequenceStepDefinition> baseline)
+    {
+        if (generation.Steps is not [var feed, { Action: SequenceStepAction.WaitSignal }, ..]
+            || feed.Action is not (SequenceStepAction.FeedUnitWorkpiece or SequenceStepAction.ReceiveUnitWorkpiece)) return generation;
+
+        var next = current.Find(step => step.Id == feed.Id)?.NextStepId;
+        var manual = new HashSet<SequenceStepDefinition>();
+        while (next is not null && current.Find(step => step.Id == next) is { Action: SequenceStepAction.WaitSignal } wait
+            && !baseline.Any(step => step.Id == wait.Id) && manual.Add(wait))
+            next = wait.NextStepId;
+        if (manual.Count == 0) return generation;
+
+        var steps = generation.Steps.ToList();
+        for (int i = 1; i < steps.Count && steps[i].Action == SequenceStepAction.WaitSignal; i++)
+        {
+            var generated = steps[i];
+            if (!generated.Id.EndsWith(".detect", StringComparison.Ordinal) || steps[i - 1].NextStepId != generated.Id) break;
+            if (current.Exists(step => step.Id == generated.Id)
+                || !manual.Any(step => step.TargetId == generated.TargetId && step.Parameter == generated.Parameter
+                    && !(step.AnySignal && step.AdditionalSignals is { Count: > 0 }))) continue;
+            steps[i - 1] = Copy(steps[i - 1]);
+            steps[i - 1].NextStepId = generated.NextStepId;
+            steps.RemoveAt(i);
+            i--;
+        }
+        return generation with { Steps = steps };
+    }
+
     // ‘NG 배출에 사용’으로 직접 추가한 네 동작은 한 묶음이다. 동일한 동작을 생성기가
     // 새로 선택하면 자동 행만 빼고 수동 행의 ID, 이름, 대기 시간과 편집 소유권을 유지한다.
     private static UnitSequenceGenerationResult KeepExplicitNgPusher(UnitSequenceGenerationResult generation,
@@ -891,6 +943,10 @@ public static class UnitSequenceGenerator
     private static SequenceStepDefinition Copy(SequenceStepDefinition step) => new()
     {
         Id = step.Id,
+        ProcessName = step.ProcessName,
+        ArrayMove = step.ArrayMove,
+        AnySignal = step.AnySignal,
+        AdditionalSignals = step.AdditionalSignals?.ToList(),
         Name = step.Name,
         NameMode = step.NameMode,
         TeachingPositionName = step.TeachingPositionName,
@@ -967,8 +1023,7 @@ public static class UnitSequenceGenerator
         {
             (_project, _unit, _parts, _declined, _stepName) = (project, unit, parts, declined, stepName);
             _feed = parts.FirstOrDefault(part => part.Kind == LayoutComponentKind.FeedPosition);
-            var unitConveyors = parts.Where(part => part.Kind == LayoutComponentKind.Conveyor && Device(part)?.Conveyor is not null).ToList();
-            UseConveyor(unitConveyors.FirstOrDefault(part => part.Id == _feed?.MaterialConveyorId) ?? unitConveyors.FirstOrDefault());
+            UseConveyor(FeedConveyor(parts, part => Device(part)?.Conveyor is not null));
             _upstreamId = ResolveUpstream(project, unit);
             // shortcut: 컨베이어 없는 보내는 유닛은 연결을 무시하고 배출 — 호출자(C4)가 auto.transfer가 없음을 보고 알린다
             if (_conveyor is not null)

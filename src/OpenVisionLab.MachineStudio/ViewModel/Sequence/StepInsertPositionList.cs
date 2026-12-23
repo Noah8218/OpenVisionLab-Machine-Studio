@@ -20,7 +20,10 @@ public sealed record StepInsertPosition(string Label, string? AnchorStepId, Sequ
 public static class StepInsertPositionList
 {
     /// <summary>스텝 순서대로 "#번호 이름 뒤"(분기는 OK · NG 두 줄)를 만들고 마지막에 "맨 앞(#01 앞)"을 붙인다. 번호는 목록 위치(1부터)다.</summary>
-    public static IReadOnlyList<StepInsertPosition> Build(IReadOnlyList<SequenceStepDefinition> steps)
+    public static IReadOnlyList<StepInsertPosition> Build(IReadOnlyList<SequenceStepDefinition> steps) =>
+        Build(steps, null, null);
+
+    internal static IReadOnlyList<StepInsertPosition> Build(IReadOnlyList<SequenceStepDefinition> steps, string? sequenceId, string? exampleSource)
     {
         var positions = new List<StepInsertPosition>();
         for (var index = 0; index < steps.Count; index++)
@@ -28,7 +31,7 @@ public static class StepInsertPositionList
             var step = steps[index];
             if (IsTerminal(step)) continue;
             var number = (index + 1).ToString("00", CultureInfo.InvariantCulture);
-            var name = string.IsNullOrWhiteSpace(step.Name) ? step.Id : step.Name;
+            var name = ScreenNames.StepLabel(step, sequenceId, exampleSource);
             if (IsBranch(step))
             {
                 positions.Add(new(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("StepInsertPos.OkPath", "#{0} {1} (OK 경로 뒤)", "#{0} {1} (OK 경로 뒤)"), number, name), step.Id, SequenceInsertBranchPath.Ok));
@@ -80,7 +83,10 @@ public static class StepInsertPositionList
     /// spec5:354-361 장치 추가 대화상자의 "시퀀스 편집 위치" 목록. 스텝이 있으면 "#번호 이름 뒤에 삽입"(분기는 OK · NG 두 줄) + "맨 앞(#01 앞)에 삽입" + "장치만 배치 (스텝 미삽입)",
     /// 종료 스텝뿐이거나 스텝이 없으면 "첫 스텝으로 생성" + "장치만 배치". L25 창(Build)과 문구가 달라 따로 만든다.
     /// </summary>
-    public static IReadOnlyList<StepInsertPosition> BuildForDialog(IReadOnlyList<SequenceStepDefinition> steps)
+    public static IReadOnlyList<StepInsertPosition> BuildForDialog(IReadOnlyList<SequenceStepDefinition> steps) =>
+        BuildForDialog(steps, null, null);
+
+    internal static IReadOnlyList<StepInsertPosition> BuildForDialog(IReadOnlyList<SequenceStepDefinition> steps, string? sequenceId, string? exampleSource)
     {
         var positions = new List<StepInsertPosition>();
         for (var index = 0; index < steps.Count; index++)
@@ -88,7 +94,7 @@ public static class StepInsertPositionList
             var step = steps[index];
             if (IsTerminal(step)) continue;
             var number = (index + 1).ToString("00", CultureInfo.InvariantCulture);
-            var name = string.IsNullOrWhiteSpace(step.Name) ? step.Id : step.Name;
+            var name = ScreenNames.StepLabel(step, sequenceId, exampleSource);
             if (IsBranch(step))
             {
                 positions.Add(new(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("EquipLib.Pos.OkPath", "#{0} {1} (OK 경로 뒤)에 삽입", "#{0} {1} (OK 경로 뒤)에 삽입"), number, name), step.Id, SequenceInsertBranchPath.Ok));

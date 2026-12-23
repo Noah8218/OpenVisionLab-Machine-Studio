@@ -53,8 +53,10 @@ internal sealed record UnitGuidanceFix(UnitGuidanceFixKind Kind, string UnitId, 
 internal sealed record UnitSequenceGenerationPreview(string UnitNames, IReadOnlyList<string> RemovedStepNames)
 {
     public int UnchangedCount { get; init; }
-    public int AddedCount { get; init; }
+    public IReadOnlyList<string> AddedStepNames { get; init; } = [];
+    public int AddedCount => AddedStepNames.Count;
     public IReadOnlyList<string> ChangedStepNames { get; init; } = [];
+    public IReadOnlyList<string> RouteChanges { get; init; } = [];
     public int DuplicateStepCount { get; init; }
     public int RetainedRobotSteps { get; init; }
     public bool TableWithoutNgBranch { get; init; }
@@ -572,6 +574,29 @@ internal static class UnitSequenceGenerationWorkflow
         return PreviewCore(project, explicitUnitId: null, skipUnit: null, change);
     }
 
+    internal static IEnumerable<string> CompareRoutes(SequenceDefinition before, SequenceDefinition after)
+    {
+        var old = before.Steps.ToLookup(step => step.Id, StringComparer.Ordinal);
+        var updated = after.Steps.ToLookup(step => step.Id, StringComparer.Ordinal);
+        foreach (var step in after.Steps)
+        {
+            if (old[step.Id].ToArray() is not [var previous] || updated[step.Id].Count() != 1) continue;
+            foreach (var (kind, from, to) in new[]
+            {
+                ("Sequence.Next", previous.NextStepId, step.NextStepId),
+                ("Seq.RouteFailure", previous.FailureStepId, step.FailureStepId),
+                ("Sequence.Error", previous.ErrorStepId, step.ErrorStepId)
+            })
+            {
+                if (from == to || string.IsNullOrEmpty(from) && string.IsNullOrEmpty(to)) continue;
+                var source = ScreenNames.Step(before, previous.Id);
+                var left = string.IsNullOrEmpty(from) ? "—" : ScreenNames.Step(before, from);
+                var right = string.IsNullOrEmpty(to) ? "—" : ScreenNames.Step(after, to);
+                yield return $"{source} · {OpenVisionLanguageService.T(kind)}   {left} → {right}";
+            }
+        }
+    }
+
     private static UnitSequenceGenerationPreview? PreviewCore(MachineProjectDocument project, string? explicitUnitId, Func<string, bool>? skipUnit, Func<MachineProjectDocument, bool>? change)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -594,7 +619,9 @@ internal static class UnitSequenceGenerationWorkflow
         var removed = new List<string>();
         var duplicateNames = new List<string>();
         var changedNames = new List<string>();
-        int unchanged = 0, added = 0;
+        var routeChanges = new List<string>();
+        var addedNames = new List<string>();
+        int unchanged = 0;
         int duplicateCount = 0;
         foreach (var unitId in outcome.ChangedUnitIds)
         {
@@ -603,11 +630,18 @@ internal static class UnitSequenceGenerationWorkflow
                 .SelectMany(sequence => sequence.Steps.Select((step, index) => (step, index))).ToLookup(item => item.step.Id, StringComparer.Ordinal);
             foreach (var sequence in trial.Sequences.Where(sequence => sequence.UnitId == unitId))
             {
+                if (project.Sequences.FirstOrDefault(item => item.Id == sequence.Id && item.UnitId == unitId) is { } original)
+                    routeChanges.AddRange(CompareRoutes(original, sequence));
+
                 for (int i = 0; i < sequence.Steps.Count; i++)
                 {
                     var step = sequence.Steps[i];
                     var matches = previous[step.Id];
-                    if (!matches.Any()) { added++; continue; }
+                    if (!matches.Any())
+                    {
+                        addedNames.Add(ScreenNames.Step(sequence, step.Id));
+                        continue;
+                    }
                     if (matches.Count() == 1 && matches.First().index == i &&
                         JsonSerializer.Serialize(matches.First().step) == JsonSerializer.Serialize(step))
                         unchanged++;
@@ -631,9 +665,10 @@ internal static class UnitSequenceGenerationWorkflow
         var unitNames = string.Join(", ", names.Select(id => units.FirstOrDefault(unit => unit.Id == id)?.Name ?? id));
         return new UnitSequenceGenerationPreview(unitNames, removed)
         {
-            AddedCount = added,
+            AddedStepNames = addedNames,
             UnchangedCount = unchanged,
             ChangedStepNames = changedNames,
+            RouteChanges = routeChanges,
             DuplicateStepCount = duplicateCount,
             RetainedRobotSteps = outcome.Merges?.Values.Sum(merge => merge.RetainedRobotSteps) ?? 0,
             ValueReview = explicitUnitId is not null && change is null && outcome.ExplicitGenerationSucceeded

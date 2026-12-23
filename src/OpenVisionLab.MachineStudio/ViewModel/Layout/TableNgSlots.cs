@@ -145,7 +145,7 @@ internal static class TableNgSlots
         if (!added.IsSuccess || added.Component is not { } component) return null;
         component.MaterialRoute = "NG";
         // 역할 검증 3회차: 생성기 기본 이름("Exit position 1")이 목록에 영어로 남지 않게 라이브러리 NG 배출구와 같은 저장 이름을 쓴다(LibraryAutoPlacement.ExitNameAndRoute).
-        component.Name = "NG 배출 박스";
+        component.Name = LibraryAutoPlacement.NgExitName;
         new LayoutComponentPlacementService().Place(project, added.Layout!, component, x, y, snapToGrid: false);
         return true;
     }

@@ -173,7 +173,7 @@
                                Visibility="{Binding IsRandomMode, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Grid.Column="1" Style="{StaticResource Ovl.Dialog.Actions}">
                         <Button x:Name="CancelButton" Style="{StaticResource Ovl.Button.Large}" Content="{loc:Loc Key=MessageBox.Cancel}" IsCancel="True" />
-                        <Button x:Name="ApplyButton" Style="{StaticResource Ovl.Button.Primary}" Content="{Binding ApplyText}"
+                        <Button Margin="8,0,0,0" x:Name="ApplyButton" Style="{StaticResource Ovl.Button.Primary}" Content="{Binding ApplyText}"
                                 Command="{Binding ApplyCommand}" IsDefault="True" />
                     </StackPanel>
                 </Grid>

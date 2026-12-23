@@ -12,7 +12,9 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// <summary>A self-contained local copy of one archived run. No access to a live recipe or source image paths.</summary>
 internal static class RunHtmlReport
 {
-    internal static void Save(string path, MachineRunRecord run, int number, CancellationToken token)
+    internal sealed record Comparison(string Summary, string Repeated, string Difference);
+
+    internal static void Save(string path, MachineRunRecord run, int number, CancellationToken token, Comparison? comparison = null)
     {
         if (!string.Equals(Path.GetExtension(path), ".html", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(T("HtmlOnly"));
@@ -21,7 +23,7 @@ internal static class RunHtmlReport
         try
         {
             using (var writer = new StreamWriter(new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None), new UTF8Encoding(false)))
-                Write(writer, run, number, token);
+                Write(writer, run, number, token, comparison);
             token.ThrowIfCancellationRequested();
             File.Move(temp, destination, true);
         }
@@ -34,7 +36,7 @@ internal static class RunHtmlReport
     private static string T(string key) => OpenVisionLanguageService.T("RunReport." + key);
     private static string E(string? text) => WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(text) ? "—" : text);
 
-    internal static void Write(TextWriter writer, MachineRunRecord run, int number, CancellationToken token)
+    internal static void Write(TextWriter writer, MachineRunRecord run, int number, CancellationToken token, Comparison? comparison = null)
     {
         var project = RunHistoryViewModel.LoadAppliedRecipe(run.AppliedRecipeJson);
         if (project?.Id != run.RecipeId) project = null;
@@ -53,10 +55,22 @@ internal static class RunHtmlReport
         writer.WriteLine($"<title>{E(T("Title"))} · {E(run.RecipeName)}</title>");
         writer.WriteLine("<style>body{font:15px/1.55 'Segoe UI',sans-serif;max-width:960px;margin:3% auto;padding:0 20px;color:#192f3b;overflow-wrap:anywhere}h2{font-size:18px;color:#10675c;margin-top:26px}table{width:100%;border-collapse:collapse}tr:first-child{font-weight:600;background:#e4f1ef}td{border-bottom:1px solid #c9d4d7;padding:6px}figure,tr{break-inside:avoid}figure{margin:18px 0}img{max-width:100%;max-height:380px}figcaption{font-weight:600}</style><body>");
         writer.WriteLine($"<h1>{E(run.RecipeName)}</h1><p>{E(ScreenNames.RunAt(number, run.StartedAtUtc))} · {E(OpenVisionLanguageService.T("RunHistory." + run.Outcome))} · {Seconds(run.EndedSimulationSeconds - run.StartedSimulationSeconds)}</p>");
+        void Summary(string title, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            writer.WriteLine($"<h2>{E(title)}</h2><div style=\"white-space:pre-wrap\">{E(text)}</div>");
+        }
+        Summary(OpenVisionLanguageService.T("RunHistory.Cycle.Header"), RunCycleBreakdown.Describe(run, project));
+        if (comparison is not null)
+        {
+            Summary(OpenVisionLanguageService.T("RunHistory.Route.First"), comparison.Difference);
+            Summary(T("Production"), comparison.Summary);
+            Summary(T("Repeated"), comparison.Repeated);
+        }
         Heading("Settings");
         writer.Write("<table>");
-        Row(T("Feeds"), T("Actual"), T("Clock"), T("Count"));
-        Row(run.TargetFeedCount?.ToString(), run.ActualFeedCount?.ToString(), Speed(run.RuntimeSettingsJson), run.Captures.Count.ToString());
+        Row(T("Configured"), T("Feeds"), T("Actual"), T("Clock"), T("Count"));
+        Row(project?.MaterialFlow.TotalFeedCount?.ToString(), run.TargetFeedCount?.ToString(), run.ActualFeedCount?.ToString(), Speed(run.RuntimeSettingsJson), run.Captures.Count.ToString());
         writer.WriteLine("</table>");
         if (project is not null)
         {

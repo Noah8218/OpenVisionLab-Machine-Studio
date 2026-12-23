@@ -44,7 +44,7 @@
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="MatrixHeaderCellTemplate">
-            <TextBlock Width="{Binding ColumnWidth}" TextAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Text}" />
+            <TextBlock Width="{Binding ColumnWidth}" TextAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding Text}" />
         </DataTemplate>
         <ItemsPanelTemplate x:Key="HorizontalPanel"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
     </UserControl.Resources>
@@ -54,7 +54,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <!-- 범위(전체 라인 · 스테이션 · 유닛)는 상단 범위 막대 선택을 따른다(MainViewModel.SyncDeviceStepMatrixScope). 시안 33은 안내문 줄 하나만 보인다. -->
-        <TextBlock Margin="0,3,0,6" VerticalAlignment="Center" FontSize="11" Style="{StaticResource Ovl.Text.Muted.Wrap}" Text="{Binding GuideText}" Visibility="{Binding IsMatrixSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        <TextBlock Margin="0,3,0,6" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.12}" Style="{StaticResource Ovl.Text.Muted.Wrap}" Text="{Binding GuideText}" Visibility="{Binding IsMatrixSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
         <!-- 시안 하단 패널 본문은 scrollbar-width: thin 인 보통 스크롤 영역이라 막대가 표 칸을 덮지 않는다. 전역 ScrollViewer(WPF-UI)는 막대를 내용 위에 겹쳐
              마지막 행 · 열의 번호 단추를 가리므로, 막대를 자기 행 · 열에 두는 Ovl.ScrollViewer.Thin을 쓴다. -->
         <ScrollViewer Grid.Row="1" Style="{StaticResource Ovl.ScrollViewer.Thin}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Visibility="{Binding IsMatrixSelected, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -64,7 +64,7 @@
                     <Border HorizontalAlignment="Left" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.n2}" BorderThickness="1,1,1,0">
                         <Border BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Width="{StaticResource MatrixFirstColumnWidth}" Height="24" Padding="6,5,0,0" FontSize="11" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" TextTrimming="CharacterEllipsis"
+                                <TextBlock Width="{StaticResource MatrixFirstColumnWidth}" Height="24" Padding="6,5,0,0" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.TableHeader}" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Diagnostics.DeviceStepMatrixCorner}" ToolTip="{loc:Loc Key=Diagnostics.DeviceStepMatrixCorner}" />
                                 <ItemsControl ItemsSource="{Binding HeaderSteps}" ItemsPanel="{StaticResource HorizontalPanel}" ItemTemplate="{StaticResource MatrixHeaderCellTemplate}" />
                             </StackPanel>
@@ -135,10 +135,10 @@
             <Border Grid.Row="1" Background="{DynamicResource Ovl.chrome}" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="0,0,0,1" Padding="6,4">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="56" /><ColumnDefinition Width="110" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <TextBlock Style="{StaticResource MatrixIdTextStyle}" FontSize="11" Text="{loc:Tr 태그}" />
-                    <TextBlock Grid.Column="1" Style="{StaticResource MatrixIdTextStyle}" FontSize="11" Text="{loc:Tr 방향}" />
-                    <TextBlock Grid.Column="2" Style="{StaticResource MatrixIdTextStyle}" FontSize="11" Text="{loc:Tr 시뮬레이션 현재}" />
-                    <TextBlock Grid.Column="3" Style="{StaticResource MatrixIdTextStyle}" FontSize="11" Text="{loc:Tr 참조 스텝}" />
+                    <TextBlock Style="{StaticResource MatrixIdTextStyle}" FontSize="{DynamicResource Ovl.FontSize.12}" Text="{loc:Tr 태그}" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource MatrixIdTextStyle}" FontSize="{DynamicResource Ovl.FontSize.12}" Text="{loc:Tr 방향}" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource MatrixIdTextStyle}" FontSize="{DynamicResource Ovl.FontSize.12}" Text="{loc:Tr 시뮬레이션 현재}" />
+                    <TextBlock Grid.Column="3" Style="{StaticResource MatrixIdTextStyle}" FontSize="{DynamicResource Ovl.FontSize.12}" Text="{loc:Tr 참조 스텝}" />
                 </Grid>
             </Border>
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

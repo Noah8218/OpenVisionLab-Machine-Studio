@@ -64,18 +64,18 @@
             </Style.Triggers>
         </Style>
     </Window.Resources>
-    <Border Margin="14">
-        <!-- 시안 dialog.wide: 공통 틀에서 폭만 900 -->
-        <Border Style="{StaticResource Ovl.Dialog.Card}" Width="900" ovl:OvlMotion.Enter="r85DlgIn">
+    <Border x:Name="DialogRoot" Margin="14">
+        <Border x:Name="RevisionCard" Style="{StaticResource Ovl.Dialog.Card}" Width="900" ovl:OvlMotion.Enter="r85DlgIn">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
                     <TextBlock Style="{StaticResource Ovl.Dialog.Title}" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" />
                 </Border>
 
-                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}">
-                    <StackPanel>
+                <ScrollViewer Grid.Row="1" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Border Style="{StaticResource Ovl.Dialog.Body}">
+                      <StackPanel>
                         <DockPanel Margin="0,0,0,12" Visibility="{Binding IsChangeover, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <CheckBox x:Name="TeachingPositionsOnly" Style="{StaticResource Ovl.CheckBox}" Margin="0,0,16,0"
                                       Visibility="{Binding HasTeachingPositions, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -173,6 +173,13 @@
                                 </ScrollViewer>
                             </StackPanel>
                         </Grid>
+                        <DockPanel Margin="0,10,0,0" Visibility="{Binding HasPositionChange, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button x:Name="RevisionRestorePosition" DockPanel.Dock="Right" Margin="12,0,0,0"
+                                    Style="{StaticResource Ovl.Button}" Command="{Binding RestorePositionCommand}"
+                                    Content="{loc:Loc Key=Revision.RestorePosition}" AutomationProperties.AutomationId="RevisionRestorePosition" />
+                            <TextBlock Text="{Binding PositionPreview}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="RevisionPositionPreview" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
                         <Border Visibility="{Binding HasMoveReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                             <StackPanel DataContext="{Binding MoveReview}">
                                 <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
@@ -198,8 +205,9 @@
                                 </DockPanel>
                             </StackPanel>
                         </Border>
-                    </StackPanel>
-                </Border>
+                      </StackPanel>
+                    </Border>
+                </ScrollViewer>
                 <!-- 현재 항목으로 이동하는 동작과 리비전 전체 복원을 분리한다. -->
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <DockPanel>
@@ -250,7 +258,7 @@
                                 Style="{StaticResource Ovl.Button}" AutomationProperties.AutomationId="OpenTeachingMove"
                                 Visibility="{Binding TeachingPositionsOnly, Converter={StaticResource BooleanToVisibilityConverter}}" />
                         <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                            <Button Command="{Binding RestoreCommand}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}"
+                            <Button x:Name="RevisionRestoreAll" Command="{Binding RestoreCommand}" Style="{StaticResource Ovl.Button.Large}" FontSize="{DynamicResource Ovl.FontSize.12}"
                                     Visibility="{Binding IsHistory, Converter={StaticResource BooleanToVisibilityConverter}}"
                                     Content="{loc:Loc Key=Revision.RestoreAll}" AutomationProperties.AutomationId="RevisionHistoryRestoreButton" AutomationProperties.Name="{loc:Loc Key=Revision.RestoreAll}" />
                             <Button x:Name="RevisionClose" Margin="6,0,0,0" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"

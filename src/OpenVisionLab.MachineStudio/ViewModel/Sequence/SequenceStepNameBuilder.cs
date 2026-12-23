@@ -94,7 +94,7 @@ internal static class SequenceStepNameBuilder
         device = Truncate(device, DeviceNameLimit);
         if (TeachingName(axis, parameter, teachingName) is { } position)
             return Finish(Format("Seq.AutoName.MoveTeach", device, Truncate(position, DeviceNameLimit)));
-        string unit = axis?.Unit is { Length: > 0 } axisUnit ? axisUnit : "mm";
+        string unit = axis?.ResolveUnit() ?? "mm";
         return Finish(Format("Seq.AutoName.Move", device, parameter?.Trim() ?? string.Empty, unit));
     }
 

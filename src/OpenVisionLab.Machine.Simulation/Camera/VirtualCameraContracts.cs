@@ -185,6 +185,7 @@ public sealed record VirtualCameraConfiguration
     internal SampleSurface? IndustrialSurface { get; init; }
     internal IndustrialSampleDraw? IndustrialDraw { get; init; }
     internal IReadOnlyList<string>? IndustrialReplayKeys { get; init; }
+    internal IReadOnlyList<Core.History.RunCaptureSequenceLocation>? ReplayLocations { get; init; }
     public NumericalCameraSettings? NumericalInput { get; }
     public VirtualCameraImageSet? ImageSet { get; }
     internal bool RequiresAdvancedInput { get; init; }
@@ -199,7 +200,7 @@ public sealed record VirtualCameraConfiguration
     /// <summary>The generated product-jig scan samples one camera field of view at the owned product pose.</summary>
     public bool SamplesFixedJigFieldOfView { get; init; }
     /// <summary>Per-camera inspection setting; null keeps the run-wide external-result setting in charge.</summary>
-    public CameraInspectionDefinition? Inspection { get; }
+    public CameraInspectionDefinition? Inspection { get; internal init; }
     /// <summary>HW 트리거 카메라의 트리거 입력 채널 ID와 표시 이름. SW 카메라나 입력 미지정이면 null(촬영 때 기다리지 않는다).</summary>
     public string? TriggerInputChannelId { get; }
     public string? TriggerInputName { get; }
@@ -210,7 +211,7 @@ public sealed record VirtualCameraConfiguration
     /// <summary>spec5 R5ZD1: true면 트리거 입력을 기다리는 스텝이 0.5 s 뒤 그 입력을 ON으로 둔다.</summary>
     public bool AutoTriggerInput { get; }
     /// <summary>레시피의 내장 판정 기준. 3D 수치 입력은 기준 높이 · 허용 공차를 여기서 읽는다(null이면 기본 5 ± 1).</summary>
-    public CameraImageJudgmentDefinition? ImageJudgment { get; }
+    public CameraImageJudgmentDefinition? ImageJudgment { get; internal init; }
 
     public CameraPixelInspectionDefinition? PixelInspection { get; init; }
     public bool InspectPartialField { get; init; }
@@ -258,6 +259,7 @@ public sealed record VirtualCameraImageSet(string SetId, IReadOnlyList<VirtualCa
 {
     public bool UseOnlyApprovedInputs { get; init; }
     internal ICameraProductSamples? ProductSamples { get; init; }
+    internal int? TrialItemIndex { get; init; }
 }
 
 public enum VirtualCameraImageJudgmentOutcome { Pass, Fail, NotMeasurable }
@@ -281,7 +283,11 @@ public sealed record VirtualCameraImageJudgment(VirtualCameraImageJudgmentOutcom
 }
 
 /// <summary>Compile input for one image of a camera's image set, matched to the set item by File (ordinal) and Sha256 (ignoring case).</summary>
-public sealed record VirtualCameraImageSetJudgment(string CameraId, string File, string Sha256, VirtualCameraImageJudgment Judgment);
+public sealed record VirtualCameraImageSetJudgment(string CameraId, string File, string Sha256, VirtualCameraImageJudgment Judgment)
+{
+    [JsonIgnore]
+    public int? TrialItemIndex { get; init; }
+}
 
 /// <summary>
 /// Immutable, preflighted source metadata for an automatic external

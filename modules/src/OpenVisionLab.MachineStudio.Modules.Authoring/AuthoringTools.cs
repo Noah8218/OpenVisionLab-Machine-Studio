@@ -100,11 +100,10 @@ internal sealed class AuthoringTools : IAuthoringTools
         (editName, change) =>
         {
             if (!_main.TryResolvePendingPlacementDraft()) return false;
-            var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-            LayoutAuthoringHistoryViewModel.PendingEditName = editName;
-            try { return _main._layoutAuthoring.TryApplyStationChangeWithoutGeneration(change); }
-            finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
+            using (_main.Layout.EditHistory.BeginEdit(editName))
+                return _main._layoutAuthoring.TryApplyStationChangeWithoutGeneration(change);
         },
+        unitId => _main._layoutAuthoring.CompleteConfirmedGeneration?.Invoke(new([unitId], [])),
         (unitId, selectTemplateSequence) =>
         {
             _main.MarkProjectChanged();

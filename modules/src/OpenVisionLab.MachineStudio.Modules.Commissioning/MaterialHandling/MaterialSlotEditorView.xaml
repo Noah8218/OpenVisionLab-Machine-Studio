@@ -14,31 +14,31 @@
     <ScrollViewer x:Name="PositionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,12,8,0" IsEnabled="{Binding CanEdit}">
             <TextBlock Text="{loc:Loc MaterialFlow.CurrentUnit}" Foreground="{DynamicResource Ovl.muted}" />
-            <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding SelectedUnit}" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotUnit}">
+            <ComboBox ItemsSource="{Binding Units}" SelectedItem="{Binding SelectedUnit}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotUnit}">
                 <ComboBox.ItemTemplate>
                     <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
                 </ComboBox.ItemTemplate>
             </ComboBox>
             <TextBlock Text="{loc:Loc MaterialFlow.SlotName}" Foreground="{DynamicResource Ovl.muted}" />
-            <TextBox Text="{Binding SlotName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="36" Margin="0,5,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotName}" />
+            <TextBox Text="{Binding SlotName, UpdateSourceTrigger=PropertyChanged}" MaxLength="60" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,12" AutomationProperties.Name="{loc:Loc MaterialFlow.SlotName}" />
             <ContentPresenter x:Name="PositionEditor" Content="{Binding SelectedPosition}">
                 <ContentPresenter.ContentTemplate>
                     <DataTemplate>
                         <Border Padding="12" Margin="0,0,0,10" BorderBrush="{DynamicResource Ovl.line2}" BorderThickness="1" CornerRadius="{DynamicResource Ovl.Radius.Control}">
                             <StackPanel>
                                 <TextBlock Text="{loc:Loc MaterialSlots.Kind}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,0" />
-                                <ComboBox ItemsSource="{Binding SlotKinds}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SlotKind}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Kind}" />
+                                <ComboBox ItemsSource="{Binding SlotKinds}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SlotKind}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Kind}" />
                                 <TextBlock Text="{loc:Loc MaterialFlow.PositionUnit}" Foreground="{DynamicResource Ovl.muted}" Margin="0,8,0,0" />
-                                <ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding UnitId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.PositionUnit}" />
+                                <ComboBox ItemsSource="{Binding Units}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding UnitId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialFlow.PositionUnit}" />
                                 <StackPanel Visibility="{Binding IsExit, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <TextBlock Text="{loc:Loc MaterialFlow.ExitRoute}" Foreground="{DynamicResource Ovl.muted}" />
-                                    <ComboBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Route}" MinHeight="36" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
+                                    <ComboBox ItemsSource="{Binding Routes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Route}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,0" AutomationProperties.Name="{loc:Loc MaterialFlow.ExitRoute}" />
                                 </StackPanel>
                                 <Expander x:Name="SlotSettings" Header="{loc:Loc MaterialSlots.Settings}" Visibility="{Binding HasSlots, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="0,8,0,0">
                                     <StackPanel Margin="0,8,0,0">
                                         <StackPanel Visibility="{Binding IsOtherPosition, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <TextBlock Text="{loc:Loc MaterialSlots.Rows}" Foreground="{DynamicResource Ovl.muted}" />
-                                            <TextBox Text="{Binding RowsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Rows}" />
+                                            <TextBox Text="{Binding RowsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Rows}" />
                                         </StackPanel>
                                         <TextBlock x:Name="SlotColumnsLabel" Foreground="{DynamicResource Ovl.muted}">
                                             <TextBlock.Style><Style TargetType="TextBlock">
@@ -48,49 +48,49 @@
                                                 </DataTrigger></Style.Triggers>
                                             </Style></TextBlock.Style>
                                         </TextBlock>
-                                        <TextBox Text="{Binding ColumnsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8"
+                                        <TextBox Text="{Binding ColumnsText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8"
                                                  AutomationProperties.LabeledBy="{Binding ElementName=SlotColumnsLabel}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.BufferPitchHint}" Margin="0,0,0,8" Style="{StaticResource Ovl.Text.Secondary.Wrap}"
                                                    Visibility="{Binding IsBuffer, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                         <StackPanel Visibility="{Binding IsOtherPosition, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="{loc:Loc MaterialSlots.InitialCount}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <TextBox Text="{Binding InitialCountText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.InitialCount}" />
+                                        <TextBox Text="{Binding InitialCountText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.InitialCount}" />
                                         <CheckBox Content="{loc:Loc MaterialSlots.UseSamplePlan}" IsChecked="{Binding UseSamplePlan}" Margin="0,0,0,8" />
                                         <ItemsControl ItemsSource="{Binding Samples}" Visibility="{Binding UseSamplePlan, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,0,0,8">
                                                 <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Ovl.muted}" />
-                                                <ComboBox ItemsSource="{Binding Choices}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding CameraId}" MinHeight="36" AutomationProperties.Name="{Binding Name}" />
+                                                <ComboBox ItemsSource="{Binding Choices}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding CameraId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" AutomationProperties.Name="{Binding Name}" />
                                             </StackPanel></DataTemplate></ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         </StackPanel>
                                         <TextBlock Text="{loc:Loc MaterialSlots.PitchX}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <TextBox Text="{Binding PitchXText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PitchX}" />
+                                        <TextBox Text="{Binding PitchXText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PitchX}" />
                                         <CheckBox Content="{loc:Loc MaterialSlots.ReverseColumns}" IsChecked="{Binding Slots.ReverseColumns}" Margin="0,0,0,8" />
                                         <StackPanel Visibility="{Binding IsOtherPosition, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock Text="{loc:Loc MaterialSlots.PitchY}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <TextBox Text="{Binding PitchYText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PitchY}" />
+                                        <TextBox Text="{Binding PitchYText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PitchY}" />
                                         <CheckBox Content="{loc:Loc MaterialSlots.ColumnFirst}" IsChecked="{Binding Slots.ColumnFirst}" Margin="0,0,0,8" />
                                         <CheckBox Content="{loc:Loc MaterialSlots.ReverseRows}" IsChecked="{Binding Slots.ReverseRows}" Margin="0,0,0,8" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.Axis}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <ComboBox ItemsSource="{Binding Axes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.AxisId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Axis}" />
+                                        <ComboBox ItemsSource="{Binding Axes}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.AxisId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.Axis}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.FirstHeight}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <TextBox Text="{Binding FirstHeightText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.FirstHeight}" />
+                                        <TextBox Text="{Binding FirstHeightText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.FirstHeight}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.SlotPitch}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <TextBox Text="{Binding SlotPitchText, UpdateSourceTrigger=PropertyChanged}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.SlotPitch}" />
+                                        <TextBox Text="{Binding SlotPitchText, UpdateSourceTrigger=PropertyChanged}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.SlotPitch}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.PresentInput}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.PresentInputId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PresentInput}" />
+                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.PresentInputId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.PresentInput}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.TransferInput}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.TransferInputId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.TransferInput}" />
+                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.TransferInputId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.TransferInput}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.RetractedInput}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.RetractedInputId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.RetractedInput}" />
+                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.RetractedInputId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.RetractedInput}" />
                                         <TextBlock Text="{loc:Loc MaterialSlots.ConfirmationInput}" Foreground="{DynamicResource Ovl.muted}" />
-                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.ConfirmationInputId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ConfirmationInput}" />
+                                        <ComboBox ItemsSource="{Binding Inputs}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding Slots.ConfirmationInputId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ConfirmationInput}" />
                                         </StackPanel>
                                         <StackPanel x:Name="ReceivingTargets">
                                             <TextBlock Text="{loc:Loc MaterialSlots.ReceivingUnit}" Foreground="{DynamicResource Ovl.muted}" />
-                                            <ComboBox x:Name="ReceivingUnitSelector" ItemsSource="{Binding Units}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ReceivingUnitId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ReceivingUnit}" />
+                                            <ComboBox x:Name="ReceivingUnitSelector" ItemsSource="{Binding Units}" DisplayMemberPath="Name" SelectedValuePath="Id" SelectedValue="{Binding ReceivingUnitId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ReceivingUnit}" />
                                             <TextBlock Text="{loc:Loc MaterialSlots.ReceivingRobot}" Foreground="{DynamicResource Ovl.muted}" />
-                                            <ComboBox ItemsSource="{Binding Robots}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding ReceivingRobotId}" MinHeight="36" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ReceivingRobot}" />
+                                            <ComboBox ItemsSource="{Binding Robots}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding ReceivingRobotId}" MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,4,0,8" AutomationProperties.Name="{loc:Loc MaterialSlots.ReceivingRobot}" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Expander>

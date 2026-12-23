@@ -36,6 +36,29 @@ internal sealed record ProcessGroup(string Title, List<ProcessChoice> Steps);
 internal sealed record ProcessOperation(string Label, SequenceDraftAction? Action = null, RobotStepKindItem? Robot = null);
 internal sealed record ProcessUnit(string Label, SequenceDefinition Sequence);
 
+internal sealed record ProcessTeachingOption(bool UseTarget, string Label);
+
+internal sealed class ProcessTeachingConflict(string stepId, string title, double original, double taught, string unit, Action changed) : ViewModelBase
+{
+    private bool? _useTarget;
+    public string StepId => stepId;
+    public string Title => title;
+    public double Original => original;
+    public double Taught => taught;
+    public string Unit => unit;
+    public IReadOnlyList<ProcessTeachingOption> Options { get; } =
+    [
+        new(false, ValueLabel("Process.SourceTeachingValue", original, unit)),
+        new(true, ValueLabel("Process.TargetTeachingValue", taught, unit))
+    ];
+    public string Values => $"{Options[0].Label} · {Options[1].Label}";
+    public bool? UseTarget { get => _useTarget; set { if (SetProperty(ref _useTarget, value)) changed(); } }
+    public string SelectedValue => UseTarget is true ? Options[1].Label : Options[0].Label;
+
+    private static string ValueLabel(string key, double value, string unit) =>
+        string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), value, unit);
+}
+
 internal sealed class ProcessBlockViewModel : ViewModelBase
 {
     private readonly MainViewModel _main;
@@ -43,6 +66,8 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
     private SequenceDraftInsertion? _plan;
     private ProcessPort[] _ports = [];
     private ProcessBlock? _block;
+    private string _search = "";
+    private int _before = -1;
     private LayoutComponentDefinition? _device;
     private ProcessOperation? _operation;
     private string _name = "", _target = "0", _rows = "1", _columns = "2", _x = "0", _y = "0", _status = "";
@@ -61,13 +86,13 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
         ReviewCommand = new RelayCommand(action => Review((string)action!), _ => Unit is not null && Editor.IsEditable && !Editor.IsStepTestBusy);
         SaveCommand = new RelayCommand(_ => Save(), _ => Unit is not null && Checked.Any() && !string.IsNullOrWhiteSpace(Name));
         ApplyCommand = new RelayCommand(_ => Apply(), _ => _plan is not null && Editor.IsEditable);
-        CancelCommand = new RelayCommand(_ => Invalidate());
+        CancelCommand = new RelayCommand(_ => { Invalidate(); RefreshLinks(); });
         UndoCommand = new RelayCommand(_ => History(main.UndoLayoutEditCommand), _ => main.UndoLayoutEditCommand.CanExecute(null));
         RedoCommand = new RelayCommand(_ => History(main.RedoLayoutEditCommand), _ => main.RedoLayoutEditCommand.CanExecute(null));
         ClearCommand = new RelayCommand(_ => { foreach (var row in Checked.ToList()) row.Selected = false; });
         LoadUnits();
         AccessLibrary(() => Blocks = library.Load());
-        if (Blocks.Count > 0) Block = Blocks[0];
+        FilterBlocks();
         if (Unit is null) Status = T("UnitRequired");
     }
 
@@ -88,7 +113,44 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
     public IReadOnlyList<LayoutComponentDefinition> Devices { get; private set; } = [];
     public IReadOnlyList<ProcessOperation> Operations { get; private set; } = [];
     public IReadOnlyList<ProcessConnection> Connections { get; private set; } = [];
+    public IReadOnlyList<ProcessTeachingConflict> TeachingConflicts { get; private set; } = [];
     public IReadOnlyList<ProcessBlock> Blocks { get; private set; } = [];
+    public IReadOnlyList<ProcessBlock> Matches { get; private set; } = [];
+    public string Search
+    {
+        get => _search;
+        set { if (SetProperty(ref _search, value ?? "")) FilterBlocks(); }
+    }
+    public string[] Destinations { get; private set; } = [];
+    public int Before
+    {
+        get => _before;
+        set { if (SetProperty(ref _before, value)) Invalidate(); }
+    }
+    public string BlockPreview
+    {
+        get
+        {
+            if (ReplaceSelected) return "";
+            if (Block is not { } block) return T(Blocks.Count == 0 ? "EmptyLibrary" : "NoMatch");
+            var sequence = new SequenceDefinition { Steps = block.Steps };
+            return F("BlockPreview", block.Steps.Count, block.Ports.Count) + Environment.NewLine +
+                string.Join(" → ", block.Steps.Select(step => ScreenNames.Step(sequence, step.Id)));
+        }
+    }
+    public string Compatibility
+    {
+        get
+        {
+            if (MappingSteps() is not { Count: > 0 } steps) return "";
+            var missing = Connections.Where(link => link.Options.Length == 0).Select(link => link.Source.Label).ToArray();
+            if (missing.Length > 0) return F("NoTarget", string.Join(", ", missing));
+            int remaining = Connections.Count(link => link.Target is null);
+            if (remaining > 0) return F("MapRemaining", remaining);
+            var issue = Remap(Project, Copy(steps), Connections, TeachingChoices());
+            return issue is null ? T("Mapped") : OpenVisionLanguageService.T(issue);
+        }
+    }
     public string TimingSource { get; private set; } = "";
     public string Selection => F("Selection", Checked.Count(), Anchor is { } step ? $"#{step.Order:00}" : T("End"));
     private SequenceStepEditorItem? Anchor => Checked.LastOrDefault() is { } row ? Editor.Steps.FirstOrDefault(item => item.Id == row.Id) : null;
@@ -167,6 +229,8 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
         var previous = Device?.Id;
         var unit = Unit;
         _ports = unit is null ? [] : Ports(Project, unit.Sequence);
+        Destinations = unit is null ? [] : unit.Sequence.Steps.Select(step => ScreenNames.Step(unit.Sequence, step.Id)).ToArray();
+        Before = Destinations.Length - 1;
         Devices = unit is null ? [] : SequenceDraftActions.Parts(Project, unit.Sequence.UnitId!)
             .Where(part => part.Kind == LayoutComponentKind.Robot || SequenceDraftActions.Options(part.Kind).Length != 0).ToArray();
         Device = Devices.FirstOrDefault(item => item.Id == previous) ?? Devices.FirstOrDefault();
@@ -241,6 +305,53 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
         return sequence.Steps.Where(step => ids.Contains(step.Id)).ToList();
     }
 
+    private IReadOnlyList<Step>? MappingSteps()
+    {
+        if (!ReplaceSelected) return Block?.Steps;
+        return Sequence is { } sequence ? Selected(sequence) : null;
+    }
+
+    private IReadOnlyDictionary<string, bool> TeachingChoices() => TeachingConflicts.Where(item => item.UseTarget.HasValue)
+        .ToDictionary(item => item.StepId, item => item.UseTarget!.Value, StringComparer.Ordinal);
+
+    private void RefreshTeachingConflicts(bool resetChoices)
+    {
+        var conflicts = new List<ProcessTeachingConflict>();
+        var steps = MappingSteps();
+        if (steps is { Count: > 0 })
+        {
+            var sequence = ReplaceSelected ? Sequence! : new SequenceDefinition { Steps = steps.ToList() };
+            foreach (var step in steps)
+            {
+                if (!TryGetTeachingConflict(Project, step, Connections, out var original, out var taught, out var unit)) continue;
+                string title = $"{ScreenNames.Step(sequence, step.Id)} · {step.TeachingPositionName}";
+                conflicts.Add(new(step.Id, title, original, taught, unit, () =>
+                {
+                    Invalidate();
+                    OnPropertyChanged(nameof(Compatibility));
+                }));
+            }
+        }
+
+        if (!resetChoices && TeachingConflicts.Select(item => (item.StepId, item.Title, item.Original, item.Taught, item.Unit))
+            .SequenceEqual(conflicts.Select(item => (item.StepId, item.Title, item.Original, item.Taught, item.Unit)))) return;
+        TeachingConflicts = conflicts;
+        OnPropertyChanged(nameof(TeachingConflicts));
+        OnPropertyChanged(nameof(Compatibility));
+    }
+
+    private void FilterBlocks()
+    {
+        var previous = Block;
+        string query = Search.Trim();
+        bool MatchesQuery(string? value) => value?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
+        Matches = Blocks.Where(block => MatchesQuery(block.Name) || block.Steps.Any(step => MatchesQuery(step.Name)) ||
+            block.Ports.Any(port => MatchesQuery(port.Label))).ToArray();
+        OnPropertyChanged(nameof(Matches));
+        Block = Matches.FirstOrDefault(block => block == previous) ?? Matches.FirstOrDefault();
+        OnPropertyChanged(nameof(BlockPreview));
+    }
+
     private void RefreshLinks()
     {
         IEnumerable<ProcessPort> sources = Block?.Ports ?? [];
@@ -251,11 +362,17 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
         }
         Connections = sources.Select(source =>
         {
-            var options = _ports.Where(target => source.Kind == target.Kind && source.Role == target.Role).ToArray();
+            var options = _ports.Where(target => Compatible(source, target)).ToArray();
             var initial = ReplaceSelected || Block?.Recipe == Project.Id ? options.FirstOrDefault(item => item.Id == source.Id) : null;
-            return new ProcessConnection(source, options, initial, Invalidate);
+            return new ProcessConnection(source, options, initial, () =>
+            {
+                Invalidate();
+                RefreshTeachingConflicts(resetChoices: true);
+            });
         }).ToArray();
         OnPropertyChanged(nameof(Connections));
+        OnPropertyChanged(nameof(BlockPreview));
+        RefreshTeachingConflicts(resetChoices: true);
     }
 
     private void Save()
@@ -279,6 +396,9 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
             Blocks = _library.Load();
             OnPropertyChanged(nameof(Blocks));
             ReplaceSelected = false;
+            _search = "";
+            OnPropertyChanged(nameof(Search));
+            FilterBlocks();
             Block = Blocks.First(item => item.Name == block.Name);
             Status = F("Saved", block.Name, steps.Count);
         });
@@ -297,6 +417,7 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
     {
         Invalidate();
         if (Unit is null || Sequence is not { } sequence || !Editor.CanOpenSequenceDraft()) { Status = T("UnitRequired"); return; }
+        if (action == "Connect") RefreshTeachingConflicts(resetChoices: false);
         var signals = Signals.Where(s => s.Selected).Select(s => new ProcessSignal(s.Id, s.On)).ToList();
         string message;
         if (action == "Add" || action == "Wait")
@@ -322,7 +443,7 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
         {
             if (Block is null) { Status = T("ChooseBlock"); return; }
             var steps = Copy(Block.Steps);
-            if (Remap(Project, steps, Connections) is { } issue) { Status = T(issue); return; }
+            if (Remap(Project, steps, Connections, TeachingChoices()) is { } issue) { Status = OpenVisionLanguageService.T(issue); return; }
             if (!SequenceClipboardPaste.TryCreate(Project, sequence, Anchor?.Id, steps, Block.Terminal, Editor.DraftRevision, out _plan, out message) ||
                 _plan!.Added.Count != steps.Count) { _plan = null; Status = T("MissingLink"); return; }
         }
@@ -338,6 +459,10 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
             string? issue = null;
             switch (action)
             {
+                case "CopySection":
+                case "MoveSection":
+                    issue = PlaceSection(graph, selected, Before, action == "CopySection");
+                    break;
                 case "Group":
                     if (string.IsNullOrWhiteSpace(Name)) { Status = T("NameRequired"); return; }
                     foreach (var step in selected) step.ProcessName = Name.Trim();
@@ -346,7 +471,7 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
                     foreach (var step in selected) step.ProcessName = null;
                     break;
                 case "Connect":
-                    issue = Remap(Project, selected, Connections);
+                    issue = Remap(Project, selected, Connections, TeachingChoices());
                     break;
                 case "Repeat":
                     if (!int.TryParse(Rows, out int rows) || !int.TryParse(Columns, out int columns) || rows < 1 || columns < 1 ||
@@ -373,22 +498,32 @@ internal sealed class ProcessBlockViewModel : ViewModelBase
                     break;
                 default: return;
             }
-            if (issue is not null) { Status = T(issue); return; }
+            if (issue is not null) { Status = OpenVisionLanguageService.T(issue); return; }
             if (SequenceDraftInsertion.IntroducedError(Project, candidate) is not null) { Status = T("Invalid"); return; }
             _plan = new(Project, source, Editor.DraftRevision, graph, selected, false);
         }
         var plan = _plan!;
         Status = F("Review", T(action), plan.Added.Count, plan.Definition.Steps.IndexOf(plan.Added[0]) + 1) + Environment.NewLine +
             string.Join(" → ", plan.Added.Select(s => ScreenNames.Step(plan.Definition, s.Id) + (s.Action == Kind.Loop ? $" ×{s.Parameter}" : "")));
-        if (action == "Connect") Status += Environment.NewLine + T("Kept") + " " +
-            string.Join(" · ", Connections.Select(link => $"{link.Source.Label} → {link.Target!.Label}"));
+        if (action == "Connect")
+        {
+            Status += Environment.NewLine + (TeachingConflicts.Count == 0 ? T("Kept") : T("TeachingReview")) + " " +
+                string.Join(" · ", Connections.Select(link => $"{link.Source.Label} → {link.Target!.Label}"));
+            foreach (var conflict in TeachingConflicts)
+                Status += Environment.NewLine + $"{conflict.Title} · {conflict.SelectedValue}";
+        }
     }
 
     private void Apply()
     {
         if (_plan is not { } plan) return;
         Invalidate();
-        if (!Editor.TryApplySequenceDraft(plan, T("Edit"), T("Applied"))) { Status = OpenVisionLanguageService.T("Seq.Draft.Stale"); return; }
+        if (!Editor.TryApplySequenceDraft(plan, T("Edit"), T("Applied")))
+        {
+            LoadUnits();
+            Status = OpenVisionLanguageService.T("Seq.Draft.Stale");
+            return;
+        }
         Refresh();
         Status = T("Applied");
     }

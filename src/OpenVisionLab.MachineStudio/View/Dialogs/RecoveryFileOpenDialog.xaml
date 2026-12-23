@@ -39,7 +39,7 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <Button x:Name="PickButton" Grid.Column="0" Style="{StaticResource Ovl.Button.Tiny}" Margin="2" Padding="9,0" Click="OnPickClick"
+                                <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="PickButton" Grid.Column="0" Style="{StaticResource Ovl.Button.Dialog}" Margin="2" Padding="9,0" Click="OnPickClick"
                                         Content="{loc:Loc Key=Recovery.ChooseFile}" AutomationProperties.Name="{loc:Loc Key=Recovery.ChooseFile}" AutomationProperties.AutomationId="RecoveryFileOpenDialog.Pick" />
                                 <TextBox x:Name="PathTextBox" Grid.Column="1" Style="{StaticResource RecoveryPathTextBox}" IsReadOnly="True"
                                          Tag="{loc:Loc Key=Recovery.NoFile}" AutomationProperties.Name="{loc:Loc Key=Recovery.FileFilter}" AutomationProperties.AutomationId="RecoveryFileOpenDialog.Path" />
@@ -51,9 +51,9 @@
                 </Border>
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" Style="{StaticResource Ovl.Button.Dialog}" IsCancel="True"
                                 Content="{loc:Tr 취소}" AutomationProperties.Name="{loc:Tr 취소}" AutomationProperties.AutomationId="RecoveryFileOpenDialog.Cancel" />
-                        <Button x:Name="OpenButton" Style="{StaticResource Ovl.Button.Primary}" Padding="12,0" Margin="6,0,0,0" IsDefault="True" IsEnabled="False" Click="OnOpenClick"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="OpenButton" Style="{StaticResource Ovl.Button.Primary}" Padding="12,0" Margin="8,0,0,0" IsDefault="True" IsEnabled="False" Click="OnOpenClick"
                                 Content="{loc:Loc Key=Recovery.OpenAsCurrent}" AutomationProperties.Name="{loc:Loc Key=Recovery.OpenAsCurrent}" AutomationProperties.AutomationId="RecoveryFileOpenDialog.Open" />
                     </StackPanel>
                 </Border>

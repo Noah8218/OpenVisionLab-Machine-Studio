@@ -45,6 +45,16 @@ public partial class ExperimentWorkspaceView : UserControl, IExperimentWorkspace
         DataContextChanged += (_, _) => FillImageSets();
     }
 
+    private void OnInputAreaSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Keep a 300 DIP image inside the frame when placing it beside the camera list.
+        const double listWidth = 260, gap = 10, frameWidth = 302;
+        bool stacked = e.NewSize.Width < listWidth + gap + frameWidth;
+        DockPanel.SetDock(CaptureInputList, stacked ? Dock.Top : Dock.Left);
+        CaptureInputList.Width = stacked ? double.NaN : listWidth;
+        CaptureInputList.Margin = stacked ? new Thickness(0, 0, 0, gap) : new Thickness(0, 0, gap, 0);
+    }
+
     private void FillImageSets()
     {
         var owner = (DataContext as MainViewModel)?.Camera.ImageSets;

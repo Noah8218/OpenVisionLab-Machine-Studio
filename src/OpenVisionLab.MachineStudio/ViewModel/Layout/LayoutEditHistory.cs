@@ -6,6 +6,7 @@ using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Layouts;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
+using OpenVisionLab.MachineStudio.Model;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -17,7 +18,19 @@ internal sealed record LayoutAuthoringState(
     string? SequenceJson = null,
     string? StationsJson = null,
     KeyValuePair<string, string?>? UnitReceiveFrom = null, string? AutomaticRunJson = null,
-    long? DisplayRevision = null);
+    long? DisplayRevision = null,
+    InspectionInputMembership? Inputs = null);
+
+// The library keeps the image files and annotations. A camera edit only owns list membership.
+internal sealed record InspectionInputMembership(ImageSetDefinition[]? Sets, ProductDefectSample[]? Samples)
+{
+    internal static InspectionInputMembership Capture(MachineProjectDocument project) =>
+        new(project.ImageSets?.ToArray(), project.ProductDefectSamples?.ToArray());
+
+    internal bool Matches(MachineProjectDocument project) =>
+        (Sets is null ? project.ImageSets is null : project.ImageSets is not null && Sets.SequenceEqual(project.ImageSets)) &&
+        (Samples is null ? project.ProductDefectSamples is null : project.ProductDefectSamples is not null && Samples.SequenceEqual(project.ProductDefectSamples));
+}
 
 internal sealed class LayoutEditHistory
 {
@@ -30,8 +43,36 @@ internal sealed class LayoutEditHistory
     private readonly List<LayoutEdit> _undo = new();
     private readonly List<LayoutEdit> _redo = new();
 
+    // 편집 이름과 변경 전 시퀀스는 이 작업 공간의 동기 편집 동안만 유효하다.
+    internal string? PendingEditName { get; private set; }
+    internal (MachineProjectDocument Project, string Json)? PendingSequenceBefore { get; private set; }
+
+    internal IDisposable BeginEdit(string? name, MachineProjectDocument? capture = null)
+    {
+        var scope = new EditScope(this, PendingEditName, PendingSequenceBefore);
+        if (capture is not null) PendingSequenceBefore = (capture, CaptureSequences(capture));
+        PendingEditName = name;
+        return scope;
+    }
+
+    private sealed class EditScope(LayoutEditHistory history, string? name, (MachineProjectDocument Project, string Json)? before) : IDisposable
+    {
+        public void Dispose()
+        {
+            history.PendingEditName = name;
+            history.PendingSequenceBefore = before;
+        }
+    }
+
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
+
+    // 팔레트를 열 때만 작업 이름을 읽는다. 스냅샷 본문은 UI에 넘기지 않는다.
+    internal IReadOnlyList<string> EditNames(bool redo) =>
+        (redo ? _redo : _undo).AsEnumerable().Reverse().Select(edit =>
+            !string.IsNullOrWhiteSpace(edit.Name) ? edit.Name :
+            OpenVisionLanguageService.T(edit.Before.SequenceJson != edit.After.SequenceJson
+                ? "Edit.Trail.Sequence" : "Edit.Trail.Equipment")).ToArray();
     /// <summary>지금까지 기록한 편집 수(용량 때문에 앞이 잘려도 줄지 않는다). 묶음 편집이 자기 기록 수를 세는 데 쓴다.</summary>
     public int RecordedCount { get; private set; }
 
@@ -43,6 +84,17 @@ internal sealed class LayoutEditHistory
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(selectedComponentIds);
+        return new LayoutAuthoringState(
+            CaptureDefinition(project),
+            selectedComponentIds.ToArray(),
+            primaryComponentId,
+            CaptureSequences(project),
+            // 유닛 추가처럼 스테이션 · 유닛 목록을 바꾸는 편집만 목록을 담는다. 담지 않으면(null) 복원은 목록을 건드리지 않는다.
+            includeStations ? JsonSerializer.Serialize(project.Stations, JsonOptions) : null);
+    }
+
+    private static string CaptureDefinition(MachineProjectDocument project)
+    {
         var document = new LayoutAuthoringDocument
         {
             ActiveLayoutId = project.Simulation.ActiveLayoutId,
@@ -55,13 +107,7 @@ internal sealed class LayoutEditHistory
             Conditions = project.Conditions,
             UnitSettings = project.Stations.SelectMany(station => station.Units).ToDictionary(unit => unit.Id, unit => new MaterialUnitSettings(unit.SlotName, unit.RepeatCount, unit.Goal, unit.FixedProductX, unit.FixedProductY, unit.FixedJigEnabled, unit.FixedJigAxisId, unit.Name, unit.TableNgSlot))
         };
-        return new LayoutAuthoringState(
-            JsonSerializer.Serialize(document, JsonOptions),
-            selectedComponentIds.ToArray(),
-            primaryComponentId,
-            CaptureSequences(project),
-            // 유닛 추가처럼 스테이션 · 유닛 목록을 바꾸는 편집만 목록을 담는다. 담지 않으면(null) 복원은 목록을 건드리지 않는다.
-            includeStations ? JsonSerializer.Serialize(project.Stations, JsonOptions) : null);
+        return JsonSerializer.Serialize(document, JsonOptions);
     }
 
     // 스냅샷의 스테이션 · 유닛 순서에 목록을 맞춘다. 같은 Id의 기존 객체는 재사용하고(참조를 쥔 화면 · 서비스가 그대로 유효), 스냅샷에 없는 것은 뺀다.
@@ -83,7 +129,15 @@ internal sealed class LayoutEditHistory
             var station = existingStations.GetValueOrDefault(saved.Id) ?? saved;
             station.Name = saved.Name;
             station.LineBufferLinks = saved.LineBufferLinks;
-            var units = saved.Units.Select(savedUnit => existingUnits.GetValueOrDefault(savedUnit.Id) ?? savedUnit).ToList();
+            var units = new List<MachineUnitDefinition>(saved.Units.Count);
+            foreach (var snapshotUnit in saved.Units)
+            {
+                var unit = existingUnits.GetValueOrDefault(snapshotUnit.Id) ?? snapshotUnit;
+                // Membership snapshots own these fields. Remaining settings and steps use their own snapshots below.
+                unit.BaseOrigin = snapshotUnit.BaseOrigin;
+                unit.ReceiveFromUnitId = snapshotUnit.ReceiveFromUnitId;
+                units.Add(unit);
+            }
             station.Units.Clear();
             station.Units.AddRange(units);
             stations.Add(station);
@@ -109,6 +163,49 @@ internal sealed class LayoutEditHistory
     internal static string CaptureAutomaticRun(MachineProjectDocument project) =>
         JsonSerializer.Serialize(project.Simulation.AutomaticRun, JsonOptions);
 
+    // 저장본의 복사본에서 좌표만 현재 값으로 맞춘 뒤 전체 정의가 일치할 때만 기존 객체를 유지한다.
+    internal IReadOnlyList<(LayoutItem Item, double X, double Y)>? GetPositionOnlyRestore(
+        MachineProjectDocument project, LayoutAuthoringState state, MachineLayoutViewModel layout)
+    {
+        if (state is not { SequenceJson: null, StationsJson: null, UnitReceiveFrom: null, AutomaticRunJson: null, Inputs: null }
+            || state.SelectedComponentIds.Count == 0 || state.SelectedComponentIds.Count != layout.SelectionCount
+            || layout.SelectedItem is not { } primary || state.PrimaryComponentId != primary.Id
+            || layout.SelectedComponentEditor?.HasPendingInspectorDraft == true || layout.Definition is not { } definition)
+            return null;
+
+        var selected = layout.SelectedItems;
+        var pending = new Dictionary<LayoutComponentDefinition, LayoutItem>(selected.Count);
+        for (int i = 0; i < selected.Count; i++)
+        {
+            var item = selected[i];
+            if (item.Id != state.SelectedComponentIds[i] || item.Component is not { } component || !pending.TryAdd(component, item))
+                return null;
+        }
+
+        int index = project.Layouts.IndexOf(definition);
+        var copy = JsonSerializer.Deserialize<LayoutAuthoringDocument>(state.DefinitionJson, JsonOptions);
+        if (index < 0 || copy?.Layouts?.ElementAtOrDefault(index)?.Components is not { } savedComponents
+            || savedComponents.Count != definition.Components.Count)
+            return null;
+
+        var positions = new List<(LayoutItem Item, double X, double Y)>(selected.Count);
+        for (int i = 0; i < definition.Components.Count; i++)
+        {
+            var component = definition.Components[i];
+            if (!pending.Remove(component, out var item)) continue;
+            var saved = savedComponents[i];
+            if (saved.Id != item.Id) return null;
+
+            var target = (saved.Transform.X, saved.Transform.Y);
+            var current = (component.Transform.X, component.Transform.Y);
+            if (target != current) positions.Add((item, target.X, target.Y));
+            (saved.Transform.X, saved.Transform.Y) = current;
+        }
+
+        return pending.Count == 0 && positions.Count > 0 &&
+            JsonSerializer.Serialize(copy, JsonOptions) == CaptureDefinition(project) ? positions : null;
+    }
+
     public void Restore(MachineProjectDocument project, LayoutAuthoringState state)
     {
         ArgumentNullException.ThrowIfNull(project);
@@ -125,6 +222,11 @@ internal sealed class LayoutEditHistory
         project.Channels = document.Channels ?? new List<ChannelDefinition>();
         if (document.MaterialFlow is not null) project.MaterialFlow = document.MaterialFlow;
         project.Conditions = document.Conditions;
+        if (state.Inputs is { } inputs)
+        {
+            project.ImageSets = inputs.Sets?.ToList();
+            project.ProductDefectSamples = inputs.Samples?.ToList();
+        }
         if (state.StationsJson is { } stationsJson) MatchStations(project, stationsJson);
         if (state.UnitReceiveFrom is { } receive &&
             project.Stations.SelectMany(station => station.Units).FirstOrDefault(unit => unit.Id == receive.Key) is { } receiver)
@@ -163,6 +265,7 @@ internal sealed class LayoutEditHistory
         bool sameSequences = string.Equals(before.SequenceJson, after.SequenceJson, StringComparison.Ordinal);
         if (sameSequences && string.Equals(before.DefinitionJson, after.DefinitionJson, StringComparison.Ordinal)
             && string.Equals(before.StationsJson, after.StationsJson, StringComparison.Ordinal)
+            && before.Inputs == after.Inputs
             && Nullable.Equals(before.UnitReceiveFrom, after.UnitReceiveFrom)
             && string.Equals(before.AutomaticRunJson, after.AutomaticRunJson, StringComparison.Ordinal))
         {
@@ -208,7 +311,11 @@ internal sealed class LayoutEditHistory
         var first = _undo[^2];
         var last = _undo[^1];
         _undo.RemoveRange(_undo.Count - 2, 2);
-        _undo.Add(new LayoutEdit(first.Before, last.After));
+        // A nudge can regenerate camera steps on only one side of the pair.
+        // Record omits unchanged sequence snapshots, so use the nearest recorded boundary.
+        _undo.Add(new LayoutEdit(
+            first.Before with { SequenceJson = first.Before.SequenceJson ?? last.Before.SequenceJson },
+            last.After with { SequenceJson = last.After.SequenceJson ?? first.After.SequenceJson }));
         RecordedCount--;
     }
 

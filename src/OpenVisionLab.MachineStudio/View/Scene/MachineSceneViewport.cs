@@ -684,7 +684,11 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     private static void OnPickSessionChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
     {
         var viewport = (MachineSceneViewport)element;
-        if (e.OldValue is ScenePickSession old) old.Changed -= viewport.OnPickSessionStateChanged;
+        if (e.OldValue is ScenePickSession old)
+        {
+            old.Changed -= viewport.OnPickSessionStateChanged;
+            viewport.ClearValue(ToolTipProperty);
+        }
         viewport.ClosePickMenu();
         System.Windows.Automation.AutomationProperties.SetHelpText(viewport, (e.NewValue as ScenePickSession)?.Hint ?? string.Empty);
         if (e.NewValue is ScenePickSession session)
@@ -739,13 +743,16 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
         if (PickSession is not { } session) return false;
         if (!session.IsValid) { session.Cancel(); return false; }
         ClosePickMenu();
-        var hit = GetPickBounds().Where(pair => pair.Value.Contains(point) && pair.Key != session.SubjectId).Select(pair => pair.Key)
-            .OrderByDescending(session.IsCandidate).FirstOrDefault();
+        var hit = PickTarget(session, point);
         if (hit is null) return true;
         var name = GetAuthoredItems().FirstOrDefault(item => (item.Component?.Id ?? item.Id) == hit)?.Name ?? hit;
         if (session.Click(hit, name) == ScenePickClickResult.MenuOpened) ShowPickMenu(session, point);
         return true;
     }
+
+    private string? PickTarget(ScenePickSession session, Point point) =>
+        GetPickBounds().Where(pair => pair.Value.Contains(point) && pair.Key != session.SubjectId).Select(pair => pair.Key)
+            .OrderByDescending(session.IsCandidate).FirstOrDefault();
 
     private void ShowPickMenu(ScenePickSession session, Point point)
     {
@@ -798,19 +805,59 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     {
         if (PickSession is not { } session) return;
         if (!session.IsValid) { Dispatcher.BeginInvoke(session.Cancel); return; }
-        // spec5:777 후보도 주체도 아닌 장치는 불투명도 .28: 짙은 막을 72 %(255 × .72 ≈ 184) 덮어 장치가 28 %만 비치게 한다.
-        var dim = new SolidColorBrush(Color.FromArgb(184, 15, 23, 42)); dim.Freeze();
-        var underBrush = new SolidColorBrush(Color.FromRgb(15, 23, 42)); underBrush.Freeze();
-        var lineBrush = new SolidColorBrush(Color.FromRgb(20, 184, 166)); lineBrush.Freeze();
-        var under = new Pen(underBrush, 5); under.Freeze();
-        var line = new Pen(lineBrush, 2.5); line.Freeze();
-        foreach (var (id, rect) in GetPickBounds())
+        DrawPickCandidates(this, context, session, GetPickBounds());
+    }
+
+    internal static void DrawPickCandidates(FrameworkElement viewport, DrawingContext context, ScenePickSession session,
+        IReadOnlyDictionary<string, Rect> bounds)
+    {
+        // Projected device rectangles overlap. Dim the background once and leave every candidate unobscured.
+        var background = new GeometryGroup { FillRule = FillRule.Nonzero };
+        var visible = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var (id, rect) in bounds)
         {
-            if (id == session.SubjectId) continue;
-            if (session.IsCandidate(id)) { context.DrawRectangle(null, under, rect); context.DrawRectangle(null, line, rect); }
-            else context.DrawRectangle(dim, null, rect);
+            if (rect.IsEmpty) continue;
+            var group = id == session.SubjectId || session.IsCandidate(id) ? visible : background;
+            group.Children.Add(new RectangleGeometry(rect));
         }
-        // 고르기 안내 문구는 장면 아래 안내 줄(SceneDocumentView EquipmentHintPicking)이 보여 준다(spec5:660).
+        var ink = viewport.TryFindResource("Ovl.ink") as Brush ?? Brushes.Black;
+        var accent = viewport.TryFindResource("Ovl.teal-700") as Brush ?? Brushes.Teal;
+        var panel = viewport.TryFindResource("Ovl.panel") as Brush ?? Brushes.White;
+        context.PushOpacity(0.72);
+        context.DrawGeometry(ink, null, new CombinedGeometry(GeometryCombineMode.Exclude, background, visible));
+        context.Pop();
+        var under = new Pen(panel, 5);
+        var line = new Pen(accent, 2.5);
+        foreach (var id in session.CandidateIds)
+        {
+            if (!bounds.TryGetValue(id, out var rect) || rect.IsEmpty) continue;
+            context.DrawRectangle(null, under, rect);
+            context.DrawRectangle(null, line, rect);
+        }
+        if (session.CurrentComponentId is { } current && bounds.TryGetValue(current, out var currentRect))
+            DrawCurrentPickMarker(viewport, context, currentRect);
+    }
+
+    internal static void DrawCurrentPickMarker(FrameworkElement viewport, DrawingContext context, Rect rect)
+    {
+        var visible = new Rect(0, 0, viewport.ActualWidth, viewport.ActualHeight);
+        if (!visible.IntersectsWith(rect)) return;
+        var panel = viewport.TryFindResource("Ovl.panel") as Brush ?? Brushes.White;
+        var ink = viewport.TryFindResource("Ovl.ink") as Brush ?? Brushes.Black;
+        var accent = viewport.TryFindResource("Ovl.teal-700") as Brush ?? Brushes.Teal;
+        var outline = new Pen(accent, 1.5);
+        rect.Inflate(5, 5);
+        context.DrawRectangle(null, new Pen(panel, 3.5), rect);
+        context.DrawRectangle(null, outline, rect);
+
+        var text = new FormattedText(OpenVisionLanguageService.T("Revision.After"), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            Common.ThemeTypeface.Get(viewport, "Ovl.FontWeight.Strong"), 11, ink, VisualTreeHelper.GetDpi(viewport).PixelsPerDip);
+        var width = text.Width + 10;
+        var height = text.Height + 4;
+        var label = new Rect(Math.Clamp(rect.Left, 0, Math.Max(0, visible.Width - width)),
+            Math.Clamp(rect.Top - height, 0, Math.Max(0, visible.Height - height)), width, height);
+        context.DrawRoundedRectangle(panel, outline, label, 3, 3);
+        context.DrawText(text, label.TopLeft + new Vector(5, 2));
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -997,6 +1044,11 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (PickSession is { } session)
+        {
+            var text = session.Preview(PickTarget(session, e.GetPosition(this)));
+            if (!Equals(ToolTip, text)) ToolTip = text;
+        }
         if (MovePointer(e.GetPosition(this), e.LeftButton, e.MiddleButton, e.RightButton)) e.Handled = true;
     }
 
@@ -3530,14 +3582,21 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
     internal static VirtualAxisDefinition? EquipmentAxis(LayoutRenderItem item, IEnumerable<VirtualAxisDefinition>? axes) => axes?.FirstOrDefault(axis => axis.Id == item.Item.BehaviorBindingId);
     private DeviceDefinition? EquipmentDevice(LayoutRenderItem item) => EquipmentDevice(item, EquipmentDevices);
     internal static DeviceDefinition? EquipmentDevice(LayoutRenderItem item, IEnumerable<DeviceDefinition>? devices) => devices?.FirstOrDefault(device => device.Id == item.Item.BehaviorBindingId);
-    private double EquipmentCameraX(LayoutRenderItem item) => EquipmentCameraX(item, EquipmentAxes, EquipmentDevices, GetAuthoredItems(), SnapshotSource?.Latest);
 
-    internal static double EquipmentCameraX(LayoutRenderItem item, IEnumerable<VirtualAxisDefinition>? axes, IEnumerable<DeviceDefinition>? devices, IReadOnlyList<LayoutItem> authoredItems, SimulationSnapshot? snapshot)
+    internal static Rect SensorDetectionBounds(LayoutRenderItem sensor, double? detectionCenterY) => detectionCenterY is { } centerY
+        ? new Rect(sensor.X - sensor.Width / 2, centerY - sensor.Height / 2, sensor.Width, sensor.Height)
+        : Bounds(GetSceneGeometry(sensor).GetFootprintCorners());
+
+    private double EquipmentCameraX(LayoutRenderItem item) => EquipmentCameraFieldPosition(item, EquipmentAxes, EquipmentDevices, GetAuthoredItems(), SnapshotSource?.Latest).X;
+
+    internal static (double X, double Y) EquipmentCameraFieldPosition(LayoutRenderItem item, IEnumerable<VirtualAxisDefinition>? axes,
+        IEnumerable<DeviceDefinition>? devices, IReadOnlyList<LayoutItem> authoredItems, SimulationSnapshot? snapshot)
     {
-        // 촬영 입력 해석과 같은 함수(LayoutMountResolver) — 보이는 카메라 자리 = 촬영 자리
-        if (EquipmentDevice(item, devices)?.Camera is not { } camera || item.Item.Component is not { } cameraPart) return item.X;
+        // 3D FieldY와 촬영 입력 해석이 같은 장착 좌표를 쓴다.
+        var camera = EquipmentDevice(item, devices)?.Camera;
+        if (camera is null || item.Item.Component is not { } cameraPart) return (item.X, camera?.Geometry?.CenterY ?? 0);
         var components = authoredItems.Where(part => part.Component is not null).Select(part => part.Component!).ToArray();
-        return LayoutMountResolver.ResolveCameraPosition(components, LayoutMountResolver.AxisPositions(axes ?? [], snapshot?.Axes ?? []), cameraPart, camera, item.X).X;
+        return LayoutMountResolver.ResolveCameraPosition(components, LayoutMountResolver.AxisPositions(axes ?? [], snapshot?.Axes ?? []), cameraPart, camera, item.X);
     }
 
     private SceneViewportGeometry GetEquipmentSceneGeometry(LayoutRenderItem item) => GetEquipmentSceneGeometry(item, EquipmentAxes, EquipmentDevices, GetAuthoredItems, SnapshotSource?.Latest);
@@ -3549,7 +3608,7 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             (EquipmentAxis(item, axes)?.SoftLimitMax ?? item.Width) + 80, 36, 0, 0, 50),
         LayoutItemKind.DigitalSensor => new(item.X, item.Y + 9, 18, 18, 0, 0, 104),
         LayoutItemKind.PneumaticCylinder => new(item.X, item.Y, 48, 60, 0, 78, 34),
-        LayoutItemKind.Camera => new(EquipmentCameraX(item, axes, devices, authoredItems(), snapshot), item.Y, 40, 40, 0, item.BaseElevation + item.VerticalHeight - 36, 36),
+        LayoutItemKind.Camera => new(EquipmentCameraFieldPosition(item, axes, devices, authoredItems(), snapshot).X, item.Y, 40, 40, 0, item.BaseElevation + item.VerticalHeight - 36, 36),
         LayoutItemKind.DigitalIo => new(item.X, item.Y, 24, 24, 0, 0, 150),
         LayoutItemKind.FeedPosition => new(item.X, item.Y, item.Width, 120, 0, 80, 4),
         LayoutItemKind.ExitPosition when item.Item.Component?.MaterialRoute == "NG" => new(item.X, item.Y, item.Width, 64, 0, 0, 46),
@@ -3673,8 +3732,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
                     break;
                 case LayoutItemKind.DigitalSensor:
                     Box(item.X - 8, item.Y, item.X + 8, item.Y + 16, 60, 100, item.IsDetected == true ? "#FFD977" : "#8D7A45");
-                    var detectionY = EquipmentDevice(item)?.Sensor?.DetectionCenterY ?? item.Y;
-                    Segment(item.X, item.Y, item.X, detectionY - item.Height / 2, 92, item.IsDetected == true ? "#FFD977" : "#8D7A45", 1, item.IsDetected == true ? null : "3 3");
+                    var zone = SensorDetectionBounds(item, EquipmentDevice(item)?.Sensor?.DetectionCenterY);
+                    Segment(item.X, item.Y, item.X, zone.Top, 92, item.IsDetected == true ? "#FFD977" : "#8D7A45", 1, item.IsDetected == true ? null : "3 3");
                     break;
                 case LayoutItemKind.PneumaticCylinder:
                     Box(item.X - 20, item.Y - 30, item.X + 20, item.Y + 30, 82, 110, "#70D9C5");
@@ -3758,12 +3817,11 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
         foreach (var item in items.Where(item => item.Item.Kind == LayoutItemKind.Camera && AreRegionsVisible))
         {
             var camera = EquipmentDevice(item)?.Camera;
-            var cameraX = EquipmentCameraX(item);
+            var (cameraX, fovY) = EquipmentCameraFieldPosition(item, EquipmentAxes, EquipmentDevices, GetAuthoredItems(), SnapshotSource?.Latest);
             var inspectionSelected = IsInspectionCameraScene && IsPresentationSelected(item.Item);
             var cameraColor = inspectionSelected ? "#2563EB" : camera?.NumericalInput?.InputKind == NumericalCameraInputKind.HeightMap3D ? "#B48FF0" : "#92A4ED";
             var fovWidth = camera?.Geometry?.FieldOfViewWidth ?? camera?.NumericalInput?.FieldOfView ?? 120;
             var fovHeight = camera?.Geometry?.FieldOfViewHeight ?? camera?.NumericalInput?.FieldOfViewHeight ?? fovWidth;
-            var fovY = camera?.Geometry?.CenterY ?? 0;
             var floor = inspectionSelected ? 82 : 81.5;
             Flat(cameraX - fovWidth / 2, fovY - fovHeight / 2, cameraX + fovWidth / 2, fovY + fovHeight / 2, floor,
                 inspectionSelected ? "#242563EB" : null, cameraColor, inspectionSelected ? null : "6 4", inspectionSelected ? 1.8 : 1.2);
@@ -3839,8 +3897,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             if (!AreRegionsVisible) return;
             foreach (var sensor in items.Where(item => item.Item.Kind == LayoutItemKind.DigitalSensor))
             {
-                var center = EquipmentDevice(sensor)?.Sensor?.DetectionCenterY ?? sensor.Y;
-                Flat(sensor.X - sensor.Width / 2, center - sensor.Height / 2, sensor.X + sensor.Width / 2, center + sensor.Height / 2, 81, sensor.IsDetected == true ? "#80FFD977" : null, "#E8C45F", sensor.IsDetected == true ? null : "3 3");
+                var zone = SensorDetectionBounds(sensor, EquipmentDevice(sensor)?.Sensor?.DetectionCenterY);
+                Flat(zone.Left, zone.Top, zone.Right, zone.Bottom, 81, sensor.IsDetected == true ? "#80FFD977" : null, "#E8C45F", sensor.IsDetected == true ? null : "3 3");
             }
         }
         static Brush Fill(string color) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
@@ -4543,7 +4601,10 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
                     Size = new Size2D { Width = UnitCarrierAnchorRuntimeConfiguration.PieceLength, Height = UnitCarrierAnchorRuntimeConfiguration.PieceWidth },
                     VerticalEnvelope = new LayoutVerticalEnvelope { BaseElevation = Math.Max(20, support is null ? 20 : support.BaseElevation + support.VerticalHeight + 2), Height = 8 }
                 };
-                yield return CreateRenderItems([new LayoutItem(reference, 1, false)], null, true)[0];
+                yield return CreateRenderItems([new LayoutItem(reference, 1, false)], null, true)[0] with
+                {
+                    IsJigReference = true
+                };
             }
             yield break;
         }
@@ -4583,7 +4644,11 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
             var visual = CreateRenderItems(new[] { new LayoutItem(component, 1, false) }, null, isDesignMode)[0];
             if (useRejectChuteHeight && slot.Verdict == "NG" && Scene3DModelBuilder.RejectChuteProductHeight(geometry, slot.UnitId, visual.X, visual.Y) is { } height)
                 visual = visual with { BaseElevation = height };
-            yield return visual with { InspectionState = slot.Verdict switch { "OK" => WorkpieceInspectionState.Passed, "NG" => WorkpieceInspectionState.Failed, _ => WorkpieceInspectionState.Pending } };
+            yield return visual with
+            {
+                InspectionState = slot.Verdict switch { "OK" => WorkpieceInspectionState.Passed, "NG" => WorkpieceInspectionState.Failed, _ => WorkpieceInspectionState.Pending },
+                IsJigReference = slot.State != "Moving"
+            };
         }
     }
 
@@ -5869,7 +5934,8 @@ public sealed class MachineSceneViewport : FrameworkElement, IMachineSceneEditin
         ConveyorDirection? ConveyorDirection,
         string? WorkpieceType,
         WorkpieceInspectionState? InspectionState,
-        WaferHandlerOwnershipState? TransferOwnershipState);
+        WaferHandlerOwnershipState? TransferOwnershipState,
+        bool IsJigReference = false);
 
     private void DrawCenteredText(DrawingContext context, string text, double fontSize, Brush brush)
     {

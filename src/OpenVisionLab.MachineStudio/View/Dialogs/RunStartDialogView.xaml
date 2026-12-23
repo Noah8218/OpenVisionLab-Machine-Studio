@@ -288,11 +288,30 @@
                 </ScrollViewer>
 
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
-                    <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button x:Name="CancelButton" Content="{Binding CancelText}" Style="{StaticResource Ovl.Button}" IsCancel="True" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:RunStartChoiceKind.Cancel}" />
-                        <Button x:Name="PrimaryButton" Content="{Binding PrimaryText}" Style="{StaticResource Ovl.Button.Primary}" IsDefault="{Binding IsStartPrimary}" Margin="6,0,0,0" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:RunStartChoiceKind.AsRequested}"
-                                Visibility="{Binding ShowStartControls, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                    </StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{loc:Loc Key=Shell.Run.FocusHint}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Ovl.muted}" FontSize="{DynamicResource Ovl.FontSize.Label}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding HasVisibleFix}" Value="True" />
+                                                <Condition Binding="{Binding ShowStartControls}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
+                            <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CancelButton" Content="{Binding CancelText}" Style="{StaticResource Ovl.Button}" IsCancel="True" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:RunStartChoiceKind.Cancel}" />
+                            <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="PrimaryButton" AutomationProperties.AcceleratorKey="F6" ToolTip="{loc:Loc Key=Shell.Run.FocusAction}" Content="{Binding PrimaryText}" Style="{StaticResource Ovl.Button.Primary}" IsDefault="{Binding IsStartPrimary}" Margin="8,0,0,0" Command="{Binding ChooseCommand}" CommandParameter="{x:Static vm:RunStartChoiceKind.AsRequested}"
+                                    Visibility="{Binding ShowStartControls, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
             </Grid>
         </Border>

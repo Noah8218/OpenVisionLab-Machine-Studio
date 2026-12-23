@@ -26,7 +26,8 @@ public static class OvlMotion
         };
     }
 
-    internal static event EventHandler? PreferenceChanged;
+    // 셸·모듈 어셈블리의 반복 효과(제목 줄 빛줄기, 흐름도 실행 카드)가 실행 중 전환을 받아야 해서 internal에서 넓혔다. 시스템 설정 알림 스레드에서 올 수 있다.
+    public static event EventHandler? PreferenceChanged;
 
     public static readonly DependencyProperty EnterProperty = DependencyProperty.RegisterAttached(
         "Enter", typeof(string), typeof(OvlMotion), new PropertyMetadata(null, OnEnterChanged));

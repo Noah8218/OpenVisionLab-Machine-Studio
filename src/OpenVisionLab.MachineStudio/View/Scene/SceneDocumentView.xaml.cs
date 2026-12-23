@@ -272,6 +272,7 @@ public partial class SceneDocumentView : UserControl
         {
             _main.Navigation.PropertyChanged -= OnDockNavigationChanged;
             _main.EquipmentStepTargetLocated -= OnEquipmentStepTargetLocated;
+            _main.CheckDeviceLocationRequested -= OnCheckDeviceLocationRequested;
             PropertyChangedEventManager.RemoveHandler(_main.Layout, OnLineAlignmentChanged, nameof(ViewModel.MachineLayoutViewModel.IsLineAlignmentActive));
         }
         _lineReturnView = null;
@@ -280,9 +281,20 @@ public partial class SceneDocumentView : UserControl
         {
             _main.Navigation.PropertyChanged += OnDockNavigationChanged;
             _main.EquipmentStepTargetLocated += OnEquipmentStepTargetLocated;
+            _main.CheckDeviceLocationRequested += OnCheckDeviceLocationRequested;
             PropertyChangedEventManager.AddHandler(_main.Layout, OnLineAlignmentChanged, nameof(ViewModel.MachineLayoutViewModel.IsLineAlignmentActive));
         }
         UpdateSimulationDockLimit();
+    }
+
+    private void OnCheckDeviceLocationRequested(object? sender, EventArgs e)
+    {
+        if (_main?.Layout.SelectedItem is not { } target) return;
+        AfterSceneScope(() =>
+        {
+            if (IsVisible && _main is { Navigation.IsEquipmentWorkspace: true } main && ReferenceEquals(main, sender)
+                && main.Layout.SelectedItem == target) OnSimulationLocateRequested(sender, e);
+        });
     }
 
     private void OnEquipmentStepTargetLocated(object? sender, EventArgs e)
@@ -299,6 +311,8 @@ public partial class SceneDocumentView : UserControl
 
     private void OnDockNavigationChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ViewModel.ShellNavigationViewModel.IsSimulationOverviewWorkspace)
+            && _main is { Navigation.IsSimulationOverviewWorkspace: false } main) main.Layout.ViewOptions.ClearLocateOrigin();
         if (e.PropertyName == nameof(ViewModel.ShellNavigationViewModel.IsSimulationDiagnosticsDockedRight))
             UpdateSimulationDockLimit();
     }
@@ -320,8 +334,22 @@ public partial class SceneDocumentView : UserControl
 
     private void OnSimulationFitClick(object sender, RoutedEventArgs e)
     {
+        _main?.Layout.ViewOptions.ClearLocateOrigin();
         if (Scene3DPreviewViewport.IsVisible) Scene3DPreviewViewport.FitSimulationCamera();
         else SceneViewport.FitToLayout();
+    }
+
+    private void OnSimulationLocateClick(object sender, RoutedEventArgs e)
+    {
+        if (_main is not { Navigation.IsSimulationOverviewWorkspace: true } main) return;
+        main.Layout.ViewOptions.LocateOrReturn(() =>
+        {
+            var previous = CaptureSceneView();
+            if (!CenterSelection()) return null;
+            SceneViewport.SetCurrentValue(MachineSceneViewport.IsFollowingProperty, false);
+            SceneViewport.SetCurrentValue(MachineSceneViewport.IsSelectionFollowingProperty, false);
+            return previous;
+        }, RestoreSceneView);
     }
 
     private void OnLineAlignmentChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -473,11 +501,10 @@ public partial class SceneDocumentView : UserControl
     }
 
     // 켜진 뷰포트(3D 미리보기가 보이면 3D, 아니면 2D)만 시점을 옮긴다.
-    private void OnSimulationLocateRequested(object? sender, EventArgs e)
-    {
-        if (Scene3DPreviewViewport.IsVisible) Scene3DPreviewViewport.CenterOnSelection();
-        else SceneViewport.CenterOnSelection();
-    }
+    private void OnSimulationLocateRequested(object? sender, EventArgs e) => CenterSelection();
+
+    private bool CenterSelection() => Scene3DPreviewViewport.IsVisible
+        ? Scene3DPreviewViewport.CenterOnSelection() : SceneViewport.CenterOnSelection();
 
     // 시안 [기본 보기 (Home)]: 뷰포트의 Home 키와 같은 카메라 초기화. 켜진 뷰포트만 옮긴다.
     private void OnHomeViewClick(object sender, RoutedEventArgs e) => ResetEquipmentView();
@@ -645,6 +672,12 @@ public partial class SceneDocumentView : UserControl
         if (e.NewValue is true && sender is ScrollViewer scrollViewer)
         {
             scrollViewer.ScrollToTop();
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (scrollViewer.IsVisible && _main?.Layout is { IsLargeOverview: true, IsScene3DPreview: true }
+                    && Window.GetWindow(scrollViewer) is { IsActive: true })
+                    Scene3DPreviewViewport.PrepareUnitView();
+            }, DispatcherPriority.ApplicationIdle);
         }
     }
 }

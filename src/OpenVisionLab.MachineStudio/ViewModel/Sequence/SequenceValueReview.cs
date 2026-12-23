@@ -38,7 +38,7 @@ public sealed class SequenceValueReview
         var rows = UnitSequenceGenerator.ReviewManualValues(previous, before.Steps, generated)
             .Where(choice => PrepareReplacement(after, generated, choice) is not null)
             .Select(choice => new SequenceValueRow(ScreenNames.Step(before, choice.StepId), choice,
-                project.Axes.FirstOrDefault(axis => axis.Id == choice.TargetId)?.Unit))
+                project.Axes.FirstOrDefault(axis => axis.Id == choice.TargetId)?.ResolveUnit()))
             .ToArray();
         return rows.Length == 0 ? null : new SequenceValueReview(unitId, before.Id, Fingerprint(project), rows);
     }

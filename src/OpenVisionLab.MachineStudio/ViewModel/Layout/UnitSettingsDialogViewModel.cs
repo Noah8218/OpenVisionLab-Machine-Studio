@@ -65,7 +65,12 @@ public sealed class UnitSettingsDialogViewModel : ViewModelBase
     public string SelectedReceiveFromUnitId
     {
         get => _selectedReceiveFromUnitId;
-        set { if (value is not null) Edit(ref _selectedReceiveFromUnitId, value); }
+        set
+        {
+            if (value is null || value == _selectedReceiveFromUnitId) return;
+            Edit(ref _selectedReceiveFromUnitId, value);
+            ReviewHandoff();
+        }
     }
     /// <summary>고정 바닥(Id "") + 선택한 유닛의 LinearStage 부품(Id = BehaviorBindingId, 표시 = 부품 Name).</summary>
     public IReadOnlyList<UnitSettingsOption> JigAxes => _jigAxes;
@@ -75,6 +80,28 @@ public sealed class UnitSettingsDialogViewModel : ViewModelBase
         get => _selectedUnitId;
         // ComboBox가 목록을 바꾸며 null을 되돌려 쓰는 경우는 무시한다.
         set { if (value is not null && SetProperty(ref _selectedUnitId, value)) Load(); }
+    }
+
+    internal Func<ConveyorHandoffPlan, bool>? CommitHandoff { get; init; }
+    private ConveyorHandoffPlan? _handoff;
+    private bool _linkHandoff;
+    public bool CanLinkHandoff => _handoff is not null;
+    public string HandoffRoute => _handoff?.Route ?? string.Empty;
+    public string HandoffImpact => _handoff?.Impact ?? string.Empty;
+    public bool LinkHandoff
+    {
+        get => _linkHandoff;
+        set => SetProperty(ref _linkHandoff, value && CanLinkHandoff);
+    }
+
+    private void ReviewHandoff()
+    {
+        LinkHandoff = false;
+        _handoff = CommitHandoff is not null && _selectedUnitId is { } id && _selectedReceiveFromUnitId.Length > 0 &&
+            _openedReceiveFromUnitId.Length == 0 ? ConveyorHandoffPlan.Create(_project(), _selectedReceiveFromUnitId, id) : null;
+        OnPropertyChanged(nameof(CanLinkHandoff));
+        OnPropertyChanged(nameof(HandoffRoute));
+        OnPropertyChanged(nameof(HandoffImpact));
     }
 
     public string Name { get => _name; set => Edit(ref _name, value ?? string.Empty); }
@@ -132,6 +159,7 @@ public sealed class UnitSettingsDialogViewModel : ViewModelBase
             OnPropertyChanged(nameof(ReceiveFromOptions));
         }
         _selectedReceiveFromUnitId = _openedReceiveFromUnitId;
+        ReviewHandoff();
         var layout = project.Layouts.FirstOrDefault(item => item.Id == project.Simulation.ActiveLayoutId) ?? project.Layouts.FirstOrDefault();
         foreach (var part in layout?.Components ?? [])
         {
@@ -199,6 +227,21 @@ public sealed class UnitSettingsDialogViewModel : ViewModelBase
             (x, y) = (parsedX, parsedY);
         }
         // 성공이든 변경 없음이든 닫는다. 실패(잠김 · 없는 유닛)는 apply가 알림을 띄운다.
+        if (LinkHandoff)
+        {
+            if (FindUnit(unitId) is not { } unit || name != unit.Name || _fixedEnabled)
+            {
+                ErrorText = OpenVisionLanguageService.T("Layout.Handoff.Separate");
+                return;
+            }
+            if (_handoff is null || CommitHandoff?.Invoke(_handoff) != true)
+            {
+                ErrorText = OpenVisionLanguageService.T("Layout.Handoff.Stale");
+                return;
+            }
+            _close();
+            return;
+        }
         _apply(unitId, name, _fixedEnabled, x, y, _selectedJigAxisId.Length == 0 ? null : _selectedJigAxisId, receiveFromEdit);
         _close();
     }

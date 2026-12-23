@@ -11,7 +11,8 @@ namespace OpenVisionLab.Machine.Modules.Analysis.History;
 
 public static class RunPairReportFile
 {
-    private const string Schema = "openvisionlab.machine.run-pair-report/1";
+    private const string LegacySchema = "openvisionlab.machine.run-pair-report/1";
+    private const string Schema = "openvisionlab.machine.run-pair-report/2";
     private const string Manifest = "manifest.json";
     private const string ManifestHash = "manifest.sha256";
     private const string ComparedBytes = "compared.bin";
@@ -34,12 +35,14 @@ public static class RunPairReportFile
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidatePair(report.Compared.RunId, report.Compared.ProjectId, report.Selected.RunId, report.Selected.ProjectId);
-        ValidateSide(report.Compared, "compared");
-        ValidateSide(report.Selected, "selected");
+        // Both versions keep their own fact keys when reopened. A present count key can hold null.
+        bool hasFeedCounts = RunPairFacts.HasFeedCounts(report.Compared.Facts) || RunPairFacts.HasFeedCounts(report.Selected.Facts);
+        ValidateSide(report.Compared, "compared", hasFeedCounts);
+        ValidateSide(report.Selected, "selected", hasFeedCounts);
         var destination = ReportPath(path);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(new
         {
-            schema = Schema,
+            schema = hasFeedCounts ? Schema : LegacySchema,
             compared = ToManifest(report.Compared),
             selected = ToManifest(report.Selected)
         }, SerializerOptions);
@@ -106,7 +109,9 @@ public static class RunPairReportFile
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("schema", out _))
                 throw Error("invalidPackage");
-            if (Text(root, "schema", null) != Schema) throw Error("unsupportedVersion");
+            string schema = Text(root, "schema", null);
+            if (schema is not (LegacySchema or Schema)) throw Error("unsupportedVersion");
+            bool hasFeedCounts = schema == Schema;
             RequireFields(root, null, "schema", "compared", "selected");
 
             var comparedManifest = root.GetProperty("compared");
@@ -116,8 +121,8 @@ public static class RunPairReportFile
             ValidatePair(Text(comparedManifest, "runId", "compared"), Text(comparedManifest, "projectId", "compared"),
                 Text(selectedManifest, "runId", "selected"), Text(selectedManifest, "projectId", "selected"));
 
-            var compared = ReadSide(comparedManifest, entries[ComparedBytes], "compared", cancellationToken);
-            var selected = ReadSide(selectedManifest, entries[SelectedBytes], "selected", cancellationToken);
+            var compared = ReadSide(comparedManifest, entries[ComparedBytes], "compared", hasFeedCounts, cancellationToken);
+            var selected = ReadSide(selectedManifest, entries[SelectedBytes], "selected", hasFeedCounts, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return new(compared, selected);
         }
@@ -157,11 +162,11 @@ public static class RunPairReportFile
         var side = new RunPairSide(run.Id, run.RecipeId, capture.CameraId, capture.AcquisitionId,
             string.IsNullOrWhiteSpace(capture.FrameId) ? null : capture.FrameId,
             captureIndex, original, RunPairFacts.Create(run, capture));
-        ValidateSide(side, role);
+        ValidateSide(side, role, hasFeedCounts: true);
         return side;
     }
 
-    private static RunPairSide ReadSide(JsonElement value, ZipArchiveEntry entry, string role, CancellationToken token)
+    private static RunPairSide ReadSide(JsonElement value, ZipArchiveEntry entry, string role, bool hasFeedCounts, CancellationToken token)
     {
         var original = value.GetProperty("original");
         RequireFields(original, role, "encoding", "pixelFormat", "width", "height", "byteLength", "sha256");
@@ -187,7 +192,7 @@ public static class RunPairReportFile
             Text(value, "cameraId", role), Text(value, "acquisitionId", role),
             frame.ValueKind == JsonValueKind.Null ? null : Text(value, "frameId", role),
             Number(value, "captureIndex", role), new RunPairOriginal(encoding, pixelFormat, width, height, hash, payload), groups);
-        ValidateSide(side, role);
+        ValidateSide(side, role, hasFeedCounts);
         return side;
     }
 
@@ -200,7 +205,7 @@ public static class RunPairReportFile
             throw Error("invalidPackage", "selected");
     }
 
-    private static void ValidateSide(RunPairSide side, string role)
+    private static void ValidateSide(RunPairSide side, string role, bool hasFeedCounts)
     {
         if (string.IsNullOrWhiteSpace(side.CameraId) || string.IsNullOrWhiteSpace(side.AcquisitionId)
             || side.FrameId is not null && string.IsNullOrWhiteSpace(side.FrameId) || side.CaptureIndex < 0)
@@ -212,7 +217,7 @@ public static class RunPairReportFile
         if (!IsSha(original.Sha256) || !string.Equals(Sha(original.Bytes.Span), original.Sha256, StringComparison.OrdinalIgnoreCase))
             throw Error("hashMismatch", role);
         RunPairOriginalValidation.Validate(original, role);
-        RunPairFacts.Validate(side.Facts, original, role);
+        RunPairFacts.Validate(side.Facts, original, role, hasFeedCounts);
     }
 
     private static string ReportPath(string path)
@@ -285,7 +290,7 @@ public static class RunPairReportFile
     }
 
     // Bound the number of entries before ZipArchive builds its directory in memory.
-    // A v1 package's length and four entries do not require ZIP64.
+    // The package's length and four entries do not require ZIP64.
     private static void ValidateDirectoryCount(FileStream stream)
     {
         const int recordSize = 22;

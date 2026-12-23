@@ -102,6 +102,7 @@ public sealed class ApplyExternalInspectionResultCommand : SimulationCommand
     }
 
     public OwnedHeightInspectionAcquisition? OwnedHeightAcquisition { get; init; }
+    public AutomaticImageInspectionAcquisition? ImageAcquisition { get; init; }
 
     public ExternalInspectionMessageChain MessageChain { get; }
     public ExternalInspectionCorrelationIdentity ExpectedCorrelation { get; }

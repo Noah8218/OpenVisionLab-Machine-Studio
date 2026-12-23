@@ -10,14 +10,27 @@ public sealed record SignalWaitStepLink(string ProjectId, long Generation, strin
 public sealed record SignalWaitPath(string Text, string SignalId, SignalWaitStepLink Wait, SignalWaitStepLink Writer,
     SignalWaitStepLink? Timeout);
 
-public sealed record MutualSignalWaitPresentation(string Title, SignalWaitPath First, SignalWaitPath Second)
+public sealed record MutualSignalWaitPresentation(string Title, IReadOnlyList<SignalWaitPath> Paths)
 {
+    public SignalWaitPath First => Paths[0];
+    public SignalWaitPath Second => Paths[1];
+
+    // The debugger compares observations every tick. Keep the current controls and keyboard focus on unchanged paths.
+    public bool Equals(MutualSignalWaitPresentation? other) =>
+        other is not null && Title == other.Title && Paths.SequenceEqual(other.Paths);
+
+    public override int GetHashCode() => HashCode.Combine(Title, Paths.Count);
+
     internal static IReadOnlyList<MutualSignalWaitPresentation> Create(MachineProjectDocument? project, SimulationSnapshot? snapshot)
     {
         if (project is null || snapshot?.ProjectId != project.Id || snapshot.MutualSignalWaits.Count == 0) return [];
-        return snapshot.MutualSignalWaits.Select(pair => new MutualSignalWaitPresentation(
-            TitleText(pair.First.TimeoutStepId, pair.Second.TimeoutStepId, pair.First.TimeRemaining is not null || pair.Second.TimeRemaining is not null),
-            Path(project, snapshot, pair.First, pair.Second.UnitId), Path(project, snapshot, pair.Second, pair.First.UnitId))).ToArray();
+        return snapshot.MutualSignalWaits.Select(wait =>
+        {
+            SignalWaitDependency[] cycle = [wait.First, wait.Second, .. wait.Additional ?? []];
+            string title = TitleText(cycle.Length, cycle.Any(edge => edge.TimeoutStepId is not null), cycle.Any(edge => edge.TimeRemaining is not null));
+            return new MutualSignalWaitPresentation(title, cycle.Select((edge, i) =>
+                Path(project, snapshot, edge, cycle[(i + 1) % cycle.Length].UnitId)).ToArray());
+        }).ToArray();
     }
 
     private static SignalWaitPath Path(MachineProjectDocument project, SimulationSnapshot snapshot, SignalWaitDependency edge, string writerUnit)
@@ -29,8 +42,13 @@ public sealed record MutualSignalWaitPresentation(string Title, SignalWaitPath F
             edge.TimeoutStepId is { } timeout ? Link(edge.SequenceId, timeout) : null);
     }
 
-    internal static string TitleText(string? firstTimeout, string? secondTimeout, bool timed) =>
-        T(firstTimeout is not null || secondTimeout is not null ? "SignalWait.TimeoutRoute" : timed ? "SignalWait.Limited" : "SignalWait.Mutual");
+    internal static string TitleText(int unitCount, bool timeoutRoute, bool timed)
+    {
+        string? limit = timeoutRoute ? T("SignalWait.TimeoutRoute") : timed ? T("SignalWait.Limited") : null;
+        if (unitCount == 2) return limit ?? T("SignalWait.Mutual");
+        string title = string.Format(CultureInfo.CurrentCulture, T("SignalWait.Cycle"), unitCount);
+        return limit is null ? title : $"{title} · {limit}";
+    }
 
     internal static string PathText(MachineProjectDocument? project, string waitingUnit, string sequenceId, string stepId,
         string signalId, bool observed, bool expected, string writerUnit, string writerSequence, string writerStep)

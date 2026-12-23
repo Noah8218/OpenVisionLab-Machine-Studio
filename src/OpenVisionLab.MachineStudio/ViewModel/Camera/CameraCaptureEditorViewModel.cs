@@ -85,18 +85,12 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
     {
         _canEdit = canEdit;
         _applied = applied;
-        PixelInspectionEditor = new CameraPixelInspectionEditorViewModel(() => CanEdit, commit =>
-        {
-            if (ApplyDefinitionChange is { } applyDefinition) { if (!applyDefinition(commit)) return false; }
-            else commit();
-            if (Definition is { } definition) Applied(definition.Id, ApplyDefinitionChange is not null);
-            return true;
-        });
+        PixelInspectionEditor = new CameraPixelInspectionEditorViewModel(() => CanEdit, () => Definition, ApplyPixelInspection);
         ApplyCommand = new RelayCommand(_ => Apply(), _ => CanEdit);
         ApplyInspectionCommand = new RelayCommand(_ => ApplyInspection(), _ => CanEdit);
         UseExternalTwoDCommand = new RelayCommand(_ => UseExternalTwoD(), _ => CanEdit && MainViewModel.InspectionLinkAvailable && SavedProviderIsBuiltIn);
         ResetCommand = new RelayCommand(_ => { _draft = CreateDraft(new NumericalCameraSettings { InputKind = InputKind, NoiseSigma = NumericalCameraSettings.DefaultNoiseSigma, GenerationDelayMilliseconds = NumericalCameraSettings.DefaultGenerationDelayMilliseconds, ResponseDelayMilliseconds = NumericalCameraSettings.DefaultResponseDelayMilliseconds }); SetStatus("Camera.Capture.DefaultsLoaded"); NotifyDraft(); }, _ => CanEdit);
-        RevertCommand = new RelayCommand(_ => { _drafts.Remove(_cameraId ?? ""); SelectCamera(_cameraId, true); }, _ => CanEdit);
+        RevertCommand = new RelayCommand(_ => { _drafts.Remove(_cameraId ?? ""); _inspDrafts.Remove(_cameraId ?? ""); SelectCamera(_cameraId, true); }, _ => CanEdit);
         ConfirmVersionCommand = new RelayCommand(_ => ConfirmVersion(), _ => CanEdit);
         ChooseIndustrialSampleCommand = new RelayCommand(_ => PickIndustrialSample(), _ => CanChooseIndustrialSample && ChooseIndustrialSample is not null);
         ClearIndustrialSampleCommand = new RelayCommand(_ => ApplyIndustrialSample(null), _ => CanEdit && HasIndustrialSample);
@@ -307,13 +301,15 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
     public ICommand ResetCommand { get; }
     public ICommand RevertCommand { get; }
     public ICommand ConfirmVersionCommand { get; }
-    private DeviceDefinition? Definition => _project.Devices.FirstOrDefault(device => device.Id == _cameraId && device.Kind == DeviceKind.Camera);
+    private DeviceDefinition? Definition => GetDefinition(_cameraId);
+    private DeviceDefinition? GetDefinition(string? cameraId) => _project.Devices.FirstOrDefault(device => device.Id == cameraId && device.Kind == DeviceKind.Camera);
 
     internal void Load(MachineProjectDocument project, string? cameraId)
     {
         _project = project;
         _drafts.Clear();
         _inspDrafts.Clear();
+        PixelInspectionEditor.Load(project);
         SelectCamera(cameraId, true);
         OnPropertyChanged(nameof(Axes));
     }
@@ -327,8 +323,15 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
 
     internal void RefreshAppliedSettings()
     {
+        PixelInspectionEditor.RefreshAppliedSettings();
         NotifyIndustrialSample();
-        if (Definition is not { Camera: { } camera } || Equals(_draft.AppliedInput, camera.NumericalInput)) return;
+        if (Definition is not { Camera: { } camera }) return;
+        if (!_insp.IsDirty && !_insp.Matches(camera.Inspection))
+        {
+            _insp = InspectionDraft.From(camera.Inspection);
+            NotifyInspectionSettings();
+        }
+        if (Equals(_draft.AppliedInput, camera.NumericalInput)) return;
         bool clean = IsCurrentDraftClean();
         if (clean)
         {
@@ -347,15 +350,37 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
         }
     }
 
-    private bool IsCurrentDraftClean()
+    private bool IsCurrentDraftClean() => _cameraId is null || Definition is null || IsClean(_draft);
+
+    internal bool HasCaptureDraft(string id) =>
+        (id == _cameraId ? _draft : _drafts.GetValueOrDefault(id)) is { } draft &&
+        (draft.Enabled || draft.AppliedInput is not null) && !IsClean(draft);
+
+    internal bool HasInspectionDraft(string id) =>
+        (id == _cameraId ? _insp : _inspDrafts.GetValueOrDefault(id))?.IsDirty == true;
+
+    internal void DiscardCaptureDraft()
     {
-        if (_cameraId is null || Definition is null) return true;
-        var previous = CreateDraft(_draft.AppliedInput);
-        return _draft.Enabled == previous.Enabled && _draft.Kind == previous.Kind && _draft.Recipe == previous.Recipe
-            && _draft.Version == previous.Version && _draft.ConfirmedVersion == previous.ConfirmedVersion
-            && _draft.Defect == previous.Defect && _draft.AxisId == previous.AxisId
-            && _draft.InvalidSamplePercent.Value == previous.InvalidSamplePercent.Value
-            && _draft.Parameters.Select(parameter => parameter.Value).SequenceEqual(previous.Parameters.Select(parameter => parameter.Value));
+        if (_cameraId is not null) _drafts.Remove(_cameraId);
+        _draft = CreateDraft(Definition?.Camera?.NumericalInput);
+        NotifyDraft();
+    }
+
+    internal void DiscardInspectionDraft()
+    {
+        if (_cameraId is not null) _inspDrafts.Remove(_cameraId);
+        _insp = InspectionDraft.From(SavedInspection);
+        NotifyInspectionSettings();
+    }
+
+    private static bool IsClean(Draft draft)
+    {
+        var previous = CreateDraft(draft.AppliedInput);
+        return draft.Enabled == previous.Enabled && draft.Kind == previous.Kind && draft.Recipe == previous.Recipe
+            && draft.Version == previous.Version && draft.ConfirmedVersion == previous.ConfirmedVersion
+            && draft.Defect == previous.Defect && draft.AxisId == previous.AxisId
+            && draft.InvalidSamplePercent.Value == previous.InvalidSamplePercent.Value
+            && draft.Parameters.Select(parameter => parameter.Value).SequenceEqual(previous.Parameters.Select(parameter => parameter.Value));
     }
 
     // 역할 실습 R1(웨이퍼, 2026-12-06): CanEdit는 편집 허용(실행 중이 아님) 판단을 함수로 읽어 값이 바뀌어도 알림이 없었다.
@@ -385,14 +410,33 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
 
     internal void SelectCamera(string? cameraId, bool reload = false)
     {
-        if (!reload && _cameraId == cameraId) return;
+        if (!reload && _cameraId == cameraId) { PixelInspectionEditor.RefreshAppliedSettings(); return; }
         if (!reload && _cameraId is not null) { _drafts[_cameraId] = _draft; _inspDrafts[_cameraId] = _insp; }
         _cameraId = cameraId;
         _draft = cameraId is not null && _drafts.TryGetValue(cameraId, out var existing) ? existing : CreateDraft(Definition?.Camera?.NumericalInput);
         _insp = cameraId is not null && _inspDrafts.TryGetValue(cameraId, out var existingInsp) ? existingInsp : InspectionDraft.From(Definition?.Camera?.Inspection);
-        PixelInspectionEditor.Load(_project, Definition);
+        PixelInspectionEditor.SelectCamera(cameraId, reload);
         SetStatus("Camera.Capture.Loaded");
         NotifyDraft();
+    }
+
+    private bool ApplyPixelInspection(DeviceDefinition device, CameraPixelInspectionDefinition? recipe)
+    {
+        var project = _project;
+        bool committed = false;
+        void Commit()
+        {
+            if (!ReferenceEquals(project, _project) || !ReferenceEquals(device, Definition)) return;
+            (device.Camera ??= new()).PixelInspection = recipe;
+            committed = true;
+        }
+
+        var apply = ApplyDefinitionChange;
+        if (apply is null) Commit();
+        else if (!apply(Commit)) return false;
+        if (!committed || !ReferenceEquals(project, _project) || GetDefinition(device.Id) is not { } current || current.Camera?.PixelInspection != recipe) return false;
+        Applied(device.Id, apply is not null);
+        return true;
     }
 
     private void ConfirmVersion()
@@ -497,12 +541,10 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
             { SetStatus("Camera.Capture.Error.InspectionTimeout"); return; }
             timeout = seconds;
         }
-        var camera = definition.Camera ??= new();
         // 내장 판정 + Block + 기본 타임아웃은 옛 레시피와 같은 JSON을 위해 null로 둔다.
-        camera.Inspection = _insp.Provider == CameraInspectionProvider.BuiltIn && _insp.Mode == CameraInspectionResultMode.Block
+        CommitInspection(definition, _insp.Provider == CameraInspectionProvider.BuiltIn && _insp.Mode == CameraInspectionResultMode.Block
             ? null
-            : new CameraInspectionDefinition { Provider = _insp.Provider, Mode = _insp.Mode, TimeoutSeconds = timeout };
-        Applied(definition.Id);
+            : new CameraInspectionDefinition { Provider = _insp.Provider, Mode = _insp.Mode, TimeoutSeconds = timeout });
     }
 
     // 단추 줄의 [외부 2D 프로그램으로]: 입력 칸 초안을 거치지 않고 저장값을 바꾸며, 저장 · 실행 취소 기록은 ApplyInspection과 같은 Applied 경로다.
@@ -512,9 +554,20 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
         if (definition.Camera?.PixelInspection is not null) { SetStatus("Camera.Capture.Error.PixelProvider"); return; }
         var saved = definition.Camera?.Inspection;
         var mode = saved?.Mode == CameraInspectionResultMode.Record ? CameraInspectionResultMode.Record : CameraInspectionResultMode.Block;
-        (definition.Camera ??= new()).Inspection = new CameraInspectionDefinition { Provider = CameraInspectionProvider.External2D, Mode = mode, TimeoutSeconds = saved?.TimeoutSeconds ?? CameraInspectionDefinition.DefaultTimeoutSeconds };
-        Applied(definition.Id);
-        _insp = InspectionDraft.From(definition.Camera.Inspection);
+        CommitInspection(definition, new CameraInspectionDefinition { Provider = CameraInspectionProvider.External2D, Mode = mode, TimeoutSeconds = saved?.TimeoutSeconds ?? CameraInspectionDefinition.DefaultTimeoutSeconds });
+    }
+
+    private void CommitInspection(DeviceDefinition definition, CameraInspectionDefinition? inspection)
+    {
+        void Commit() => (definition.Camera ??= new()).Inspection = inspection;
+        if (ApplyDefinitionChange is { } apply) { if (!apply(Commit)) return; }
+        else Commit();
+        DiscardInspectionDraft();
+        Applied(definition.Id, ApplyDefinitionChange is not null);
+    }
+
+    private void NotifyInspectionSettings()
+    {
         foreach (string property in new[] { nameof(InspectionProvider), nameof(InspectionMode), nameof(InspectionTimeout), nameof(IsExternal), nameof(InspectionProviders) }) OnPropertyChanged(property);
     }
 
@@ -566,7 +619,24 @@ public sealed class CameraCaptureEditorViewModel : ViewModelBase
         public CameraInspectionProvider Provider;
         public CameraInspectionResultMode Mode;
         public string Timeout = "";
-        public static InspectionDraft From(CameraInspectionDefinition? saved) => saved is null ? new() : new() { Provider = saved.Provider, Mode = saved.Mode, Timeout = saved.TimeoutSeconds?.ToString(CultureInfo.InvariantCulture) ?? "" };
+        private (CameraInspectionProvider Provider, CameraInspectionResultMode Mode, string Timeout) _original;
+        public bool IsDirty => Provider != _original.Provider || Mode != _original.Mode ||
+            (Provider is CameraInspectionProvider.External2D or CameraInspectionProvider.External3D && Timeout != _original.Timeout);
+
+        public bool Matches(CameraInspectionDefinition? saved) =>
+            _original.Provider == (saved?.Provider ?? CameraInspectionProvider.BuiltIn)
+            && _original.Mode == (saved?.Mode ?? CameraInspectionResultMode.Block)
+            && _original.Timeout == (saved?.TimeoutSeconds?.ToString(CultureInfo.InvariantCulture) ?? "");
+
+        public static InspectionDraft From(CameraInspectionDefinition? saved)
+        {
+            var draft = saved is null ? new InspectionDraft() : new InspectionDraft
+            {
+                Provider = saved.Provider, Mode = saved.Mode, Timeout = saved.TimeoutSeconds?.ToString(CultureInfo.InvariantCulture) ?? ""
+            };
+            draft._original = (draft.Provider, draft.Mode, draft.Timeout);
+            return draft;
+        }
     }
 
     private sealed class Draft

@@ -16,6 +16,10 @@ public sealed class MachineProjectDocument
     [JsonIgnore]
     public IReadOnlyDictionary<string, IReadOnlyList<string>>? IndustrialSampleReplay { get; set; }
 
+    /// <summary>Saved-image replay only. A camera without an entry must not acquire a new image.</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<string, IReadOnlyList<History.RunCaptureSequenceLocation>>? SavedCaptureReplay { get; set; }
+
     public const string CurrentSchema = "1.22";
 
     [JsonPropertyName("schema")]

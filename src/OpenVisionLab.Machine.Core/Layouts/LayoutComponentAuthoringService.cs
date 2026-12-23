@@ -60,7 +60,10 @@ public enum LayoutComponentRemovalReferenceKind
     /// <summary>삭제할 장치의 신호를 트리거 입력으로 쓰는 카메라. DependentComponentName에 그 카메라 이름이 들어가고 스텝 필드는 비어 있다.</summary>
     CameraTrigger,
     /// <summary>삭제할 장치의 신호를 조명 채널로 쓰는 카메라. DependentComponentName에 그 카메라 이름이 들어가고 스텝 필드는 비어 있다.</summary>
-    CameraLight
+    CameraLight,
+    SensorDependency,
+    WorkpieceDependency,
+    PusherExit
 }
 
 public sealed record LayoutComponentRemovalImpact(
@@ -264,7 +267,15 @@ public sealed class LayoutComponentAuthoringService
 
         foreach (var dependent in project.Layouts.SelectMany(layout => layout.Components).Where(component => !ids.Contains(component.Id)))
         {
-            if (dependent.MountedOnComponentId is { } parentId && ids.Contains(parentId))
+            if (BlockingTarget(project, dependent) is { } targetId && ids.Contains(targetId))
+            {
+                var kind = dependent.Kind == LayoutComponentKind.DigitalSensor
+                    ? LayoutComponentRemovalReferenceKind.SensorDependency : LayoutComponentRemovalReferenceKind.WorkpieceDependency;
+                impacts.Add(new(string.Empty, string.Empty, string.Empty, string.Empty, targetId, kind, DependentComponentName: dependent.Name));
+            }
+            if (PusherDevice(project, dependent)?.Properties?.GetValueOrDefault("materialPushExitId") is { } exitId && ids.Contains(exitId))
+                impacts.Add(new(string.Empty, string.Empty, string.Empty, string.Empty, exitId, LayoutComponentRemovalReferenceKind.PusherExit, DependentComponentName: dependent.Name));
+            if (MountParentId(project, dependent) is { } parentId && ids.Contains(parentId))
                 impacts.Add(new(string.Empty, string.Empty, string.Empty, string.Empty, parentId, LayoutComponentRemovalReferenceKind.MountedDevice, DependentComponentName: dependent.Name));
             if (dependent.MaterialConveyorId is { } conveyorId && ids.Contains(conveyorId))
                 impacts.Add(new(string.Empty, string.Empty, string.Empty, string.Empty, conveyorId, LayoutComponentRemovalReferenceKind.OwnedDevice, DependentComponentName: dependent.Name));
@@ -281,6 +292,26 @@ public sealed class LayoutComponentAuthoringService
         }
 
         return impacts;
+    }
+
+    private static string? BlockingTarget(MachineProjectDocument project, LayoutComponentDefinition part)
+    {
+        if (part.Kind is not (LayoutComponentKind.DigitalSensor or LayoutComponentKind.Workpiece)) return null;
+        var device = project.Devices.FirstOrDefault(candidate => candidate.Id == part.BehaviorBindingId);
+        return part.Kind == LayoutComponentKind.DigitalSensor ? device?.Sensor?.TargetComponentId : device?.Workpiece?.ConveyorComponentId;
+    }
+
+    private static DeviceDefinition? PusherDevice(MachineProjectDocument project, LayoutComponentDefinition part) =>
+        part.Kind == LayoutComponentKind.PneumaticCylinder ? project.Devices.FirstOrDefault(device => device.Id == part.BehaviorBindingId) : null;
+
+    // LayoutMountResolver와 같은 순서로 이전 레시피의 축 장착도 찾는다.
+    private static string? MountParentId(MachineProjectDocument project, LayoutComponentDefinition part)
+    {
+        if (part.MountedOnComponentId is not null || part.Kind != LayoutComponentKind.Camera) return part.MountedOnComponentId;
+        var camera = project.Devices.FirstOrDefault(device => device.Id == part.BehaviorBindingId)?.Camera;
+        var axisId = camera?.Geometry is { } geometry ? geometry.AxisId : camera?.NumericalInput?.AxisId;
+        return axisId is null ? null : project.Layouts.SelectMany(layout => layout.Components)
+            .FirstOrDefault(stage => stage.Kind == LayoutComponentKind.LinearStage && stage.BehaviorBindingId == axisId)?.Id;
     }
 
     // 완료 목표가 삭제 대상 축(장치 Id 또는 BehaviorBindingId)인 유닛.
@@ -374,44 +405,13 @@ public sealed class LayoutComponentAuthoringService
             return new(Array.Empty<LayoutComponentDefinition>(), null, LayoutComponentRemovalFailureKind.NotFound);
         }
 
-        var dependentSensorComponent = project.Layouts
-            .SelectMany(definition => definition.Components)
-            .Where(candidate => !ids.Contains(candidate.Id))
-            .Where(candidate => candidate.Kind == LayoutComponentKind.DigitalSensor)
-            .Select(candidate => new
-            {
-                Component = candidate,
-                Device = project.Devices.FirstOrDefault(device =>
-                    string.Equals(device.Id, candidate.BehaviorBindingId, StringComparison.Ordinal))
-            })
-            .FirstOrDefault(candidate =>
-                candidate.Device?.Sensor is { } sensor && ids.Contains(sensor.TargetComponentId));
-        if (dependentSensorComponent is not null)
+        var dependents = project.Layouts.SelectMany(definition => definition.Components).Where(candidate => !ids.Contains(candidate.Id));
+        foreach (var kind in new[] { LayoutComponentKind.DigitalSensor, LayoutComponentKind.Workpiece })
         {
-            return new(
-                Array.Empty<LayoutComponentDefinition>(),
-                dependentSensorComponent.Component,
-                LayoutComponentRemovalFailureKind.SensorDependency);
-        }
-
-        var dependentWorkpiece = project.Layouts
-            .SelectMany(definition => definition.Components)
-            .Where(candidate => !ids.Contains(candidate.Id))
-            .Where(candidate => candidate.Kind == LayoutComponentKind.Workpiece)
-            .Select(candidate => new
-            {
-                Component = candidate,
-                Device = project.Devices.FirstOrDefault(device =>
-                    string.Equals(device.Id, candidate.BehaviorBindingId, StringComparison.Ordinal))
-            })
-            .FirstOrDefault(candidate =>
-                candidate.Device?.Workpiece is { } workpiece && ids.Contains(workpiece.ConveyorComponentId));
-        if (dependentWorkpiece is not null)
-        {
-            return new(
-                Array.Empty<LayoutComponentDefinition>(),
-                dependentWorkpiece.Component,
-                LayoutComponentRemovalFailureKind.WorkpieceDependency);
+            var blocker = dependents.FirstOrDefault(part => part.Kind == kind && BlockingTarget(project, part) is { } target && ids.Contains(target));
+            if (blocker is not null)
+                return new(Array.Empty<LayoutComponentDefinition>(), blocker, kind == LayoutComponentKind.DigitalSensor
+                    ? LayoutComponentRemovalFailureKind.SensorDependency : LayoutComponentRemovalFailureKind.WorkpieceDependency);
         }
 
         if (!removeReferences)
@@ -481,18 +481,25 @@ public sealed class LayoutComponentAuthoringService
         var remaining = allComponents.Where(component => !ids.Contains(component.Id)).ToArray();
         // 장착을 풀기 전에 모두 계산한다(장착 사슬이 서로 겹쳐도 풀기 전 상태 기준).
         var fixedX = remaining
-            .Where(component => component.MountedOnComponentId is { } parentId && ids.Contains(parentId))
+            .Where(component => MountParentId(project, component) is { } parentId && ids.Contains(parentId))
             .Select(component => (Component: component, X: MountedWorldX(project, allComponents, component)))
             .ToArray();
         foreach (var (component, x) in fixedX)
         {
             component.Transform.X = x;
             component.MountedOnComponentId = null;
+            if (component.Kind == LayoutComponentKind.Camera && project.Devices.FirstOrDefault(device => device.Id == component.BehaviorBindingId)?.Camera is { } camera)
+            {
+                if (camera.Geometry is { } geometry) camera.Geometry = geometry with { AxisId = null };
+                if (camera.NumericalInput is { } input) camera.NumericalInput = input with { AxisId = null };
+            }
         }
 
         foreach (var component in remaining)
         {
             if (component.MaterialConveyorId is { } conveyorId && ids.Contains(conveyorId)) component.MaterialConveyorId = null;
+            var properties = PusherDevice(project, component)?.Properties;
+            if (properties?.GetValueOrDefault("materialPushExitId") is { } exitId && ids.Contains(exitId)) properties.Remove("materialPushExitId");
         }
 
         // 완료 목표는 "공통"으로 바꾸고, 카메라의 트리거 입력·조명 연결은 비운다. 다른 카메라 설정은 건드리지 않는다.
@@ -541,7 +548,8 @@ public sealed class LayoutComponentAuthoringService
         var camera = part.Kind == LayoutComponentKind.Camera
             ? project.Devices.FirstOrDefault(device => string.Equals(device.Id, part.BehaviorBindingId, StringComparison.Ordinal))?.Camera
             : null;
-        var parent = components.FirstOrDefault(component => component.Id == part.MountedOnComponentId);
+        var parentId = MountParentId(project, part);
+        var parent = components.FirstOrDefault(component => component.Id == parentId);
         if (camera is null) return part.Transform.X + ChainMoveX(project, components, parent);
 
         // 카메라: 장착 부모가 리니어 스테이지일 때만 스테이지 위치 + OffsetX × 방향.

@@ -30,11 +30,15 @@ public partial class NewProjectNameDialogView : UserControl
         var opening = IsVisible;
         if (opening) _previousFocus = Keyboard.FocusedElement;
         var target = opening ? ProjectNameTextBox : _previousFocus ?? Window.GetWindow(this);
+        if (!opening && DataContext is ViewModel.MainViewModel { IsNewProjectNameEntryEnabled: false } &&
+            Window.GetWindow(this) is Shell.ShellWindow shell)
+            target = shell.SceneDocumentView.InspectionLineButton;
         if (!opening) _previousFocus = null;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
-            if (IsVisible == opening && target is UIElement { IsVisible: true, IsEnabled: true } element)
-                element.Focus();
+            if (IsVisible != opening) return;
+            if (target is UIElement { IsVisible: true, IsEnabled: true } element) element.Focus();
+            else if (!opening) Window.GetWindow(this)?.Focus();
         }));
     }
 }

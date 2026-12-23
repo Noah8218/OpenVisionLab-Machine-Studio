@@ -50,6 +50,7 @@ internal sealed class ProjectDocumentSession
         : Path.GetFileNameWithoutExtension(_currentPath);
 
     internal bool HasUnsavedChanges => _dirtyState.HasUnsavedChanges;
+    internal bool SavedAsBaseline { get; private set; }
     internal IReadOnlyList<ProjectEditRevision> EditRevisions => _editRevisions.ToArray();
 
     internal void ReplaceProject(MachineProjectDocument project)
@@ -97,7 +98,12 @@ internal sealed class ProjectDocumentSession
 
     internal bool RefreshDirtyState() => _dirtyState.Refresh();
 
-    internal bool AcceptAsSaved() => _dirtyState.AcceptAsSaved();
+    internal bool AcceptAsSaved()
+    {
+        bool dirtyChanged = _dirtyState.AcceptAsSaved();
+        SavedAsBaseline = _project.Qualification?.IsBaseline == true;
+        return dirtyChanged;
+    }
 
     internal MachineProjectDocument? ReadSavedRecipe(bool includeUnchanged = false) =>
         CurrentPath is not null && (includeUnchanged || HasUnsavedChanges) && _dirtyState.SavedEvidence.Length > 0
@@ -105,11 +111,13 @@ internal sealed class ProjectDocumentSession
 
     internal sealed record TemplateBasis(string? Path, string SavedEvidence, long DisplayRevision)
     {
+        internal bool SavedAsBaseline { get; init; }
         internal IReadOnlyList<ProjectEditRevision> EditRevisions { get; init; } = [];
     }
 
     internal TemplateBasis CaptureTemplateBasis() => new(CurrentPath, _dirtyState.SavedEvidence, DisplayRevision)
     {
+        SavedAsBaseline = SavedAsBaseline,
         EditRevisions = EditRevisions
     };
 
@@ -118,6 +126,7 @@ internal sealed class ProjectDocumentSession
         Volatile.Write(ref _displayBase, Revision - basis.DisplayRevision + 1);
         _editRevisions.Clear();
         _editRevisions.AddRange(basis.EditRevisions);
+        SavedAsBaseline = basis.SavedAsBaseline;
         _dirtyState.RestoreSavedEvidence(basis.SavedEvidence);
     }
 

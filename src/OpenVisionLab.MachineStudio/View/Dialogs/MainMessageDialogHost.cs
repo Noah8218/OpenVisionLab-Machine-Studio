@@ -371,6 +371,24 @@ internal sealed class MainMessageDialogHost
         // 스텝 참조는 스텝 하나를 한 줄로(대상 · 제품 · 기대 대상이 겹쳐도 한 번), 장착·소속 장치는 영향 줄로 보여 준다.
         // 스텝 줄은 본문 대신 StepRows로 보내 줄마다 [스텝으로 이동] 단추를 단다. 머리글만 본문에 남긴다.
         var steps = GroupRemovalSteps(impacts);
+        var blockers = impacts.Where(impact => impact.ReferenceKind is LayoutComponentRemovalReferenceKind.SensorDependency
+                or LayoutComponentRemovalReferenceKind.WorkpieceDependency)
+            .Select(impact => impact.DependentComponentName).Distinct().ToArray();
+        if (blockers.Length > 0)
+        {
+            return new WpfMessageDialogOptions
+            {
+                Title = OpenVisionLanguageService.T("Layout.RemovalBlocked"),
+                Message = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalFirst"),
+                    string.Join(Environment.NewLine, blockers)),
+                Kind = WpfMessageDialogKind.Warning,
+                DefaultResult = WpfMessageDialogResult.OK,
+                PrimaryButtonText = OpenVisionLanguageService.T("Layout.RemovalDialogClose"),
+                StepRows = steps.Select(step => $"{step.SequenceName} · {step.StepNumber}. {step.StepName}").ToArray(),
+                StepRowButtonText = OpenVisionLanguageService.T("Layout.RemovalDialogGoStep", "스텝으로 이동", "Go to step")
+            };
+        }
+
         var sections = new List<string>();
         if (steps.Length > 0)
         {
@@ -383,6 +401,7 @@ internal sealed class MainMessageDialogHost
             LayoutComponentRemovalReferenceKind.OwnedDevice => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalDialogOwnedEffect"), impact.DependentComponentName),
             LayoutComponentRemovalReferenceKind.UnitGoal => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalDialogUnitGoal", "{0} 완료 목표가 \"공통\"으로 바뀝니다.", "{0} completion goal changes to \"Common\"."), impact.DependentComponentName),
             LayoutComponentRemovalReferenceKind.CameraTrigger => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalDialogCameraTrigger", "{0} 트리거 입력이 비워집니다.", "{0} trigger input will be cleared."), impact.DependentComponentName),
+            LayoutComponentRemovalReferenceKind.PusherExit => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalPusherExit"), impact.DependentComponentName),
             LayoutComponentRemovalReferenceKind.CameraLight => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Layout.RemovalDialogCameraLight", "{0} 조명 연결이 비워집니다.", "{0} light connection will be cleared."), impact.DependentComponentName),
             _ => null
         }).OfType<string>().ToArray();

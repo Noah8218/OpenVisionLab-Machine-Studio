@@ -39,6 +39,7 @@ internal readonly record struct SimulationRunControlState(
     internal bool HasTerminalAlarm { get; init; }
     internal bool IsManualControlEntryPending { get; init; }
     internal AuthoredAutomaticStart? AuthoredAutomaticStart { get; init; }
+    internal bool RequiresLineStartQualification { get; init; }
 
     /// <summary>
     /// True only when the user has explicitly enabled the persisted external

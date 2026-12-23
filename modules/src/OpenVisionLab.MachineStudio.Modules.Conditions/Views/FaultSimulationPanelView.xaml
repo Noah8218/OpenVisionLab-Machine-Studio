@@ -81,7 +81,7 @@
                                 <Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.Column" Value="0" /><Setter Property="Grid.ColumnSpan" Value="2" /><Setter Property="Margin" Value="0,6,0,0" />
                             </DataTrigger></Style.Triggers>
                         </Style></Border.Style>
-                        <TextBlock Text="{loc:Loc Key=Shell.FaultSessionBadge}" Style="{StaticResource FaultLabelStyle}" FontSize="11.5" LineHeight="16.675" Foreground="{DynamicResource State.Warning}" TextWrapping="NoWrap" />
+                        <TextBlock Text="{loc:Loc Key=Shell.FaultSessionBadge}" Style="{StaticResource FaultLabelStyle}" FontSize="{DynamicResource Ovl.FontSize.12}" LineHeight="16.675" Foreground="{DynamicResource State.Warning}" TextWrapping="NoWrap" />
                     </Border>
                     <Button x:Name="CloseFaultDrawerButton" Grid.Column="2" Margin="16,0,0,0" VerticalAlignment="Center" Content="×" Click="OnCloseClick" AutomationProperties.Name="{loc:Loc Key=Shell.CloseFaultSimulation}">
                         <Button.Style><Style TargetType="Button" BasedOn="{StaticResource FaultButtonStyle}"><Style.Triggers><DataTrigger Binding="{Binding IsEmbedded, RelativeSource={RelativeSource AncestorType={x:Type conds:FaultSimulationPanelView}}}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></Button.Style>

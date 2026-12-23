@@ -85,6 +85,10 @@ public sealed record MachineRunRecord
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<RunStepDuration>? StepDurations { get; init; }
 
+    /// <summary>Observed motion per axis or layout component. Intervals can overlap. Null if sampling is incomplete.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<RunDeviceMotion>? DeviceMotion { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyDictionary<string, int>? AxisSequenceCycles { get; init; }
 
@@ -168,6 +172,8 @@ public sealed record RunUnitEventRange(string UnitId, RunSceneEvent First, RunSc
 
 /// <summary>스텝 하나가 끝난 시각. EndSeconds는 스냅숏 SimulationTime(초)이다.</summary>
 public sealed record RunStepRecord(string SequenceId, string StepId, double EndSeconds);
+
+public sealed record RunDeviceMotion(string Id, bool IsAxis, TimeSpan ActiveTime);
 
 public sealed record RunStepDuration(string SequenceId, string StepId, int Completions, TimeSpan Total);
 

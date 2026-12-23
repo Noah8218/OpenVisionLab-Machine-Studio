@@ -37,7 +37,7 @@
                         <TextBlock Grid.Row="3" Style="{StaticResource StateKey}" Text="{loc:Loc Key=ProjectState.RunRecordSettings}" />
                         <TextBlock Grid.Row="3" Grid.Column="1" x:Name="RunText" Style="{StaticResource StateValue}" />
                     </Grid>
-                    <Border Margin="0,8,0,0" Padding="10,8" BorderThickness="3,0,0,0" BorderBrush="#7196B7" CornerRadius="0,4,4,0" Background="{DynamicResource Ovl.chrome}">
+                    <Border Margin="0,8,0,0" Padding="10,8" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource Ovl.accent}" CornerRadius="0,4,4,0" Background="{DynamicResource Ovl.chrome}">
                         <TextBlock FontSize="{DynamicResource Ovl.FontSize.12}" Style="{StaticResource Ovl.Text.Muted.Wrap}" ovl:OvlText.PhraseWrap="True" Text="{loc:Loc Key=ProjectState.RecoveryNote}" />
                     </Border>
                     <!-- 팝업 QA P2-11: 세 문단은 어절 단위로만 줄을 바꾼다(ovl:OvlText.PhraseWrap). -->

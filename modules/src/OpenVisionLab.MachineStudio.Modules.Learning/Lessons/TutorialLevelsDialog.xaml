@@ -49,7 +49,7 @@
                 </Border>
 
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
-                    <Button x:Name="CloseButton" HorizontalAlignment="Right" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
+                    <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" HorizontalAlignment="Right" IsCancel="True" Style="{StaticResource Ovl.Button.Dialog}"
                             Content="{loc:Tr 닫기}" AutomationProperties.AutomationId="TutorialCloseButton" AutomationProperties.Name="{loc:Tr 닫기}" />
                 </Border>
             </Grid>

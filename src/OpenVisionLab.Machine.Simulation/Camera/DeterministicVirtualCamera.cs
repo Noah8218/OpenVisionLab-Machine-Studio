@@ -68,6 +68,7 @@ public sealed class DeterministicVirtualCamera
     public string? ReferenceAxisId => _configuration.NumericalInput?.AxisId;
     internal string? ScanConveyorId => _configuration.ScanConveyorId;
     internal VirtualCameraConfiguration Configuration => _configuration;
+    internal long AcceptedCaptureCount => _acquisitionIdOrdinal;
 
     /// <summary>delayTicks는 엔진이 FixedStep으로 환산해 넘긴다. 기본값이거나 null이면 조건을 해제한다.</summary>
     internal void SetResponseConditions(VirtualCameraResponseConditions? conditions, int? delayTicks)

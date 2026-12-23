@@ -221,6 +221,8 @@ public interface IStudioAxisTargetPreview : System.ComponentModel.INotifyPropert
     bool TryNudgeTarget(double delta);
 }
 
+public sealed record StudioTeachingMovePreview(string AxisId, double Before, double After);
+
 /// <summary>
 /// 위치 티칭 표 하나. 표는 "teach" 칸 값("이름=값; 이름=값")을 행으로 펼쳐 보이고, 행을 고치면 같은 칸 값을 다시 쓴다.
 /// IsRangeMode가 바뀌면 PropertyChanged를 올린다(셸은 이때 범위 · 속도 칸을 보이거나 숨긴다).
@@ -238,6 +240,9 @@ public interface IStudioAxisTeachingEditor : System.ComponentModel.INotifyProper
 
     IStudioAxisTargetPreview? TargetPreview => null;
 
+    /// <summary>검토에서 선택한 이동의 전후 좌표. 실제 축 위치와 수동 이동 목표는 변경하지 않는다.</summary>
+    StudioTeachingMovePreview? MovePreview => null;
+
     void Attach(IStudioTextDraft draft);
 
     /// <summary>정지한 축에서 읽은 값을 기존 위치 행의 초안에만 기록한다. 지원하지 않는 모듈은 거부한다.</summary>
@@ -248,6 +253,8 @@ public interface IStudioAxisTeachingEditor : System.ComponentModel.INotifyProper
     void ReviewStep(SequenceDefinition sequence, string stepId, Func<bool> isCurrent) { }
 
     TeachingStepTarget? PendingStepTarget => null;
+    TeachingCaptureOffsetChange? PendingCaptureOffset => null;
+    IReadOnlyList<(TeachingStepTarget Target, string? NewName)> PendingLinks => [];
 
     bool IsBatchReview => false;
     bool CanApplySelection => true;

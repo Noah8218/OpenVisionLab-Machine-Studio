@@ -41,12 +41,18 @@ public sealed class HistoryModule : IMachineModule
                 && !main.HasPendingPropertyInput && !main.SequenceEditor.HasPendingStepDraft;
             // [다시 시험·비교…]: 새 이미지 · 저장 이미지 재실행은 지금 설정으로 그 실행의 투입 수만큼 실행한다(확인 창은 평소 실행과 같다).
             history.RunAgain = feed => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: feed);
+            history.ShowRetestResults = () =>
+            {
+                if (main.Navigation.OpenResultsWorkspaceCommand.CanExecute(null))
+                    main.Navigation.OpenResultsWorkspaceCommand.Execute(null);
+            };
             history.RunWithRecordedConditions = (feed, conditions) => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured,
-                timeLimit: null, recordTiming: false, feedCountOverride: feed, conditionSource: ExecutionConditionSource.Record, recordedExecutionConditions: conditions);
+                timeLimit: null, recordTiming: false, feedCountOverride: feed, conditionSource: ExecutionConditionSource.Record, recordedExecutionConditions: conditions,
+                onStarted: history.CaptureRetest());
             // 저장 이미지 재실행: 레시피는 그대로 두고 이번 실행의 런타임 카메라 입력만 재생 세트로 바꾼다.
-            history.RunReplay = (feed, replay) => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: feed, replay: replay);
+            history.RunReplay = (feed, replay) => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured, timeLimit: null, recordTiming: false, feedCountOverride: feed, replay: replay, onStarted: history.CaptureRetest());
             history.RunSampleOrder = input => main.RunByQuantityAsync(SimulationRunQuantity.AsConfigured,
-                timeLimit: null, recordTiming: false, feedCountOverride: input.FeedCount, replay: input);
+                timeLimit: null, recordTiming: false, feedCountOverride: input.FeedCount, replay: input, onStarted: history.CaptureRetest());
             history.LocateExecutionCondition = main.LocateRecordedExecutionCondition;
             history.ProjectPath = () => main.CurrentProjectPath;
             history.ConnectRecordNavigation(main.Navigation.OpenFaultConditionTestCommand, main.Navigation.ReturnFromResultsCommand);

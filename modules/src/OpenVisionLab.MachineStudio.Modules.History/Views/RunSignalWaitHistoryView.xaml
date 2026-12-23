@@ -2,8 +2,10 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:OpenVisionLab.MachineStudio.View.Diagnostics"
+             xmlns:conv="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio">
     <UserControl.Resources>
+        <conv:FractionConverter x:Key="FractionConverter" />
         <Style x:Key="WaitHistoryText" TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap" />
             <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger></Style.Triggers>
@@ -13,22 +15,34 @@
             <Setter Property="Padding" Value="8,4" />
         </Style>
         <DataTemplate x:Key="RecordedWaitPath">
+            <DataTemplate.Resources>
+                <Style x:Key="SignalWaitButton" TargetType="Button" BasedOn="{StaticResource WaitHistoryButton}">
+                    <Setter Property="AutomationProperties.Name">
+                        <Setter.Value>
+                            <MultiBinding StringFormat="{}{0} · {1}">
+                                <Binding Path="Content" RelativeSource="{RelativeSource Self}" />
+                                <Binding Path="Text" />
+                            </MultiBinding>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </DataTemplate.Resources>
             <StackPanel Margin="0,6,0,0">
                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Limit}" Foreground="{DynamicResource Ovl.muted}" Style="{StaticResource WaitHistoryText}" />
                 <WrapPanel Margin="0,4,0,0">
-                    <Button Content="{loc:Loc SignalWait.OpenWait}" Style="{StaticResource WaitHistoryButton}"
+                    <Button Content="{loc:Loc SignalWait.OpenWait}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.SelectRecordedWaitDetailCommand, RelativeSource={RelativeSource AncestorType=local:RunSignalWaitHistoryView}}"
                             CommandParameter="{Binding Wait}" />
-                    <Button Content="{loc:Loc RunHistory.SignalWait.OpenSignal}" Style="{StaticResource WaitHistoryButton}"
+                    <Button Content="{loc:Loc RunHistory.SignalWait.OpenSignal}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.SelectRecordedWaitDetailCommand, RelativeSource={RelativeSource AncestorType=local:RunSignalWaitHistoryView}}"
                             CommandParameter="{Binding Signal}" />
-                    <Button Content="{loc:Loc SignalWait.OpenWriter}" Style="{StaticResource WaitHistoryButton}"
+                    <Button Content="{loc:Loc SignalWait.OpenWriter}" Style="{StaticResource SignalWaitButton}"
                             Command="{Binding DataContext.SelectRecordedWaitDetailCommand, RelativeSource={RelativeSource AncestorType=local:RunSignalWaitHistoryView}}"
                             CommandParameter="{Binding Writer}" />
                     <Button Content="{loc:Loc SignalWait.OpenTimeout}" CommandParameter="{Binding Timeout}"
                             Command="{Binding DataContext.SelectRecordedWaitDetailCommand, RelativeSource={RelativeSource AncestorType=local:RunSignalWaitHistoryView}}">
-                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource WaitHistoryButton}"><Style.Triggers>
+                        <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SignalWaitButton}"><Style.Triggers>
                             <DataTrigger Binding="{Binding Timeout}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                         </Style.Triggers></Style></Button.Style>
                     </Button>
@@ -36,7 +50,7 @@
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
-    <Grid Margin="8">
+    <Grid x:Name="WaitHistoryArea" Margin="8">
         <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
@@ -47,8 +61,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Time}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
-                            <ContentPresenter Content="{Binding First}" ContentTemplate="{StaticResource RecordedWaitPath}" />
-                            <ContentPresenter Content="{Binding Second}" ContentTemplate="{StaticResource RecordedWaitPath}" />
+                            <ItemsControl ItemsSource="{Binding Paths}" ItemTemplate="{StaticResource RecordedWaitPath}" />
                         </StackPanel>
                     </Border>
                 </DataTemplate></ItemsControl.ItemTemplate>
@@ -56,8 +69,13 @@
             </StackPanel>
         </ScrollViewer>
         <StackPanel Grid.Row="1">
-            <TextBlock Text="{Binding RecordedWaitDetailText}" Style="{StaticResource WaitHistoryText}" Margin="0,4"
-                       AutomationProperties.LiveSetting="Polite" />
+            <ScrollViewer x:Name="RecordedWaitDetailScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          MaxHeight="{Binding ActualHeight, ElementName=WaitHistoryArea, Converter={StaticResource FractionConverter}, ConverterParameter=0.333333}"
+                          Visibility="{Binding Visibility, ElementName=RecordedWaitDetail}" Focusable="True" IsTabStop="True"
+                          AutomationProperties.Name="{Binding RecordedWaitDetailText}">
+                <TextBlock x:Name="RecordedWaitDetail" Text="{Binding RecordedWaitDetailText}" Style="{StaticResource WaitHistoryText}" Margin="0,4"
+                           AutomationProperties.LiveSetting="Polite" />
+            </ScrollViewer>
             <Button Content="{loc:Loc RunHistory.SignalWait.CurrentRecipeStep}" Command="{Binding OpenRecordedWaitStepCommand}"
                     HorizontalAlignment="Left">
                 <Button.Style><Style TargetType="Button" BasedOn="{StaticResource WaitHistoryButton}"><Style.Triggers>

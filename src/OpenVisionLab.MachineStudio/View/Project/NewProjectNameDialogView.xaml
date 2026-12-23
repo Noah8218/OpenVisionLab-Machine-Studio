@@ -64,12 +64,12 @@
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}"
                                 KeyboardNavigation.TabNavigation="Local">
-                        <Button Margin="0,0,6,0"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" Margin="0,0,6,0"
                                 Command="{Binding CancelNewProjectNameCommand}"
                                 Content="{loc:Loc Key=Project.Cancel}"
                                 AutomationProperties.Name="{loc:Loc Key=Project.Cancel}"
                                 Style="{StaticResource Ovl.Button}" />
-                        <Button IsDefault="True"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" IsDefault="True"
                                 Command="{Binding ConfirmNewProjectNameCommand}"
                                 Content="{loc:Loc Key=Project.Create}"
                                 AutomationProperties.Name="{loc:Loc Key=Project.Create}"

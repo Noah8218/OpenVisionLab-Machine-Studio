@@ -56,6 +56,8 @@ public sealed class VirtualAxisDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonPropertyName("driveSignals")]
     public AxisDriveSignalsDefinition? DriveSignals { get; set; }
+
+    public string ResolveUnit() => !string.IsNullOrWhiteSpace(Unit) ? Unit.Trim() : Kind == AxisKind.Rotary ? "deg" : "mm";
 }
 
 public sealed record TeachingMotionProfile(

@@ -137,6 +137,10 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
             unitId => _mutations!.TryAdd(true, LayoutComponentKind.Camera, cameraInputKind: NumericalCameraInputKind.Image2D,
                 presetId: "camera2d", libraryAutoPlace: true, unitId: unitId),
             projectRevision, displayRevision, restoreDisplayRevision);
+        ArrayPlacement = new LayoutArrayPlacementViewModel(_history,
+            () => CanApplyDefinitionChange && _isSequenceRunLocked?.Invoke() != true && _layout.CanApplyBatchSettings
+                && _layout.SelectionCount == 1 && !_layout.HasLockedSelection && _layout.SelectedItem?.Component is not null,
+            () => _layout.SelectedComponentEditor?.HasPendingInspectorDraft == true || _isCameraExitEditBlocked?.Invoke() == true);
         _mutations = new LayoutAuthoringMutationWorkflow(
             layout,
             new LayoutComponentAuthoringService(),
@@ -158,6 +162,9 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         // R485: 속성 편집기가 새로 만들어질 때마다 토스트와 다른 부품의 화면 항목 찾기를 이어 준다.
         _editorWiring = (_, e) =>
         {
+            if (e.PropertyName == nameof(MachineLayoutViewModel.SelectedItem)) ArrayPlacement.IsExpanded = false;
+            if (e.PropertyName is nameof(MachineLayoutViewModel.SelectionCount) or nameof(MachineLayoutViewModel.HasLockedSelection)
+                or nameof(MachineLayoutViewModel.IsEditable) or nameof(MachineLayoutViewModel.HasSelectedRowDraft)) ArrayPlacement.Refresh();
             if (e.PropertyName == nameof(MachineLayoutViewModel.SelectedComponentEditor)) WireEditor(showActionNotice);
             if (e.PropertyName == nameof(MachineLayoutViewModel.AutoConnectDefaultSteps)) _layout.SelectedComponentEditor?.RefreshCameraExits();
             if (e.PropertyName == nameof(MachineLayoutViewModel.HasLockedSelection))
@@ -263,12 +270,14 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         _canExecuteSessionCommand() && _resolvePendingPlacementDraft() && _mutations.TryRenameGroup(groupId, name);
 
     // History retains its existing editable/project-application admission policy.
+    internal IReadOnlyList<string> EditNames(bool redo) => _history.EditNames(redo);
     public ICommand UndoLayoutEditCommand => _history.UndoCommand;
     public ICommand RedoLayoutEditCommand => _history.RedoCommand;
     public ICommand UndoLayoutEditKeyCommand => _history.UndoKeyCommand;
     public ICommand RedoLayoutEditKeyCommand => _history.RedoKeyCommand;
     public ICommand CopyLayoutSelectionCommand => _history.CopyCommand;
     public ICommand DuplicateLayoutSelectionCommand => _history.DuplicateCommand;
+    public LayoutArrayPlacementViewModel ArrayPlacement { get; }
     public ICommand PasteLayoutSelectionCommand => _history.PasteCommand;
 
     private bool CanEdit => _isSceneEditable() && !_isApplyingProject();
@@ -282,13 +291,25 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         _resolvePendingPlacementDraft() && _mutations.TryAdd(kind, worldX, worldY, cameraInputKind, onAdded: onAdded, presetId: presetId, name: name, libraryAutoPlace: libraryAutoPlace, stepPosition: stepPosition);
 
     internal bool TryAddEquipmentPaletteComponent(LayoutComponentKind kind, double? worldX, double? worldY,
-        NumericalCameraInputKind? cameraInputKind, string? presetId, string? name, Action<string>? onAdded) =>
+        NumericalCameraInputKind? cameraInputKind, string? presetId, string? name, Action<string>? onAdded, LayoutComponentDefinition? inspectionBelt = null) =>
         _resolvePendingPlacementDraft() && _mutations.TryAdd(true, kind, worldX, worldY, cameraInputKind, onAdded: onAdded,
-            presetId: presetId, name: name, libraryAutoPlace: true, paletteQuickAdd: true);
+            presetId: presetId, name: name, libraryAutoPlace: true, paletteQuickAdd: true,
+            unitId: inspectionBelt?.UnitId, inspectionBelt: inspectionBelt);
 
     internal bool TryRunAsOneEdit(Action change) => _history.TryCommitBundle(change);
 
-    internal bool TryCommitSequenceEdit(Action change) => _canExecuteSessionCommand() && _history.TryCommitSequenceEdit(change);
+    internal bool TryConnectConveyors(ConveyorHandoffPlan plan)
+    {
+        var project = _projectProvider();
+        var receiver = project.Stations.SelectMany(s => s.Units).FirstOrDefault(u => u.Id == plan.ReceiverId);
+        return receiver is not null && _canExecuteSessionCommand() && plan.IsCurrent(project) &&
+            _history.TryCommitSequenceEdit(() => plan.Apply(project), OpenVisionLanguageService.T("Layout.Handoff.Link"), receiver);
+    }
+
+    internal bool TryCommitSequenceEdit(Action change) => TryCommitSequenceEdit(change, null);
+
+    internal bool TryCommitSequenceEdit(Action change, string? name) =>
+        _canExecuteSessionCommand() && _history.TryCommitSequenceEdit(change, name);
     private UnitGoalEditorViewModel? _goalEditor;
 
     /// <summary>선택한 유닛의 검증 목표 편집(spec5 R5D0b). 반영은 TryApplyDefinitionChange 한 건이라 실행 취소 한 번으로 되돌린다.</summary>
@@ -312,7 +333,12 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         return true;
     }
 
-    internal bool TryApplyCameraRoiChange(Action change)
+    internal Func<Action>? PrepareCameraRestore
+    {
+        set => _history.PrepareCameraRestore = value;
+    }
+
+    internal bool TryApplyCameraSetting(Action change)
     {
         if (!CanEdit || !_canExecuteSessionCommand()) return false;
         var before = _history.CaptureCurrentState(refresh: true);
@@ -323,14 +349,16 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     }
 
     /// <summary>includeStations가 true이면 스테이션 · 유닛 목록까지 되돌리기 상태에 담는다(유닛 추가용).</summary>
-    internal bool TryApplyDefinitionChange(Action change, bool includeStations, Func<string?>? noticeAfterCommit = null, Func<bool>? confirm = null)
+    internal bool TryApplyDefinitionChange(Action change, bool includeStations, Func<string?>? noticeAfterCommit = null, Func<bool>? confirm = null, bool includeInputs = false)
     {
         if (!CanEdit || !_canExecuteSessionCommand()) return false;
         if (confirm is not null && !confirm()) return false;
         var before = _history.CaptureCurrentState(refresh: true, includeStations);
         var sequenceBefore = _history.CaptureSequences(); // change()가 시퀀스 생성 상태를 바꿔도 실행 취소가 변경 전 상태로 돌아가게 한다.
         var automaticRunBefore = LayoutEditHistory.CaptureAutomaticRun(_projectProvider());
+        var inputs = includeInputs ? InspectionInputMembership.Capture(_projectProvider()) : null;
         change();
+        if (inputs is not null && !inputs.Matches(_projectProvider())) before = before with { Inputs = inputs };
         // change()가 자동 실행 정의를 바꿨으면(실행 전 점검의 [시퀀스를 자동 실행으로 정하기]) 변경 전 정의를 담아 실행 취소가 되돌린다. CommitCore가 변경 후 정의를 채운다.
         if (LayoutEditHistory.CaptureAutomaticRun(_projectProvider()) != automaticRunBefore) before = before with { AutomaticRunJson = automaticRunBefore };
         _history.Commit(before, sequenceBefore, noticeAfterCommit: noticeAfterCommit);
@@ -341,13 +369,15 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
     /// 유닛 청사진 복제 · 바닥 구역처럼 스테이션 · 유닛 목록과 시퀀스를 통째로 더하거나 옮기는 변경을 기록 한 건으로 확정한다.
     /// 시퀀스 자동 생성을 돌리지 않으므로 복제한 스텝이 다시 만들어지지 않고 원본과 같은 순서로 남는다.
     /// </summary>
-    internal bool TryApplyStationChangeWithoutGeneration(Action change)
+    internal bool TryApplyStationChangeWithoutGeneration(Action change, string? name = null)
     {
         if (!CanEdit || !_canExecuteSessionCommand()) return false;
         var before = _history.CaptureCurrentState(refresh: true, includeStations: true);
         var sequenceBefore = _history.CaptureSequences();
+        var automaticRunBefore = LayoutEditHistory.CaptureAutomaticRun(_projectProvider());
         change();
-        _history.CommitWithoutGeneration(before, sequenceBefore);
+        if (LayoutEditHistory.CaptureAutomaticRun(_projectProvider()) != automaticRunBefore) before = before with { AutomaticRunJson = automaticRunBefore };
+        _history.CommitWithoutGeneration(before, sequenceBefore, editName: name);
         return true;
     }
 
@@ -440,9 +470,18 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         {
             text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.GenerationSummary"),
                 preview.UnchangedCount, preview.AddedCount, preview.ChangedStepNames.Count, removed.Count + preview.DuplicateStepCount);
+            if (preview.AddedStepNames.Count > 0)
+                text += Environment.NewLine + "+ " + ShownStepNames(preview.AddedStepNames);
             if (preview.ChangedStepNames.Count > 0)
                 text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.ChangedItems"),
                     ShownStepNames(preview.ChangedStepNames));
+        }
+        if (preview.RouteChanges.Count > 0)
+        {
+            text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.RouteChanges"), preview.RouteChanges.Count);
+            foreach (var route in preview.RouteChanges.Take(5)) text += Environment.NewLine + route;
+            if (preview.RouteChanges.Count > 5)
+                text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R5A0.More"), preview.RouteChanges.Count - 5);
         }
         if (preview.RetainedRobotSteps > 0)
             text += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Seq.GenRetainRobot"), preview.RetainedRobotSteps);
@@ -539,11 +578,9 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         if (!_resolvePendingPlacementDraft()) return false;
         // 알림 문구의 「편집 이름」은 이 편집의 기록 이름이라, 기록을 남기는 동안 이름을 붙인다.
         var editName = OpenVisionLanguageService.T("R5ZT5.EditName");
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = editName;
         bool committed;
-        try { committed = _history.TryCommitSequenceStateChange(() => state.Enabled = false); }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
+        using (_layout.EditHistory.BeginEdit(editName))
+            committed = _history.TryCommitSequenceStateChange(() => state.Enabled = false);
         if (committed) NotifySequenceGenerationOff(unitId, editName);
         return committed;
     }
@@ -589,10 +626,8 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
             (x, y) = (Math.Round(LibraryAutoPlacement.CameraSpan(layout, project, camera).Cx, MidpointRounding.AwayFromZero), Math.Round(camera.Transform.Y, MidpointRounding.AwayFromZero));
 
         var editName = OpenVisionLanguageService.T("Tray.EditName", "트레이(고정 지그) 넣기", "Add tray (fixed jig)");
-        var priorName = LayoutAuthoringHistoryViewModel.PendingEditName;
-        LayoutAuthoringHistoryViewModel.PendingEditName = editName;
         bool committed;
-        try
+        using (_layout.EditHistory.BeginEdit(editName))
         {
             committed = _history.TryCommitSequenceStateChange(() =>
             {
@@ -601,7 +636,6 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
                 unit.FixedProductY = y;
             });
         }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = priorName; }
         if (committed)
             _showActionNotice?.Invoke(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Tray.Added",
                 "트레이(고정 지그)를 {0}에 넣었습니다 — 칸 하나 · 자리는 [유닛 설정]에서 바꿉니다 · Ctrl+Z로 되돌림",
@@ -747,6 +781,7 @@ public sealed class LayoutAuthoringWorkspace : IDisposable
         _createLayoutGroupCommand?.RaiseCanExecuteChanged();
         _ungroupLayoutSelectionCommand?.RaiseCanExecuteChanged();
         _history.InvalidateCommands();
+        ArrayPlacement.Refresh();
     }
 
     // cardDefaultName: 메뉴 [장비·공정 > + 장치]로 넣는 장치도 장치 추가 창과 같은 카드 이름(화면 언어)을 쓴다. 생성기 영어 기본 이름("Conveyor 1")이 목록 · 스텝 이름에 남지 않게 한다.

@@ -34,6 +34,16 @@
             <TextBlock x:Name="PlaybackEstimateNote" DockPanel.Dock="Left" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}"
                        Foreground="{DynamicResource Ovl.muted}" Text="{loc:Loc Key=Seq.Playback.Estimated}"
                        TextTrimming="CharacterEllipsis" ToolTip="{loc:Loc Key=Seq.Playback.EstimatedTip}" />
+            <Button x:Name="ResumeSequenceEditingButton" DockPanel.Dock="Right" Command="{Binding ResumeSequenceEditingCommand}"
+                    Content="{loc:Loc Key=R24.ReturnToEditingAfterManualReset}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource BarButton}">
+                        <Style.Triggers>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
             <Button x:Name="PlaybackDefaultLayoutButton" DockPanel.Dock="Right" Margin="0" Style="{StaticResource BarButton}"
                     Content="{loc:Loc Key=Seq.Playback.DefaultLayout}" Command="{Binding Navigation.ResetWorkspaceDockCommand}"
                     ToolTip="{loc:Loc Key=Seq.Playback.DefaultLayoutTip}" AutomationProperties.Name="{loc:Loc Key=Seq.Playback.DefaultLayout}" />

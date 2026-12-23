@@ -88,7 +88,7 @@ public partial class ShellWindow
             // 셸이 [속성] 탭을 다시 보일 때 잠깐 옆 탭이 골라졌다가 [속성]으로 돌아가는 경우는 여기 올 때 이미 선택이 풀려 있다.
             if (!IsStepAddTabPickable()) return;
             WorkspaceDockHost.ActivatePane("equipment.inspector");
-            OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<ISequenceEditingShellModule>()?.ShowStepTemplateDialog(LeftToolRegionView.SequenceStepListHost);
+            OpenVisionLab.Machine.Extensibility.MachineModules.Current.Get<ISequenceEditingShellModule>()?.ShowStepTemplateDialog(LeftToolRegionView.GetStepListHost());
         }));
     }
 

@@ -41,6 +41,15 @@ public static class MaterialFlowRuntimeProviders
     internal static IAdvancedMaterialFlowFactory? Factory => Volatile.Read(ref _factory);
     public static bool IsAvailable => Factory is not null;
 
+    // The setting is per lane only for explicit independent feeds. Linked units share a supply.
+    public static int FeedLaneCount(MachineProjectDocument project)
+    {
+        if (!project.MaterialFlow.Enabled || project.MaterialFlow.TotalFeedCount is null) return 1;
+        int marked = project.Devices.Count(device => device.Conveyor is not null &&
+            device.Properties?.TryGetValue(IndependentFeedKey, out var value) == true && value == "true");
+        return marked > 1 && marked == project.Stations.Sum(station => station.Units.Count) ? marked : 1;
+    }
+
     public static void Use(IMaterialFlowRuntimeProvider? provider) =>
         Volatile.Write(ref _factory, provider as IAdvancedMaterialFlowFactory);
 

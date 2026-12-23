@@ -57,9 +57,19 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
         return RunCoreAsync(project, sequenceId, maximumTicks, cancellationToken, null, true, false, null, lastStepId);
     }
 
+    public Task<RecipeDryRunResult> RunThroughStepAsync(MachineProjectDocument project, string sequenceId, string lastStepId,
+        int maximumTicks, CancellationToken cancellationToken, RecipeRangeImage image)
+    {
+        if (image.Selection.TrialItemIndex is null || image.Path.Count < 2 || image.Path[^2] != lastStepId ||
+            !System.IO.Path.IsPathFullyQualified(image.ProjectPath))
+            return Task.FromResult(Rejected(sequenceId, string.Empty, maximumTicks, "Invalid image range."));
+        return RunCoreAsync(project, sequenceId, maximumTicks, cancellationToken, null, true, false, null, lastStepId, image);
+    }
+
     private static async Task<RecipeDryRunResult> RunCoreAsync(MachineProjectDocument project, string sequenceId,
         int maximumTicks, CancellationToken cancellationToken, Func<string, int, byte[]>? readHeightReference, bool useSequenceCapture,
-        bool continueAfterCaptureRejection, Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster, string? lastStepId)
+        bool continueAfterCaptureRejection, Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster, string? lastStepId,
+        RecipeRangeImage? image = null)
     {
         ArgumentNullException.ThrowIfNull(project);
         if (maximumTicks <= 0)
@@ -82,7 +92,8 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
 
         var fixedStep = TimeSpan.FromMilliseconds(fixedStepMilliseconds);
         var compilation = new MachineProjectRuntimeCompiler(fixedStep).Compile(
-            project, projectPath: null, buildIdentity: null, imageSetJudgments: null, mockGenerator: false, readHeightReference,
+            project, projectPath: image?.ProjectPath, buildIdentity: null, imageSetJudgments: image is null ? null : [image.Selection],
+            mockGenerator: false, readHeightReference,
             readGeneratedRaster: readGeneratedRaster);
         if (!compilation.IsSuccess)
         {
@@ -110,7 +121,7 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
         var steps = definition.Steps.ToDictionary(step => step.Id, StringComparer.Ordinal);
         if (lastStepId is not null && (!steps.TryGetValue(lastStepId, out var last) || last.Action is SequenceStepAction.None or SequenceStepAction.Complete))
             return Rejected(sequenceId, definition.Name, maximumTicks, "The range must end on an existing non-terminal step.");
-        var result = await RunConfiguredAsync(definition, steps, Runtime(capture), fixedStep, maximumTicks, cancellationToken, lastStepId).ConfigureAwait(false);
+        var result = await RunConfiguredAsync(definition, steps, Runtime(capture), fixedStep, maximumTicks, cancellationToken, lastStepId, image?.Path).ConfigureAwait(false);
         if (!continueAfterCaptureRejection || capture is null)
         {
             return result;
@@ -145,7 +156,7 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
         TimeSpan fixedStep,
         int maximumTicks,
         CancellationToken cancellationToken,
-        string? lastStepId = null)
+        string? lastStepId = null, IReadOnlyList<string>? expectedPath = null)
     {
         var sequenceId = definition.Id;
         var timeline = new List<RecipeDryRunStepTrace>();
@@ -179,6 +190,8 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
 
             var sequence = FindSequence(engine.CurrentSnapshot, sequenceId);
             var activeStepId = sequence?.CurrentStepId;
+            if (expectedPath is not null && activeStepId != expectedPath[0])
+                return Rejected(sequenceId, definition.Name, maximumTicks, "Unexpected range entry.");
             var activeStepStart = 0L;
             for (var tick = 1; tick <= maximumTicks; tick++)
             {
@@ -225,6 +238,10 @@ public sealed class DeterministicRecipeDryRunRunner : IRecipeDryRun
                 if (!string.Equals(activeStepId, sequence?.CurrentStepId, StringComparison.Ordinal))
                 {
                     AddTrace(timeline, steps, activeStepId, activeStepStart, tick, firstIssue, snapshot);
+                    if (expectedPath is not null && firstIssue is null &&
+                        (timeline.Count >= expectedPath.Count || sequence?.CurrentStepId != expectedPath[timeline.Count]))
+                        return Result(RecipeDryRunOutcome.Rejected, definition, tick, maximumTicks, timeline, null, snapshot,
+                            "Unexpected range transition.");
                     // 구간 끝에서 다음 스텝을 실행하기 전에 멈춘다. 제품 배출 등 전체 사이클의 완료 조건은 건드리지 않는다.
                     if (lastStepId is not null && activeStepId == lastStepId && firstIssue is null
                         && sequence is { Status: SequenceExecutionStatus.Running, CurrentStepId: not null })

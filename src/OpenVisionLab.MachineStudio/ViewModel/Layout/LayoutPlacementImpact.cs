@@ -42,9 +42,10 @@ internal static class LayoutPlacementImpact
     {
         if (string.IsNullOrWhiteSpace(item.BehaviorBindingId) ||
             project.Devices.Where(device => device.Id == item.BehaviorBindingId).Take(2).ToArray() is not [var device]) yield break;
-        var codes = DigitalIoCommissioningViewModel.BuildChannelCodes(project);
         var ids = device.ChannelIds.ToHashSet(StringComparer.Ordinal);
         if (device.Camera is { IsHardwareTrigger: true, TriggerInputChannelId: { Length: > 0 } trigger }) ids.Add(trigger);
+        if (ids.Count == 0) yield break;
+        var codes = DigitalIoCommissioningViewModel.BuildChannelCodes(project);
         foreach (var id in ids.Where(id => !string.IsNullOrWhiteSpace(id)))
         {
             if (project.Channels.Where(channel => channel.Id == id).Take(2).ToArray() is not [var channel] ||
@@ -103,7 +104,7 @@ internal static class LayoutPlacementImpact
     }
 
     internal static IReadOnlyList<LayoutSceneLink> Connections(MachineProjectDocument project, IReadOnlyList<LayoutItem> items,
-        HashSet<string>? connected = null, string? selected = null)
+        HashSet<string>? connected = null, MachineLayoutViewModel? selection = null)
     {
         var byId = items.GroupBy(item => item.Id).Where(group => group.Count() == 1)
             .ToDictionary(group => group.Key, group => group.First());
@@ -126,8 +127,9 @@ internal static class LayoutPlacementImpact
                 if (target is null || target == item || !byId.ContainsKey(target.Id)) return;
                 connected?.Add(item.Id);
                 connected?.Add(target.Id);
-                if (selected != item.Id && selected != target.Id) return;
-                var name = NameForScene(item.Id == selected ? target : item);
+                if (selection?.SelectedItem is not { } selected || selected.Id != item.Id && selected.Id != target.Id) return;
+                var other = item.Id == selected.Id ? target : item;
+                var name = key == "V4Line.Mount" ? Name(selection, other) : NameForScene(selection, other);
                 var caption = OpenVisionLanguageService.T(key);
                 if (signal is not null && ScreenNames.Signal(project, signal) is { Length: > 0 } label && label != signal)
                     caption += " · " + label;
@@ -165,14 +167,14 @@ internal static class LayoutPlacementImpact
         return links;
     }
 
-    private static string NameForScene(LayoutItem item) =>
+    private static string NameForScene(MachineLayoutViewModel layout, LayoutItem item) =>
         string.IsNullOrWhiteSpace(item.Name) || item.Name == item.Id || item.Name == item.BehaviorBindingId
-            ? OpenVisionLanguageService.T("ScreenName.UnnamedDevice") : item.Name;
+            ? OpenVisionLanguageService.T("ScreenName.UnnamedDevice") : layout.PartLabel(item);
 
     internal static string Name(MachineLayoutViewModel layout, LayoutItem item)
     {
         var tag = layout.SceneChannelCodeResolver(item);
-        var name = NameForScene(item);
+        var name = NameForScene(layout, item);
         return tag.Length == 0 ? name : $"{name} · {tag}";
     }
 

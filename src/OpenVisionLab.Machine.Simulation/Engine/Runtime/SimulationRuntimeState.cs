@@ -59,6 +59,9 @@ internal sealed class SimulationRuntimeState
     internal IReadOnlyDictionary<string, OwnedHeightInspectionArm> OwnedHeightBindings { get; set; }
         = new Dictionary<string, OwnedHeightInspectionArm>(StringComparer.Ordinal);
     internal Dictionary<string, PendingOwnedHeightInspection> PendingOwnedHeightInspections { get; } = new(StringComparer.Ordinal);
+    internal AutomaticImageInspectionRoute[] AutomaticImageRoutes { get; set; } = [];
+    internal Dictionary<string, (AutomaticImageInspectionRoute Route, string AcquisitionId)> ImageInspectionCaptures { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, PendingImageInspection> PendingImageInspections { get; } = new(StringComparer.Ordinal);
     private bool _automaticExternalInspectionEnabled;
     private bool _automaticExternalRequestPublished;
     private bool _automaticExternalResumeRealTime;
@@ -527,6 +530,7 @@ internal sealed class SimulationRuntimeState
         }
 
         _automaticExternalInspectionEnabled = true;
+        _unitMaterialFlow?.SetProductImageInspectionRoutes(AutomaticImageRoutes);
         _automaticExternalRequestPublished = false;
         _automaticExternalResumeRealTime = resumeRealTime;
         _automaticExternalInspectionWaitElapsed = TimeSpan.Zero;
@@ -554,6 +558,15 @@ internal sealed class SimulationRuntimeState
             _automaticExternalInspectionSimulationTimeout = PendingOwnedHeightInspections.Values.Min(pending => pending.Timeout);
     }
 
+    internal void CompleteImageInspectionResponse(string cameraId)
+    {
+        PendingImageInspections.Remove(cameraId);
+        if (PendingImageInspections.Count == 0)
+            ClearAutomaticExternalRequestPublished();
+        else
+            _automaticExternalInspectionSimulationTimeout = PendingImageInspections.Values.Min(item => item.Timeout);
+    }
+
     internal void ClearAutomaticExternalRequestPublished()
     {
         _automaticExternalRequestPublished = false;
@@ -564,6 +577,9 @@ internal sealed class SimulationRuntimeState
     internal void ClearAutomaticExternalInspection(bool clearSources = false)
     {
         PendingOwnedHeightInspections.Clear();
+        PendingImageInspections.Clear();
+        ImageInspectionCaptures.Clear();
+        _unitMaterialFlow?.SetProductImageInspectionRoutes([]);
         _automaticExternalInspectionEnabled = false;
         _automaticExternalRequestPublished = false;
         _automaticExternalResumeRealTime = false;
@@ -572,6 +588,7 @@ internal sealed class SimulationRuntimeState
         _automaticExternalInspectionRearmRequired = false;
         if (clearSources)
         {
+            AutomaticImageRoutes = [];
             OwnedHeightBindings = new Dictionary<string, OwnedHeightInspectionArm>(StringComparer.Ordinal);
             _automaticExternalSequenceId = null;
             SingleStaticSourceInspectionTimeout = null;
@@ -674,8 +691,9 @@ internal sealed class SimulationRuntimeState
     }
 
     internal SimulationSnapshot CreateSnapshot(Features.SimulationFeaturePipeline? features = null,
-        IExecutionConditionPort? executionConditions = null) =>
-        SimulationSnapshotFactory.Create(
+        IExecutionConditionPort? executionConditions = null)
+    {
+        var snapshot = SimulationSnapshotFactory.Create(
             new SimulationSnapshotFactoryContext(
                 _clock.Time,
                 _tickIndex,
@@ -702,6 +720,9 @@ internal sealed class SimulationRuntimeState
                 _unitMaterialFlow,
                 _sequenceRuntime.CompiledSequences,
                 executionConditions));
+        snapshot.PendingImageInspections = [.. PendingImageInspections.Values.Select(item => item.Acquisition)];
+        return snapshot;
+    }
 
     internal (PickPlaceWorkpieceTransition Transition, string WorkpieceId)?
         AdvancePickPlaceWorkpiece()
@@ -729,6 +750,8 @@ internal sealed class SimulationRuntimeState
 
 internal sealed record PendingOwnedHeightInspection(OwnedHeightInspectionArm Binding,
     OwnedHeightInspectionAcquisition Acquisition, TimeSpan Timeout, long StartedAt);
+
+internal sealed record PendingImageInspection(AutomaticImageInspectionAcquisition Acquisition, TimeSpan Timeout, long StartedAt);
 
 internal enum AutomaticExternalInspectionClosureReason
 {

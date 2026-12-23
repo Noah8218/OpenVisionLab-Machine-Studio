@@ -101,7 +101,7 @@
                             <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewDescription}" />
                             <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewLimitLine}" />
                             <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewSignalLine}" />
-                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding PreviewPressLine}" />
+                            <TextBlock Style="{StaticResource PreviewLine}" Text="{Binding Tag.PlacementText, RelativeSource={RelativeSource AncestorType=ToolTip}}" />
                         </StackPanel>
                         <StackPanel>
                             <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding IsBeltConveyorPreview}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
@@ -235,12 +235,11 @@
                         <StackPanel Margin="0,8,0,0">
                             <CheckBox x:Name="PaletteAutoStepCheckBox" Style="{StaticResource Ovl.CheckBox}" IsChecked="{Binding Layout.AutoConnectDefaultSteps, Mode=TwoWay}"
                                       FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}"
-                                      Content="{loc:Tr 기본 스텝 자동 연결}" />
-                            <TextBlock Style="{StaticResource PaletteNote}" Margin="22,2,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" LineHeight="17.8" ovl:OvlText.PhraseWrap="True"
-                                       Text="{loc:Tr 장치를 넣으면 그 장치를 쓰는 기본 스텝도 시퀀스에 넣습니다.}" />
+                                      Content="{loc:Tr 기본 스텝 자동 연결}" ToolTip="{loc:Tr 장치를 넣으면 그 장치를 쓰는 기본 스텝도 시퀀스에 넣습니다.}"
+                                      AutomationProperties.HelpText="{loc:Tr 장치를 넣으면 그 장치를 쓰는 기본 스텝도 시퀀스에 넣습니다.}" />
                         </StackPanel>
                         <!-- 시안 03 · 13 button.r225-auto: 글자 폭만큼(03 "켜짐" 151×24), 긴 문구는 패널 폭 261까지 펴져 두 줄(13 높이 43), 글자 12px, 흰 바탕. -->
-                        <Button x:Name="PaletteAutoSequenceButton" MinHeight="21" Padding="6,2.5" HorizontalAlignment="Left" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.btn-line}"
+                        <Button x:Name="PaletteAutoSequenceButton" MinHeight="{DynamicResource Ovl.Size.Control.Small}" Padding="8,2" HorizontalAlignment="Left" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,12,0,0" Foreground="{DynamicResource Ovl.muted}" Background="{DynamicResource Ovl.panel}" BorderBrush="{DynamicResource Ovl.btn-line}"
                                 Command="{Binding GenerateUnitSequenceCommand}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button.Tiny}">

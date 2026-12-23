@@ -301,7 +301,7 @@ internal sealed class InspectionStudyViewModel : ViewModelBase, IDisposable
             Specimens = plan, Light = Number(Light), OffsetX = Number(Offset), Yaw = Number(Yaw),
             NoiseSigma = string.IsNullOrWhiteSpace(Noise) ? null : Number(Noise)
         };
-        if (exposure is < 1 or > 1000000 || Math.Abs(trial.Yaw) > 360 || trial.Validate() is not null)
+        if (!VirtualCameraDefinition.IsValidExposure(exposure) || Math.Abs(trial.Yaw) > 360 || trial.Validate() is not null)
         {
             Status = T("InvalidCapture");
             return null;
@@ -503,7 +503,7 @@ internal sealed class InspectionStudyViewModel : ViewModelBase, IDisposable
     }
 
     private static int CurrentExposure(VirtualCameraDefinition camera) =>
-        camera.ExposureMicroseconds ?? (int)Math.Clamp(camera.ExposureDelayMilliseconds * 1000L, 1, 1000000);
+        (int)Math.Clamp(camera.EffectiveExposureUs, VirtualCameraDefinition.MinExposureUs, VirtualCameraDefinition.MaxExposureUs);
     private static int Integer(string text) => int.TryParse(text, out var value) ? value : -1;
     private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) ? value : double.NaN;
     private static string N(double number) => number.ToString("R", CultureInfo.CurrentCulture);

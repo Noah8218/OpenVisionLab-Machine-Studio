@@ -5,7 +5,8 @@ namespace OpenVisionLab.Machine.Core.Devices;
 
 public sealed class ConveyorDefinition
 {
-    private double _speedUnitsPerSecond = 100;
+    private const double DefaultSpeed = 100;
+    private double _speedUnitsPerSecond = DefaultSpeed;
 
     [JsonPropertyName("runCommandChannelId")]
     public string RunCommandChannelId { get; set; } = string.Empty;
@@ -33,5 +34,11 @@ public sealed class ConveyorDefinition
     {
         get => HasAuthoredSpeed ? _speedUnitsPerSecond : null;
         set => SpeedUnitsPerSecond = value ?? throw new JsonException("Conveyor speed cannot be null.");
+    }
+
+    internal void RestoreSpeed(double? authoredSpeed)
+    {
+        _speedUnitsPerSecond = authoredSpeed ?? DefaultSpeed;
+        HasAuthoredSpeed = authoredSpeed.HasValue;
     }
 }

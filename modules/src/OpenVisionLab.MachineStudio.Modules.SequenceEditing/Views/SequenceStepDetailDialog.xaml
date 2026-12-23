@@ -52,8 +52,8 @@
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="18,0,18,14">
-                <Button x:Name="ShowPropertiesButton" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=Seq.Detail.ShowProperties}" Command="{Binding ShowPropertiesCommand}" Click="CloseDialog" />
-                <Button x:Name="CloseButton" IsCancel="True" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
+                <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="ShowPropertiesButton" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=Seq.Detail.ShowProperties}" Command="{Binding ShowPropertiesCommand}" Click="CloseDialog" />
+                <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" IsCancel="True" Style="{StaticResource DetailButton}" Content="{loc:Loc Key=R24.Close}" Click="CloseDialog" />
             </StackPanel>
         </Grid>
     </Border>

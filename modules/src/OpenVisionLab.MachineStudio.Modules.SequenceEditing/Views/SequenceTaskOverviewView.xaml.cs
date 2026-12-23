@@ -145,31 +145,46 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         FlowViewport.AddHandler(ScrollBar.ScrollEvent, new ScrollEventHandler((_, _) => NoteUserFlowScroll()));
         DataContextChanged += (_, args) =>
         {
-            if (args.OldValue is SequenceEditorViewModel oldEditor) oldEditor.StepInsertRequested -= OnStepInsertRequested;
-            if (args.NewValue is SequenceEditorViewModel newEditor) newEditor.StepInsertRequested += OnStepInsertRequested;
-            if (args.OldValue is SequenceEditorViewModel oldFlow) oldFlow.BranchExitRevealRequested -= OnBranchExitRevealRequested;
             if (IsLoaded) AttachFlow(args.NewValue as SequenceEditorViewModel);
         };
         Loaded += (_, _) =>
         {
             AttachFlow(DataContext as SequenceEditorViewModel);
-            if (Window.GetWindow(this) is { } window) { window.SizeChanged += UpdateCompactWidth; UpdateCompactWidth(null, null); }
+            OpenVisionLab.MachineStudio.Theme.OvlMotion.PreferenceChanged -= OnMotionPreferenceChanged;
+            OpenVisionLab.MachineStudio.Theme.OvlMotion.PreferenceChanged += OnMotionPreferenceChanged;
+            if (_ownerWindow is not null) _ownerWindow.SizeChanged -= UpdateCompactWidth;
+            _ownerWindow = Window.GetWindow(this);
+            if (_ownerWindow is not null)
+            {
+                _ownerWindow.SizeChanged += UpdateCompactWidth;
+                UpdateCompactWidth(null, null);
+            }
         };
         Unloaded += (_, _) =>
         {
-            if (DataContext is SequenceEditorViewModel editor) editor.BranchExitRevealRequested -= OnBranchExitRevealRequested;
-            Actions.AttachEditor(null);
-            if (Window.GetWindow(this) is { } window) window.SizeChanged -= UpdateCompactWidth;
+            AttachFlow(null);
+            OpenVisionLab.MachineStudio.Theme.OvlMotion.PreferenceChanged -= OnMotionPreferenceChanged;
+            if (_ownerWindow is not null) _ownerWindow.SizeChanged -= UpdateCompactWidth;
+            _ownerWindow = null;
         };
     }
 
+    private Window? _ownerWindow;
+    private SequenceEditorViewModel? _attachedEditor;
     public SequenceFlowActions Actions { get; }
 
     private void AttachFlow(SequenceEditorViewModel? editor)
     {
+        if (ReferenceEquals(_attachedEditor, editor)) return;
+        if (_attachedEditor is not null)
+        {
+            _attachedEditor.StepInsertRequested -= OnStepInsertRequested;
+            _attachedEditor.BranchExitRevealRequested -= OnBranchExitRevealRequested;
+        }
+        _attachedEditor = editor;
         Actions.AttachEditor(editor);
         if (editor is null) return;
-        editor.BranchExitRevealRequested -= OnBranchExitRevealRequested;
+        editor.StepInsertRequested += OnStepInsertRequested;
         editor.BranchExitRevealRequested += OnBranchExitRevealRequested;
     }
 
@@ -326,6 +341,19 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         }
     }
 
+    // 설정 변경을 받은 스레드에서 올 수 있어 자기 스레드가 아니면 Dispatcher로 넘긴다. 실행 중인 카드만 다시 맞추고 진행 상태 값은 건드리지 않는다.
+    private void OnMotionPreferenceChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.CheckAccess()) ReapplyExecutingPulses();
+        else _ = Dispatcher.InvokeAsync(ReapplyExecutingPulses);
+    }
+
+    private void ReapplyExecutingPulses()
+    {
+        foreach (var (card, watch) in _alarmCards.ToArray())
+            if (watch.Group.IsExecuting) SetExecutingPulse(card, true);
+    }
+
     // 시안 v21 r91: 실행 중 카드는 떠올랐다 내려오고(r91ExecFloat) 바깥으로 띠가 퍼진다(r91ExecRing). 동작 줄이기면 움직이지 않고 2px 띠만 고정한다.
     // 실행이 다음 카드로 넘어가거나 끝나면 둘 다 멈추고 템플릿 값(띠 숨김)으로 돌린다. 알람 흔들림(r85Shake)은 이 뒤에 같은 처리기에서 재생된다.
     private static void SetExecutingPulse(Border card, bool executing)
@@ -343,7 +371,10 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         }
         if (OpenVisionLab.MachineStudio.Theme.OvlMotion.IsReduced)
         {
+            // 전환 시점에 돌고 있던 떠오름 · 띠 애니메이션을 떼고, 켠 채로 시작한 실행과 같은 고정 상태로 둔다.
+            OpenVisionLab.MachineStudio.Theme.OvlMotion.Stop(card);
             if (ring is null) return;
+            OpenVisionLab.MachineStudio.Theme.OvlMotion.Stop(ring);
             ring.BorderThickness = new Thickness(2);
             ring.Margin = new Thickness(-3);
             ring.Opacity = 1;
@@ -538,6 +569,20 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
                 if (laneBounds.Width <= viewport.ActualWidth) bounds = new Rect(laneBounds.Left, bounds.Top, laneBounds.Width, bounds.Height);
                 break;
             }
+            // Keep both exits in view when the selected decision and its immediate targets fit at the user's zoom.
+            if (card.DataContext is SequenceTaskGroupViewModel group && DecisionTargets(group) is { } targets &&
+                LaneOf(card) is { } currentLane)
+            {
+                var region = bounds;
+                foreach (var next in FindLaneCards(FlowViewport).Where(item => item.IsVisible &&
+                    (ReferenceEquals(item.DataContext, targets.Ok) || ReferenceEquals(item.DataContext, targets.Ng)) &&
+                    ReferenceEquals(LaneOf(item), currentLane)))
+                    region.Union(next.TransformToAncestor(viewport).TransformBounds(new Rect(next.RenderSize)));
+                if (region.Width + 8 <= viewport.ActualWidth)
+                    bounds = new Rect(region.Left, bounds.Top, region.Width, bounds.Height);
+                if (region.Height + 4 <= viewport.ActualHeight)
+                    bounds = new Rect(bounds.Left, region.Top, bounds.Width, region.Height);
+            }
             // R40 scrollToStep centers the selected graph node; a node larger than the viewport keeps its leading edge visible.
             double x = FlowViewport.HorizontalOffset + (bounds.Width > viewport.ActualWidth ? bounds.Left : bounds.Left + (bounds.Width - viewport.ActualWidth) / 2);
             double y = FlowViewport.VerticalOffset + (bounds.Height > viewport.ActualHeight ? bounds.Top : bounds.Top + (bounds.Height - viewport.ActualHeight) / 2);
@@ -584,7 +629,9 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
         bool linear = false, horizontal = true;
         var sizes = cards.ToDictionary(card => (SequenceTaskGroupViewModel)card.DataContext, card => new Size(card.ActualWidth, card.ActualHeight));
         // 단계 컬럼 배치(시안 상태 20): 깊이별로 가로, 같은 깊이는 세로로 쌓고 노드는 두 하위 열에 열 우선으로 채운다.
-        const double pad = 10, headerHeight = 26, gap = 24, stackGap = 10, nodeGap = 28, rowGap = 16;
+        const double pad = 10, headerHeight = 26, gap = 24, nodeGap = 28;
+        bool compactFork = width < 700 && orderedGroups.Any(group => DecisionTargets(group) is not null);
+        double stackGap = compactFork ? 6 : 10, rowGap = compactFork ? 8 : 16;
         double nodeWidth = sizes.Values.Max(size => size.Width);
         double FrameWidth(SequenceFlowColumn column) => 2 * pad + (column.SubColumns - 1) * (nodeWidth + nodeGap) + nodeWidth;
         var rowTops = new Dictionary<SequenceFlowColumn, double[]>();
@@ -638,6 +685,19 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
                 ranks[group] = column.Depth;
                 positions[group] = new Point(depthX[column.Depth] + pad + index / column.Rows * (nodeWidth + nodeGap), top + rowTops[column][index % column.Rows]);
             }
+        }
+        // A long NG chain should not drag its decision down past the OK and NG entries.
+        foreach (var column in lane.Columns)
+        {
+            if (column.Groups is not [var decision] || DecisionTargets(decision) is not { } targets ||
+                !positions.TryGetValue(targets.Ok, out var ok) || !positions.TryGetValue(targets.Ng, out var ng) ||
+                ranks[targets.Ok] <= column.Depth || ranks[targets.Ng] <= column.Depth ||
+                lane.Columns.Count(other => other.Depth == column.Depth) != 1) continue;
+            var mid = (ok.Y + sizes[targets.Ok].Height / 2 + ng.Y + sizes[targets.Ng].Height / 2) / 2;
+            var frame = frames[column];
+            var top = Math.Max(0, mid - sizes[decision].Height / 2 - rowTops[column][0]);
+            positions[decision] = new Point(positions[decision].X, top + rowTops[column][0]);
+            frames[column] = new Rect(frame.X, top, frame.Width, frame.Height);
         }
         double extentWidth = Math.Max(width, frames.Values.Max(frame => frame.Right) + 20);
         double extentHeight = frames.Values.Max(frame => frame.Bottom) + 20;
@@ -908,6 +968,13 @@ public partial class SequenceTaskOverviewView : UserControl, ISequenceFlowView
             Canvas.SetTop(text, bounds.Top);
             labelBounds.Add(bounds);
         }
+    }
+
+    private static (SequenceTaskGroupViewModel Ok, SequenceTaskGroupViewModel Ng)? DecisionTargets(SequenceTaskGroupViewModel group)
+    {
+        var route = group.Routes.FirstOrDefault(r => r.Label == "OK" && r.IsValid && !r.IsBackwardDisplay);
+        return route?.Target is { } ok && FindDecisionMate(route, group.Routes)?.Target is { } ng && !ReferenceEquals(ok, ng)
+            ? (ok, ng) : null;
     }
 
     private static SequenceTaskRoute? FindDecisionMate(SequenceTaskRoute route, IReadOnlyList<SequenceTaskRoute> routes) =>

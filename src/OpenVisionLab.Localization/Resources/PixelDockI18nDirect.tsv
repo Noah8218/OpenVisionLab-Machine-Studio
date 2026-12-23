@@ -578,16 +578,16 @@ PixelDock은 외부 프로그램·네트워크·실제 장비를 호출하지 �
 아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 타임아웃으로 끝난 요청이 없습니다(응답 지연이 허용 대기보다 길어야 함)	아직 안 된 것: 실행 #{0}이 과제로 세어지지 않았습니다 — 타임아웃으로 끝난 요청이 없습니다(응답 지연이 허용 대기보다 길어야 함)
 완료 기록 있음	완료 기록 있음
 요청 이력	요청 이력
-응답 지연	응답 지연
+응답 지연	Delayed response
 응답 지연 {0:0.#} s · 허용 대기 {1} s	응답 지연 {0:0.#} s · 허용 대기 {1} s
 응답이 늦을 때 — 타임아웃 재현	Late response — reproduce timeout
 이 단추의 동작은 다음 단계에서 연결됩니다.	이 단추의 동작은 다음 단계에서 연결됩니다.
 이미지 선택	이미지 선택
 정상 복귀 비교	Return-to-normal comparison
 정상 복귀 비교 — 정상 왕복 ↔ 정상 조건 복원	정상 복귀 비교 — 정상 왕복 ↔ 정상 조건 복원
-정상 왕복	정상 왕복
+정상 왕복	Normal response
 정상 왕복 — 요청 받기 → 결과 돌려주기	Normal round trip — receive request → return result
-정상 조건 복원	정상 조건 복원
+정상 조건 복원	Restored conditions
 정상 조건으로 되돌리기	Back to normal conditions
 조건 변경됨 · 고정 조건 아님	조건 변경됨 · 고정 조건 아님
 조건 확인 후 실행	Check conditions and run
@@ -597,7 +597,7 @@ PixelDock은 외부 프로그램·네트워크·실제 장비를 호출하지 �
 통신 방식·경로: 준비·재확인 필요	통신 방식·경로: 준비·재확인 필요
 해당 완료 기록 없음	해당 완료 기록 없음
 허용 대기 시간을 내 프로그램 처리 시간에 맞추세요	Match the wait limit to my program
-허용 대기 조정	허용 대기 조정
+허용 대기 조정	Adjusted timeout
 현재 실행	현재 실행
 조건과 실행	Conditions and run
 내 프로그램(여기서는 내장 자동 응답)이 트리거를 받고 OK/NG를 돌려주면 촬영 → 요청 → 판정 → 배출이 이어집니다.	내 프로그램(여기서는 내장 자동 응답)이 트리거를 받고 OK/NG를 돌려주면 촬영 → 요청 → 판정 → 배출이 이어집니다.
@@ -880,12 +880,12 @@ Enter: 이름 → 위치 → 다음 행 · Esc: 입력 취소	Enter: name → po
 티칭 위치 {0} 값 (mm)	Teaching position {0} value (mm)
 티칭 위치 {0} 작업	Teaching position {0} actions
 검색 {0} / 전체 {1}	Search {0} / total {1}
-위치 {0}개	{0} positions
+위치 {0}개	Positions ({0})
 {0} / {1}쪽	page {0} / {1}
 선택 {0}	selected {0}
 (검색 밖)	(outside search)
-검색 결과가 없습니다. 검색을 해제하면 전체 위치를 볼 수 있습니다.	No matching positions. Clear the search to see all positions.
-위치를 추가하고 이름과 값을 입력하세요.	Add a position and enter its name and value.
+일치하는 위치가 없습니다.	No matching positions.
+등록된 위치가 없습니다.	No positions yet.
 위치 이름은 1~60자로 입력하세요.	Enter a position name of 1 to 60 characters.
 위치 이름에는 ; 와 = 를 쓸 수 없습니다. 다른 글자로 바꾸세요.	Position names cannot contain ; or =. Replace them with other characters.
 위치 이름 "{0}"이 중복됩니다.	Position name "{0}" is used more than once.

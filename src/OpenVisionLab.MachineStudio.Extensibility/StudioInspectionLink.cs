@@ -21,6 +21,16 @@ public interface IStudioInspectionLinkContribution
     IStudioInspectionLink Create(IStudioHost host, IStudioInspectionContext context);
 }
 
+/// <summary>Checks an explicitly managed LOT before submitting its automatic start.</summary>
+public interface IStudioLineStartQualification
+{
+    public const string ProjectMarker = "lineStartQualification";
+
+    /// <returns>Qualification report path on hold, or null when the start was submitted.</returns>
+    Task<string?> StartAsync(string recipePath, string loadedRecipe,
+        Func<CancellationToken, Task> submitStart, CancellationToken cancellationToken);
+}
+
 [Flags]
 public enum StudioInspectionRefresh
 {

@@ -39,11 +39,12 @@ internal sealed class SequenceCycleDraftDialogViewModel : ViewModelBase
         ReviewCommand = new RelayCommand(_ => Review(), useCommandManagerRequery: false);
         _unitId = unitId;
         var candidates = SequenceDraftActions.Parts(editor.Project, unitId);
+        var labels = ScreenNames.LayoutPartLabels(editor.Project);
         CycleDraftRole Role(string key, LayoutComponentKind kind, bool auto = true)
         {
             var parts = candidates.Where(part => part.Kind == kind).ToArray();
             var choices = new List<LayoutPropertyOption> { new(string.Empty, OpenVisionLanguageService.T("Seq.Draft.NoRole")) };
-            choices.AddRange(parts.Select(part => new LayoutPropertyOption(part.Id, $"{part.Name} · {part.Id}")));
+            choices.AddRange(parts.Select(part => new LayoutPropertyOption(part.Id, labels.GetValueOrDefault(part.Id, part.Name))));
             return new(key, OpenVisionLanguageService.T("Seq.Draft.Role." + key), choices,
                 auto && parts.Length == 1 ? parts[0].Id : string.Empty);
         }

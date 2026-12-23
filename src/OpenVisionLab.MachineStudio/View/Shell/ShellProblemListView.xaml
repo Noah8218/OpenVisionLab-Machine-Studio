@@ -124,7 +124,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Button x:Name="ProblemShowInScene" Margin="28,0,0,0" HorizontalAlignment="Left" Padding="0" Height="20" MinHeight="20" FontSize="{DynamicResource Ovl.FontSize.11.5}"
+                                <Button x:Name="ProblemShowInScene" Margin="28,0,0,0" HorizontalAlignment="Left" Padding="0" MinHeight="{DynamicResource Ovl.Size.Control.Small}" FontSize="{DynamicResource Ovl.FontSize.12}"
                                         Content="{loc:Loc Key=V26B.ShowInScene}" Click="OnProblemClick"
                                         Command="{Binding DataContext.ShowCameraProblemInSceneCommand, ElementName=ProblemListRoot}" CommandParameter="{Binding}"
                                         ToolTip="{loc:Loc Key=V26B.ShowInSceneTip}" shell:StatusHint.Text="{loc:Loc Key=V26B.ShowInSceneTip}">

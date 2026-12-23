@@ -26,13 +26,14 @@
     <Border x:Name="ScaleRoot" Margin="14">
         <Border x:Name="Card" ovl:OvlMotion.Enter="r85DlgIn" Style="{StaticResource Ovl.Dialog.Card}">
             <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
 
                 <Border Grid.Row="0" Style="{StaticResource Ovl.Dialog.Header}">
                     <TextBlock x:Name="TitleTextBlock" Text="{Binding TitleText}" Style="{StaticResource Ovl.Dialog.Title}" />
                 </Border>
 
-                <Border Grid.Row="1" Style="{StaticResource Ovl.Dialog.Body}">
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Border Style="{StaticResource Ovl.Dialog.Body}">
                 <StackPanel>
                     <TextBlock x:Name="TargetLabelTextBlock" Text="{Binding TargetLabelText, Converter={StaticResource WordWrapping}}" Style="{StaticResource FieldLabel}" />
                     <!-- 접근 이름은 라벨 TextBlock 대신 VM 원문 글에 묶는다(라벨은 줄바꿈 변환기가 U+2060을 끼워 넣어 LabeledBy로는 이름이 달라진다). -->
@@ -70,10 +71,11 @@
                 </StackPanel>
                 </Border>
 
+                </ScrollViewer>
                 <Border Grid.Row="2" Style="{StaticResource Ovl.Dialog.Footer}">
                     <StackPanel Style="{StaticResource Ovl.Dialog.Actions}">
-                        <Button x:Name="CancelButton" Content="{Binding CancelText}" Style="{StaticResource Ovl.Button}" IsCancel="True" />
-                        <Button x:Name="ApplyButton" Content="{Binding ApplyText}" Style="{StaticResource Ovl.Button.Primary}" IsDefault="True" IsEnabled="{Binding CanApply}" Margin="6,0,0,0" Command="{Binding ApplyCommand}" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CancelButton" Content="{Binding CancelText}" Style="{StaticResource Ovl.Button}" IsCancel="True" />
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="ApplyButton" Content="{Binding ApplyText}" Style="{StaticResource Ovl.Button.Primary}" IsDefault="True" IsEnabled="{Binding CanApply}" Margin="8,0,0,0" Command="{Binding ApplyCommand}" />
                     </StackPanel>
                 </Border>
             </Grid>

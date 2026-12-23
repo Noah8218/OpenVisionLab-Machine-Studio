@@ -21,6 +21,21 @@ public static class TeachingTableKeyBehavior
     /// <summary>행 선택 RadioButton에 붙인다. 참이면 누를 때 행 값을 축 목표 칸에 넣는다.</summary>
     public static readonly DependencyProperty SetsTargetProperty =
         DependencyProperty.RegisterAttached("SetsTarget", typeof(bool), typeof(TeachingTableKeyBehavior), new PropertyMetadata(false, OnSetsTargetChanged));
+    public static readonly DependencyProperty RowErrorProperty = DependencyProperty.RegisterAttached(
+        "RowError", typeof(string), typeof(TeachingTableKeyBehavior), new PropertyMetadata(string.Empty, OnRowErrorChanged));
+
+    public static string GetRowError(DependencyObject element) => (string)element.GetValue(RowErrorProperty);
+    public static void SetRowError(DependencyObject element, string value) => element.SetValue(RowErrorProperty, value);
+
+    private static void OnRowErrorChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is not FrameworkElement row || args.NewValue is not string { Length: > 0 }) return;
+        row.Dispatcher.InvokeAsync(() =>
+        {
+            if (row.IsVisible && !string.IsNullOrEmpty(GetRowError(row))) row.BringIntoView();
+        }, DispatcherPriority.Loaded);
+    }
+
     private static readonly DependencyProperty EntryTextProperty =
         DependencyProperty.RegisterAttached("EntryText", typeof(string), typeof(TeachingTableKeyBehavior), new PropertyMetadata(null));
 
@@ -29,11 +44,47 @@ public static class TeachingTableKeyBehavior
     public static bool GetSetsTarget(DependencyObject element) => (bool)element.GetValue(SetsTargetProperty);
     public static void SetSetsTarget(DependencyObject element, bool value) => element.SetValue(SetsTargetProperty, value);
 
+    public static readonly DependencyProperty ReviewCommandProperty = DependencyProperty.RegisterAttached(
+        "ReviewCommand", typeof(ICommand), typeof(TeachingTableKeyBehavior), new PropertyMetadata(null, OnReviewChanged));
+
+    public static ICommand? GetReviewCommand(DependencyObject element) => (ICommand?)element.GetValue(ReviewCommandProperty);
+    public static void SetReviewCommand(DependencyObject element, ICommand? value) => element.SetValue(ReviewCommandProperty, value);
+
+    private static void OnReviewChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not FrameworkElement row) return;
+        row.PreviewKeyDown -= ApplyReview;
+        if (e.NewValue is not ICommand command) return;
+        row.PreviewKeyDown += ApplyReview;
+        row.Dispatcher.InvokeAsync(() =>
+        {
+            if (row.IsVisible && ReferenceEquals(GetReviewCommand(row), command)) row.BringIntoView();
+        }, DispatcherPriority.Loaded);
+    }
+
+    // A focused button handles Enter before a parent KeyBinding can see it.
+    private static void ApplyReview(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control ||
+            sender is not FrameworkElement row || GetReviewCommand(row) is not { } command) return;
+        e.Handled = true;
+        if (!e.IsRepeat && command.CanExecute(null)) command.Execute(null);
+    }
+
     private static void OnFieldChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not TextBox box) return;
         box.PreviewKeyDown -= OnPreviewKeyDown; box.GotKeyboardFocus -= OnGotFocus;
+        box.Loaded -= OnNameLoaded;
+        if (e.NewValue is "name") box.Loaded += OnNameLoaded;
         if (e.NewValue is string) { box.PreviewKeyDown += OnPreviewKeyDown; box.GotKeyboardFocus += OnGotFocus; }
+    }
+
+    private static void OnNameLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox { DataContext: AxisTeachingRow { FocusNameOnLoad: true } row } box) return;
+        row.FocusNameOnLoad = false;
+        if (box.IsVisible && box.IsEnabled && !box.IsReadOnly) box.Focus();
     }
 
     private static void OnSetsTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -53,13 +104,20 @@ public static class TeachingTableKeyBehavior
 
     private static void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (sender is TextBox { DataContext: AxisTeachingTableViewModel { HasSearchText: true } search } &&
+            e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            search.ClearSearchCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         if (sender is not TextBox { DataContext: AxisTeachingRow row } box || FindTable(box) is not { } host || host.DataContext is not AxisTeachingTableViewModel table) return;
         if (e.Key == Key.Escape && box.GetValue(EntryTextProperty) is string entry)
         {
             box.Text = entry; box.SelectAll(); e.Handled = true;
             return;
         }
-        if (e.Key != Key.Enter) return;
+        if (e.Key != Key.Enter || Keyboard.Modifiers == ModifierKeys.Control) return;
         e.Handled = true;
         if (GetField(box) == "name") { Focus(host, row, "value"); return; }
         var rows = table.PageRows; var index = rows.ToList().IndexOf(row);

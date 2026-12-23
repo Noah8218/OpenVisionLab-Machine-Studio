@@ -39,9 +39,10 @@ internal sealed class SequenceDraftReviewDialogViewModel : ViewModelBase
     {
         var target = string.IsNullOrWhiteSpace(step.TargetId) ? null
             : ScreenNames.TryTarget(plan.Project, step.TargetId) ?? OpenVisionLanguageService.T("ScreenName.UnknownDevice");
-        var next = string.IsNullOrWhiteSpace(step.NextStepId) ? null : "→  " + ScreenNames.Step(plan.Definition, step.NextStepId);
+        var source = OpenVisionLab.Machine.Recipes.RecipeCopyService.ExampleSourceId(plan.Project);
+        var next = string.IsNullOrWhiteSpace(step.NextStepId) ? null : "→  " + ScreenNames.StepWithSource(plan.Definition, step.NextStepId, source);
         var detail = string.Join("  ", new[] { target, string.IsNullOrWhiteSpace(step.Parameter) ? null : step.Parameter, next }.Where(part => part is not null));
         var ids = string.Join(" · ", new[] { step.TargetId, step.NextStepId }.Where(id => !string.IsNullOrWhiteSpace(id)));
-        return new(step.Name, detail, ScreenNames.IdTip(ids));
+        return new(ScreenNames.StepLabel(step, plan.Definition.Id, source), detail, ScreenNames.IdTip(ids));
     }
 }

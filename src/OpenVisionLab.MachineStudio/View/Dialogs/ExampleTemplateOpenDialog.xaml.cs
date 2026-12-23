@@ -14,7 +14,8 @@ public partial class ExampleTemplateOpenDialog : Window
         _viewModel = new ExampleTemplateOpenDialogViewModel();
         DataContext = _viewModel;
         InitializeComponent();
-        MaxHeight = Math.Min(MaxCardHeight, SystemParameters.WorkArea.Height);
+        Height = MaxCardHeight;
+        WindowWorkArea.Track(this);
         _viewModel.CloseRequested += OnCloseRequested;
         Closed += (_, _) => _viewModel.CloseRequested -= OnCloseRequested;
     }
@@ -30,13 +31,7 @@ public partial class ExampleTemplateOpenDialog : Window
     {
         var dialog = new ExampleTemplateOpenDialog();
         if (owner is not null) dialog.Owner = owner;
-        // 폭은 XAML 고정값(668)이고 SizeToContent=Height라 ShellScale이 폭을 키우지 않는다. 내용만 1.15배 커져 오른쪽이 잘리므로 폭 · 높이 상한을 배율만큼 미리 키운다.
-        if (owner is { ActualWidth: > 0, ActualHeight: > 0 })
-        {
-            var scale = OpenVisionLab.MachineStudio.View.Shell.ShellScale.GetScale(owner.ActualWidth, owner.ActualHeight);
-            dialog.Width *= scale;
-            dialog.MaxHeight = Math.Min(MaxCardHeight * scale, SystemParameters.WorkArea.Height);
-        }
+        // ShellScale scales manual window dimensions and their content together.
         return dialog.ShowDialog() == true ? dialog : null;
     }
 

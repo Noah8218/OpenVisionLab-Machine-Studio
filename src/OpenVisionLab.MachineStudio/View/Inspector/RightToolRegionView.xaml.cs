@@ -20,10 +20,12 @@ public partial class RightToolRegionView : UserControl
         try { InitializeComponent(); }
         finally { Sequence.SequenceInspectorStartup.DeferContentScope--; }
         Loaded += (_, _) => HookFieldNavigation(); // 시안 v24 E11 · E12 · E21 · E22: 목차 · 칸 검색 · 입력 키 규칙(RightToolRegionView.FieldNavigation.cs)
+        void LoadInspectionSetup() => InspectionSetupHost.Content = (DataContext as MainViewModel)?.InspectionLink?.CreateSetupView();
+        var inspectionSetup = new Startup.StartupDeferredView(InspectionSetupHost, LoadInspectionSetup);
         DataContextChanged += (_, e) =>
         {
             if (_stepModeNavigation is not null) _stepModeNavigation.PropertyChanged -= OnStepModeNavigationChanged;
-            InspectionSetupHost.Content = (e.NewValue as MainViewModel)?.InspectionLink?.CreateSetupView();
+            if (inspectionSetup.IsCreated) LoadInspectionSetup();
             _stepModeNavigation = (e.NewValue as MainViewModel)?.Navigation;
             if (_stepModeNavigation is not null) _stepModeNavigation.PropertyChanged += OnStepModeNavigationChanged;
             ApplyEquipmentStepMode();
@@ -122,7 +124,7 @@ public partial class RightToolRegionView : UserControl
         FocusError(this);
         static bool FocusError(DependencyObject parent)
         {
-            if (parent is Control { IsVisible: true, Tag: string { Length: > 0 } } field && field is TextBox or ComboBox)
+            if (parent is Control { IsVisible: true, IsEnabled: true, Tag: true or string { Length: > 0 } } field && field is TextBox or ComboBox)
             {
                 field.BringIntoView();
                 field.Focus();

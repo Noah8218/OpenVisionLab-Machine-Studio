@@ -19,6 +19,8 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 public sealed record LayoutPropertyOption(string Id, string DisplayName, bool IsEnabled = true)
 {
     // 선택 상자 항목 · 값의 접근성 이름은 항목의 ToString이다. record 기본값은 "LayoutPropertyOption { Id = … }"라 화면 글을 돌려준다(역할 검증 2회차).
+    internal Func<string?>? Preview { get; init; }
+    public string? PreviewText => Preview?.Invoke();
     public override string ToString() => DisplayName;
 }
 
@@ -108,6 +110,9 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     private OpenVisionLab.MachineStudio.Extensibility.IStudioAxisTeachingEditor? _teaching;
     private readonly Func<OpenVisionLab.MachineStudio.Extensibility.StudioAxisTeachingTarget, OpenVisionLab.MachineStudio.Extensibility.IStudioAxisTeachingEditor?>? _createAxisTeaching;
 
+    internal LayoutEditHistory? EditHistory { get; init; }
+    internal Func<bool>? IsDragPreview { get; init; }
+
     internal LayoutComponentEditorViewModel(
         MachineProjectDocument project,
         MachineLayoutDefinition layout,
@@ -139,15 +144,6 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
             ? project.Axes.FirstOrDefault(axis => string.Equals(axis.Id, _component.BehaviorBindingId, StringComparison.Ordinal))
             : null;
 
-        BehaviorBindingOptions = BuildBehaviorBindingOptions(project, layout, _component);
-        DigitalInputOptions = BuildChannelOptions(project, ChannelKind.DigitalInput);
-        DigitalOutputOptions = BuildChannelOptions(project, ChannelKind.DigitalOutput);
-        var layoutTags = DeviceDisplayTag.ForLayout(project, layout);
-        TargetComponentOptions = layout.Components
-            .Where(component => !string.Equals(component.Id, _component.Id, StringComparison.Ordinal))
-            .Select(component => ToOption(component, layoutTags))
-            .ToArray();
-        // spec5:775의 "〈이름〉 (〈ID〉)"는 사용자 지시 2026-12-03(화면 글에 내부 ID를 쓰지 않음)으로 "이름 · 태그"(예: 검사 컨베이어 · CV-01)로 바꿨다. 같은 이름도 태그로 구분된다.
         UnitOptions = BuildUnitOptions(project);
 
         DiscardPlacementDraft();
@@ -161,8 +157,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         _applyCalculatedFovCommand = new RelayCommand(_ => ApplyCalculatedFov(), _ => CanApplyCalculatedFov());
         _discardSettingsDraftCommand = new RelayCommand(_ => DiscardSettingsDraft(), _ => HasPendingSettingsDraft || SettingsDraftError.Length > 0, useCommandManagerRequery: false);
         _discardInspectorDraftCommand = new RelayCommand(_ => DiscardInspectorDraft(), _ => HasPendingInspectorDraft || HasPlacementValidationErrors || SettingsDraftError.Length > 0, useCommandManagerRequery: true);
-        PropertyChanged += OnInspectorDraftSummaryChanged;
-        PickCommand = new RelayCommand(id => TogglePick(id as string ?? string.Empty), _ => !_disposed && _canEditDefinition(), useCommandManagerRequery: true);
+        PickCommand = new RelayCommand(id => TogglePick(id as string ?? string.Empty), id => id is string field && CanPickRelation(field), useCommandManagerRequery: true);
         DiscardSettingsDraft();
         _item.PropertyChanged += OnItemPropertyChanged;
         Validate();
@@ -446,7 +441,18 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     public string DraftName
     {
         get => _draftName;
-        set { if (SetProperty(ref _draftName, value ?? string.Empty)) OnPlacementDraftChanged("name"); }
+        set
+        {
+            if (!SetProperty(ref _draftName, value ?? string.Empty)) return;
+            OnPropertyChanged(nameof(DisplayDraftName));
+            OnPlacementDraftChanged("name");
+        }
+    }
+
+    public string DisplayDraftName
+    {
+        get => IsNameDraft ? DraftName : ScreenNames.ExampleLabel(_project, "Part", _component.Id, DraftName);
+        set { if (value != DisplayDraftName) DraftName = value; }
     }
 
     public string DraftXText
@@ -676,11 +682,16 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         DraftFootprintWidthText = FormatCoordinate(_baselineFootprintWidth);
         DraftFootprintDepthText = FormatCoordinate(_baselineFootprintDepth);
         DraftVerticalHeightText = FormatDraftVerticalHeight(_baselineVerticalHeight);
+        if (_placementErrors.Count > 0)
+        {
+            _placementErrors.Clear();
+            NotifyInspectorErrors();
+        }
         PlacementDraftError = string.Empty;
         OnPropertyChanged(nameof(DraftInstallationHeightText));
         OnPropertyChanged(nameof(DraftEquipmentXText));
         OnPropertyChanged(nameof(HasPendingPlacementDraft));
-        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        NotifyInspectorDraftChanged();
         OnPropertyChanged(nameof(DraftSummaryText));
         NotifyPlacementFieldDrafts();
         _applyPlacementDraftCommand?.RaiseCanExecuteChanged();
@@ -719,8 +730,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         if (settingsPending && !TryValidateSettingsDraft(out settingsUpdate, placementPending ? placement.PositionDepth : null)) return false;
         if (_applySettingsDraft is null)
             return TryApplyPlacementDraft() && TryApplyAxisDriveDraft();
-        if (settingsPending) { LayoutAuthoringHistoryViewModel.PendingSequenceBefore = (_project, new LayoutEditHistory().CaptureSequences(_project)); LayoutAuthoringHistoryViewModel.PendingEditName = RelationEditName(); }
-        try { if (!_applySettingsDraft(() =>
+        if (!CommitInspectorEdit(settingsPending, () =>
         {
             if (placementPending)
             {
@@ -749,8 +759,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
             settingsUpdate?.Invoke();
             // Finish this draft before the layout owner publishes the committed definition.
             DiscardInspectorDraft();
-        })) return false; }
-        finally { LayoutAuthoringHistoryViewModel.PendingSequenceBefore = null; LayoutAuthoringHistoryViewModel.PendingEditName = null; }
+        })) return false;
         FlushPairNotice();
         return true;
     }
@@ -772,12 +781,17 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     public bool HasPlacementDepthError => PlacementDepthError.Length > 0;
     public bool HasPlacementHeightError => PlacementHeightError.Length > 0;
     public bool HasPlacementValidationErrors => _placementErrors.Count > 0;
+    public bool HasInspectorValidationErrors => HasPlacementValidationErrors || HasSettingsValidationErrors;
+    public string InspectorValidationSummary => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.ErrorCountFormat"),
+        _placementErrors.Count + SettingsFields.Count(field => field.HasError));
     public string PlacementValidationSummary => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.ErrorCountFormat"), _placementErrors.Count);
     public bool HasSettingsValidationErrors => SettingsFields.Any(field => field.HasError);
     public string SettingsValidationSummary => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("R24.ErrorCountFormat"), SettingsFields.Count(field => field.HasError));
     private string PlacementError(string id) => _placementErrors.GetValueOrDefault(id) ?? string.Empty;
     private void NotifyInspectorErrors()
     {
+        OnPropertyChanged(nameof(HasInspectorValidationErrors));
+        OnPropertyChanged(nameof(InspectorValidationSummary));
         foreach (var property in new[] { nameof(PlacementNameError), nameof(PlacementUnitError), nameof(PlacementXError), nameof(PlacementYError), nameof(PlacementZError),
             nameof(PlacementLengthError), nameof(PlacementDepthError), nameof(PlacementHeightError), nameof(HasPlacementNameError), nameof(HasPlacementUnitError), nameof(HasPlacementXError), nameof(HasPlacementYError), nameof(HasPlacementZError), nameof(HasPlacementLengthError), nameof(HasPlacementDepthError), nameof(HasPlacementHeightError), nameof(HasPlacementValidationErrors), nameof(PlacementValidationSummary), nameof(HasSettingsValidationErrors), nameof(SettingsValidationSummary) }) OnPropertyChanged(property);
     }
@@ -795,11 +809,12 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     }
     private static string FieldMessage(string key, string name, bool topic, string range, string input = "") =>
         string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), name, Particle(name, topic), range, input);
-    private static string NumberError(string text, double minimum, double maximum, string name, bool integer = false, string unit = "", bool positive = false)
+    private static string NumberError(string text, double minimum, double maximum, string name, out double value, bool integer = false, string unit = "", bool positive = false)
     {
+        value = 0;
         var range = string.Format(CultureInfo.CurrentCulture, "{0}~{1}{2}", minimum, maximum, unit.Length == 0 ? "" : " " + unit);
         if (string.IsNullOrWhiteSpace(text)) return FieldMessage("R24.FieldEmpty", name, false, range);
-        if (!NumericExpression.TryEvaluate(text, out var value)) return FieldMessage("R24.FieldNotNumber", name, true, range, text.Trim());
+        if (!NumericExpression.TryEvaluate(text, out value)) return FieldMessage("R24.FieldNotNumber", name, true, range, text.Trim());
         if (positive && value <= 0) return FieldMessage("R24.PositiveRequired", name, false, range, text.Trim());
         if (integer && value != Math.Truncate(value)) return OpenVisionLanguageService.T("R24.IntegerRequired");
         // spec5:1808 · 1770: 범위 밖은 "〈이름〉은/는 〈범위〉 범위로 입력하세요 (입력값: x)."
@@ -815,16 +830,22 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         var dot = inner.IndexOf(" · ", StringComparison.Ordinal);
         return (dot >= 0 ? inner[..dot] : inner).Trim();
     }
-    private bool TryValidateEquipmentPlacement()
+    private bool TryValidateEquipmentPlacement(string? only = null)
     {
-        _placementErrors.Clear();
-        var nameLength = DraftName.Trim().Length;
-        if (nameLength == 0) _placementErrors["name"] = OpenVisionLanguageService.T("R24.NameRequired");
-        else if (nameLength > 60) _placementErrors["name"] = OpenVisionLanguageService.T("R24.NameTooLong");
-        if (!ShowWorkpieceProperties && !UnitOptions.Any(option => option.Id == DraftUnitId)) _placementErrors["unit"] = OpenVisionLanguageService.T("R24.UnitRequired");
+        if (only is null) _placementErrors.Clear();
+        else _placementErrors.Remove(only);
+        if (only is null or "name")
+        {
+            var nameLength = DraftName.Trim().Length;
+            if (nameLength == 0) _placementErrors["name"] = OpenVisionLanguageService.T("R24.NameRequired");
+            else if (nameLength > 60) _placementErrors["name"] = OpenVisionLanguageService.T("R24.NameTooLong");
+        }
+        if (only is null or "unit" && !ShowWorkpieceProperties && !UnitOptions.Any(option => option.Id == DraftUnitId))
+            _placementErrors["unit"] = OpenVisionLanguageService.T("R24.UnitRequired");
         void Check(string id, string text, double minimum, double maximum, string name, string unit = "mm")
         {
-            var error = NumberError(text, minimum, maximum, name, unit: unit);
+            if (only is not null && (id != only || IsPartialExpression(text))) return;
+            var error = NumberError(text, minimum, maximum, name, out _, unit: unit);
             if (error.Length > 0) _placementErrors[id] = error;
         }
         if (ShowWorkpieceProperties)
@@ -898,7 +919,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         {
             OnPropertyChanged(nameof(ShowAxisDriveProperties));
             OnPropertyChanged(nameof(HasPendingAxisDriveDraft));
-            OnPropertyChanged(nameof(HasPendingInspectorDraft));
+            NotifyInspectorDraftChanged();
             return;
         }
         _baselineAxisMin = _axis.SoftLimitMin ?? 0;
@@ -911,7 +932,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         DraftAxisSpeedText = FormatCoordinate(_baselineAxisSpeed);
         AxisDriveDraftError = string.Empty;
         OnPropertyChanged(nameof(HasPendingAxisDriveDraft));
-        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        NotifyInspectorDraftChanged();
         OnPropertyChanged(nameof(ShowAxisDriveProperties));
     }
 
@@ -1142,22 +1163,20 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("V26A.DraftCount"), count)
         : OpenVisionLanguageService.T("V26A.DraftNone");
 
-    private void OnInspectorDraftSummaryChanged(object? sender, PropertyChangedEventArgs e)
+    private void NotifyInspectorDraftChanged()
     {
-        if (e.PropertyName is nameof(PendingInspectorChangeCount) or nameof(InspectorDraftStateText) or nameof(CameraSummaryFovText)
-            or nameof(CameraSummaryResolutionText) or nameof(CameraSummaryMmPerPixelText) or nameof(CameraSummaryNinePixelAreaText) or nameof(IsCameraSummaryDraft)) return;
-        if (e.PropertyName is nameof(HasPendingInspectorDraft) or nameof(HasPendingPlacementDraft) or nameof(HasPendingSettingsDraft)
-            || e.PropertyName?.StartsWith("Draft", StringComparison.Ordinal) == true)
-        {
-            OnPropertyChanged(nameof(PendingInspectorChangeCount));
-            OnPropertyChanged(nameof(InspectorDraftStateText));
-            OnPropertyChanged(nameof(CameraSummaryFovText));
-            OnPropertyChanged(nameof(CameraSummaryResolutionText));
-            OnPropertyChanged(nameof(CameraSummaryMmPerPixelText));
-            OnPropertyChanged(nameof(CameraSummaryNinePixelAreaText));
-            OnPropertyChanged(nameof(IsCameraSummaryDraft));
-            RefreshFieldProblems();
-        }
+        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        if (_discardInspectorDraftCommand is null) return;
+        _discardInspectorDraftCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(PendingInspectorChangeCount));
+        OnPropertyChanged(nameof(InspectorDraftStateText));
+        OnPropertyChanged(nameof(CameraSummaryFovText));
+        OnPropertyChanged(nameof(CameraSummaryResolutionText));
+        OnPropertyChanged(nameof(CameraSummaryMmPerPixelText));
+        OnPropertyChanged(nameof(CameraSummaryNinePixelAreaText));
+        OnPropertyChanged(nameof(IsCameraSummaryDraft));
+        RefreshFieldProblems();
+        RefreshConnectionHint();
     }
 
     /// <summary>
@@ -1283,27 +1302,29 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         }
     }
 
+    // 두 적용 경로 모두 위치표와 연결 스텝을 같은 편집으로 기록한다. 중첩 호출은 바깥 기록을 보존한다.
+    private bool CommitInspectorEdit(bool settingsPending, Action update)
+    {
+        if (_applySettingsDraft is null) return false;
+        if (!settingsPending) return _applySettingsDraft(update);
+
+        using var edit = EditHistory?.BeginEdit(RelationEditName(), _project);
+        return _applySettingsDraft(update);
+    }
+
     public bool TryApplySettingsDraft()
     {
         if (_disposed || !_canEditDefinition()) return false;
         if (_teaching?.IsBatchReview == true) return _teaching.TryApplyBatch();
         if (!HasPendingSettingsDraft) { SettingsDraftError = string.Empty; return true; }
         if (!TryValidateSettingsDraft(out var update)) return false;
-        // 적용 중 스텝 이름도 바뀔 수 있으므로 변경 전 시퀀스 조각을 기록에 넘긴다(기록은 변경 뒤에 만들어져 이 값이 없으면 되돌려도 이름이 안 돌아온다).
-        LayoutAuthoringHistoryViewModel.PendingSequenceBefore = (_project, new LayoutEditHistory().CaptureSequences(_project));
-        var applied = false;
-        LayoutAuthoringHistoryViewModel.PendingEditName = RelationEditName();
-        try
+        var applied = CommitInspectorEdit(true, () =>
         {
-            applied = _applySettingsDraft is not null && _applySettingsDraft(() =>
-            {
-                update!();
-                DiscardSettingsDraft();
-                DiscardAxisDriveDraft();
-                DiscardPlacementDraft();
-            });
-        }
-        finally { LayoutAuthoringHistoryViewModel.PendingSequenceBefore = null; LayoutAuthoringHistoryViewModel.PendingEditName = null; }
+            update!();
+            DiscardSettingsDraft();
+            DiscardAxisDriveDraft();
+            DiscardPlacementDraft();
+        });
         if (!applied)
         {
             SettingsDraftError = OpenVisionLanguageService.T("Equipment.PlacementDraftUnavailable");
@@ -1372,18 +1393,11 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
             var ioText = ioField.Value.Trim();
             if (ioText.Length == 0) continue;
             if (!NumericExpression.TryEvaluate(ioText, out _)) { ioField.Value = string.Empty; fields[ioField.Id] = string.Empty; continue; }
-            ioField.SetError(NumberError(ioText, ioField.Minimum, ioField.Maximum, ioField.CaptionText, integer: true));
+            ioField.SetError(NumberError(ioText, ioField.Minimum, ioField.Maximum, ioField.CaptionText, out _, integer: true));
         }
         foreach (var field in SettingsFields.Where(field => field.IsNumeric))
         {
-            if (field.Id == "scanLength" && field.IsHidden) continue;
-            // R5R1: P3이 없으면 NG 놓기 위치 칸은 비어 있어도 된다(둘 다 비면 P3을 만들지 않는다).
-            if (field.Id is "ngX" or "ngY" && field.Value.Trim().Length == 0 && LinkedDevice?.Robot?.Points.Any(point => point.Id == "p3") != true) continue;
-            // 시안 v26: 촬영 간격이 비어 있으면 제품 길이를 고르게 나눈다(저장하지 않음).
-            if (field.Id is "pitchX" or "pitchY" && field.Value.Trim().Length == 0) continue;
-            var error = NumberError(field.Value, field.Minimum, field.Maximum, field.OutlineCaptionText, field.IsInteger, FieldUnit(field.OutlineUnitText), positive: PositiveFieldIds.Contains(field.Id));
-            field.SetError(error);
-            if (error.Length == 0) values[field.Id] = double.Parse(field.Value, CultureInfo.CurrentCulture);
+            if (ValidateNumericField(field, live: false) is { } number) values[field.Id] = number;
         }
         NotifyInspectorErrors();
         if (HasSettingsValidationErrors)
@@ -1420,8 +1434,18 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
                     NotifyInspectorErrors();
                     return false;
                 }
+                var links = _teaching?.PendingLinks ?? [];
                 var stepTarget = _teaching?.PendingStepTarget;
                 if (stepTarget is not null && (!stepTarget.IsCurrent(_project, _axis) || !teaching.ContainsKey(stepTarget.PositionName)))
+                {
+                    SettingsDraftError = OpenVisionLanguageService.T("Teaching.ReviewChanged");
+                    return false;
+                }
+                Action? applyCaptureOffset = null;
+                if (_teaching?.PendingCaptureOffset is { } offset &&
+                    (stepTarget is null || HasPendingPlacementDraft || HasPendingAxisDriveDraft ||
+                     SettingsFields.Any(field => field.Id != "teach" && !field.IsToggle && field.Value != field.Baseline) ||
+                     (applyCaptureOffset = offset.Prepare(_project, _axis, stepTarget, teaching[stepTarget.PositionName])) is null))
                 {
                     SettingsDraftError = OpenVisionLanguageService.T("Teaching.ReviewChanged");
                     return false;
@@ -1431,7 +1455,9 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
                 {
                     _axis.SoftLimitMin = V("min"); _axis.SoftLimitMax = V("max"); _axis.HomePosition = V("home"); _axis.MaxVelocity = V("speed");
                     if (_teaching is not null) _axis.TeachingPositions = new Dictionary<string, double>(teaching, StringComparer.Ordinal);
+                    foreach (var (target, newName) in links) target.Step.TeachingPositionName = newName;
                     if (stepTarget is not null) stepTarget.Step.Parameter = teaching[stepTarget.PositionName].ToString("R", CultureInfo.InvariantCulture);
+                    applyCaptureOffset?.Invoke();
                     if (table is null) return;
                     // S1: 분할 수 · 반지름은 같은 적용(편집 1건)으로 바꾸고, 원판 크기는 만들 때와 같은 2 × (반지름 + 40 mm)로 맞춘다.
                     table.StationCount = (int)V("stations");
@@ -1896,7 +1922,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
                 break;
             case LayoutComponentKind.Camera:
                 var camera = LinkedDevice?.Camera; var geometry = camera?.Geometry; var fov = camera?.NumericalInput?.FieldOfView ?? 120;
-                Choice("mount", (geometry is not null ? geometry.AxisId : camera?.NumericalInput?.AxisId) ?? string.Empty, new[] { new LayoutPropertyOption(string.Empty, OpenVisionLanguageService.T("R24.FixedMount")) }.Concat(_project.Axes.Where(axis => IsMountAxisChoice(axis.Id, geometry is not null ? geometry.AxisId : camera?.NumericalInput?.AxisId)).Select(axis => new LayoutPropertyOption(axis.Id, ScreenNames.AxisName(_project, axis.Id)))).ToArray()); fields[^1].FullWidth = true;
+                Choice("mount", (geometry is not null ? geometry.AxisId : camera?.NumericalInput?.AxisId) ?? string.Empty, new[] { new LayoutPropertyOption(string.Empty, OpenVisionLanguageService.T("R24.FixedMount")) }.Concat(_project.Axes.Where(axis => IsMountAxisChoice(axis.Id, geometry is not null ? geometry.AxisId : camera?.NumericalInput?.AxisId)).Select(axis => new LayoutPropertyOption(axis.Id, ScreenNames.MountLabel(_project, _layoutDefinition, axis.Id)) { Preview = () => MountPreview(axis.Id) })).ToArray()); fields[^1].FullWidth = true;
                 var mountField = fields[^1];
                 bool mountedOnAxis = mountField.Value.Length > 0;
                 if (mountedOnAxis)
@@ -2170,17 +2196,35 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         return time;
     }
 
+    private static bool IsPartialExpression(string text) =>
+        text.TrimEnd() is [.., '+' or '-' or '*' or '/' or '('];
+
+    private double? ValidateNumericField(EquipmentInspectorField field, bool live)
+    {
+        if (field.Id == "scanLength" && field.IsHidden) return null;
+        if (string.IsNullOrWhiteSpace(field.Value) &&
+            (field.Id is "pitchX" or "pitchY" ||
+             field.Id is "ngX" or "ngY" && LinkedDevice?.Robot?.Points.Any(p => p.Id == "p3") != true)) return null;
+        if (live && IsPartialExpression(field.Value)) return null;
+        var error = NumberError(field.Value, field.Minimum, field.Maximum, field.OutlineCaptionText, out var value,
+            field.IsInteger, FieldUnit(field.OutlineUnitText), PositiveFieldIds.Contains(field.Id));
+        field.SetError(error);
+        return error.Length == 0 ? value : null;
+    }
+
     private void OnSettingsDraftChanged()
     {
+        foreach (var field in SettingsFields.Where(field => field.IsNumeric && field.IsDraft && !field.IsHidden))
+            ValidateNumericField(field, live: true);
         NotifyInspectorErrors();
-        SettingsDraftError = string.Empty;
+        SettingsDraftError = SettingsFields.FirstOrDefault(field => field.HasError)?.ErrorText ?? string.Empty;
         OnPropertyChanged(nameof(HasPendingSettingsDraft));
         OnPropertyChanged(nameof(IsCameraAxisMounted));
         OnPropertyChanged(nameof(ShowEquipmentPlacementX));
         OnPropertyChanged(nameof(IoChannelWarnings));
         OnPropertyChanged(nameof(IoChannelAddressText));
         OnPropertyChanged(nameof(DraftSummaryText));
-        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        NotifyInspectorDraftChanged();
         _discardSettingsDraftCommand?.RaiseCanExecuteChanged();
     }
 
@@ -2191,14 +2235,39 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         ? ("—", ChannelName(_component.BehaviorBindingId))
         : (ChannelName(_component.BehaviorBindingId), ChannelName(_project.Channels.FirstOrDefault(channel => channel.Kind == ChannelKind.DigitalInput && channel.Id == _component.Id + ".in")?.Id));
 
-    public IReadOnlyList<LayoutPropertyOption> BehaviorBindingOptions { get; }
-    public IReadOnlyList<LayoutPropertyOption> DigitalInputOptions { get; }
-    public IReadOnlyList<LayoutPropertyOption> DigitalOutputOptions { get; }
-    public IReadOnlyList<LayoutPropertyOption> TargetComponentOptions { get; }
-    public IReadOnlyList<LayoutPropertyOption> ConveyorComponentOptions => _layoutDefinition.Components
-        .Where(component => LayoutComponentAuthoringService.IsMaterialCarrier(component, _component.UnitId, _project.Devices))
-        .Select(component => new LayoutPropertyOption(component.Id, ScreenLabel(component.Name, null))).ToArray();
-    public IReadOnlyList<LayoutPropertyOption> UnitOptions { get; }
+    private IReadOnlyList<LayoutPropertyOption>? _bindingOptions, _inputOptions, _outputOptions, _targetOptions;
+
+    // Most selections never open a signal or binding picker. Keep these lists local to this editor.
+    public IReadOnlyList<LayoutPropertyOption> BehaviorBindingOptions =>
+        _bindingOptions ??= BuildBehaviorBindingOptions(_project, _layoutDefinition, _component);
+    public IReadOnlyList<LayoutPropertyOption> DigitalInputOptions =>
+        _inputOptions ??= BuildChannelOptions(_project, ChannelKind.DigitalInput);
+    public IReadOnlyList<LayoutPropertyOption> DigitalOutputOptions =>
+        _outputOptions ??= BuildChannelOptions(_project, ChannelKind.DigitalOutput);
+
+    public IReadOnlyList<LayoutPropertyOption> TargetComponentOptions
+    {
+        get
+        {
+            if (_targetOptions is not null) return _targetOptions;
+            var tags = DeviceDisplayTag.ForLayout(_project, _layoutDefinition);
+            return _targetOptions = _layoutDefinition.Components
+                .Where(component => !string.Equals(component.Id, _component.Id, StringComparison.Ordinal))
+                .Select(component => ToOption(component, tags)).ToArray();
+        }
+    }
+
+    public IReadOnlyList<LayoutPropertyOption> ConveyorComponentOptions
+    {
+        get
+        {
+            var tags = DeviceDisplayTag.ForLayout(_project, _layoutDefinition);
+            return _layoutDefinition.Components
+                .Where(component => LayoutComponentAuthoringService.IsMaterialCarrier(component, _component.UnitId, _project.Devices))
+                .Select(component => ToOption(component, tags)).ToArray();
+        }
+    }
+    public IReadOnlyList<LayoutPropertyOption> UnitOptions { get; private set; }
     public IReadOnlyList<LayoutPropertyOption> EquipmentUnitOptions => UnitOptions.Where(option => option.Id.Length > 0 || UnitOptions.Count == 1)
         .Select(option => new LayoutPropertyOption(option.Id, option.DisplayName.EndsWith(" / " + option.Id, StringComparison.Ordinal) ? option.DisplayName[..^(option.Id.Length + 3)] : option.DisplayName)).ToArray();
     public IReadOnlyList<LayoutPropertyOption> InspectionStateOptions =>
@@ -2346,6 +2415,15 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
 
     public void RefreshLocalization()
     {
+        _bindingOptions = _inputOptions = _outputOptions = _targetOptions = null;
+        OnPropertyChanged(nameof(BehaviorBindingOptions));
+        OnPropertyChanged(nameof(DigitalInputOptions));
+        OnPropertyChanged(nameof(DigitalOutputOptions));
+        OnPropertyChanged(nameof(TargetComponentOptions));
+        UnitOptions = BuildUnitOptions(_project);
+        OnPropertyChanged(nameof(UnitOptions));
+        OnPropertyChanged(nameof(EquipmentUnitOptions));
+        OnPropertyChanged(nameof(DisplayDraftName));
         RefreshCameraExits();
         OnPropertyChanged(nameof(KindText));
         OnPropertyChanged(nameof(PaneTitle));
@@ -2365,33 +2443,77 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         _teaching?.Detach();
     }
 
-    private static readonly string[] RelationFieldIds = ["mount", "trigIn", "light", "conveyor"];
+    private static readonly string[] RelationFieldIds = ["mount", "trigIn", "light", "conveyor", "pushExit"];
+    internal static bool IsSceneRelation(string id) => Array.IndexOf(RelationFieldIds, id) >= 0;
 
-    /// <summary>R159 [장면에서 고르기]. 매개변수는 칸 ID(mount · trigIn · light · conveyor).</summary>
+    private void RefreshConnectionHint()
+    {
+        if (string.IsNullOrWhiteSpace(_component.UnitId) || _component.Kind is not (LayoutComponentKind.Camera or
+            LayoutComponentKind.FeedPosition or LayoutComponentKind.ExitPosition or LayoutComponentKind.PneumaticCylinder)) return;
+        var field = SettingsFields.FirstOrDefault(item => item.Id is "mount" or "conveyor" or "pushExit");
+        if (field?.Options is not { } options) return;
+        if (field.Value.Length != 0 || field.IsDraft || IsUnitDraft || IsXDraft || IsYDraft ||
+            field.Id == "mount" && SettingsFields.Any(item => item.Id == "trigMode" && item.Value == HardwareLineScanProfile.SourceValue) ||
+            field.Id == "pushExit" && _component.Preset is "gripper" or "vacuum" ||
+            field.Id == "conveyor" && (_component.MaterialSlots is not null || !string.IsNullOrEmpty(_component.MaterialConveyorId)))
+        {
+            field.ConnectionHint = string.Empty;
+            return;
+        }
+
+        // The selected value and option labels stay unchanged. Only rank choices already allowed by this field.
+        var allowed = options.Where(option => option.IsEnabled && option.Id.Length > 0);
+        var nearest = _layoutDefinition.Components.Where(part => part.UnitId == _component.UnitId &&
+                (field.Id != "mount" || part.Kind is LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage))
+            .Join(allowed, part => field.Id == "mount" ? part.BehaviorBindingId : part.Id, option => option.Id,
+                (part, option) => (option.DisplayName, Distance: Math.Pow(part.Transform.X - _item.CurrentX, 2) + Math.Pow(part.Transform.Y - _item.CurrentY, 2)))
+            .OrderBy(candidate => candidate.Distance).Take(2).ToArray();
+        if (nearest.Length == 0 || !double.IsFinite(nearest[0].Distance) ||
+            nearest.Length == 2 && nearest[0].Distance == nearest[1].Distance ||
+            allowed.Count(option => option.DisplayName == nearest[0].DisplayName) != 1)
+        {
+            field.ConnectionHint = string.Empty;
+            return;
+        }
+        var key = nearest.Length == 1 ? "Layout.Connection.OnlyChoice" : "Layout.Connection.Nearest";
+        field.ConnectionHint = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key), nearest[0].DisplayName);
+    }
+
+    /// <summary>R159 [장면에서 고르기]. 매개변수는 칸 ID(mount · trigIn · light · conveyor · pushExit).</summary>
     public ICommand PickCommand { get; }
     /// <summary>고르는 중이 아니면 null. 장면 뷰포트가 후보 윤곽 · 흐림 · 신호 목록을 이 값으로 그린다.</summary>
     public ScenePickSession? PickSession => _pick;
     public string? PickingFieldId => _pick?.FieldId;
 
+    private bool CanPickRelation(string id) =>
+        !_disposed && _canEditDefinition() && !HasPendingPlacementDraft && !HasPendingAxisDriveDraft &&
+        _teaching?.PendingStepTarget is null && !SettingsFields.Any(field => !field.IsToggle &&
+            field.Value != field.Baseline && field.Id != id && !(id == "trigIn" && field.Id == "trigMode"));
+
     private void TogglePick(string id)
     {
-        if (_disposed || !_canEditDefinition() || Array.IndexOf(RelationFieldIds, id) < 0) return;
+        if (_disposed || !_canEditDefinition() || !IsSceneRelation(id)) return;
         var again = _pick?.FieldId == id;
         EndPick();
-        if (again || SettingsFields.FirstOrDefault(field => field.Id == id) is not { Options: { } options }) return;
+        if (again || !CanPickRelation(id) || SettingsFields.FirstOrDefault(field => field.Id == id) is not { Options: { } options } field) return;
         var candidates = new Dictionary<string, (string DeviceName, IReadOnlyList<LayoutPropertyOption> Signals)>(StringComparer.Ordinal);
-        var named = options.Where(option => option.Id.Length > 0).ToArray();
+        var named = options.Where(option => option.Id.Length > 0 && option.IsEnabled).ToArray();
+        var tags = DeviceDisplayTag.ForLayout(_project, _layoutDefinition);
         foreach (var component in _layoutDefinition.Components.Where(component => !ReferenceEquals(component, _component)))
         {
             LayoutPropertyOption[] signals = id switch
             {
                 "mount" => component.Kind is LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage ? named.Where(option => option.Id == component.BehaviorBindingId).ToArray() : [],
-                "conveyor" => named.Where(option => option.Id == component.Id && option.IsEnabled).ToArray(),
+                "conveyor" or "pushExit" => named.Where(option => option.Id == component.Id && option.IsEnabled).ToArray(),
                 _ => _project.Devices.FirstOrDefault(device => IsSignalDevice(device, id == "trigIn" ? ChannelKind.DigitalInput : ChannelKind.DigitalOutput) && device.Id == component.BehaviorBindingId) is { } io ? named.Where(option => io.ChannelIds.Contains(option.Id)).ToArray() : []
             };
-            if (signals.Length > 0) candidates[component.Id] = (string.IsNullOrWhiteSpace(component.Name) ? component.Id : component.Name, signals);
+            if (signals.Length > 0) candidates[component.Id] = (ScreenLabel(component.Name == component.Id ? null : ScreenNames.ExampleLabel(_project, "Part", component.Id, component.Name ?? string.Empty), tags.GetValueOrDefault(component.Id)), signals);
         }
-        _pick = new ScenePickSession(id, OpenVisionLanguageService.T("V4Pick.Rel." + id), _component.Id, candidates, () => !_disposed && _canEditDefinition(), value => CommitPick(id, value), EndPick, text => ActionNotice?.Invoke(text, null, null));
+        var current = candidates.Where(pair => pair.Value.Signals.Any(option => option.Id == field.Baseline)).Take(2).ToArray();
+        _pick = new ScenePickSession(id, OpenVisionLanguageService.T("V4Pick.Rel." + id), _component.Id, candidates,
+            () => CanPickRelation(id), value => CommitPick(id, value), EndPick, text => ActionNotice?.Invoke(text, null, null),
+            current.Length == 1 ? current[0].Key : null);
+        field.IsPicking = true;
         OnPropertyChanged(nameof(PickSession));
         OnPropertyChanged(nameof(PickingFieldId));
     }
@@ -2399,6 +2521,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     private void EndPick()
     {
         if (_pick is null) return;
+        if (SettingsFields.FirstOrDefault(field => field.Id == _pick.FieldId) is { } active) active.IsPicking = false;
         _pick = null;
         OnPropertyChanged(nameof(PickSession));
         OnPropertyChanged(nameof(PickingFieldId));
@@ -2427,14 +2550,52 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     }
 
     // spec5 "장착 바꾸기": 축에 새로 얹으면 offX = 60, 같은 유닛 다른 카메라와 FOV가 겹치면 라이브러리 추가와 같은 간격 Δ만큼 비킨다. -1000~1000 mm로 자르기만 한다.
+    private static double SetMountOffset(MachineLayoutDefinition layout, MachineProjectDocument project, LayoutComponentDefinition part, VirtualCameraDefinition camera)
+    {
+        const double defaultOffset = 60;
+        camera.Geometry = camera.Geometry! with { OffsetX = defaultOffset };
+        var offset = Math.Clamp(defaultOffset + (LibraryAutoPlacement.CameraShift(layout, project, part) ?? 0), -1000, 1000);
+        camera.Geometry = camera.Geometry with { OffsetX = offset };
+        return offset;
+    }
+
+    private string? MountPreview(string axisId)
+    {
+        var stage = _layoutDefinition.Components.FirstOrDefault(part => part.BehaviorBindingId == axisId &&
+            part.Kind is LayoutComponentKind.LinearStage or LayoutComponentKind.RotaryStage);
+        var source = _project.Devices.FirstOrDefault(device => device.Id == _component.BehaviorBindingId);
+        if (stage is null || source?.Camera?.Geometry is not { } geometry) return null;
+
+        // The placement check only needs one editable component and one camera. Keep all other inputs read-only.
+        var part = new LayoutComponentDefinition
+        {
+            Id = _component.Id, Name = _component.Name, UnitId = _component.UnitId, Kind = _component.Kind,
+            BehaviorBindingId = source.Id, Transform = _component.Transform, Size = _component.Size,
+            VerticalEnvelope = _component.VerticalEnvelope, MountedOnComponentId = _component.MountedOnComponentId
+        };
+        var camera = new VirtualCameraDefinition { Geometry = geometry with { AxisId = axisId }, NumericalInput = source.Camera.NumericalInput };
+        var device = new DeviceDefinition { Id = source.Id, Kind = source.Kind, Camera = camera, MountPosition = source.MountPosition };
+        var layout = new MachineLayoutDefinition { Components = _layoutDefinition.Components.Select(item => item == _component ? part : item).ToList() };
+        var project = new MachineProjectDocument { Axes = _project.Axes, Devices = _project.Devices.Select(item => item == source ? device : item).ToList() };
+        var offset = geometry.AxisId == axisId ? geometry.OffsetX : SetMountOffset(layout, project, part, camera);
+        if (part.MountedOnComponentId is not null) part.MountedOnComponentId = stage.Id;
+        var report = LayoutClearance.Check(project, layout, part);
+        var tags = DeviceDisplayTag.ForLayout(_project, _layoutDefinition);
+        var title = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("V4Pick.MountPreview"),
+            ScreenNames.MountLabel(_project, _layoutDefinition, axisId), tags.GetValueOrDefault(stage.Id), offset, stage.Transform.RotationDegrees);
+        if (report.Selected.Unknown != LayoutClearance.Limit.None)
+            return title + Environment.NewLine + OpenVisionLanguageService.T("V4Pick.Unverified");
+        var overlaps = report.Comparisons.Where(hit => hit.Contact == LayoutClearance.Plane.Overlap).ToArray();
+        var names = overlaps.Take(3).Select(hit => ScreenLabel(null, tags.GetValueOrDefault(hit.Other.Part.Id)));
+        var summary = overlaps.Length == 0 ? OpenVisionLanguageService.T(report.Comparisons.Any(hit => hit.Other.Unknown != LayoutClearance.Limit.None)
+            ? "V4Pick.Unverified" : "Layout.Clearance.Empty") :
+            string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("V4Pick.Overlap"), overlaps.Length, string.Join(" · ", names));
+        return title + Environment.NewLine + summary;
+    }
+
     private void MountOnAxis(VirtualCameraDefinition camera, string axisId)
     {
-        const double DefaultOffset = 60;
-        camera.Geometry = camera.Geometry! with { OffsetX = DefaultOffset };
-        var cameraLayout = _project.Layouts.FirstOrDefault(layout => layout.Components.Contains(_component));
-        var shift = cameraLayout is null ? null : LibraryAutoPlacement.CameraShift(cameraLayout, _project, _component);
-        var offset = Math.Clamp(DefaultOffset + (shift ?? 0), -1000, 1000);
-        camera.Geometry = camera.Geometry with { OffsetX = offset };
+        var offset = SetMountOffset(_layoutDefinition, _project, _component, camera);
         var name = _item.CurrentName;
         var axisName = _project.Axes.FirstOrDefault(axis => axis.Id == axisId)?.Name ?? axisId;
         ActionNotice?.Invoke(string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("V4Pick.Moved"), name, Particle(name, topic: false), axisName, FormatCoordinate(offset)), null, null);
@@ -2526,6 +2687,26 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         if (editorProperty is not null)
         {
             OnPropertyChanged(editorProperty);
+            if (editorProperty is nameof(X) or nameof(Y) && IsDragPreview?.Invoke() == true)
+            {
+                // 장면에서 끄는 동안에는 적용 대기 중인 입력을 보존하고 배치 확정 시 한 번만 검증한다.
+                if (!HasPendingPlacementDraft)
+                {
+                    if (editorProperty == nameof(X))
+                    {
+                        _baselineX = _item.CurrentX;
+                        _draftConveyorStartText = null;
+                        SetProperty(ref _draftXText, FormatCoordinate(_baselineX), nameof(DraftXText));
+                        OnPropertyChanged(nameof(DraftEquipmentXText));
+                    }
+                    else
+                    {
+                        _baselineDepth = _item.CurrentY;
+                        SetProperty(ref _draftDepthText, FormatCoordinate(_baselineDepth), nameof(DraftDepthText));
+                    }
+                }
+                return;
+            }
             if (editorProperty == nameof(Name)) OnPropertyChanged(nameof(PaneTitle));
             if (editorProperty == nameof(BehaviorBindingId))
             {
@@ -2544,10 +2725,15 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
 
     private void OnPlacementDraftChanged(string? fieldId = null)
     {
-        if (fieldId is not null && _placementErrors.Remove(fieldId)) NotifyInspectorErrors();
-        PlacementDraftError = _placementErrors.Values.FirstOrDefault() ?? string.Empty;
+        if (_discardInspectorDraftCommand is not null && fieldId is not null && HasPendingPlacementDraft)
+            TryValidateEquipmentPlacement(fieldId);
+        else
+        {
+            if (fieldId is not null && _placementErrors.Remove(fieldId)) NotifyInspectorErrors();
+            PlacementDraftError = _placementErrors.Values.FirstOrDefault() ?? string.Empty;
+        }
         OnPropertyChanged(nameof(HasPendingPlacementDraft));
-        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        NotifyInspectorDraftChanged();
         OnPropertyChanged(nameof(DraftSummaryText));
         NotifyPlacementFieldDrafts();
         _applyPlacementDraftCommand?.RaiseCanExecuteChanged();
@@ -2558,7 +2744,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     {
         AxisDriveDraftError = string.Empty;
         OnPropertyChanged(nameof(HasPendingAxisDriveDraft));
-        OnPropertyChanged(nameof(HasPendingInspectorDraft));
+        NotifyInspectorDraftChanged();
         _applyAxisDriveDraftCommand?.RaiseCanExecuteChanged();
         _discardAxisDriveDraftCommand?.RaiseCanExecuteChanged();
     }
@@ -2580,7 +2766,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
     private static bool TryParseDimension(string text, out double value) =>
         TryParseCoordinate(text, out value) && value is >= 1 and <= 10000;
 
-    private void Validate()
+    internal void Validate()
     {
         MachineProjectLayoutValidationError[] errors = new MachineProjectLayoutValidator()
             .Validate(_project)
@@ -2705,7 +2891,7 @@ public sealed class LayoutComponentEditorViewModel : ViewModelBase, IDisposable
         };
         // 사용자 지시 2026-12-03: 유닛은 이름으로만 보인다(유닛 ID는 화면 글에 쓰지 않음). 이름이 비면 라인 순서 번호 "유닛 N"(ScreenNames.UnitLabel)으로 대신한다.
         options.AddRange(project.Stations.SelectMany(station => station.Units).Select((unit, index) =>
-            new LayoutPropertyOption(unit.Id, ScreenNames.UnitLabel(unit, index))));
+            new LayoutPropertyOption(unit.Id, ScreenNames.ExampleLabel(project, "Unit", unit.Id, ScreenNames.UnitLabel(unit, index)))));
         return options;
     }
 
@@ -2768,10 +2954,11 @@ public static class IoChannelAddressing
     {
         var result = new List<Entry>();
         var next = new Dictionary<IoDirection, int>();
+        var devices = project.Devices.ToLookup(device => device.Id, StringComparer.Ordinal);
         foreach (var component in project.Layouts.SelectMany(layout => layout.Components))
         {
             if (DirectionOf(component.Kind) is null) continue;
-            var device = project.Devices.FirstOrDefault(candidate => string.Equals(candidate.Id, component.BehaviorBindingId, StringComparison.Ordinal));
+            var device = devices[component.BehaviorBindingId!].FirstOrDefault();
             if (device is null || DirectionOf(project, component, device) is not { } direction) continue;
             var index = next.GetValueOrDefault(direction);
             next[direction] = index + 1;
@@ -2853,19 +3040,39 @@ public sealed class ScenePickSession
     private readonly Action _end;
     private readonly Action<string> _notify;
 
-    internal ScenePickSession(string fieldId, string relationName, string subjectId, IReadOnlyDictionary<string, (string DeviceName, IReadOnlyList<LayoutPropertyOption> Signals)> candidates, Func<bool> isValid, Action<string> commit, Action end, Action<string> notify)
+    internal ScenePickSession(string fieldId, string relationName, string subjectId, IReadOnlyDictionary<string, (string DeviceName, IReadOnlyList<LayoutPropertyOption> Signals)> candidates,
+        Func<bool> isValid, Action<string> commit, Action end, Action<string> notify, string? currentComponentId = null)
     {
         FieldId = fieldId; RelationName = relationName; SubjectId = subjectId;
         _candidates = candidates; _isValid = isValid; _commit = commit; _end = end; _notify = notify;
+        CurrentComponentId = currentComponentId;
     }
 
     public string FieldId { get; }
     public string RelationName { get; }
     /// <summary>고르는 주체(속성을 편집 중인 장치). 후보에서 빠지고 흐려지지도 않는다.</summary>
     public string SubjectId { get; }
+    public string? CurrentComponentId { get; }
     public string Hint => string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("V4Pick.Hint"), RelationName);
     public IReadOnlyCollection<string> CandidateIds => _candidates.Keys.ToArray();
     public bool IsCandidate(string componentId) => _candidates.ContainsKey(componentId);
+
+    private string? _hoverId;
+    private string? _hoverText;
+    private OpenVisionLanguage _hoverLanguage;
+
+    public string? Preview(string? componentId)
+    {
+        if (componentId is null || !_candidates.TryGetValue(componentId, out var candidate)) return null;
+        if (_hoverId == componentId && _hoverLanguage == OpenVisionLanguageService.CurrentLanguage) return _hoverText;
+        _hoverLanguage = OpenVisionLanguageService.CurrentLanguage;
+        var detail = candidate.Signals.Count == 1 ? candidate.Signals[0].PreviewText : null;
+        var title = detail ?? candidate.DeviceName;
+        if (detail is null && FieldId is "trigIn" or "light")
+            title += Environment.NewLine + string.Join(Environment.NewLine, candidate.Signals.Select(option => option.DisplayName));
+        _hoverId = componentId;
+        return _hoverText = componentId == CurrentComponentId ? OpenVisionLanguageService.T("Revision.After") + " · " + title : title;
+    }
     /// <summary>편집 잠금(실행 시작 등)이나 편집기 폐기로 더는 고를 수 없으면 false.</summary>
     public bool IsValid => _isValid();
     public IReadOnlyList<LayoutPropertyOption>? MenuOptions { get; private set; }

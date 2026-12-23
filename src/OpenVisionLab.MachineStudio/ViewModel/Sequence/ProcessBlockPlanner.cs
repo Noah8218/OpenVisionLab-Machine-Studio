@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using OpenVisionLab.Machine.Core.Axes;
 using OpenVisionLab.Machine.Core.Devices;
 using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Core.Sequences;
@@ -13,12 +14,12 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 /// <summary>Stages edits on a recipe snapshot so partial remaps and failed joins never mutate the editor.</summary>
 internal static class ProcessBlockPlanner
 {
-    internal static ProcessPort[] Ports(MachineProjectDocument project, SequenceDefinition sequence)
+    internal static ProcessPort[] Ports(MachineProjectDocument project, SequenceDefinition? sequence)
     {
         var catalog = new SequenceAuthoringTargetCatalog();
-        var foreign = SequenceAuthoringTargetCatalog.FindForeignTargetIds(project, sequence.UnitId);
-        var snapshot = catalog.Build(project, sequence.UnitId);
-        var targets = catalog.GetTargetsForSequence(snapshot.AuthoringTargets, sequence);
+        var foreign = SequenceAuthoringTargetCatalog.FindForeignTargetIds(project, sequence?.UnitId);
+        var snapshot = catalog.Build(project, sequence?.UnitId);
+        var targets = sequence is null ? snapshot.AuthoringTargets : catalog.GetTargetsForSequence(snapshot.AuthoringTargets, sequence);
         var roles = new Dictionary<string, (string Owner, string Role)>();
         foreach (var device in project.Devices)
         {
@@ -42,12 +43,17 @@ internal static class ProcessBlockPlanner
             if (device.Camera is { } camera)
                 Bind(device.Id, (camera.NumericalInput?.InputKind ?? NumericalCameraInputKind.Image2D).ToString());
         }
-        foreach (var axis in project.Axes) roles[axis.Id] = (axis.Id, axis.Unit);
-        var ports = targets.Where(t => !foreign.Contains(t.Id)).DistinctBy(t => t.Id).Select(t =>
+        foreach (var axis in project.Axes) roles[axis.Id] = (axis.Id, AxisDisplay.Unit(axis));
+        var ports = targets.Where(t => !foreign.Contains(t.Id)).GroupBy(t => t.Id).Where(g => g.Count() == 1).Select(g =>
         {
+            var t = g.Single();
             var (owner, role) = roles.GetValueOrDefault(t.Id);
             var label = (t with { DisplayTag = SequenceStepEditorItem.ScreenTag(t.DisplayTag) }).ToString();
-            return new ProcessPort(t.Id, label, t.Kind.ToString(), role, owner);
+            return new ProcessPort(t.Id, label, t.Kind.ToString(), role, owner)
+            {
+                AxisKind = t.Kind == SequenceAuthoringTargetKind.Axis ? project.Axes.First(axis => axis.Id == t.Id).Kind.ToString() : null,
+                EngineeringUnit = t.EngineeringUnit?.Trim()
+            };
         }).ToList();
         foreach (var state in snapshot.ExpectedStateTargets.Where(state => !foreign.Contains(state.Id) && ports.All(p => p.Id != state.Id)))
         {
@@ -64,37 +70,99 @@ internal static class ProcessBlockPlanner
         foreach (var signal in step.AdditionalSignals ?? []) yield return signal.SignalId;
     }
 
-    internal static string? Remap(MachineProjectDocument project, IReadOnlyList<Step> steps, IReadOnlyList<ProcessConnection> links)
+    internal static bool Compatible(ProcessPort source, ProcessPort target) => Incompatibility(source, target) is null;
+
+    private static string? Incompatibility(ProcessPort source, ProcessPort target)
+    {
+        if (source.Kind != target.Kind) return "Process.UnitMismatch";
+        if (source.Kind == nameof(SequenceAuthoringTargetKind.Axis))
+        {
+            if (source.Role?.Trim() != target.Role?.Trim()) return "Process.UnitMismatch";
+            // Older blocks recorded the axis unit but not its linear/rotary classification.
+            return source.AxisKind is not null && source.AxisKind != target.AxisKind ? "Process.UnitMismatch" : null;
+        }
+        if (source.Kind == nameof(SequenceAuthoringTargetKind.AnalogInput) &&
+            (source.EngineeringUnit ?? "").Trim() != (target.EngineeringUnit ?? "").Trim()) return "Process.UnitMismatch";
+        return source.Role == target.Role ? null : "Process.UnitMismatch";
+    }
+
+    internal static bool TryGetTeachingConflict(MachineProjectDocument project, Step step, IReadOnlyList<ProcessConnection> links,
+        out double original, out double taught, out string unit)
+    {
+        original = taught = 0;
+        unit = string.Empty;
+        if (step.Action != Kind.MoveAxis || step.TeachingPositionName is not { Length: > 0 } position ||
+            links.FirstOrDefault(link => link.Source.Id == step.TargetId)?.Target is not { } target ||
+            project.Axes.FirstOrDefault(axis => axis.Id == target.Id) is not { } axis ||
+            axis.TeachingPositions?.TryGetValue(position, out taught) != true || !Number(step.Parameter, out original) ||
+            original == taught) return false;
+        unit = AxisDisplay.Unit(axis);
+        return true;
+    }
+
+    internal static string? Remap(MachineProjectDocument project, IReadOnlyList<Step> steps, IReadOnlyList<ProcessConnection> links,
+        IReadOnlyDictionary<string, bool>? choices = null)
     {
         if (links.Any(link => link.Target is null || !link.Options.Contains(link.Target)) ||
+            links.DistinctBy(link => link.Source.Id).Count() != links.Count ||
             links.Select(link => link.Target!.Id).Distinct().Count() != links.Count ||
             links.Where(link => link.Source.Owner is not null).GroupBy(link => link.Source.Owner)
                 .Any(group => group.Select(link => link.Target!.Owner).Distinct().Count() != 1))
             return "Process.MissingLink";
+        // Options are a snapshot. Recheck against the current recipe before writing to the proposal.
+        var current = Ports(project, null).ToDictionary(port => port.Id);
+        foreach (var link in links)
+        {
+            var target = link.Target!;
+            if (!current.TryGetValue(target.Id, out var actual)) return "Process.MissingLink";
+            if ((Incompatibility(link.Source, actual) ?? Incompatibility(target, actual)) is { } issue) return issue;
+            if (target.Owner != actual.Owner) return "Process.MissingLink";
+        }
         var ports = links.ToDictionary(link => link.Source.Id, link => link.Target!);
         if (steps.SelectMany(References).Any(id => !ports.ContainsKey(id))) return "Process.MissingLink";
+        var changes = new Dictionary<Step, (VirtualAxisDefinition Axis, double? Taught)>();
+        foreach (var step in steps.Where(step => step.Action == Kind.MoveAxis))
+        {
+            if (!ports.TryGetValue(step.TargetId, out var target) ||
+                project.Axes.FirstOrDefault(item => item.Id == target.Id) is not { } axis) return "Process.MissingLink";
+            if (!Number(step.Parameter, out double value)) return "Process.AxisLimit";
+            if (step.TeachingPositionName is { Length: > 0 } position &&
+                axis.TeachingPositions?.ContainsKey(position) != true) return "Process.Unregistered";
+            if (TryGetTeachingConflict(project, step, links, out _, out double taught, out _))
+            {
+                if (choices is null || !choices.TryGetValue(step.Id, out bool useTaught)) return "Process.TeachingConflict";
+                if (useTaught) value = taught;
+                changes.Add(step, (axis, useTaught ? taught : null));
+            }
+            if (!TeachingPath.InRange(axis, value)) return "Process.AxisLimit";
+            if (step.ArrayMove is { } grid)
+            {
+                var loop = steps.FirstOrDefault(s => s.Id == grid.LoopId && s.Action == Kind.Loop);
+                if (grid.Columns is < 1 or > 1000 || !double.IsFinite(grid.Pitch) ||
+                    !int.TryParse(loop?.Parameter, NumberStyles.None, CultureInfo.InvariantCulture, out int count) || count is < 1 or > 1000)
+                    return "Process.GridSelection";
+                if (!TeachingPath.IsArrayEndInRange(axis, value, grid, count)) return "Process.AxisLimit";
+                if (count % grid.Columns != 0 || step.MaterialPositionId is not null) return "Process.GridSelection";
+            }
+        }
         foreach (var step in steps)
         {
             if (ports.TryGetValue(step.TargetId, out var target))
             {
                 string priorId = step.TargetId;
                 step.TargetId = target.Id;
-                if (step.Action == Kind.MoveAxis)
+                if (changes.TryGetValue(step, out var change))
                 {
-                    var axis = project.Axes.FirstOrDefault(item => item.Id == target.Id);
-                    if (axis is null || !Number(step.Parameter, out double value) || value < axis.SoftLimitMin || value > axis.SoftLimitMax)
-                        return "Process.AxisLimit";
-                    if (step.TeachingPositionName is { Length: > 0 } position &&
-                        (axis.TeachingPositions is null || !axis.TeachingPositions.ContainsKey(position))) return "Process.Unregistered";
-                    if (step.ArrayMove is { } grid)
+                    if (change.Taught is double taught) step.Parameter = taught.ToString("R", CultureInfo.InvariantCulture);
+                    else step.TeachingPositionName = null;
+                    if (step.NameMode != SequenceStepNameMode.Custom)
                     {
-                        if (grid.Columns <= 0 || !int.TryParse(steps.FirstOrDefault(s => s.Id == grid.LoopId)?.Parameter, out int count))
-                            return "Process.GridSelection";
-                        double end = value + grid.Offset(count - 1);
-                        if (!double.IsFinite(end) || end < axis.SoftLimitMin || end > axis.SoftLimitMax) return "Process.AxisLimit";
+                        // An explicitly detached numeric move must not inherit another position's name at the same coordinate.
+                        var displayAxis = change.Taught.HasValue ? change.Axis : new VirtualAxisDefinition { Unit = AxisDisplay.Unit(change.Axis) };
+                        step.Name = SequenceStepNameBuilder.MoveName(target.Label.Split(" · ")[0], displayAxis, step.Parameter, step.TeachingPositionName);
                     }
                 }
-                if (step.NameMode != SequenceStepNameMode.Custom)
+                else if (step.NameMode != SequenceStepNameMode.Custom)
                 {
                     var source = links.First(link => link.Source.Id == priorId).Source;
                     var originalName = source.Label.Split(" · ")[0];
@@ -114,9 +182,52 @@ internal static class ProcessBlockPlanner
 
     internal static List<Step> Copy(IEnumerable<Step> steps) => JsonSerializer.Deserialize<List<Step>>(JsonSerializer.Serialize(steps))!;
 
+    internal static string? PlaceSection(SequenceDefinition graph, List<Step> selected, int before, bool copy)
+    {
+        if (!SequenceDefinitionEditor.IsStrictLinear(graph) || graph.Steps.Any(step => step.Action == Kind.Loop ||
+            SequenceDraftInsertion.IsBranch(step) || step.ArrayMove is not null)) return "Process.SectionRoute";
+        int first = graph.Steps.IndexOf(selected[0]);
+        if (before < 0 || before >= graph.Steps.Count || !copy && before >= first && before <= first + selected.Count)
+            return "Process.SectionTarget";
+
+        if (copy)
+        {
+            var copies = Copy(selected);
+            var ids = new Dictionary<string, string>();
+            var reserved = graph.Steps.Select(step => step.Id).ToHashSet(StringComparer.Ordinal);
+            int ordinal = 1;
+            foreach (var step in copies)
+            {
+                while (!reserved.Add($"step-{ordinal}")) ordinal++;
+                string newId = $"step-{ordinal++}";
+                ids.Add(step.Id, newId);
+                step.Id = newId;
+            }
+            foreach (var step in copies)
+            {
+                if (step.CorrectionCaptureStepId is not { Length: > 0 } capture) continue;
+                if (!ids.TryGetValue(capture, out var mapped)) return "Process.IncludeLinks";
+                step.CorrectionCaptureStepId = mapped;
+            }
+            selected.Clear();
+            selected.AddRange(copies);
+        }
+        else
+        {
+            graph.Steps.RemoveRange(first, selected.Count);
+            if (before > first) before -= selected.Count;
+        }
+        graph.Steps.InsertRange(before, selected);
+        for (int i = 0; i < graph.Steps.Count - 1; i++) graph.Steps[i].NextStepId = graph.Steps[i + 1].Id;
+        return null;
+    }
+
     internal static string? Repeat(MachineProjectDocument project, SequenceDefinition graph, List<Step> selected, int rows,
         int columns, double xPitch, double yPitch, List<ProcessSignal> signals, bool anySignal)
     {
+        if (rows < 1 || columns < 1 || (long)rows * columns > 1000 || !double.IsFinite(xPitch) || !double.IsFinite(yPitch))
+            return "Process.Count";
+        if (selected.Count == 0) return "Process.Linear";
         bool editing = selected[^1].Action == Kind.Loop;
         var body = editing ? selected.SkipLast(1).ToList() : selected;
         if (body.Count == 0 || body.Any(s => s.Action == Kind.Loop || SequenceDraftInsertion.IsBranch(s)) ||
@@ -126,12 +237,9 @@ internal static class ProcessBlockPlanner
             Id = NextId(graph), Action = Kind.Loop, FailureStepId = body[0].Id, NextStepId = body[^1].NextStepId,
             Name = OpenVisionLanguageService.T("Seq.Kind.Loop"), ProcessName = body[^1].ProcessName
         };
-        loop.Parameter = (rows * columns).ToString(CultureInfo.InvariantCulture);
-        loop.AdditionalSignals = signals.Count == 0 ? null : signals;
-        loop.AnySignal = signals.Count > 0 && anySignal;
         var moves = body.Where(s => s.Action == Kind.MoveAxis).ToArray();
         if (moves.Any(move => move.ArrayMove is not null && move.ArrayMove.LoopId != loop.Id)) return "Process.GridSelection";
-        foreach (var move in moves) move.ArrayMove = null;
+        var grids = new ArrayMove?[moves.Length];
         if (xPitch != 0 || yPitch != 0)
         {
             if (moves.Length != (xPitch != 0 && yPitch != 0 ? 2 : 1) || moves.DistinctBy(s => s.TargetId).Count() != moves.Length ||
@@ -144,11 +252,14 @@ internal static class ProcessBlockPlanner
                 if (move.MaterialPositionId is not null || !Number(move.Parameter, out double start) ||
                     project.Axes.FirstOrDefault(a => a.Id == move.TargetId) is not { } axis) return "Process.GridSelection";
                 double end = start + grid.Offset(rows * columns - 1);
-                if (!double.IsFinite(end) || start < axis.SoftLimitMin || start > axis.SoftLimitMax ||
-                    end < axis.SoftLimitMin || end > axis.SoftLimitMax) return "Process.AxisLimit";
-                move.ArrayMove = grid;
+                if (!TeachingPath.InRange(axis, start) || !TeachingPath.InRange(axis, end)) return "Process.AxisLimit";
+                grids[i] = grid;
             }
         }
+        for (int i = 0; i < moves.Length; i++) moves[i].ArrayMove = grids[i];
+        loop.Parameter = (rows * columns).ToString(CultureInfo.InvariantCulture);
+        loop.AdditionalSignals = signals.Count == 0 ? null : signals;
+        loop.AnySignal = signals.Count > 0 && anySignal;
         if (!editing)
         {
             body[^1].NextStepId = loop.Id;

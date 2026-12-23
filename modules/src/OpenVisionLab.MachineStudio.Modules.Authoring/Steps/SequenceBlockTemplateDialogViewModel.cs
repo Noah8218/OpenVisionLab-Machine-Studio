@@ -219,9 +219,10 @@ public sealed class SequenceBlockTemplateDialogViewModel : ViewModelBase
         var layout = project.Simulation.ActiveLayoutId is { Length: > 0 } activeId
             ? project.Layouts.FirstOrDefault(candidate => candidate.Id == activeId)
             : project.Layouts.Count == 1 ? project.Layouts[0] : null;
+        var labels = ScreenNames.LayoutPartLabels(project);
         return (layout?.Components ?? [])
             .Where(part => part.Kind == kind && string.Equals(part.UnitId ?? string.Empty, sequence.UnitId ?? string.Empty, StringComparison.Ordinal) && usable(part))
-            .Select(part => new BlockTemplateDevice($"{part.Id} · {part.Name}", part))
+            .Select(part => new BlockTemplateDevice(labels.GetValueOrDefault(part.Id, part.Name), part))
             .ToList();
     }
 

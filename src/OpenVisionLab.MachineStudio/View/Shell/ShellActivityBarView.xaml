@@ -55,12 +55,12 @@
                     ToolTip="{loc:Loc Key=Shell.Problems.Tip}" AutomationProperties.Name="{Binding Camera.ProjectProblemCountText}">
                 <Grid Width="24" Height="22">
                     <Path Style="{StaticResource ActivityIcon}" Data="M12 3 L22 20 H2 Z M12 9v5 M12 17v.5" />
-                    <Border x:Name="ActivityProblemCount" HorizontalAlignment="Right" VerticalAlignment="Bottom" MinWidth="14" Height="14" Padding="3,0" CornerRadius="4"
+                    <Border x:Name="ActivityProblemCount" HorizontalAlignment="Right" VerticalAlignment="Bottom" MinWidth="16" MinHeight="16" Padding="3,0" CornerRadius="4"
                             Background="{DynamicResource State.Warning}">
                         <Border.Style><Style TargetType="Border"><Style.Triggers>
                             <DataTrigger Binding="{Binding Camera.ProjectProblemCount}" Value="0"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                         </Style.Triggers></Style></Border.Style>
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="9.5" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="White" Text="{Binding Camera.ProjectProblemCount}" />
+                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.12}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" Foreground="White" Text="{Binding Camera.ProjectProblemCount}" />
                     </Border>
                 </Grid>
             </Button>

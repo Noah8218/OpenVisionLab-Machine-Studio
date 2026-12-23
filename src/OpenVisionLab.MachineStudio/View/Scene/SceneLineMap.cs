@@ -208,12 +208,15 @@ public sealed class SceneLineMap : FrameworkElement
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_layout is null || Keyboard.Modifiers != ModifierKeys.None || _map.Scale <= 0) return;
+        if (_layout is null || Keyboard.Modifiers != ModifierKeys.None) return;
         if (e.Key is Key.PageUp or Key.PageDown or Key.Left or Key.Right or Key.Up or Key.Down) ClearHover();
         if (e.Key is Key.PageUp or Key.PageDown)
         {
             e.Handled = true;
-            var units = _layout.UnitOverviewItems.Where(item => _units.ContainsKey(item.UnitId)).ToList();
+            // The first key can arrive before OnRender populates the hit-test rectangles.
+            var mapped = _layout.Items.Where(item => item.UnitId is not null && Footprint(item).IsFinite)
+                .Select(item => item.UnitId).ToHashSet(StringComparer.Ordinal);
+            var units = _layout.UnitOverviewItems.Where(item => mapped.Contains(item.UnitId)).ToList();
             if (units.Count == 0) return;
             var index = units.FindIndex(item => item.UnitId == _layout.ActiveUnitId);
             var next = e.Key == Key.PageDown ? index + 1 : (index <= 0 ? units.Count : index) - 1;
@@ -226,7 +229,7 @@ public sealed class SceneLineMap : FrameworkElement
             Key.Up => new Vector(0, -1), Key.Down => new Vector(0, 1),
             _ => default
         };
-        if (direction == default || Center(Scene2D.IsVisible ? Scene2D.CurrentViewProjection : null) is not { } center) return;
+        if (direction == default || _map.Scale <= 0 || Center(Scene2D.IsVisible ? Scene2D.CurrentViewProjection : null) is not { } center) return;
         e.Handled = true;
         MoveCenter(center + direction * (4 / _map.Scale));
     }

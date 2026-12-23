@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shellmod="clr-namespace:OpenVisionLab.MachineStudio;assembly=OpenVisionLab.MachineStudio"
              xmlns:loc="clr-namespace:OpenVisionLab.MachineStudio.Localization;assembly=OpenVisionLab.MachineStudio"
+             xmlns:behavior="clr-namespace:OpenVisionLab.MachineStudio.Behavior;assembly=OpenVisionLab.MachineStudio"
              xmlns:actions="clr-namespace:OpenVisionLab.MachineStudio.ViewModel"
              xmlns:module="clr-namespace:OpenVisionLab.MachineStudio.Modules.SequenceEditing"
              xmlns:converter="clr-namespace:OpenVisionLab.MachineStudio.Converter;assembly=OpenVisionLab.MachineStudio"
@@ -265,7 +266,7 @@
                                             <StackPanel x:Name="UnitSettingsFields" Visibility="{Binding HasSequences, Converter={StaticResource BooleanToVisibilityConverter}}" IsEnabled="{Binding IsEditable}">
                                                 <TextBlock Text="{loc:Loc Key=Sequence.OwnerUnit}" Margin="0,0,0,4" />
                                                 <ComboBox x:Name="UnitSettingsOwnerUnit" ItemsSource="{Binding AvailableUnits}" SelectedValuePath="Id" SelectedValue="{Binding SelectedUnitId, Mode=TwoWay}" AutomationProperties.Name="{loc:Loc Key=Sequence.OwnerUnit}">
-                                                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate>
+                                                    <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
                                                 </ComboBox>
                                                 <TextBlock Margin="0,5,0,0" Style="{StaticResource Ovl.Text.Secondary.Wrap}" Text="{loc:Loc Key=Sequence.UnitSettingsScope}" />
                                                 <StackPanel Visibility="{Binding HasSequenceUnit, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -366,6 +367,8 @@
                                 <!-- The main menu View > properties toggle runs the same command; kept for the name and command, hidden here. -->
                                 <Button Style="{StaticResource Ovl.Button}" x:Name="ProcessInspectorToggleButton" Visibility="Collapsed" Content="{loc:Loc Key=R40.ProcessTaskPanel}" Command="{Binding DataContext.Navigation.ToggleInspectorCommand, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="{loc:Loc Key=R40.ProcessTaskPanel}" />
                             </WrapPanel>
+                            <Button x:Name="BulkTimeOpen" IsVisibleChanged="OnFlowToolVisibilityChanged" Content="{loc:Loc Key=Seq.BulkTime.Title}" Style="{StaticResource SeqBarButtonStyle}"
+                                    Command="{Binding BulkStepEdit.OpenCommand}" Margin="4,0" />
                             <Button x:Name="DockedStepOnceButton" Content="{loc:Loc Key=Seq.StepOnce}" Style="{StaticResource SeqBarButtonStyle}" Command="{Binding Tag, ElementName=ProcessFlowTools}" ToolTip="{loc:Loc Key=Seq.StepOnceTip}" ToolTipService.ShowOnDisabled="True" IsVisibleChanged="OnFlowToolVisibilityChanged" />
                             <!-- 시안 flowChip: 도구 줄 칩은 짧은 상태 이름만 보인다. 시안은 꺼진 두 상태(스텝을 고친 시퀀스 Off · 예제 · 손으로 만든 시퀀스 Different)를 "자동 생성 꺼짐"이라 쓰지만,
                                  두 상태 모두 장치를 넣으면 다시 만들기 · 붙이기를 묻는다(LayoutAuthoringHistoryViewModel 손댄 시퀀스 창). 실제 동작에 맞춰 "자동 생성 · 물어봄"으로 쓴다(결정 후보, 시각 QA P-04).
@@ -391,6 +394,59 @@
                                 <Button.ContentTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" /></DataTemplate></Button.ContentTemplate>
                             </Button>
                         </ToolBar>
+                    </Border>
+                    <Border IsVisibleChanged="OnBulkTimeVisibilityChanged" DataContext="{Binding BulkStepEdit}" Visibility="{Binding IsOpen, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Ovl.n4}" Background="{DynamicResource Ovl.panel}" Padding="12,6">
+                        <ScrollViewer MaxHeight="212" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <WrapPanel>
+                                    <ComboBox x:Name="BulkTimeScope" SelectedIndex="{Binding ScopeIndex, Mode=TwoWay}" MinWidth="110" Margin="0,2,6,2"
+                                              AutomationProperties.Name="{loc:Loc Key=Seq.BulkTime.Scope}">
+                                        <ComboBoxItem Content="{loc:Loc Key=Seq.BulkTime.Selected}" />
+                                        <ComboBoxItem Content="{loc:Loc Key=Seq.BulkTime.Matches}" />
+                                    </ComboBox>
+                                    <ComboBox SelectedIndex="{Binding FieldIndex, Mode=TwoWay}" MinWidth="100" Margin="0,2,6,2"
+                                              AutomationProperties.Name="{loc:Loc Key=Seq.BulkTime.Field}">
+                                        <ComboBoxItem Content="{loc:Loc Key=Seq.Table.Timeout}" />
+                                        <ComboBoxItem Content="{loc:Loc Key=Seq.Table.Delay}" />
+                                    </ComboBox>
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,8,2">
+                                        <TextBox x:Name="BulkTimeValue" Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}" Width="86"
+                                                 AutomationProperties.Name="{loc:Loc Key=Seq.BulkTime.Value}" Style="{StaticResource Ovl.TextBox}" behavior:FocusOnRequest.Requested="{Binding IsOpen}">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding ReviewCommand}" />
+                                                <KeyBinding Key="Escape" Command="{Binding CancelCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <TextBlock Text="{Binding Unit}" VerticalAlignment="Center" Margin="5,0,0,0" />
+                                    </StackPanel>
+                                    <Button x:Name="BulkTimePreview" Content="{loc:Loc Key=Seq.BulkTime.Preview}" Style="{StaticResource Ovl.Button.Small}" Command="{Binding ReviewCommand}" Margin="0,2,6,2" />
+                                    <Button x:Name="BulkTimeApply" Content="{loc:Loc Key=Shell.RunSettings.Apply}" Style="{StaticResource Ovl.Button.Small}" Command="{Binding ApplyCommand}" Margin="0,2,6,2" />
+                                    <Button Content="{loc:Loc Key=Shell.RunSettings.Cancel}" Style="{StaticResource Ovl.Button.Small}" Command="{Binding CancelCommand}" Margin="0,2" />
+                                </WrapPanel>
+                                <TextBlock x:Name="BulkTimeStatus" Text="{Binding Status}" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,3" />
+                                <ItemsControl ItemsSource="{Binding ReviewRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="2*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Step}" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Before}" TextAlignment="Right" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="2" Text="→" Margin="8,0" />
+                                                <TextBlock Grid.Column="3" Text="{Binding After}" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Status}" TextWrapping="Wrap" Margin="8,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
                     </Border>
                 </StackPanel>
             </Border>

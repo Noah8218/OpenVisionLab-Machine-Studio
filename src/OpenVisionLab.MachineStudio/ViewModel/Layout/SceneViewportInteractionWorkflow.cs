@@ -354,10 +354,8 @@ internal sealed class SceneViewportInteractionWorkflow
     // 확정(DefinitionChanged)이 이력 기록을 동기로 남기므로 그 호출 동안만 이름을 붙인다.
     private bool CompleteDragWithEditName((string Name, int Count, double DeltaX, double DeltaY)? move)
     {
-        var prior = LayoutAuthoringHistoryViewModel.PendingEditName;
-        if (move is { } m) LayoutAuthoringHistoryViewModel.PendingEditName = DragEditName(m.Name, m.Count);
-        try { return _layout.CompleteSelectionDrag(); }
-        finally { LayoutAuthoringHistoryViewModel.PendingEditName = prior; }
+        using (_layout.EditHistory.BeginEdit(move is { } m ? DragEditName(m.Name, m.Count) : _layout.EditHistory.PendingEditName))
+            return _layout.CompleteSelectionDrag();
     }
 
     internal void HandleSelection(object? parameter)
@@ -450,12 +448,10 @@ internal sealed class SceneViewportInteractionWorkflow
                 revision != _layout.EditRevision || !ReferenceEquals(definition, _layout.Definition)) return;
             if (alignEnds && !MatchesPreview()) return;
 
-            var prior = LayoutAuthoringHistoryViewModel.PendingEditName;
-            LayoutAuthoringHistoryViewModel.PendingEditName = alignEnds
+            using (_layout.EditHistory.BeginEdit(alignEnds
                 ? OpenVisionLanguageService.T("Layout.ConveyorSnap.LineTitle")
-                : DragEditName(item.Name, 1);
-            try { _layout.ApplyConveyorSnap(candidate); }
-            finally { LayoutAuthoringHistoryViewModel.PendingEditName = prior; }
+                : DragEditName(item.Name, 1)))
+                _layout.ApplyConveyorSnap(candidate);
         }
         finally { _reviewingConveyorSnap = false; }
     }

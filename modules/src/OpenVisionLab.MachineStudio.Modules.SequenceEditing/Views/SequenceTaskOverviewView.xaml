@@ -306,7 +306,7 @@
                                                         </Grid>
                                                         <Button Command="{Binding DataContext.SelectOverviewStepCommand, RelativeSource={RelativeSource AncestorType={x:Type local:SequenceTaskOverviewView}}}"
                                                                 CommandParameter="{Binding FirstStep}" AutomationProperties.Name="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource TaskTitleButton}" MinHeight="20" Padding="2,0" Margin="0">
-                                                            <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Ovl.FontSize.Label}" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" />
+                                                            <TextBlock Text="{Binding Title}" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" MaxHeight="38" TextTrimming="CharacterEllipsis" FontWeight="{DynamicResource Ovl.FontWeight.Title}" Foreground="{DynamicResource Ovl.text}" />
                                                         </Button>
                                                         <!-- #71~#73 요약 상자: 예상 시간은 오른쪽 같은 줄. 고칠 수 있는 값이 있으면 단추(누르면 그 스텝 속성), 아니면 읽기 전용 상자(굵기 400). -->
                                                         <DockPanel Margin="0,3,0,0">

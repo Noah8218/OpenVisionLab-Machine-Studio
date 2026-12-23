@@ -17,6 +17,22 @@ public static class TeachingPath
     public static bool InRange(VirtualAxisDefinition axis, double position) =>
         double.IsFinite(position) && position >= (axis.SoftLimitMin ?? 0) && position <= (axis.SoftLimitMax ?? 300);
 
+    public static bool IsMoveInRange(VirtualAxisDefinition axis, double position, SequenceStepDefinition move, IReadOnlyList<SequenceStepDefinition> steps)
+    {
+        if (!InRange(axis, position)) return false;
+        if (move.ArrayMove is not { } grid) return true;
+        var loop = steps.FirstOrDefault(step => step.Id == grid.LoopId && step.Action == SequenceStepAction.Loop);
+        return grid.Columns is >= 1 and <= 1000 && double.IsFinite(grid.Pitch) &&
+            int.TryParse(loop?.Parameter, NumberStyles.None, CultureInfo.InvariantCulture, out int count) &&
+            count is >= 1 and <= 1000 && count % grid.Columns == 0 && IsArrayEndInRange(axis, position, grid, count);
+    }
+
+    public static bool IsArrayEndInRange(VirtualAxisDefinition axis, double position, ArrayMove grid, int count)
+    {
+        int furthest = grid.IsRow ? count - 1 : Math.Min(grid.Columns, count) - 1;
+        return InRange(axis, position + grid.Offset(furthest));
+    }
+
     public static bool Insert(SequenceDefinition proposal, string? after, IReadOnlyList<VirtualAxisDefinition> axes,
         IReadOnlyList<string> names, bool concurrent, Func<string, string?, string> caption, out SequenceStepDefinition? capture)
     {
@@ -85,7 +101,8 @@ public static class TeachingPath
                     yield return Issue(TeachingProblem.Unlinked);
                     continue;
                 }
-                bool valid = double.TryParse(move.Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal) && InRange(axis, goal);
+                bool valid = double.TryParse(move.Parameter, NumberStyles.Float, CultureInfo.InvariantCulture, out var goal)
+                    && IsMoveInRange(axis, goal, move, steps);
                 if (!valid) yield return Issue(TeachingProblem.OutOfRange);
                 if (string.IsNullOrWhiteSpace(name) || axis.TeachingPositions?.TryGetValue(name, out var taught) != true)
                     yield return Issue(TeachingProblem.Unlinked);

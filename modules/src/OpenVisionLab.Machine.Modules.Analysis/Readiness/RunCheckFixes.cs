@@ -82,7 +82,7 @@ public sealed class RunCheckFixes : IRunCheckFixProvider
         switch (target.Field)
         {
             case "TimeoutMs":
-                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int timeout)) return false;
+                if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int timeout) || timeout < 0) return false;
                 step.TimeoutMs = timeout;
                 return true;
             case "Parameter":
@@ -139,13 +139,13 @@ public sealed class RunCheckFixes : IRunCheckFixProvider
                 robot.Tool = value;
                 return true;
             case "Geometry.FieldOfViewWidth":
-                if (!TryParseFinite(value, out double width)) return false;
+                if (!TryParseFinite(value, out double width) || width <= 0) return false;
                 var camera = project.Devices.FirstOrDefault(device => device is not null && device.Id == part.BehaviorBindingId)?.Camera;
                 if (camera?.Geometry is not { } geometry) return false;
                 camera.Geometry = geometry with { FieldOfViewWidth = width };
                 return true;
             case "Geometry.FieldOfViewHeight":
-                if (!TryParseFinite(value, out double height)) return false;
+                if (!TryParseFinite(value, out double height) || height <= 0) return false;
                 var heightCamera = project.Devices.FirstOrDefault(device => device is not null && device.Id == part.BehaviorBindingId)?.Camera;
                 if (heightCamera?.Geometry is not { } heightGeometry) return false;
                 heightCamera.Geometry = heightGeometry with { FieldOfViewHeight = height };

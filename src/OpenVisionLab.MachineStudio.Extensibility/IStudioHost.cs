@@ -51,3 +51,9 @@ public interface IStudioHost
     /// <summary>레시피 편집과 되돌리기(1-c).</summary>
     IStudioEditing Editing { get; }
 }
+
+/// <summary>언어가 바뀌면 표시 중인 알림의 제품 문구를 같은 리소스 키로 갱신하는 선택 기능.</summary>
+public interface IStudioLocalizedNotifications
+{
+    void NotifyLocalized(string resourceKey);
+}

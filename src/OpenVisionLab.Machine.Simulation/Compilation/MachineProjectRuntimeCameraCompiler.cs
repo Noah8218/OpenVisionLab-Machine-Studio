@@ -254,6 +254,7 @@ internal sealed class MachineProjectRuntimeCameraCompiler
                     IndustrialSurface = fixedSurface,
                     IndustrialDraw = draw,
                     IndustrialReplayKeys = replayKeys,
+                    ReplayLocations = project?.SavedCaptureReplay is { } path ? path.GetValueOrDefault(device.Id) ?? [] : null,
                     ContinuousLightChannelId = authored.LightAlwaysOn ? authored.LightChannelId : null,
                     SamplesFixedJigFieldOfView = samplesFixedJigFieldOfView,
                     RequiresAdvancedInput = AcquisitionRuntime.HasAdvancedInput(device),

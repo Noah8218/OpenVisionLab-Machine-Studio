@@ -145,7 +145,10 @@ internal static class DeviceCardLayoutRule
 {
     public const double PictureHeight = 110, PictureMinHeight = 48, NarrowWidth = 280, WideWidth = 360;
 
-    public readonly record struct CardLayout(double PictureHeight, double Width);
+    public readonly record struct CardLayout(double PictureHeight, double Width)
+    {
+        public string? PlacementText { get; init; }
+    }
 
     public static CardLayout Resolve(double cardHeight, double sceneHeight, double pictureHeight = PictureHeight, double narrowWidth = NarrowWidth)
     {

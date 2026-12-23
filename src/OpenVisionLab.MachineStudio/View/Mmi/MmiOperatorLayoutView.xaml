@@ -102,8 +102,6 @@
         <!-- A3 비전 27 #8 · TC-6c: 접는 줄 = 테마 Expander(접기 화살표 + 굵은 이름, 상자 없음 · 키보드 포커스 고리). -->
         <!-- TC-6c: 보기 고르기([검사 이미지 | 장비 시야] · [미리보기 | 원본] · [높이맵 편차 | 촬영 원본])는 테마 고르기(Ovl.Segment, 묶음 Ovl.Segment.Group)다.
              고른 칸 = panel 흰 칸 + line2 테두리 + text(테마 고름 상태). 예전 알약(ovl:OvlPillPanel, 청록 테두리 #B1D3CA) 미끄러짐은 테마 페이드로 바뀐다. -->
-        <Style x:Key="MmiVisionTabRadioStyle" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}" />
-        <Style x:Key="MmiVisionPillTabRadioStyle" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}" />
         <conv:UnitScopeSelectionConverter x:Key="MmiVisionUnitScopeSelectionConverter" />
         <!-- 공정 라인 줄 칩(시안 v26 V10에서 숨김): 테마 약한 단추 작은 크기. 고른 칩 = 테마 고름 바탕(sel). -->
         <Style x:Key="MmiVisionPipelineOverviewChipStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button.Subtle}"><Setter Property="ovl:OvlControl.Size" Value="Small" /><Style.Triggers><MultiDataTrigger><MultiDataTrigger.Conditions><Condition Binding="{Binding Layout.ActiveUnitId}" Value="{x:Null}" /><Condition Binding="{Binding Layout.ActiveStationId}" Value="{x:Null}" /></MultiDataTrigger.Conditions><Setter Property="Background" Value="{DynamicResource Ovl.sel}" /></MultiDataTrigger></Style.Triggers></Style>
@@ -120,8 +118,6 @@
         <Style x:Key="HeightSimSliderStyle" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
             <Setter Property="MinWidth" Value="40" /><Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <Style x:Key="HeightSimPillTabButtonStyle" TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}" />
-        <Style x:Key="HeightSimCriteriaBoxStyle" TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox}" />
         <!-- TC-6c: 판정 기준 묶음도 테마 GroupBox(예전 n1 바탕 · n3 테두리 상자는 없앴다). -->
         <Style x:Key="HeightSimGroupBoxStyle" TargetType="GroupBox" BasedOn="{StaticResource MmiVisionGroupBoxStyle}" />
     </UserControl.Resources>
@@ -227,11 +223,11 @@
                         <Border x:Name="MmiVisionPipelineBar" Grid.Row="0" Height="34" Padding="12,0" Visibility="Collapsed" Background="{DynamicResource Ovl.n1}" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,0,0,1">
                             <DockPanel LastChildFill="False">
                                 <TextBlock Text="{loc:Loc Key=Seq.PipelineLabel}" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,10,0" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" />
-                                <Button x:Name="MmiVisionPipelineAllButton" DockPanel.Dock="Left" Command="{Binding ShowEquipmentOverviewCommand}" Height="24" MinWidth="64" Padding="10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" ToolTip="{loc:Loc Key=Seq.UnitChipTip}" Style="{StaticResource MmiVisionPipelineOverviewChipStyle}"><StackPanel Orientation="Horizontal"><TextBlock Text="{loc:Loc Key=Seq.AllLines}" VerticalAlignment="Center" /><Border Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="{DynamicResource Ovl.Radius.Control}"><Border.Background><SolidColorBrush Color="{DynamicResource Ovl.Color.n6}" Opacity="0.14" /></Border.Background><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}"><Run Text="{loc:Tr 유닛}" /><Run Text=" " /><Run Text="{Binding Layout.EquipmentOverviewUnitCount, Mode=OneWay}" /><Run Text=" · " /><Run Text="{loc:Tr 장치}" /><Run Text=" " /><Run Text="{Binding Layout.EquipmentOverviewDeviceCount, Mode=OneWay}" /></TextBlock></Border></StackPanel></Button>
-                                <ItemsControl x:Name="MmiVisionPipelineUnitChips" DockPanel.Dock="Left" VerticalAlignment="Center" ItemsSource="{Binding Layout.UnitOverviewItems}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Button Command="{Binding DataContext.ShowEquipmentUnitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding UnitId}" Height="24" Padding="10,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" ToolTip="{loc:Loc Key=Seq.UnitChipTip}" AutomationProperties.Name="{Binding UnitName}" AutomationProperties.HelpText="{Binding UnitId}" Style="{StaticResource MmiVisionPipelineUnitChipStyle}"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Margin="0,0,5,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding UnitId}" /><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding UnitName}" /><Border Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="{DynamicResource Ovl.Radius.Control}"><Border.Background><SolidColorBrush Color="{DynamicResource Ovl.Color.n6}" Opacity="0.14" /></Border.Background><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding ComponentCount}" /></Border></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                                <Button x:Name="MmiVisionAddUnitButton" DockPanel.Dock="Right" Content="{loc:Loc Key=Seq.AddUnit}" IsEnabled="False" Height="24" Padding="10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}"
+                                <Button x:Name="MmiVisionPipelineAllButton" DockPanel.Dock="Left" Command="{Binding ShowEquipmentOverviewCommand}" MinHeight="{DynamicResource Ovl.Size.Control.Small}" MinWidth="64" Padding="10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" ToolTip="{loc:Loc Key=Seq.UnitChipTip}" Style="{StaticResource MmiVisionPipelineOverviewChipStyle}"><StackPanel Orientation="Horizontal"><TextBlock Text="{loc:Loc Key=Seq.AllLines}" VerticalAlignment="Center" /><Border Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="{DynamicResource Ovl.Radius.Control}"><Border.Background><SolidColorBrush Color="{DynamicResource Ovl.Color.n6}" Opacity="0.14" /></Border.Background><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}"><Run Text="{loc:Tr 유닛}" /><Run Text=" " /><Run Text="{Binding Layout.EquipmentOverviewUnitCount, Mode=OneWay}" /><Run Text=" · " /><Run Text="{loc:Tr 장치}" /><Run Text=" " /><Run Text="{Binding Layout.EquipmentOverviewDeviceCount, Mode=OneWay}" /></TextBlock></Border></StackPanel></Button>
+                                <ItemsControl x:Name="MmiVisionPipelineUnitChips" DockPanel.Dock="Left" VerticalAlignment="Center" ItemsSource="{Binding Layout.UnitOverviewItems}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Button Command="{Binding DataContext.ShowEquipmentUnitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding UnitId}" MinHeight="{DynamicResource Ovl.Size.Control.Small}" Padding="10,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" ToolTip="{loc:Loc Key=Seq.UnitChipTip}" AutomationProperties.Name="{Binding UnitName}" AutomationProperties.HelpText="{Binding UnitId}" Style="{StaticResource MmiVisionPipelineUnitChipStyle}"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Margin="0,0,5,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding UnitId}" /><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding UnitName}" /><Border Margin="6,0,0,0" Padding="4,0" VerticalAlignment="Center" CornerRadius="{DynamicResource Ovl.Radius.Control}"><Border.Background><SolidColorBrush Color="{DynamicResource Ovl.Color.n6}" Opacity="0.14" /></Border.Background><TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Text="{Binding ComponentCount}" /></Border></StackPanel></Button></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                <Button x:Name="MmiVisionAddUnitButton" DockPanel.Dock="Right" Content="{loc:Loc Key=Seq.AddUnit}" IsEnabled="False" MinHeight="{DynamicResource Ovl.Size.Control.Small}" Padding="10,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}"
                                         ToolTip="{loc:Loc Key=RecipeStart.NotReady}" ToolTipService.ShowOnDisabled="True" Style="{StaticResource R40CaptureBarButtonStyle}" />
-                                <Button x:Name="MmiVisionUnitSettingsButton" DockPanel.Dock="Right" Content="{loc:Loc Key=Seq.UnitSettings}" IsEnabled="False" Height="24" Padding="10,0" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}"
+                                <Button x:Name="MmiVisionUnitSettingsButton" DockPanel.Dock="Right" Content="{loc:Loc Key=Seq.UnitSettings}" IsEnabled="False" MinHeight="{DynamicResource Ovl.Size.Control.Small}" Padding="10,0" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.text}"
                                         ToolTip="{loc:Loc Key=RecipeStart.NotReady}" ToolTipService.ShowOnDisabled="True" Style="{StaticResource R40CaptureBarButtonStyle}" />
                             </DockPanel>
                         </Border>
@@ -439,11 +435,14 @@
                                                      항목은 "이름 · 화면 태그". 고르기는 목록에서 고를 때와 같은 명령(Camera.SelectCameraCommand)을 쓴다. -->
                                                 <ComboBox x:Name="MmiHeaderCameraPicker" Grid.Column="1" MinWidth="140" MaxWidth="220" MinHeight="28" VerticalAlignment="Center"
                                                           FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}"
-                                                          IsEnabled="{Binding Camera.HasVirtualCamera}" ItemsSource="{Binding Camera.CameraChoices}" DisplayMemberPath="Text"
+                                                          IsEnabled="{Binding Camera.HasVirtualCamera}" ItemsSource="{Binding Camera.CameraChoices}"
                                                           SelectedValuePath="Id" SelectedValue="{Binding Camera.SelectedCameraId, Mode=OneWay}"
-                                                          AutomationProperties.Name="{loc:Loc Key=Vision.CameraPicker}" ToolTip="{loc:Loc Key=Vision.CameraPickerTip}"
+                                                          AutomationProperties.Name="{loc:Loc Key=Vision.CameraPicker}" TextSearch.TextPath="Text" ToolTip="{loc:Loc Key=Vision.CameraPickerTip}"
                                                           Visibility="{Binding Navigation.IsInspectionWorkspace, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                                    <b:Interaction.Behaviors><behavior:ComboBoxSelectionCommandBehavior Command="{Binding Camera.SelectCameraCommand}" /></b:Interaction.Behaviors>
+                                                    <ComboBox.ItemTemplate>
+                                                    <DataTemplate><TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" /></DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                                <b:Interaction.Behaviors><behavior:ComboBoxSelectionCommandBehavior Command="{Binding Camera.SelectCameraCommand}" /></b:Interaction.Behaviors>
                                                 </ComboBox>
                                             </Grid>
                                             <!-- 시안 v24(8차) 카메라에 문제가 있으면 선택 옆에 짧게("촬영 사이 빈틈", 여러 건이면 "문제 n건 · …"). 원인 · 고칠 방법은 도움말, 누르면 설정 칸. -->
@@ -500,10 +499,10 @@
                                             <Border Style="{StaticResource Ovl.Segment.Group}" VerticalAlignment="Center">
                                                 <WrapPanel x:Name="MmiAcquisitionLayoutOptions" VerticalAlignment="Center" AutomationProperties.Name="{loc:Loc Key=Vision.ViewTabGroup}">
                                                     <RadioButton x:Name="MmiImageFocusButton" Content="{loc:Loc Key=R40.CaptureImageFocus}"
-                                                                 Style="{StaticResource MmiVisionTabRadioStyle}" IsChecked="{Binding Navigation.IsInspectionImageFocused, Mode=TwoWay}"
+                                                                 Style="{StaticResource Ovl.Segment}" IsChecked="{Binding Navigation.IsInspectionImageFocused, Mode=TwoWay}"
                                                                  IsEnabled="{Binding Camera.HasVirtualCamera}" AutomationProperties.Name="{loc:Loc Key=R40.CaptureImageFocus}" />
                                                     <RadioButton x:Name="MmiSceneAndImageButton" Content="{loc:Loc Key=R40.CaptureSceneAndImage}"
-                                                                 Style="{StaticResource MmiVisionTabRadioStyle}" IsChecked="{Binding Navigation.IsInspectionSceneVisible, Mode=TwoWay}"
+                                                                 Style="{StaticResource Ovl.Segment}" IsChecked="{Binding Navigation.IsInspectionSceneVisible, Mode=TwoWay}"
                                                                  IsEnabled="{Binding Camera.HasVirtualCamera}" AutomationProperties.Name="{loc:Loc Key=R40.CaptureSceneAndImage}" />
                                                 </WrapPanel>
                                             </Border>
@@ -520,13 +519,13 @@
                                             <!-- 3D 카메라: 위 [2D 이미지|높이 데이터]를 숨기고 [높이맵 편차|촬영 원본] 보기 탭과 [상면 ±1.5 mm|전체 범위] 토글을 둔다. 값은 Camera.HeightSimulator. -->
                                             <StackPanel x:Name="MmiHeightViewBar" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="{Binding Camera.HeightSimulator.IsAvailable, Converter={StaticResource BooleanToVisibilityConverter}}">
                                                 <Border Style="{StaticResource Ovl.Segment.Group}" VerticalAlignment="Center"><StackPanel x:Name="MmiHeightViewTabs" Orientation="Horizontal" AutomationProperties.Name="{loc:Loc Key=Vision.ViewTabGroup}">
-                                                    <RadioButton x:Name="MmiHeightViewDeviationTab" GroupName="HeightSimView" Style="{StaticResource HeightSimPillTabButtonStyle}" Content="{loc:Loc Key=S1W.HeightSim.ViewDeviation}"
+                                                    <RadioButton x:Name="MmiHeightViewDeviationTab" GroupName="HeightSimView" Style="{StaticResource Ovl.Segment}" Content="{loc:Loc Key=S1W.HeightSim.ViewDeviation}"
                                                                  Command="{Binding Camera.HeightSimulator.ShowDeviationViewCommand}" IsChecked="{Binding Camera.HeightSimulator.ShowDeviationView, Mode=OneWay}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.ViewDeviation}" />
                                                     <!-- 역(!) 변환기가 없어 ShowDeviationView=False일 때 선택되는 상태를 스타일 트리거로 낸다. -->
                                                     <RadioButton x:Name="MmiHeightViewOriginalTab" GroupName="HeightSimView" Content="{loc:Loc Key=S1W.HeightSim.ViewOriginal}"
                                                                  Command="{Binding Camera.HeightSimulator.ShowOriginalViewCommand}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.ViewOriginal}">
                                                         <RadioButton.Style>
-                                                            <Style TargetType="RadioButton" BasedOn="{StaticResource HeightSimPillTabButtonStyle}">
+                                                            <Style TargetType="RadioButton" BasedOn="{StaticResource Ovl.Segment}">
                                                                 <Style.Triggers><DataTrigger Binding="{Binding Camera.HeightSimulator.ShowDeviationView}" Value="False"><Setter Property="IsChecked" Value="True" /></DataTrigger></Style.Triggers>
                                                             </Style>
                                                         </RadioButton.Style>
@@ -702,7 +701,7 @@
                                         </ovl:OvlBadge>
                                         <TextBlock x:Name="MmiCurrentInputEmptyHint" Margin="8,56,8,8" MaxWidth="420" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                    FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Emphasis}" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
-                                                   Text="{loc:Loc Key=Vision.NoImageHint}"
+                                                   Text="{loc:Loc Key=Vision.NoImageHint}" ToolTip="{loc:Loc Key=Vision.NoImageHelp}" AutomationProperties.HelpText="{loc:Loc Key=Vision.NoImageHelp}"
                                                    Visibility="{Binding Camera.Frames.HasFrame, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
                                         <TextBlock x:Name="MmiCurrentInputEmptyTitle" Margin="8,8,8,40" MaxWidth="420"
                                                    HorizontalAlignment="Stretch"
@@ -774,7 +773,7 @@
                                         <!-- 시안 v26 V14: 이미지가 없을 때 빈 상태 안내 안에서 바로 이미지 세트를 가져온다([⋯] 메뉴에도 같은 명령). -->
                                         <!-- 시각 QA I-04(2026-12-05): 3D [높이맵 편차] 보기에서는 위 MmiHeightDeviationHost가 빈 상태 안내를 덮으므로, 안내 아래에 붙어야 할 이 단추만
                                              높이맵 그림 한가운데에 떠 보였다. 편차 그림이 보이는 동안(같은 두 조건)에는 단추를 숨긴다. 가져오기는 [⋯] 메뉴에 그대로 있다. -->
-                                        <Button x:Name="MmiEmptyImportImageSetButton" Margin="0,200,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,0" Height="28"
+                                        <Button x:Name="MmiEmptyImportImageSetButton" Margin="0,200,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,0" MinHeight="{DynamicResource Ovl.Size.Control.Medium}"
                                                 Content="{loc:Loc Key=Vision.ImportImageSet}" Command="{Binding Camera.ImageSetEditor.OpenImportDialogCommand}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
@@ -845,9 +844,9 @@
                                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                     <ComboBox x:Name="MmiCapturedFrameSelector" Style="{StaticResource Ovl.ComboBox}" Foreground="{DynamicResource Ovl.text}" ItemsSource="{Binding Camera.Frames.Options}"
                                                               SelectedValuePath="Key" SelectedValue="{Binding Camera.Frames.SelectedFrameKey, Mode=OneWay}" IsSynchronizedWithCurrentItem="False"
-                                                              Height="24" MinHeight="24" MinWidth="110" MaxWidth="220" Padding="7,2" VerticalAlignment="Center" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" ToolTip="{Binding Camera.Frames.SelectedOption.ToolTipText}"
+                                                              Height="24" MinHeight="24" MinWidth="110" MaxWidth="220" VerticalAlignment="Center" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" ToolTip="{Binding Camera.Frames.SelectedOption.ToolTipText}"
                                                               shell:StatusHint.Text="{loc:Loc Key=V26Vis.FrameHint}" AutomationProperties.Name="{loc:Loc Key=Camera.FramePicker}">
-                                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}" /></DataTemplate></ComboBox.ItemTemplate>
+                                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.text}" /></DataTemplate></ComboBox.ItemTemplate>
                                                         <b:Interaction.Behaviors><behavior:ComboBoxSelectionCommandBehavior Command="{Binding Camera.BrowseCaptureCommand}" RestoreBoundSelectionOnItemsChanged="True" /></b:Interaction.Behaviors>
                                                     </ComboBox>
                                                     <!-- 카메라별 마지막 촬영: 카메라를 고르면 그 카메라의 고정을 풀고 마지막 촬영을 보인다(시안 r94CapCam). 항목은 "이름 · 화면 태그". -->
@@ -873,9 +872,9 @@
                                                     <Rectangle Width="1" Height="18" Margin="6,0" VerticalAlignment="Center" Fill="{DynamicResource Ovl.line2}" />
                                                     <Border Padding="2" Background="{DynamicResource Ovl.n3}" CornerRadius="{DynamicResource Ovl.Radius.Control}" VerticalAlignment="Center">
                                                         <Border Style="{StaticResource Ovl.Segment.Group}" VerticalAlignment="Center"><StackPanel x:Name="MmiImageViewTabs" Orientation="Horizontal" AutomationProperties.Name="{loc:Loc Key=Vision.ViewTabGroup}">
-                                                            <RadioButton x:Name="MmiImageConditionPreviewTab" GroupName="ImageViewMode2D" Style="{StaticResource MmiVisionPillTabRadioStyle}" Content="{loc:Loc Key=V26Vis.Preview}"
+                                                            <RadioButton x:Name="MmiImageConditionPreviewTab" GroupName="ImageViewMode2D" Style="{StaticResource Ovl.Segment}" Content="{loc:Loc Key=V26Vis.Preview}"
                                                                          IsChecked="{Binding Camera.HeightSimulator.Show2DConditionPreview, Mode=TwoWay}" shell:StatusHint.Text="{loc:Loc Key=V26Vis.PreviewHint}" AutomationProperties.Name="{loc:Tr 촬영 조건 미리보기}" />
-                                                            <RadioButton x:Name="MmiImageCaptureOriginalTab" GroupName="ImageViewMode2D" Style="{StaticResource MmiVisionPillTabRadioStyle}" Content="{loc:Loc Key=V26Vis.Original}"
+                                                            <RadioButton x:Name="MmiImageCaptureOriginalTab" GroupName="ImageViewMode2D" Style="{StaticResource Ovl.Segment}" Content="{loc:Loc Key=V26Vis.Original}"
                                                                          IsChecked="{Binding Camera.HeightSimulator.Show2DCaptureOriginal, Mode=TwoWay}" shell:StatusHint.Text="{loc:Loc Key=V26Vis.OriginalHint}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.ViewOriginal}" />
                                                         </StackPanel></Border>
                                                     </Border>
@@ -1445,12 +1444,12 @@
                                     </StackPanel>
                                 </Border>
                                 <WrapPanel x:Name="MmiJudgeRulePlaceholder" Margin="0,8,0,8">
-                                    <Button x:Name="MmiJudgeRuleEditButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0" Content="{loc:Tr 판정 규칙 편집}" ContentTemplate="{StaticResource MmiVisionRuleIconContent}" Command="{Binding Camera.JudgeRule.OpenDialogCommand}" />
-                                    <Button x:Name="MmiRoiSelectButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
+                                    <Button x:Name="MmiJudgeRuleEditButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0" Content="{loc:Tr 판정 규칙 편집}" ContentTemplate="{StaticResource MmiVisionRuleIconContent}" Command="{Binding Camera.JudgeRule.OpenDialogCommand}" />
+                                    <Button x:Name="MmiRoiSelectButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
                                             Content="{Binding Camera.RoiPreview.DragButtonText}" Command="{Binding Camera.RoiPreview.ToggleDragCommand}" ToolTip="{loc:Loc Key=Camera.Roi.Prompt}" />
-                                    <Button x:Name="MmiRoiNumericButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
+                                    <Button x:Name="MmiRoiNumericButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
                                             Content="{loc:Loc Key=Camera.Roi.Numeric}" Command="{Binding Camera.RoiPreview.OpenNumericCommand}" />
-                                    <Button x:Name="MmiRoiClearButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
+                                    <Button x:Name="MmiRoiClearButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" Margin="0,0,3,0"
                                             Content="{loc:Loc Key=Camera.Roi.Clear}" Command="{Binding Camera.RoiPreview.ClearCommand}" />
                                 </WrapPanel>
                                 <StackPanel Margin="0,0,0,8" DataContext="{Binding Camera.RoiPreview}"
@@ -1542,7 +1541,7 @@
                                     <TextBlock x:Name="MmiHeightSimExampleNote" Text="{Binding ExampleNote}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding UsesExample, Converter={StaticResource BooleanToVisibilityConverter}}" />
                                     <StackPanel x:Name="MmiHeightSimReferenceBox" Margin="0,0,0,4" Visibility="{Binding IsReferencePlane, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <TextBlock x:Name="MmiHeightSimReferenceNote" Text="{Binding ReferenceNote}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" />
-                                        <Button x:Name="MmiHeightSimShowOriginalButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" Height="28" FontSize="{DynamicResource Ovl.FontSize.Label}" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{loc:Loc Key=S1W.HeightSim.ShowOriginal}" Command="{Binding ShowCaptureOriginalCommand}" />
+                                        <Button x:Name="MmiHeightSimShowOriginalButton" ovl:OvlTactile.IsEnabled="True" Style="{StaticResource Ovl.Button}" MinHeight="{DynamicResource Ovl.Size.Control.Medium}" FontSize="{DynamicResource Ovl.FontSize.Label}" HorizontalAlignment="Left" Margin="0,4,0,0" Content="{loc:Loc Key=S1W.HeightSim.ShowOriginal}" Command="{Binding ShowCaptureOriginalCommand}" />
                                     </StackPanel>
                                     <!-- 슬라이더 3줄: 라벨 + 값 문구, 아래 슬라이더 -->
                                     <Grid Margin="0,6,0,0">
@@ -1576,7 +1575,7 @@
                                                 <TextBlock x:Name="MmiHeightSimNominalLabel" Text="{loc:Loc Key=S1W.HeightSim.Nominal}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" MinHeight="26" ToolTip="{loc:Loc Key=S1W.HeightSim.NominalTip}" />
                                                 <TextBox x:Name="MmiHeightSimNominalBox" Text="{Binding NominalText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.Nominal}">
                                                     <TextBox.Style>
-                                                        <Style TargetType="TextBox" BasedOn="{StaticResource HeightSimCriteriaBoxStyle}">
+                                                        <Style TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox}">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="ToolTip" Value="{Binding NominalError}" />
                                                             <Style.Triggers><DataTrigger Binding="{Binding NominalError}" Value=""><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" /><Setter Property="ToolTip" Value="{x:Null}" /></DataTrigger></Style.Triggers>
                                                         </Style>
@@ -1587,7 +1586,7 @@
                                                 <TextBlock x:Name="MmiHeightSimTolLabel" Text="{loc:Loc Key=S1W.HeightSim.Tol}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" MinHeight="26" />
                                                 <TextBox x:Name="MmiHeightSimTolBox" Text="{Binding TolText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.Tol}">
                                                     <TextBox.Style>
-                                                        <Style TargetType="TextBox" BasedOn="{StaticResource HeightSimCriteriaBoxStyle}">
+                                                        <Style TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox}">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="ToolTip" Value="{Binding TolError}" />
                                                             <Style.Triggers><DataTrigger Binding="{Binding TolError}" Value=""><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" /><Setter Property="ToolTip" Value="{x:Null}" /></DataTrigger></Style.Triggers>
                                                         </Style>
@@ -1598,7 +1597,7 @@
                                                 <TextBlock x:Name="MmiHeightSimMaxInvalidLabel" Text="{loc:Loc Key=S1W.HeightSim.MaxInvalid}" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" MinHeight="26" />
                                                 <TextBox x:Name="MmiHeightSimMaxInvalidBox" Text="{Binding MaxInvalidText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{loc:Loc Key=S1W.HeightSim.MaxInvalid}">
                                                     <TextBox.Style>
-                                                        <Style TargetType="TextBox" BasedOn="{StaticResource HeightSimCriteriaBoxStyle}">
+                                                        <Style TargetType="TextBox" BasedOn="{StaticResource Ovl.TextBox}">
                                                             <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="ToolTip" Value="{Binding MaxInvalidError}" />
                                                             <Style.Triggers><DataTrigger Binding="{Binding MaxInvalidError}" Value=""><Setter Property="BorderBrush" Value="{DynamicResource Ovl.line2}" /><Setter Property="ToolTip" Value="{x:Null}" /></DataTrigger></Style.Triggers>
                                                         </Style>

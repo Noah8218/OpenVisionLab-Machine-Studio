@@ -75,7 +75,7 @@ internal sealed class SequenceStepEditorCollection : IDisposable
         IReadOnlyList<SequenceAuthoringTarget> workpieceTargets,
         IReadOnlyList<SequenceExpectedStateTarget> expectedStateTargets,
         IReadOnlyList<VirtualAxisDefinition> axes,
-        IReadOnlyList<DeviceDefinition> devices)
+        IReadOnlyList<DeviceDefinition> devices, string? exampleSource = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(sequence);
@@ -98,6 +98,7 @@ internal sealed class SequenceStepEditorCollection : IDisposable
                 expectedStateTargets,
                 authoringTargets.Where(target => target.Kind == SequenceAuthoringTargetKind.Unit && target.Id != sequence.UnitId).ToArray())
             {
+                ExampleSource = exampleSource,
                 AxisDefinitions = axes,
                 SequenceSteps = sequence.Steps,
                 MaterialTargets = authoringTargets.Where(target => target.Kind is SequenceAuthoringTargetKind.FeedPosition or SequenceAuthoringTargetKind.ExitPosition).ToArray(),

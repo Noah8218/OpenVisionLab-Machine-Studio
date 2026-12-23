@@ -19,8 +19,15 @@
                                     Binding="{Binding Name}"
                                     Header="{loc:Loc Key=Properties.Name}" />
                 <DataGridTextColumn Width="*"
-                                    Binding="{Binding Value}"
-                                    Header="{loc:Loc Key=Properties.Value}" />
+                                    Binding="{Binding DisplayValue}"
+                                    Header="{loc:Loc Key=Properties.Value}">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                            <Setter Property="ToolTip" Value="{Binding Detail}" />
+                            <Setter Property="TextWrapping" Value="Wrap" />
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
             </DataGrid.Columns>
         </DataGrid>
     </Grid>

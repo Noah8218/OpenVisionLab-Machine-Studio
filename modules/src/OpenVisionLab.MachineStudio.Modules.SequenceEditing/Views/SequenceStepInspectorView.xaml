@@ -12,12 +12,14 @@
              UseLayoutRounding="False" Foreground="{DynamicResource Ovl.text}" FontFamily="{DynamicResource Ovl.Font.Base}" FontSize="{DynamicResource Ovl.FontSize.Label}">
     <!-- TC-5b(2026-12-05): 색 · 글자 · 반경은 테마 토큰과 테마 스타일(Ovl.Button · Ovl.TextBox · Ovl.ComboBox · OvlBadge · Ovl.Text.*)이 정한다.
          이 화면은 배치 · 간격과 펼침(IsInline)일 때의 작은 크기(Size=Small)만 고른다. 줄 높이는 테마 TextBlock 변환을 따른다. -->
+    <UserControl.InputBindings>
+        <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApplyStepDraftCommand}" />
+    </UserControl.InputBindings>
     <UserControl.Resources>
         <SolidColorBrush x:Key="StepAccentBrush" Color="{DynamicResource Ovl.Color.cta-bg}" />
         <loc:LocalizedSequenceActionConverter x:Key="StepActionConverter" />
         <conv:InspectorSelectionValueConverter x:Key="StepSelectionValueConverter" />
         <conv:KoreanWordWrappingConverter x:Key="TeachingNameWrapping" />
-        <Style x:Key="StepTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Section}" />
         <Style x:Key="StepLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
             <Setter Property="FontSize" Value="{DynamicResource Ovl.FontSize.Label}" />
             <Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" />
@@ -128,7 +130,7 @@
                     <!-- 번호 · 동작 표시: 테마 배지(OvlBadge, 네모 18, 반경 4). 알약 모양을 쓰지 않는다. -->
                     <ovl:OvlBadge Tone="Accent" Margin="0,0,8,0" Content="{Binding SelectedStep.Order}" />
                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="StepIdentityName" Style="{StaticResource StepTitleStyle}" Text="{Binding SelectedStep.DisplayName}" ToolTip="{Binding SelectedStep.Id}" TextWrapping="Wrap"
+                        <TextBlock x:Name="StepIdentityName" Style="{StaticResource Ovl.Text.Section}" Text="{Binding SelectedStep.DisplayName}" ToolTip="{Binding SelectedStep.Id}" TextWrapping="Wrap"
                                    Focusable="True" KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{StaticResource Ovl.FocusVisual}" />
                         <!-- 스텝 ID는 내부 키라 화면에 쓰지 않는다(2026-12-03 사용자 지시). 지원용으로 이름의 도움말에만 둔다. -->
                         <TextBlock x:Name="StepIdentityId" Visibility="Collapsed" Text="{Binding SelectedStep.Id}" />
@@ -343,7 +345,22 @@
                         <TextBlock x:Name="StepTimeoutCaption" Grid.ColumnSpan="3" Style="{StaticResource StepLabelStyle}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}"><Run Text="{loc:Loc Key=Sequence.StepTimeout}" /><Run Text=" (s)" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" /><Run Text="{Binding StepTimeoutEquivalent, Mode=OneWay}" /></TextBlock>
                         <TextBlock x:Name="StepTimeoutFixedHint" Grid.Row="1" Visibility="Collapsed" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" ovl:OvlText.PhraseWrap="True" Text="{loc:Loc Key=StepInspector.MaxWaitHint}" />
                         <TextBox x:Name="StepDraftTimeout" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource StepTextStyle}" Text="{Binding StepTimeoutText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectedStepDraft.IsTimeoutEditable}" AutomationProperties.Name="{loc:Loc Key=Sequence.StepTimeout}" />
-                        <TextBlock x:Name="StepTimeoutHint" Grid.Row="2" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHint}" Visibility="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                        <TextBlock x:Name="StepTimeoutHint" Grid.Row="2" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHint}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Setter Property="Visibility" Value="{Binding SelectedStepDraft.HasInspectorTimeout, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding StepDraftErrorField}" Value="TimeoutMs" />
+                                                <Condition Binding="{Binding IsVisible, ElementName=DraftCorrection}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock x:Name="StepTimeoutExternalHint" Grid.Row="3" Grid.ColumnSpan="3" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" TextWrapping="Wrap" Text="{Binding StepTimeoutHintText}" Visibility="{Binding HasStepTimeoutHint, Converter={StaticResource BooleanToVisibilityConverter}}" />
                     </Grid>
                     </Grid>
@@ -448,6 +465,7 @@
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Error}">
                             <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsVisible, ElementName=DraftCorrection}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                                 <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
                                 <DataTrigger Binding="{Binding SelectedStepDraft.HasAnalogRange}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
                             </Style.Triggers>
@@ -547,6 +565,58 @@
             <Grid ovl:OvlMotion.PlayName="r41-draft-bar" ovl:OvlMotion.PlayWhen="{Binding HasPendingStepDraft, Mode=OneWay}">
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <DockPanel x:Name="DraftCorrection" Grid.ColumnSpan="3" Margin="0,0,0,8">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Path=(behavior:FocusOnRequest.Target).IsVisible, ElementName=GoToDraftField}" Value="True" />
+                                        <Condition Binding="{Binding Path=(behavior:FocusOnRequest.Target).IsEnabled, ElementName=GoToDraftField}" Value="True" />
+                                        <Condition Binding="{Binding SelectedStepDraft.HasAnalogRange}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+                    <Button x:Name="GoToDraftField" DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Content="{loc:Loc Key=Sequence.GoToDraftField}" AutomationProperties.HelpText="{Binding StepDraftErrorText}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
+                                <Style.Triggers>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="Name">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftName}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="TimeoutMs">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftTimeout}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="Parameter">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftParameter}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="TargetId">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftTarget}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="FailureStepId">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftFailure}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="NextStepId">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftNext}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="ErrorStepId">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftAlarm}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StepDraftErrorField}" Value="EjectionDelayMilliseconds">
+                                    <Setter Property="behavior:FocusOnRequest.Target" Value="{Binding ElementName=StepDraftEjectionDelay}" />
+                                </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <TextBlock Text="{Binding StepDraftErrorText}" Style="{StaticResource Ovl.Text.Error}" TextWrapping="Wrap"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                </DockPanel>
                 <TextBlock x:Name="AnalogDraftValidationStatus" Grid.ColumnSpan="3" Margin="0,0,0,5"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="{Binding SelectedStepDraft.HasAnalogRange, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -566,7 +636,7 @@
                     <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Foreground" Value="{DynamicResource Ovl.muted}" /><Setter Property="Text" Value="{loc:Loc Key=R24.NoChanges}" /><Style.Triggers><DataTrigger Binding="{Binding HasPendingStepDraft}" Value="True"><Setter Property="Text" Value="{loc:Loc Key=R24.UnappliedDraft}" /><Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                 </TextBlock>
                 <Button x:Name="DiscardStepDraftButton" Grid.Row="1" Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource StepButtonStyle}" Content="{loc:Loc Key=Seq.EditCard.Discard}" Command="{Binding DiscardStepDraftCommand}" AutomationProperties.Name="{loc:Loc Key=Seq.EditCard.Discard}" />
-                <Button x:Name="ApplyStepDraftButton" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource StepApplyButtonStyle}" Content="{loc:Loc Key=Sequence.ApplyStep}" Command="{Binding ApplyStepDraftCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.ApplyStep}" />
+                <Button x:Name="ApplyStepDraftButton" ToolTip="{loc:Loc Key=Sequence.ApplyStepTip}" AutomationProperties.AcceleratorKey="Ctrl+Enter" Grid.Row="1" Grid.Column="2" Margin="6,0,0,0" Style="{StaticResource StepApplyButtonStyle}" Content="{loc:Loc Key=Sequence.ApplyStep}" Command="{Binding ApplyStepDraftCommand}" AutomationProperties.Name="{loc:Loc Key=Sequence.ApplyStep}" />
             </Grid>
         </Border>
     </Grid>

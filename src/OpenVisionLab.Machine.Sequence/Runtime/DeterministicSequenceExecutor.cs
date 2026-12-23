@@ -611,7 +611,8 @@ public sealed class DeterministicSequenceExecutor
         if (step.Timeout > TimeSpan.Zero && frame.ElapsedInStep >= step.Timeout)
         {
             var milliseconds = step.Timeout.TotalMilliseconds.ToString("0.###", CultureInfo.InvariantCulture);
-            return RouteOrFault(step, Error(SequenceExecutionErrorCode.StepTimedOut, $"Step timed out after {milliseconds} ms."));
+            return RouteOrFault(step, Error(SequenceExecutionErrorCode.StepTimedOut, $"Step timed out after {milliseconds} ms.")
+                with { LimitMilliseconds = step.Timeout.TotalMilliseconds });
         }
 
         return Result(false, step.Id, frame.Sequence.Id, step.Id, null);

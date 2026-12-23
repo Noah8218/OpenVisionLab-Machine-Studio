@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -11,6 +12,8 @@ namespace OpenVisionLab.MachineStudio.Theme;
 /// </summary>
 public static class OvlPulse
 {
+    private sealed record PulseAttachment(AdornerLayer Layer, PulseAdorner Adorner);
+    private static readonly ConditionalWeakTable<FrameworkElement, PulseAttachment> Active = new();
     public static readonly DependencyProperty IsTargetProperty = DependencyProperty.RegisterAttached(
         "IsTarget", typeof(bool), typeof(OvlPulse), new PropertyMetadata(false, OnIsTargetChanged));
 
@@ -53,13 +56,27 @@ public static class OvlPulse
     private static void AddPulse(FrameworkElement element)
     {
         var layer = AdornerLayer.GetAdornerLayer(element);
-        if (layer is null || layer.GetAdorners(element)?.OfType<PulseAdorner>().Any() == true) return;
-        layer.Add(new PulseAdorner(element));
+        if (layer is null) return;
+        if (Active.TryGetValue(element, out var existing))
+        {
+            if (ReferenceEquals(existing.Layer, layer) && layer.GetAdorners(element)?.Contains(existing.Adorner) == true) return;
+            RemovePulse(element);
+        }
+        if (layer.GetAdorners(element)?.OfType<PulseAdorner>().Any() == true) return;
+        var adorner = new PulseAdorner(element);
+        Active.AddOrUpdate(element, new PulseAttachment(layer, adorner));
+        layer.Add(adorner);
         if (GetScrollIntoView(element)) element.BringIntoView();
     }
 
     private static void RemovePulse(FrameworkElement element)
     {
+        if (Active.TryGetValue(element, out var attachment))
+        {
+            Active.Remove(element);
+            attachment.Adorner.Stop();
+            attachment.Layer.Remove(attachment.Adorner);
+        }
         var layer = AdornerLayer.GetAdornerLayer(element);
         if (layer?.GetAdorners(element) is not { } adorners) return;
         foreach (var adorner in adorners.OfType<PulseAdorner>()) { adorner.Stop(); layer.Remove(adorner); }
@@ -73,14 +90,47 @@ public static class OvlPulse
 
         private readonly double _spread;
         private readonly Color _color;
+        private bool _stopped;
 
         public PulseAdorner(UIElement adorned) : base(adorned)
         {
             IsHitTestVisible = false;
             _spread = TryFindResource("Ovl.Motion.s6Pulse.SpreadTo") is double spread ? spread : 8;
             _color = TryFindResource("Ovl.Motion.s6Pulse.Color") is Color color ? color : Color.FromArgb(0x80, 0x0F, 0x76, 0x6E);
-            // 동작 줄이기이면 움직이지 않고 링을 고정해 위치만 알린다.
-            if (OvlMotion.IsReduced) { Progress = 0.5; return; }
+            // 실행 중 동작 줄이기 전환을 받는다. 구독은 Loaded에서 걸고 Unloaded · Stop에서 풀어 링이 쌓이지 않게 한다.
+            Loaded += (_, _) =>
+            {
+                if (_stopped) return;
+                OvlMotion.PreferenceChanged -= OnPreferenceChanged;
+                OvlMotion.PreferenceChanged += OnPreferenceChanged;
+                Apply();
+            };
+            Unloaded += (_, _) => OvlMotion.PreferenceChanged -= OnPreferenceChanged;
+            Apply();
+        }
+
+        private void OnPreferenceChanged(object? sender, EventArgs e)
+        {
+            if (_stopped) return;
+            if (Dispatcher.CheckAccess()) ApplyIfActive();
+            else _ = Dispatcher.InvokeAsync(ApplyIfActive);
+        }
+
+        private void ApplyIfActive()
+        {
+            if (!_stopped && IsLoaded) Apply();
+        }
+
+        // 동작 줄이기이면 움직이지 않고 링을 고정해 위치만 알린다. 꺼지면 다시 반복 애니메이션을 건다.
+        private void Apply()
+        {
+            if (_stopped) return;
+            if (OvlMotion.IsReduced)
+            {
+                BeginAnimation(ProgressProperty, null);
+                Progress = 0.5;
+                return;
+            }
             var half = TryFindResource("Ovl.Motion.s6Pulse.Duration") is Duration duration && duration.HasTimeSpan ? duration.TimeSpan / 2 : TimeSpan.FromSeconds(0.6);
             BeginAnimation(ProgressProperty, new DoubleAnimation(0, 1, half)
             {
@@ -96,7 +146,12 @@ public static class OvlPulse
             set => SetValue(ProgressProperty, value);
         }
 
-        public void Stop() => BeginAnimation(ProgressProperty, null);
+        public void Stop()
+        {
+            _stopped = true;
+            OvlMotion.PreferenceChanged -= OnPreferenceChanged;
+            BeginAnimation(ProgressProperty, null);
+        }
 
         protected override void OnRender(DrawingContext drawingContext)
         {

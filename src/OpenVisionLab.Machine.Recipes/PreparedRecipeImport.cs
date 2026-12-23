@@ -1,6 +1,18 @@
+using OpenVisionLab.Machine.Core.Projects;
 using OpenVisionLab.Machine.Infrastructure.Vision;
+using OpenVisionLab.Machine.Simulation.Camera;
+using OpenVisionLab.Machine.Simulation.Engine;
 
 namespace OpenVisionLab.Machine.Recipes;
+
+/// <summary>Dependencies outside the archive, derived from the document that was actually packaged.</summary>
+public readonly record struct RecipeTransferRequirements(bool ExternalInspection, bool IndustrialSamples, bool Generator)
+{
+    public static RecipeTransferRequirements From(MachineProjectDocument recipe) => new(
+        AcquisitionRuntime.RequiresExternalInspection(recipe),
+        recipe.Devices.Any(device => IndustrialSampleLibrary.ActiveSelection(device.Camera) is not null),
+        recipe.Devices.Any(device => device.Camera?.Generator is not null));
+}
 
 /// <summary>Owns a verified copy until the caller accepts the switch from the current project.</summary>
 public sealed class PreparedRecipeImport : IDisposable
@@ -19,6 +31,8 @@ public sealed class PreparedRecipeImport : IDisposable
         if (Path.Exists(stage)) throw new IOException("The temporary import folder already exists.");
         _stage = new ProjectAssetPathResolver(Directory.CreateDirectory(stage).FullName);
     }
+
+    public RecipeTransferRequirements Requirements { get; internal set; }
 
     internal string DocumentPath => Path.Combine(_stage.ProjectRoot, RecipePackage.DocumentName);
 

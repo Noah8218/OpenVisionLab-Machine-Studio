@@ -33,7 +33,7 @@
                         </TextBlock.Style>
                     </TextBlock>
                     <TextBlock Text="{loc:Loc Key=Seq.Record.Position}" Margin="0,10,0,4"/>
-                    <ComboBox x:Name="Position" Style="{StaticResource Ovl.ComboBox}" DisplayMemberPath="Caption" MinHeight="28"
+                    <ComboBox x:Name="Position" Style="{StaticResource Ovl.ComboBox}" DisplayMemberPath="Caption" MinHeight="{DynamicResource Ovl.Size.Control.Medium}"
                               ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition, Mode=TwoWay}"
                               AutomationProperties.Name="{loc:Loc Key=Seq.Record.Position}"/>
                 </StackPanel>

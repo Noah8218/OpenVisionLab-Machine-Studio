@@ -215,10 +215,12 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
         if (slot.Piece is not null) return SequenceUnitOperationResult.Waiting();
         if (slot.Queue.TryDequeue(out var received))
         {
-            slot.Piece = received;
+            slot.Piece = received.Piece;
             slot.LastInletId = null;
             ClearStartedCameras(step.UnitId);
-            AcknowledgeReceipt(received, elapsed);
+            _handoffs.Add(new(received.Piece.Id, received.Sender.ConveyorId!, received.Sender.UnitId, step.UnitId, "Picked",
+                MaterialSimulationTime?.Invoke() ?? elapsed) { Ordinal = _handoffs.Count + 1 });
+            AcknowledgeReceipt(received.Piece);
             return SequenceUnitOperationResult.Complete();
         }
         // 앞 유닛 구성을 런타임이 모르므로, 자기 칸 · 대기열 밖에 제품이 남았거나 투입이 남았으면 앞이 도는 중으로 본다.
@@ -268,7 +270,7 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
 
     internal override ImmutableArray<string> CaptureQueuedInstanceIds(string unitId) =>
         _slots.TryGetValue(unitId, out var slot) && slot.Queue.Count != 0
-            ? slot.Queue.Select(piece => piece.Id).ToImmutableArray()
+            ? slot.Queue.Select(transfer => transfer.Piece.Id).ToImmutableArray()
             : [];
 
     public override SequenceUnitOperationResult ResolveMaterialPosition(string id, out double x, out double y, out double axisPosition)
@@ -456,7 +458,7 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
         _handoffs.Add(new(piece.Id, buffer.Configuration.Id!, buffer.Configuration.UnitId, step.UnitId, "Picked", MaterialSimulationTime?.Invoke() ?? elapsed)
             { Ordinal = _handoffs.Count + 1, RobotId = MaterialRobot?.Invoke(piece.Id) });
         ClearStartedCameras(step.UnitId);
-        AcknowledgeReceipt(piece, elapsed);
+        AcknowledgeReceipt(piece);
         return SequenceUnitOperationResult.Complete();
     }
 
@@ -477,7 +479,7 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
             return SequenceUnitOperationResult.Failure("Another transfer already owns the source slot.");
         source.Motion.Progress = step.Duration <= TimeSpan.Zero ? 1 : Math.Clamp((elapsed - source.Motion.StartElapsed).TotalSeconds / step.Duration.TotalSeconds, 0, 1);
         if (source.Motion.Progress < 1) return SequenceUnitOperationResult.Waiting();
-        destination.Queue.Enqueue(source.Piece);
+        destination.Queue.Enqueue((source.Piece, step));
         var result = AwaitReceipt(step, source);
         source.Piece = null;
         source.Motion = null;
@@ -492,7 +494,7 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
         return SequenceUnitOperationResult.Waiting();
     }
 
-    private void AcknowledgeReceipt(Piece piece, TimeSpan elapsed)
+    private void AcknowledgeReceipt(Piece piece)
     {
         if (piece is not AdvancedPiece { AcknowledgementSender: { } sender } advanced) return;
         advanced.AcknowledgementSender = null;
@@ -500,9 +502,6 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
             || !acknowledgements.TryGetValue(sender, out var pending) || pending.ProductId != piece.Id)
             return;
 
-        if (sender.MaterialPositionId is null)
-            _handoffs.Add(new(piece.Id, sender.ConveyorId!, sender.UnitId, sender.DestinationUnitId!, "Picked",
-                MaterialSimulationTime?.Invoke() ?? elapsed) { Ordinal = _handoffs.Count + 1 });
         pending.Delivered = OmitHandoffAcknowledgement?.Invoke(sender, piece.Id) != true;
     }
 
@@ -587,7 +586,7 @@ internal sealed class AdvancedMaterialFlowRuntime : UnitMaterialFlowRuntime
         public string? BudgetStopStepId;
         public List<string> RetainedOnBelt { get; } = [];
         public Motion? Motion;
-        public Queue<Piece> Queue { get; } = new();
+        public Queue<(Piece Piece, UnitOperationStep Sender)> Queue { get; } = new();
         public Dictionary<UnitOperationStep, PendingAcknowledgement>? Acknowledgements;
     }
 

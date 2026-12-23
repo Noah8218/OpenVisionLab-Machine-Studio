@@ -7,6 +7,7 @@ public sealed class EquipmentInspectorField : ViewModelBase, OpenVisionLab.Machi
     private readonly Action _changed;
     private string _value;
     private string _errorText = string.Empty;
+    private string _connectionHint = string.Empty;
     public EquipmentInspectorField(string id, string caption, string value, Action changed, double minimum = -1000000, double maximum = 1000000, bool integer = false, bool text = false, bool fullWidth = false, IReadOnlyList<LayoutPropertyOption>? options = null, string help = "")
     {
         Id = id; Caption = caption; _value = Baseline = value; _changed = changed;
@@ -30,6 +31,12 @@ public sealed class EquipmentInspectorField : ViewModelBase, OpenVisionLab.Machi
     public string OutlineCaptionText => OutlineCaption is null ? CaptionText : OutlineCaption.LastIndexOf(" (", StringComparison.Ordinal) is var index && index >= 0 ? OutlineCaption[..index] : OutlineCaption;
     public string OutlineUnitText => OutlineCaption is null ? UnitText : OutlineCaption.LastIndexOf(" (", StringComparison.Ordinal) is var index && index >= 0 ? OutlineCaption[index..] : string.Empty;
     public string Help { get; }
+    public string ConnectionHint
+    {
+        get => _connectionHint;
+        internal set { if (SetProperty(ref _connectionHint, value)) OnPropertyChanged(nameof(HasConnectionHint)); }
+    }
+    public bool HasConnectionHint => _connectionHint.Length > 0;
     /// <summary>입력 칸 툴팁. null이면 표시하지 않는다.</summary>
     public string? ToolTip { get; set; }
     public string Baseline { get; }
@@ -56,6 +63,9 @@ public sealed class EquipmentInspectorField : ViewModelBase, OpenVisionLab.Machi
     public bool FullWidth { get; set; }
     public IReadOnlyList<LayoutPropertyOption>? Options { get; }
     public bool IsChoice => Options is not null;
+    private bool _isPicking;
+    public bool IsPicking { get => _isPicking; internal set => SetProperty(ref _isPicking, value); }
+    public bool CanPickInScene => LayoutComponentEditorViewModel.IsSceneRelation(Id) && Options?.Any(item => item.IsEnabled && item.Id.Length > 0) == true;
     /// <summary>체크 칸(R5ZX2). Value는 "True"/"False"이고 저장 값이 아니라 다른 칸의 화면 상태다.</summary>
     public bool IsToggle { get; init; }
     public bool IsChecked { get => _value == "True"; set => Value = value ? "True" : "False"; }

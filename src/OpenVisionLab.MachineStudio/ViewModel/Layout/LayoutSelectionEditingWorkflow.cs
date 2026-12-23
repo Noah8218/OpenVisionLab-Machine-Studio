@@ -72,6 +72,8 @@ internal sealed class LayoutSelectionEditingWorkflow
     /// <summary>카메라 장치가 가리키는 정의(프로젝트 Devices). 없으면 보는 점(lookZ)은 따라 움직이지 않는다.</summary>
     internal Func<LayoutItem, VirtualCameraDefinition?>? CameraResolver { get; set; }
 
+    internal bool IsDragging(LayoutItem item) => _dragStartPositions?.ContainsKey(item) == true;
+
     internal bool HasActiveGesture => _dragStartPositions is not null || _transformStart is not null;
 
     // 묶음은 모양을 유지하려고 가장 먼저 한계(±5000 mm)에 닿는 항목 기준으로 이동량을 줄인다(spec5:636).
@@ -199,7 +201,8 @@ internal sealed class LayoutSelectionEditingWorkflow
         double deltaY,
         LayoutItem? primaryItem,
         bool snapToGrid,
-        double gridSize)
+        double gridSize,
+        Action? previewChanged = null)
     {
         if (_dragStartPositions is null || _dragStartPositions.Count == 0 ||
             !double.IsFinite(deltaX) || !double.IsFinite(deltaY) ||
@@ -229,13 +232,16 @@ internal sealed class LayoutSelectionEditingWorkflow
         appliedX = ClampDelta(appliedX, _dragStartPositions.Where(entry => !_dragXLockedItems.Contains(entry.Key)).Select(entry => entry.Value.X));
         appliedY = ClampDelta(appliedY, _dragStartPositions.Values.Select(start => start.Y));
 
+        bool moved = false;
         foreach (var (item, start) in _dragStartPositions)
         {
+            var previous = (item.CurrentX, item.CurrentY);
             if (!_dragXLockedItems.Contains(item))
             {
                 item.SetCurrentX(start.X + appliedX, snapToGrid: false);
             }
             item.SetCurrentY(start.Y + appliedY, snapToGrid: false);
+            moved |= previous != (item.CurrentX, item.CurrentY);
         }
 
         foreach (var (sensor, centerY) in _dragSensorStarts.Values)
@@ -248,6 +254,7 @@ internal sealed class LayoutSelectionEditingWorkflow
             ShiftCameraLook(camera, centerY, appliedY);
         }
 
+        if (moved) previewChanged?.Invoke();
         return true;
     }
 

@@ -18,7 +18,7 @@
     <Grid x:Name="AxisTeachingToolbar" Margin="0,10,0,0">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <Grid Margin="0,0,0,6" Visibility="{Binding IsTableMode, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <TextBox x:Name="AxisTeachingSearch" Style="{StaticResource EquipmentInspectorTextBoxStyle}" MaxLength="80" AutomationProperties.Name="{loc:Tr 티칭 위치 검색}" Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="6,0,22,0" />
+            <TextBox x:Name="AxisTeachingSearch" behavior:TeachingTableKeyBehavior.Field="search" AutomationProperties.AcceleratorKey="Esc" Style="{StaticResource EquipmentInspectorTextBoxStyle}" MaxLength="80" AutomationProperties.Name="{loc:Tr 티칭 위치 검색}" Text="{Binding SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Padding="6,0,22,0" />
             <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="{DynamicResource Ovl.FontSize.Label}" Foreground="{DynamicResource Ovl.muted}" Text="{loc:Tr 이름·위치 찾기}" Visibility="{Binding HasSearchText, Converter={StaticResource BooleanToVisibilityConverter}, ConverterParameter=invert}" />
             <Button Style="{StaticResource Ovl.Button.Icon.Small}" HorizontalAlignment="Right" Width="22" Padding="0" Background="Transparent" BorderThickness="0" Content="×" Command="{Binding ClearSearchCommand}" AutomationProperties.Name="{loc:Tr 티칭 위치 검색 해제}" ToolTip="{loc:Tr 티칭 위치 검색 해제}" Visibility="{Binding HasSearchText, Converter={StaticResource BooleanToVisibilityConverter}}" />
         </Grid>

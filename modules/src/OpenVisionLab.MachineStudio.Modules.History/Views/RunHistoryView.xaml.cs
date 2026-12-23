@@ -17,19 +17,26 @@ public partial class RunHistoryView : UserControl, IRunResultsView
 {
     private readonly Action<LabelingExportPreviewViewModel> _labelingExportPrompt;
     private readonly StartupDeferredView _content;
+    private readonly ProjectFileDialogHost _files = new();
 
     public RunHistoryView()
     {
         _labelingExportPrompt = ShowLabelingExport;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible && DataContext is RunAnalysisViewModel history) history.PauseRoute();
+        };
         // [Labeling으로 내보내기…] 미리보기 창은 이 화면이 띄운다(뷰모델은 Window를 모른다). 이전 DataContext의 연결은 끊는다.
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is RunAnalysisViewModel old)
             {
+                old.PauseRoute();
                 if (ReferenceEquals(old.LabelingExportPrompt, _labelingExportPrompt)) old.LabelingExportPrompt = null;
                 if (old.ProductTraceFocusRequested == FocusProductTrace) old.ProductTraceFocusRequested = null;
                 if (old.ImageWipePrompt == ShowImageWipe) old.ImageWipePrompt = null;
                 if (old.ChooseRunHtmlPath == ChooseHtml) old.ChooseRunHtmlPath = null;
+                if (old.ChooseRestoredRun == _files.SelectRestoredRun) old.ChooseRestoredRun = null;
             }
             if (e.NewValue is RunAnalysisViewModel history)
             {
@@ -37,6 +44,7 @@ public partial class RunHistoryView : UserControl, IRunResultsView
                 history.ProductTraceFocusRequested = FocusProductTrace;
                 history.ImageWipePrompt = ShowImageWipe;
                 history.ChooseRunHtmlPath = ChooseHtml;
+                history.ChooseRestoredRun = _files.SelectRestoredRun;
             }
             // [⋯] 메뉴는 시각 트리 밖이라 화면의 DataContext를 직접 넘긴다(메뉴를 열기 전에도 항목의 켜짐 · 꺼짐이 명령을 따르게).
             // 앱 시작 중 내용을 아직 만들지 않았으면 만들 때 넘긴다.
@@ -47,6 +55,12 @@ public partial class RunHistoryView : UserControl, IRunResultsView
         {
             InitializeComponent();
             RunHistoryMoreMenu.DataContext = DataContext;
+            SizeChanged += (_, _) => ArrangeCaptureContext();
+            RunEvidenceTabs.SelectionChanged += (_, e) =>
+            {
+                if (e.OriginalSource == RunEvidenceTabs) ArrangeCaptureContext();
+            };
+            ArrangeCaptureContext();
             // 비교 보고서 모듈이 없으면(공개판) [비교 보고서 열기] 단추를 만들지 않는다.
             if (!RunPairReportViewModel.IsAvailable) RunHistoryOpenPairReportButton.Visibility = Visibility.Collapsed;
         });
@@ -54,6 +68,27 @@ public partial class RunHistoryView : UserControl, IRunResultsView
 
     /// <summary>화면 안의 요소(증거 탭 등)를 이름으로 찾기 전에 부른다. 아직 만들지 않았으면 지금 만든다.</summary>
     public void EnsureContent() => _content.Ensure();
+
+    private void ArrangeCaptureContext()
+    {
+        // 머리 · 요약 · 탭 · 제품 경로 · 동작 줄이 약 350px를 쓴다. 도크가 열려 남는 높이가
+        // 부족하면 같은 컨트롤을 옆으로 옮겨 스크롤하고, 원본과 높이 범례는 함께 둔다.
+        bool besideImage = RunCaptureTab.IsSelected && ActualHeight > 0 && ActualHeight < RunCaptureFrame.MinHeight + 350;
+        if (besideImage == (RunCaptureContextScroll.Visibility == Visibility.Visible)) return;
+        RunCaptureContextScroll.Visibility = besideImage ? Visibility.Visible : Visibility.Collapsed;
+        Place(RunDetailsSection, RunAnalysisContent, 1);
+        Place(RunCaptureTrace, RunCapturePanel, 0);
+        Place(RunCaptureActions, RunCaptureViewer, 1);
+        Place(RunCaptureReadingByImage, RunCaptureViewer, 3);
+        Place(RunHeadline, RunAnalysisLayout, 1);
+
+        void Place(FrameworkElement item, Panel original, int index)
+        {
+            ((Panel)item.Parent).Children.Remove(item);
+            if (besideImage) RunCaptureContext.Children.Add(item);
+            else original.Children.Insert(index, item);
+        }
+    }
 
     private string? ChooseHtml()
     {
@@ -86,6 +121,11 @@ public partial class RunHistoryView : UserControl, IRunResultsView
     {
         if (sender is not DataGrid { SelectedItem: { } item } grid) return;
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => { if (ReferenceEquals(grid.SelectedItem, item)) grid.ScrollIntoView(item); });
+    }
+
+    private void OnRouteSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedItem: { } point } list) list.ScrollIntoView(point);
     }
 
     private void OnTimingGridVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)

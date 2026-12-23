@@ -42,4 +42,43 @@ internal sealed record IndustrialSampleRequirement(string CameraId, string Key, 
         }
         return null;
     }
+
+    /// <summary>Explicit check only. Read each possible draw once, even when several cameras share the industry.</summary>
+    internal static (int Checked, IReadOnlyList<(string CameraId, string Key, MachineProjectRuntimeCompilationErrorCode Code)> Issues)
+        CheckRandomSector(SpecimenCatalog catalog, IReadOnlyList<IndustrialSampleRequirement> selections, string sector,
+            CancellationToken cancellation = default, IProgress<(int Checked, int Total)>? progress = null)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        var issues = new List<(string, string, MachineProjectRuntimeCompilationErrorCode)>();
+        var cameras = selections.Where(item => SpecimenCatalog.TryParseRandom(item.Key, out var id) && id == sector).ToArray();
+        if (cameras.Length == 0) return (0, issues);
+
+        var keys = catalog.Keys.Where(key => SpecimenCatalog.TryParseKey(key, out var id, out _) && id == sector).ToArray();
+        var matched = new List<string>();
+        foreach (var camera in cameras)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (keys.Length == 0)
+                issues.Add((camera.CameraId, camera.Key, MachineProjectRuntimeCompilationErrorCode.CameraSampleUnavailable));
+            else if (!IndustrialSampleLibrary.Matches(catalog, camera.Key, camera.Fingerprint))
+                issues.Add((camera.CameraId, camera.Key, MachineProjectRuntimeCompilationErrorCode.CameraSampleMismatch));
+            else matched.Add(camera.CameraId);
+        }
+        if (matched.Count == 0) return (0, issues);
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            try { catalog.Load(keys[i]); }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                foreach (var camera in matched)
+                    issues.Add((camera, keys[i], MachineProjectRuntimeCompilationErrorCode.CameraSampleUnavailable));
+            }
+            cancellation.ThrowIfCancellationRequested();
+            progress?.Report((i + 1, keys.Length));
+        }
+        cancellation.ThrowIfCancellationRequested();
+        return (keys.Length, issues);
+    }
 }

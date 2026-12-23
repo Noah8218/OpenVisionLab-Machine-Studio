@@ -161,13 +161,29 @@
             <TextBlock Style="{StaticResource Heading}" Text="{loc:Loc Key=PositionPlan.Frame}" />
             <ComboBox x:Name="PlanFrame" Grid.Row="1" Style="{StaticResource Ovl.ComboBox}" ItemsSource="{Binding Frames}" SelectedItem="{Binding Frame}"
                       ItemTemplate="{StaticResource Choice}" ToolTip="{Binding Frame.Label}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Frame}" />
-            <Border Grid.Row="2" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line}" Margin="0,6,0,0">
+            <Grid Grid.Row="2" ClipToBounds="True">
+            <Border ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource Ovl.line}" Margin="0,6,0,0">
                 <scene:MachineScene3DViewport x:Name="PositionScene" IsDesignMode="False" UseEquipmentPresentation="True"
                                              IsHitTestVisible="False" Focusable="False" UseApplicationTheme="True" AreLabelsVisible="False"
                                              ItemsSource="{Binding Main.Layout.SceneItems}" ReferenceUnitFrames="{Binding Main.Layout.ReferenceUnitFrames}"
                                              EquipmentAxes="{Binding Main.ProjectAxes}" EquipmentDevices="{Binding Main.ProjectDevices}" EquipmentUnits="{Binding Main.ProjectUnits}"
+                                             SelectedItem="{Binding PreviewItem, Mode=OneWay}"
                                              SnapshotSource="{Binding Preview}" AutomationProperties.Name="{loc:Loc Key=PositionPlan.Frame}" />
             </Border>
+            <Border x:Name="PlanLinkedMoves" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="6"
+                    Background="{DynamicResource Ovl.overlay}" CornerRadius="{DynamicResource Ovl.Radius.Field}"
+                    Padding="6,3" ToolTip="{Binding PreviewLinks}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding PreviewLinks}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding PreviewLinks}" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                           Foreground="{DynamicResource Ovl.text}" FontSize="{DynamicResource Ovl.FontSize.Body}" />
+            </Border>
+            </Grid>
             <TextBlock x:Name="PlanImpactHeading" Grid.Row="3" Style="{StaticResource Heading}"
                        Text="{Binding ImpactHeading}" AutomationProperties.LiveSetting="Polite" />
             <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

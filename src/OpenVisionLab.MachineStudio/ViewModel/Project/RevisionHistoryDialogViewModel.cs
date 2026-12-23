@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows.Input;
 using OpenVisionLab.Machine.Core.Projects;
+using OpenVisionLab.Machine.Sequence.Authoring;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
@@ -27,6 +28,7 @@ internal sealed record TeachingReviewSelection(string SessionId, bool ReviewOnly
 internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
 {
     private readonly RelayCommand _restoreCommand;
+    private readonly RelayCommand _restorePositionCommand;
     private readonly RelayCommand _openTargetCommand;
     private readonly RelayCommand _openTeachingMoveCommand;
     private readonly RelayCommand _previousReview;
@@ -44,6 +46,7 @@ internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
         _selectedRevision = Revisions.LastOrDefault(item => item.IsCurrent) ?? Revisions.LastOrDefault();
         ComparisonRows = Changes;
         _restoreCommand = new RelayCommand(_ => Restore(), _ => !IsChangeover && !IsReadOnly && SelectedRevision?.Snapshot is not null, useCommandManagerRequery: false);
+        _restorePositionCommand = new RelayCommand(_ => RestorePosition(), parameter => AcceptedPosition is null && PositionIssue(out _) is null);
         _openTargetCommand = new RelayCommand(_ => OpenTarget(), _ => CanOpenTarget(), useCommandManagerRequery: false);
         _openTeachingMoveCommand = new RelayCommand(_ => OpenTeachingMove(), _ => TeachingDestination() is not null, useCommandManagerRequery: false);
         _previousReview = new RelayCommand(_ => SelectReview(-1), _ => AdjacentReview(-1) is not null, useCommandManagerRequery: false);
@@ -119,6 +122,9 @@ internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
             OnPropertyChanged(nameof(MoveOptions));
             OnPropertyChanged(nameof(HasMultipleMoves));
             OnPropertyChanged(nameof(SelectedMove));
+            OnPropertyChanged(nameof(HasPositionChange));
+            OnPropertyChanged(nameof(PositionPreview));
+            _restorePositionCommand.RaiseCanExecuteChanged();
             _openTargetCommand.RaiseCanExecuteChanged();
             RefreshMoveReview();
         }
@@ -157,9 +163,17 @@ internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
     }
 
     internal RevisionHistoryItem? AcceptedRevision { get; private set; }
+    internal RevisionChange? AcceptedPosition { get; private set; }
     internal RevisionChange? Destination { get; private set; }
 
+    public bool HasPositionChange => IsHistory && SelectedChange?.Position is not null;
+    public string PositionPreview => !HasPositionChange ? string.Empty : PositionIssue(out _) is { } issue
+        ? OpenVisionLanguageService.T(issue)
+        : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.PositionPreview"),
+            SelectedChange!.Current, SelectedChange.Before);
+
     public ICommand RestoreCommand => _restoreCommand;
+    public ICommand RestorePositionCommand => _restorePositionCommand;
     public ICommand OpenTargetCommand => _openTargetCommand;
     public ICommand OpenTeachingMoveCommand => _openTeachingMoveCommand;
     public ICommand PreviousReviewCommand => _previousReview;
@@ -266,10 +280,54 @@ internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
 
     private void Restore()
     {
-        if (IsChangeover || IsReadOnly || SelectedRevision is not { Snapshot: not null } revision) return;
+        if (IsChangeover || IsReadOnly || AcceptedPosition is not null || SelectedRevision is not { Snapshot: not null } revision) return;
 
         AcceptedRevision = revision;
         CloseRequested?.Invoke();
+    }
+
+    private string? PositionIssue(out Dictionary<string, double>? positions)
+    {
+        positions = null;
+        if (IsChangeover || IsReadOnly || AcceptedRevision is not null || Destination is not null || CanEditTeaching?.Invoke() != true)
+            return "Revision.PositionLocked";
+        if (TeachingProject is not { } project || SelectedRevision is not { IsCurrent: false, Snapshot: { } saved }
+            || string.IsNullOrWhiteSpace(project.Id) || saved.Id != project.Id || SelectedChange?.Position is not { } change
+            || !Changes.Any(row => ReferenceEquals(row, SelectedChange))
+            || project.Axes.Where(axis => axis.Id == change.AxisId).ToArray() is not [var axis]
+            || saved.Axes.Where(axis => axis.Id == change.AxisId).ToArray() is not [var prior])
+            return "Revision.PositionStale";
+        if (string.IsNullOrWhiteSpace(change.Name) || change.Before is not double before || change.Current is not double current
+            || axis.TeachingPositions is not { } values || !values.TryGetValue(change.Name, out var live)
+            || prior.TeachingPositions is not { } previous || !previous.TryGetValue(change.Name, out var old))
+            return "Revision.PositionMissing";
+        if (string.IsNullOrWhiteSpace(change.Unit) || axis.Kind != change.Kind || prior.Kind != change.Kind
+            || axis.Unit != change.Unit || prior.Unit != change.Unit) return "Revision.PositionUnit";
+        if (live != current || old != before || current == before) return "Revision.PositionStale";
+        double min = axis.SoftLimitMin ?? 0, max = axis.SoftLimitMax ?? 300;
+        if (!double.IsFinite(current) || !double.IsFinite(min) || !double.IsFinite(max) || min >= max || !TeachingPath.InRange(axis, before))
+            return "Revision.PositionRange";
+        positions = values;
+        return null;
+    }
+
+    private void RestorePosition()
+    {
+        if (AcceptedPosition is not null || PositionIssue(out _) is not null)
+        {
+            OnPropertyChanged(nameof(PositionPreview));
+            _restorePositionCommand.RaiseCanExecuteChanged();
+            return;
+        }
+        AcceptedPosition = SelectedChange;
+        CloseRequested?.Invoke();
+    }
+
+    internal bool TryApplyPosition(Func<Action, bool> commit)
+    {
+        if (AcceptedPosition?.Position is not { Before: double value } change || !ReferenceEquals(AcceptedPosition, SelectedChange)
+            || PositionIssue(out var positions) is not null) return false;
+        return commit(() => positions![change.Name] = value);
     }
 
     internal static IReadOnlyList<RevisionHistoryItem> ChangeoverItems(MachineProjectDocument current, MachineProjectDocument? saved)
@@ -290,8 +348,10 @@ internal sealed class RevisionHistoryDialogViewModel : ViewModelBase
         var items = new List<RevisionHistoryItem>();
         foreach (var saved in (current.History ?? []).OrderBy(entry => entry.Revision))
         {
-            var title = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.SavedEntry"),
-                saved.Revision, saved.SavedAt.ToLocalTime());
+            var title = saved.SavedAt == default
+                ? string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.SavedWithoutTime"), saved.Revision)
+                : string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T("Revision.SavedEntry"),
+                    saved.Revision, saved.SavedAt.ToLocalTime());
             items.Add(CreateSnapshotItem(title, saved.Json));
         }
         foreach (var edit in edits)

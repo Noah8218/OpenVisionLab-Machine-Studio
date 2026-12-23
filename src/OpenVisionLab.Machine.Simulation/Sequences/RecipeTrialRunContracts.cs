@@ -52,6 +52,11 @@ public static class RecipeDryRunLimits
 /// </summary>
 public interface IRecipeDryRun
 {
+    Task<RecipeDryRunResult> RunThroughStepAsync(MachineProjectDocument project, string sequenceId, string lastStepId,
+        int maximumTicks, CancellationToken cancellationToken, RecipeRangeImage image) =>
+        Task.FromResult(new RecipeDryRunResult(RecipeDryRunOutcome.Rejected, sequenceId, string.Empty, 0, maximumTicks,
+            [], null, null, null, "This module does not support image range tests."));
+
     /// <summary>지정한 스텝에서 다음 스텝으로 넘어간 직후 멈춘다. 구간 시험이 없는 모듈은 전체 실행으로 대신하지 않는다.</summary>
     Task<RecipeDryRunResult> RunThroughStepAsync(MachineProjectDocument project, string sequenceId, string lastStepId,
         int maximumTicks, CancellationToken cancellationToken = default) =>
@@ -68,6 +73,8 @@ public interface IRecipeDryRun
         bool continueAfterCaptureRejection = false,
         Func<string, ImageSetItemDefinition, GenerationRaster>? readGeneratedRaster = null);
 }
+
+public sealed record RecipeRangeImage(string ProjectPath, VirtualCameraImageSetJudgment Selection, IReadOnlyList<string> Path);
 
 /// <summary>연결 스텝 하나를 격리 엔진으로 돌려 보는 스텝 시험. 모듈이 등록한다. 등록이 없으면 스텝 시험이 없다.</summary>
 public interface ISequenceStepPreview

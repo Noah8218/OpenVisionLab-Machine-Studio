@@ -180,6 +180,18 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
             return;
         }
 
+        if (e.Key == Key.F8 && Keyboard.Modifiers == ModifierKeys.None &&
+            AssociatedObject.DataContext is ViewModel.MainViewModel { RuntimeAlarmBand: { IsVisible: true, CanGoToCause: true } alarm })
+        {
+            if (IsTextEditingFocus() || IsTextEditingElement(e.OriginalSource) || IsEscapeOwnedByFocusedControl(Keyboard.FocusedElement)) return;
+            if (alarm.GoToCauseCommand.CanExecute(null))
+            {
+                e.Handled = true;
+                if (!e.IsRepeat && Mouse.Captured is null) alarm.GoToCauseCommand.Execute(null);
+            }
+            return;
+        }
+
         if (e.Key == Key.F6 && Keyboard.Modifiers == ModifierKeys.None)
         {
             var window = AssociatedObject;
@@ -436,7 +448,7 @@ public sealed class ShellKeyboardCommandBehavior : Behavior<Window>
     }
 
     internal static bool ShouldSuppressModalShortcut(Key key, ModifierKeys modifiers, bool textEditing) =>
-        key is Key.F5 or Key.F6 or Key.F10
+        key is Key.F5 or Key.F6 or Key.F8 or Key.F10
         || key == Key.Delete && !textEditing
         || modifiers.HasFlag(ModifierKeys.Control) && (key is Key.N or Key.O or Key.S or Key.D or Key.R or Key.G
             || !textEditing && key is Key.Z or Key.Y or Key.C or Key.V);

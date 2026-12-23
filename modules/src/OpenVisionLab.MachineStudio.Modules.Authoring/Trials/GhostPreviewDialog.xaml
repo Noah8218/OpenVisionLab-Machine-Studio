@@ -92,9 +92,9 @@
 
                 <Border Grid.Row="6" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="0,1,0,0" Padding="16,10">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="CopyButton" Content="{loc:Loc Key=Ghost.Preview.Copy}" Command="{Binding CopyCommand}" Style="{StaticResource DialogButton}"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CopyButton" Content="{loc:Loc Key=Ghost.Preview.Copy}" Command="{Binding CopyCommand}" Style="{StaticResource DialogButton}"
                                 ToolTip="{loc:Loc Key=Ghost.Preview.CopyTip}" AutomationProperties.Name="{loc:Loc Key=Ghost.Preview.Copy}" />
-                        <Button x:Name="CloseButton" Content="{loc:Loc Key=Ghost.Preview.Close}" Style="{StaticResource DialogButton}" IsCancel="True" Margin="6,0,0,0"
+                        <Button MinHeight="{DynamicResource Ovl.Size.Control.Large}" x:Name="CloseButton" Content="{loc:Loc Key=Ghost.Preview.Close}" Style="{StaticResource DialogButton}" IsCancel="True" Margin="8,0,0,0"
                                 AutomationProperties.Name="{loc:Loc Key=Ghost.Preview.Close}" />
                     </StackPanel>
                 </Border>

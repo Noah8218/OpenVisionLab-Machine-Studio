@@ -55,6 +55,7 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
     private readonly Func<SimulationRunControlState> _getState;
     private readonly Func<Task<bool>> _ensureRuntimeDefinitionApplied;
     private readonly Func<CancellationToken, Task<bool>>? _prepareAutomaticExternalInspection;
+    private readonly Func<Func<CancellationToken, Task<SimulationCommandResult>>, CancellationToken, Task<SimulationCommandResult?>>? _qualifyAutomaticStart;
     private readonly Action<bool> _setDesignMode;
     private readonly Action<bool> _setRunning;
     private readonly Action<SimulationSnapshot> _applySnapshot;
@@ -89,7 +90,8 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
         Action<string> setStatus,
         Action<string, string> log,
         Action notifyCommandsChanged,
-        Func<CancellationToken, Task<bool>>? prepareAutomaticExternalInspection = null)
+        Func<CancellationToken, Task<bool>>? prepareAutomaticExternalInspection = null,
+        Func<Func<CancellationToken, Task<SimulationCommandResult>>, CancellationToken, Task<SimulationCommandResult?>>? qualifyAutomaticStart = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _simulationFixedStep = simulationFixedStep;
@@ -97,6 +99,7 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
         _ensureRuntimeDefinitionApplied = ensureRuntimeDefinitionApplied
             ?? throw new ArgumentNullException(nameof(ensureRuntimeDefinitionApplied));
         _prepareAutomaticExternalInspection = prepareAutomaticExternalInspection;
+        _qualifyAutomaticStart = qualifyAutomaticStart;
         _setDesignMode = setDesignMode ?? throw new ArgumentNullException(nameof(setDesignMode));
         _setRunning = setRunning ?? throw new ArgumentNullException(nameof(setRunning));
         _applySnapshot = applySnapshot ?? throw new ArgumentNullException(nameof(applySnapshot));
@@ -242,37 +245,51 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
     }
 
     // 자동 실행이 끝나거나 시간 한도를 넘을 때까지 스냅샷을 살핀다. 실행 요청의 직렬화 게이트는 잡지 않는다.
-    private async Task MonitorAutomaticRunAsync(SimulationRunRequest request, SynchronizationContext? context, int generation, CancellationToken monitorToken)
+    private async Task MonitorAutomaticRunAsync(SimulationRunRequest request, SynchronizationContext? context, int generation,
+        SimulationRuntimeIdentity runtime, CancellationToken monitorToken)
     {
         var seenActive = false;
+        bool IsCurrent(SimulationSnapshot snapshot) => !monitorToken.IsCancellationRequested && IsOperationCurrent(generation)
+            && snapshot.ProjectId == runtime.ProjectId && snapshot.RuntimeGeneration == runtime.RuntimeGeneration;
+
         try
         {
-            while (!_disposeRequested && IsOperationCurrent(generation))
+            while (true)
             {
                 await Task.Delay(20, monitorToken);
                 var snapshot = _engine.CurrentSnapshot;
+                if (!IsCurrent(snapshot)) return;
                 var active = snapshot.AutomaticRun.IsActive;
                 seenActive |= active;
+                var aborted = snapshot.SequenceDebug.PauseReason == SequenceDebugPauseReason.SequenceAborted;
+                var faulted = snapshot.Sequences.Any(sequence => sequence.Status == SequenceExecutionStatus.Faulted);
                 SimulationRunFinish? finish = null;
-                // 시작 명령이 완료 횟수를 0으로 되돌리므로, 폴링 사이에 사이클이 끝나 활성 상태를 못 봤어도 횟수로 완료를 안다.
-                if (!active && (seenActive || snapshot.AutomaticRun.CompletedCycleCount > 0))
+                // 이전 사이클의 완료 횟수가 남아 있어도 이번 실행이 중단되거나 알람으로 끝났으면 완료가 아니다.
+                if (!active && (seenActive || aborted || faulted || snapshot.AutomaticRun.CompletedCycleCount > 0))
                 {
-                    finish = snapshot.AutomaticRun.CompletedCycleCount > 0 ? SimulationRunFinish.Completed : SimulationRunFinish.Stopped;
+                    finish = !aborted && !faulted && snapshot.AutomaticRun.CompletedCycleCount > 0
+                        ? SimulationRunFinish.Completed : SimulationRunFinish.Stopped;
                     // 완료하면 엔진 진행을 멈춘다(실행 상태 해제, 시간 정지). 새 실행은 StartAutomaticRunCommand로 처음부터 시작한다.
-                    if (finish == SimulationRunFinish.Completed && !monitorToken.IsCancellationRequested) await PauseAsync(runCompletion: true);
+                    if (finish == SimulationRunFinish.Completed)
+                        await PauseCurrentRunAsync(runCompletion: true);
                 }
                 else if (active && request.TimeLimit is { } limit && snapshot.SimulationTime > limit)
                 {
-                    await PauseAsync();
+                    await PauseCurrentRunAsync(runCompletion: false);
                     finish = SimulationRunFinish.TimedOut;
                 }
 
                 if (finish is null) continue;
-                if (monitorToken.IsCancellationRequested) return;
                 var hasTrace = _engine is FixedStepSimulationEngine fixedStep && fixedStep.LastTimingTrace is not null;
-                if (request.Finished is null) return;
-                if (context is null) request.Finished(finish.Value, hasTrace);
-                else context.Post(_ => request.Finished(finish.Value, hasTrace), null);
+                void PublishFinish()
+                {
+                    if (!IsCurrent(_engine.CurrentSnapshot)) return;
+                    if (finish == SimulationRunFinish.Stopped && (faulted || aborted))
+                        _setStatus(OpenVisionLanguageService.T(faulted ? "Shell.State.AlarmStopped" : "Equipment.State.Aborted"));
+                    request.Finished?.Invoke(finish.Value, hasTrace);
+                }
+                if (context is null) PublishFinish();
+                else context.Post(_ => PublishFinish(), null);
                 return;
             }
         }
@@ -283,6 +300,9 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
         {
             _log("Simulation", $"Run monitor failed · {ex.GetType().Name}: {ex.Message}");
         }
+
+        Task PauseCurrentRunAsync(bool runCompletion) => ExecuteSerializedAsync(token =>
+            IsCurrent(_engine.CurrentSnapshot) ? PauseCoreAsync(token, userRequest: false, runCompletion) : Task.CompletedTask, monitorToken);
     }
 
     internal Task PauseAsync(CancellationToken cancellationToken = default, bool userRequest = false, bool runCompletion = false) =>
@@ -393,6 +413,13 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
         if (request.ResetRecovery is { } recovery && !IsReadyToReplaceRetry(recovery)) return;
         var stateAtRequest = _getState();
         bool ordinaryStart = request.PrepareExternalInspection is null && !request.UseLocalExternalResponder;
+        if (stateAtRequest.RequiresLineStartQualification && !stateAtRequest.AutomaticRunActive
+            && (!ordinaryStart || request.PrepareRuntimeDefinition is not null || request.NgSample))
+        {
+            _setStatus(OpenVisionLanguageService.T("Shell.Status.LineQualificationUnavailable"));
+            return;
+        }
+
         var authoredStart = ordinaryStart && SimulationRunControlAdmissionPolicy.IsNewAutomaticStart(stateAtRequest)
             ? request.AuthoredAutomaticStart ?? stateAtRequest.AuthoredAutomaticStart : null;
         if (!AdmitAuthoredStart(stateAtRequest)) return;
@@ -459,6 +486,15 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
 
         var state = _getState();
         if (!AdmitAuthoredStart(state)) return;
+        bool requiresQualification = stateAtRequest.RequiresLineStartQualification || state.RequiresLineStartQualification;
+        if (requiresQualification && !state.AutomaticRunActive
+            && (!state.HasAutomaticRun || stateAtRequest.RequiresLineStartQualification != state.RequiresLineStartQualification
+                || _qualifyAutomaticStart is null))
+        {
+            _setStatus(OpenVisionLanguageService.T("Shell.Status.LineQualificationUnavailable"));
+            return;
+        }
+
         if (state.IsRunMode && state.ControlOwner == SimulationControlOwner.Manual)
         {
             await DispatchPlayAsync(OpenVisionLanguageService.T("Shell.Status.ManualRunning"), OpenVisionLanguageService.T("Shell.Status.ManualResumed"), operationGeneration, cancellationToken);
@@ -533,15 +569,30 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
                 // 실시간으로 전환하지 않고 일시정지 상태로 시작한다. 엔진 루프가 틱을 돌리기 전에 첫 스텝 명령이 들어간다.
                 beginRealTime: !request.StartPausedForStep)
             {
-                ExpectedRuntime = request.ResetRecovery?.Runtime ?? authoredRuntime ?? resetRuntime,
+                ExpectedRuntime = request.ResetRecovery?.Runtime ?? authoredRuntime ?? resetRuntime
+                    ?? (requiresQualification ? new SimulationRuntimeIdentity(latest.ProjectId, latest.RuntimeGeneration) : null),
                 ReplaceResetRetrySequenceId = request.ResetRecovery?.SequenceId,
                 ExecutionOptions = request.ExecutionOptions
             };
             var records = _engine as ISimulationRunRecordSource;
             var priorRun = records?.LastTerminalRun?.RunId;
-            var automaticResult = await _engine.EnqueueCommandAsync(
-                automaticCommand,
-                cancellationToken);
+            Task<SimulationCommandResult> Submit(CancellationToken token)
+            {
+                if (requiresQualification && (!IsOperationCurrent(operationGeneration)
+                    || !AdmitAuthoredStart(_getState())
+                    || !SimulationRunControlAdmissionPolicy.IsNewAutomaticStart(_getState())
+                    || (request.ResetRecovery is { } retry && !IsReadyToReplaceRetry(retry))))
+                {
+                    throw new InvalidOperationException("Automatic start changed during qualification.");
+                }
+
+                return _engine.EnqueueCommandAsync(automaticCommand, token);
+            }
+
+            var automaticResult = requiresQualification
+                ? await _qualifyAutomaticStart!(Submit, cancellationToken)
+                : await Submit(cancellationToken);
+            if (automaticResult is null) return;
             if (!IsOperationCurrent(operationGeneration))
             {
                 return;
@@ -559,16 +610,17 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
             var runId = records?.ActiveRunId ?? (records?.LastTerminalRun is { } terminal && terminal.RunId != priorRun
                 && terminal.RuntimeGeneration == startedSnapshot.RuntimeGeneration ? terminal.RunId : null);
             _automaticRunReceipt = runId is null ? null : (startedSnapshot.ProjectId, startedSnapshot.RuntimeGeneration, runId);
+            var monitorCts = request.Quantity != SimulationRunQuantity.Continuous ? new CancellationTokenSource() : null;
+            Interlocked.Exchange(ref _monitorCts, monitorCts)?.Cancel();
             _setDesignMode(false);
             _setRunning(!request.StartPausedForStep);
             _setStatus(OpenVisionLanguageService.T(request.StartPausedForStep ? "Shell.Status.Paused" : "Shell.Status.AutomaticRunning"));
             request.Started?.Invoke();
             _log("Simulation", $"Simulation ON requested · {ShortCommandId(automaticCommand)}");
-            if (request.Quantity != SimulationRunQuantity.Continuous)
+            if (monitorCts is not null)
             {
-                var monitorCts = new CancellationTokenSource();
-                Interlocked.Exchange(ref _monitorCts, monitorCts)?.Cancel();
-                _ = MonitorAutomaticRunAsync(request, SynchronizationContext.Current, operationGeneration, monitorCts.Token);
+                _ = MonitorAutomaticRunAsync(request, SynchronizationContext.Current, operationGeneration,
+                    new SimulationRuntimeIdentity(startedSnapshot.ProjectId, startedSnapshot.RuntimeGeneration), monitorCts.Token);
             }
 
             if (request.StartPausedForStep)
@@ -757,12 +809,18 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
 
     private async Task RetrySequenceCoreAsync(CancellationToken cancellationToken)
     {
-        if (!SimulationRunControlAdmissionPolicy.CanRetrySequence(_getState()))
+        var state = _getState();
+        if (!SimulationRunControlAdmissionPolicy.CanRetrySequence(state))
         {
             return;
         }
 
-        var state = _getState();
+        if (state.RequiresLineStartQualification)
+        {
+            _setStatus(OpenVisionLanguageService.T("Shell.Status.LineQualificationHeld"));
+            return;
+        }
+
         var sequenceId = state.ResetRetrySequenceId ?? state.ActiveSequenceId;
         if (sequenceId is null)
         {
@@ -967,6 +1025,12 @@ internal sealed class SimulationRunControlWorkflow : IDisposable
         if (sequence != SequenceExecutionStatus.Ready)
         {
             _log("Sequence", $"Sequence cannot start from {sequence}.");
+            return false;
+        }
+
+        if (state.RequiresLineStartQualification)
+        {
+            _setStatus(OpenVisionLanguageService.T("Shell.Status.LineQualificationUnavailable"));
             return false;
         }
 

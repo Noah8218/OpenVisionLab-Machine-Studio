@@ -33,12 +33,18 @@ public sealed class SceneViewOptionsViewModel : ViewModelBase
     private (MachineProjectDocument? Project, MachineLayoutDefinition? Layout, string? Station, string? Unit, bool Isolated) _simulationViewScope;
     private SimulationSceneView? _simulationObliqueView;
     private SimulationSceneView? _simulationPlanView;
+    private SimulationSceneView? _locateOrigin;
     internal int SimulationViewScopeVersion { get; private set; }
 
     internal SceneViewOptionsViewModel(MachineLayoutViewModel layout, StudioUiPreferenceStore store)
     {
         _layout = layout;
         _store = store;
+        layout.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName is nameof(MachineLayoutViewModel.SelectedItem) or nameof(MachineLayoutViewModel.IsScene3DPreview)
+                or nameof(MachineLayoutViewModel.IsObliqueView)) ClearLocateOrigin();
+        };
         OpenCommand = new RelayCommand(_ =>
         {
             ClearNotice();
@@ -86,11 +92,35 @@ public sealed class SceneViewOptionsViewModel : ViewModelBase
 
     public bool CanForget => CurrentUnitId is { } unitId && Find(unitId) is not null;
 
+    public bool CanReturnFromLocate => _locateOrigin.HasValue;
+
+    internal void LocateOrReturn(Func<SimulationSceneView?> locate, Action<SimulationSceneView> restore)
+    {
+        if (_locateOrigin is { } previous)
+        {
+            restore(previous);
+            ClearLocateOrigin();
+        }
+        else if (_layout.SelectedItem is not null && locate() is { } origin)
+        {
+            _locateOrigin = origin;
+            OnPropertyChanged(nameof(CanReturnFromLocate));
+        }
+    }
+
+    internal void ClearLocateOrigin()
+    {
+        if (!_locateOrigin.HasValue) return;
+        _locateOrigin = null;
+        OnPropertyChanged(nameof(CanReturnFromLocate));
+    }
+
     internal void UpdateSimulationViewScope(MachineProjectDocument? project)
     {
         var scope = (project, _layout.Definition, _layout.ActiveStationId, _layout.ActiveUnitId, _layout.IsSceneIsolated);
         if (scope == _simulationViewScope) return;
         _simulationViewScope = scope;
+        ClearLocateOrigin();
         _simulationObliqueView = _simulationPlanView = null;
         SimulationViewScopeVersion++;
     }

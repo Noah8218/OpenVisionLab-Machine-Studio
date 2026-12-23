@@ -15,9 +15,15 @@ internal sealed record LineForm(string Key, string NameLocKey, IReadOnlyList<str
 
 internal static class LineFormCatalog
 {
+    public const string InspectionKey = "inspection-conveyor";
+    public const string SortKey = "inspection-sort";
+    private static readonly string[] ConveyorBase = ["벨트 컨베이어", "투입 위치", "배출 위치"];
+    public static readonly LineForm Inspection = new(InspectionKey, "LineForm.Inspection",
+        [.. ConveyorBase, "광전 센서", "2D 에어리어 카메라"], []);
+
     public static IReadOnlyList<LineForm> All { get; } = new LineForm[]
     {
-        new("conveyor", "LineForm.Conveyor", new[] { "벨트 컨베이어", "투입 위치", "배출 위치" },
+        new("conveyor", "LineForm.Conveyor", ConveyorBase,
             new[] { "광전 센서", "2D 에어리어 카메라", "공압 실린더", "3D 프로파일 센서", "디지털 I/O", "서보 축", "타워램프", "압력 센서(아날로그)", "조명", "라인스캔 카메라" }),
         new("rotary", "LineForm.Rotary", new[] { "회전 인덱스 테이블", "투입 위치", "배출 위치" },
             new[] { "2D 에어리어 카메라" }),

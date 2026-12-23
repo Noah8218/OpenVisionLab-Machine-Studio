@@ -77,7 +77,11 @@ public partial class ThemeGalleryWindow : Window
         else window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         // 팝업 점검 P2-12: 기본 크기(1600 × 1000)가 앱 창(예: 1600 × 900)보다 크면 CenterOwner가 창을 화면 왼쪽 위 밖에 둔다.
         // 작업 영역과 소유 창 안에 들어가게(가장자리 16씩 남김) 줄인 뒤 가운데에 연다. 최소 크기(900 × 500)보다는 줄이지 않는다.
-        var area = SystemParameters.WorkArea;
+        var area = window.Owner is { IsLoaded: true } host
+            ? Dialogs.WindowWorkArea.LogicalSize(Dialogs.WindowWorkArea.MonitorPixels(new System.Windows.Interop.WindowInteropHelper(host).Handle), VisualTreeHelper.GetDpi(host))
+            : SystemParameters.WorkArea.Size;
+        window.MinWidth = Math.Min(window.MinWidth, area.Width);
+        window.MinHeight = Math.Min(window.MinHeight, area.Height);
         double maxWidth = area.Width - 32, maxHeight = area.Height - 32;
         if (window.Owner is { ActualWidth: > 0, ActualHeight: > 0 } ownerWindow)
         {

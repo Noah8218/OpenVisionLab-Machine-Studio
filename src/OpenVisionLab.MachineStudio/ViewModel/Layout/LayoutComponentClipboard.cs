@@ -8,7 +8,13 @@ namespace OpenVisionLab.MachineStudio.ViewModel;
 internal sealed record LayoutPasteResult(
     bool IsSuccess,
     IReadOnlyList<string> ComponentIds,
-    MachineProjectLayoutValidationError? Error = null);
+    MachineProjectLayoutValidationError? Error = null)
+{
+    public double ArrayOriginX { get; init; }
+    public LayoutArrayFailure ArrayFailure { get; init; }
+}
+
+internal enum LayoutArrayFailure { None, InvalidInput, OutOfRange, Overlap, PasteFailed }
 
 internal sealed class LayoutComponentClipboard
 {
@@ -153,6 +159,91 @@ internal sealed class LayoutComponentClipboard
 
         _pasteCount++;
         return new LayoutPasteResult(true, sourceComponents.Select(component => component.Id).ToArray());
+    }
+
+    public LayoutPasteResult PasteArray(MachineProjectDocument targetProject, MachineLayoutDefinition targetLayout, int copies, double pitch)
+    {
+        ArgumentNullException.ThrowIfNull(targetProject);
+        ArgumentNullException.ThrowIfNull(targetLayout);
+        static LayoutPasteResult Fail(LayoutArrayFailure reason) => new(false, []) { ArrayFailure = reason };
+        if (!HasContent || _componentIds.Count != 1 || copies is < 1 or > 20 || !double.IsFinite(pitch) || pitch == 0)
+            return Fail(LayoutArrayFailure.InvalidInput);
+
+        var snapshot = _projectStore.Load(_projectJson!);
+        var layout = snapshot.Layouts.FirstOrDefault(item => item.Id == _layoutId);
+        if (layout is null || layout.Components.FirstOrDefault(item => item.Id == _componentIds[0]) is not { } source)
+            return Fail(LayoutArrayFailure.InvalidInput);
+
+        var mount = AxisMountedCamera(source, snapshot, layout.Components, null);
+        var startX = mount is { } camera ? camera.Stage.Transform.X + camera.OffsetX : source.Transform.X;
+        double CenterX(LayoutComponentDefinition other) =>
+            AxisMountedCamera(other, targetProject, targetLayout.Components, null) is { } mounted
+                ? mounted.Stage.Transform.X + mounted.OffsetX : other.Transform.X;
+
+        var componentCount = targetLayout.Components.Count;
+        var axisCount = targetProject.Axes.Count;
+        var deviceCount = targetProject.Devices.Count;
+        var channelCount = targetProject.Channels.Count;
+        var pasteCount = _pasteCount;
+        var ids = new List<string>(copies);
+        try
+        {
+            for (var index = 1; index <= copies; index++)
+            {
+                var shift = index * pitch;
+                var x = startX + shift;
+                if (!double.IsFinite(x) || Math.Abs(x) > DuplicateMaxX ||
+                    mount is { } axisMount && Math.Abs(axisMount.OffsetX + shift) > DuplicateMaxOffsetX)
+                    return Fail(LayoutArrayFailure.OutOfRange);
+
+                if (targetLayout.Components.Any(other => other.Kind == source.Kind && other.UnitId == source.UnitId &&
+                    Overlap(x, HalfExtentX(source), CenterX(other), HalfExtentX(other)) > DuplicateOverlapTolerance &&
+                    Overlap(source.Transform.Y, HalfExtentY(source), other.Transform.Y, HalfExtentY(other)) > DuplicateOverlapTolerance))
+                    return Fail(LayoutArrayFailure.Overlap);
+
+                var result = Paste(targetProject, targetLayout, duplicate: true);
+                if (!result.IsSuccess) return result with { ArrayFailure = LayoutArrayFailure.PasteFailed };
+
+                // 복제의 자동 이동 대신 원본 기준 피치를 적용하고 바인딩 위치도 함께 맞춘다.
+                var clone = targetLayout.Components[^1];
+                if (mount is { } mounted)
+                {
+                    var definition = targetProject.Devices[^1].Camera!;
+                    definition.Geometry = definition.Geometry! with { OffsetX = mounted.OffsetX + shift };
+                }
+                else
+                {
+                    clone.Transform.X = x;
+                    if (targetProject.Axes.Count > axisCount)
+                    {
+                        var axis = targetProject.Axes[^1];
+                        axis.Position = axis.Position with { X = x };
+                        if (axis.DriveSignals is { } signals)
+                        {
+                            // CloneChannel은 복사할 채널을 직접 바꾸므로 축마다 동결한 원본을 다시 읽는다.
+                            var channels = _projectStore.Load(_projectJson!);
+                            var map = new Dictionary<string, string>(StringComparer.Ordinal);
+                            string? Clone(string? id) => id is null ? null : CloneChannel(channels, targetProject, id, axis.Id, map);
+                            signals.ServoOnChannelId = Clone(signals.ServoOnChannelId);
+                            signals.InPositionChannelId = Clone(signals.InPositionChannelId);
+                            signals.AlarmChannelId = Clone(signals.AlarmChannelId);
+                            signals.HomedChannelId = Clone(signals.HomedChannelId);
+                        }
+                    }
+                    if (targetProject.Devices.Count > deviceCount)
+                        targetProject.Devices[^1].MountPosition = targetProject.Devices[^1].MountPosition with { X = x };
+                }
+
+                ids.Add(clone.Id);
+            }
+
+            return new(true, ids) { ArrayOriginX = startX };
+        }
+        finally
+        {
+            _pasteCount = pasteCount;
+            if (ids.Count != copies) RollbackPaste(targetProject, targetLayout, componentCount, axisCount, deviceCount, channelCount);
+        }
     }
 
     private static string NextCopyName(string sourceName, HashSet<string> usedNames)

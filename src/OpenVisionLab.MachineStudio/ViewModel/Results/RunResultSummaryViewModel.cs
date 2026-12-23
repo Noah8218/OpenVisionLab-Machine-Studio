@@ -623,7 +623,7 @@ public static class ProcessGoalDisplay
         var items = Evaluate(record, project);
         var bad = items.Where(item => item.Result.State == ProcessGoalState.Fail).ToList();
         var noVerdict = bad.Sum(item => item.Result.MissingVerdictCount);
-        var why = items.Any(item => item.Result.State != ProcessGoalState.Pass) ? ProcessGoalEvaluator.WhyLine(items, OpenVisionLanguageService.Tr) : string.Empty;
+        var why = Explain(items);
         return new(bad.Count, noVerdict, why);
     }
 
@@ -633,7 +633,7 @@ public static class ProcessGoalDisplay
         if (project is null) return (0, 0, 0, 0, string.Empty);
         var items = Evaluate(record, project);
         int pass = items.Count(item => item.Result.State == ProcessGoalState.Pass), fail = items.Count(item => item.Result.State == ProcessGoalState.Fail);
-        var why = items.Any(item => item.Result.State != ProcessGoalState.Pass) ? ProcessGoalEvaluator.WhyLine(items, OpenVisionLanguageService.Tr) : string.Empty;
+        var why = Explain(items);
         return (items.Count, pass, fail, items.Count - pass - fail, why);
     }
 
@@ -673,6 +673,24 @@ public static class ProcessGoalDisplay
             units.UnionWith(record.Products.Where(product => product.Verdict is "OK" or "NG").Select(product => product.UnitId).OfType<string>());
         units.UnionWith(record.Captures.Where(capture => capture.Verdict is "OK" or "NG").Select(capture => capture.SequenceLocation?.UnitId).OfType<string>());
         return units;
+    }
+
+    private static string Explain(List<(string UnitName, string GoalLabel, bool UserSet, ProcessGoalResult Result)> items)
+    {
+        var coverage = items.Select(item => item.Result.ProductCoverage).FirstOrDefault(value => value is not null);
+        var unitResults = items.Where(item => item.Result.ProductCoverage is null).ToList();
+        var why = unitResults.Any(item => item.Result.State != ProcessGoalState.Pass)
+            ? ProcessGoalEvaluator.WhyLine(unitResults, OpenVisionLanguageService.Tr) : string.Empty;
+        if (coverage is null) return why;
+
+        var key = coverage.LedgerProductCount.HasValue ? "RunResult.Coverage.Observed" : "RunResult.Coverage.Legacy";
+        var text = string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(key),
+            coverage.ActualFeedCount, coverage.RecordedProductCount, coverage.LedgerProductCount);
+        if (coverage.DuplicateProductRecordCount + coverage.DuplicateLedgerIdCount > 0)
+            text += " · " + string.Format(CultureInfo.CurrentCulture, OpenVisionLanguageService.T(
+                coverage.LedgerProductCount.HasValue ? "RunResult.Coverage.Duplicates" : "RunResult.Coverage.LegacyDuplicates"),
+                coverage.DuplicateProductRecordCount, coverage.DuplicateLedgerIdCount);
+        return " — " + text + why;
     }
 
     private static List<(string UnitName, string GoalLabel, bool UserSet, ProcessGoalResult Result)> Evaluate(MachineRunRecord record, MachineProjectDocument project)

@@ -88,6 +88,7 @@ public sealed class RunSettingsDialogViewModel : ViewModelBase
             if (!SetProperty(ref _ngRuleIndex, value)) return;
             ApplyErrorText = string.Empty;
             OnPropertyChanged(nameof(NgNoteText));
+            OnPropertyChanged(nameof(ShowNgSeed));
             RaiseEachNoteChanged();
         }
     }
@@ -162,6 +163,7 @@ public sealed class RunSettingsDialogViewModel : ViewModelBase
         _ => T("NgNoteNone")
     };
     // 시안은 규칙과 관계없이 "재현 번호 7" 줄을 NG 보조글 아래에 늘 보여 준다.
+    public bool ShowNgSeed => (NgSampleRule)NgRuleIndex == NgSampleRule.Random20;
     public string NgSeedNoteText => T("NgSeedNote");
     public string NeedsMaterialFlowText => IsNgEditable ? string.Empty : T("NgNeedsMaterialFlowOnly");
     public string CameraLabelText => T("CameraLabel");

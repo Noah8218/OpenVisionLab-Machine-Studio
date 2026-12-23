@@ -70,6 +70,9 @@ internal sealed class SimulationManualCameraCommandHandler
                 $"Virtual camera '{triggerCamera.CameraId}' was not found.");
         }
 
+        if (camera.Configuration.ReplayLocations is not null)
+            return SimulationManualControlCommandHandler.Reject(command, context, SimulationCommandErrorCode.CameraTriggerRejected,
+                "Manual acquisition is unavailable during saved-image replay.");
         if (triggerCamera.GeneratesNumericalInput && !camera.HasNumericalInput)
             return SimulationManualControlCommandHandler.Reject(command, context, SimulationCommandErrorCode.CameraTriggerRejected,
                 "This camera has no confirmed numerical input configuration.");

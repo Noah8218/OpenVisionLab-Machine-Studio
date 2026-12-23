@@ -7,6 +7,13 @@ namespace OpenVisionLab.Machine.Recipes;
 /// <summary>Copies recipes and project-owned inputs without a WPF session.</summary>
 public sealed class RecipeCopyService
 {
+    private const string ExampleSourceKey = "ovl.exampleSourceId";
+
+    public static string ExampleSourceId(MachineProjectDocument project) =>
+        project.ExtensionData is { } data && data.TryGetValue(ExampleSourceKey, out var source)
+            && source.ValueKind == System.Text.Json.JsonValueKind.String && source.GetString() is { Length: > 0 } id
+            ? id : project.Id;
+
     private readonly ProjectDocumentFileStore _files;
     private readonly ProjectDocumentStore _documents;
 
@@ -72,6 +79,8 @@ public sealed class RecipeCopyService
         var loaded = await _files.LoadWithProvenanceAsync(source, cancellationToken).ConfigureAwait(false);
         using var sourceFile = File.Open(loaded.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         var project = loaded.Document;
+        // Retain the catalog identity across a new example copy without changing the authored names.
+        (project.ExtensionData ??= new()).TryAdd(ExampleSourceKey, System.Text.Json.JsonSerializer.SerializeToElement(project.Id));
         project.Id = Guid.NewGuid().ToString("N");
         project.CreatedAt = project.ModifiedAt = DateTimeOffset.UtcNow;
         string?[] sets = project.Devices.Where(MachineProjectRuntimeCompiler.IsRegisteredHeightReference)

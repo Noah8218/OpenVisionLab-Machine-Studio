@@ -72,7 +72,19 @@ internal sealed class AdvancedCameraRuntime(DeterministicVirtualCamera camera, I
             var imageSetIndex = imageSetOrder % set.Items.Count;
             var synthesizeNg = false;
             ProductSampleObservation? observation = null;
-            if (set.ProductSamples is { } productSamples)
+            if (camera.Configuration.ReplayLocations is { } locations)
+            {
+                // 재생 순서는 같은 제품의 재촬영도 구분한다. 순환·NG 대체·합성으로 다른 장을 넣지 않는다.
+                if (locations.Count != set.Items.Count || camera.AcceptedCaptureCount >= locations.Count)
+                    return VirtualCameraTriggerResult.Rejected(VirtualCameraTriggerErrorCode.CaptureInputInvalid, nextOrdinal - 1);
+                imageSetIndex = (int)camera.AcceptedCaptureCount;
+            }
+            else if (set.TrialItemIndex is int selected)
+            {
+                // Retain the original run-list index in frame evidence, even when the trial selects a single image.
+                imageSetIndex = selected;
+            }
+            else if (set.ProductSamples is { } productSamples)
             {
                 if (productFeedOrdinal is not int ordinal || ordinal <= 0)
                     return VirtualCameraTriggerResult.Rejected(VirtualCameraTriggerErrorCode.CaptureInputInvalid, nextOrdinal - 1)

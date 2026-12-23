@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OpenVisionLab.Machine.Core.History;
 using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
@@ -28,6 +29,7 @@ public sealed class CommandPaletteViewModel : ViewModelBase
     private CommandPaletteEntry? _selected;
     private ICommand? _closeCommand;
     private readonly List<CommandPaletteEntry> _targets = [];
+    private bool _productsLoaded;
     private readonly HashSet<PaletteTarget> _favorites = [];
     private readonly RelayCommand _favorite;
     private MachineProjectDocument? _project;
@@ -68,6 +70,18 @@ public sealed class CommandPaletteViewModel : ViewModelBase
         {
             if (SetProperty(ref _searchText, value ?? string.Empty)) ApplyFilter();
         }
+    }
+
+    public string UndoHistory => HistoryText(false);
+    public string RedoHistory => HistoryText(true);
+    public CommandPaletteEntry? UndoEntry { get; private set; }
+    public CommandPaletteEntry? RedoEntry { get; private set; }
+
+    private string HistoryText(bool redo)
+    {
+        var names = _main?.LayoutEditNames(redo);
+        return names is not { Count: > 0 } ? OpenVisionLanguageService.T(redo ? "R5E7.NothingToRedo" : "R5E7.NothingToUndo")
+            : string.Join(Environment.NewLine, names.Select((name, index) => $"{index + 1}. {name}"));
     }
 
     public ICommand ExecuteEntryCommand { get; }
@@ -137,7 +151,13 @@ public sealed class CommandPaletteViewModel : ViewModelBase
         Add(OpenVisionLanguageService.Tr("언어 / Language"), "Ctrl+Shift+L", navigation.ToggleLanguageCommand, OpenVisionLanguageService.Tr("보기"));
         var edit = OpenVisionLanguageService.Tr("편집");
         Add(OpenVisionLanguageService.Tr("실행 취소"), "Ctrl+Z", main.UndoLayoutEditCommand, edit);
+        UndoEntry = _all[^1];
         Add(OpenVisionLanguageService.T("Edit.RedoAgain", "다시 하기", "Redo"), "Ctrl+Y · Ctrl+Shift+Z", main.RedoLayoutEditCommand, edit);
+        RedoEntry = _all[^1];
+        OnPropertyChanged(nameof(UndoHistory));
+        OnPropertyChanged(nameof(RedoHistory));
+        OnPropertyChanged(nameof(UndoEntry));
+        OnPropertyChanged(nameof(RedoEntry));
         main.UserShortcuts.Reload();
         RefreshShortcuts();
         if (SearchText.Length == 0) ApplyFilter();
@@ -192,17 +212,34 @@ public sealed class CommandPaletteViewModel : ViewModelBase
             entry.Group.Contains(word, StringComparison.CurrentCultureIgnoreCase) ||
             entry.MenuPath.Contains(word, StringComparison.CurrentCultureIgnoreCase));
 
-        Entries.Clear();
-        foreach (var entry in _targets.Where(row => _favorites.Contains(row.Target!)))
-        {
-            var favorite = entry with { IsFavorite = true, Group = OpenVisionLanguageService.T("CommandPalette.Favorites") + " · " + entry.Group };
-            if (Matches(favorite)) Entries.Add(favorite);
-        }
-        foreach (var entry in _all.Where(Matches)) Entries.Add(entry);
+        var favorites = _targets.Where(row => _favorites.Contains(row.Target!))
+            .Select(entry => entry with { IsFavorite = true, Group = OpenVisionLanguageService.T("CommandPalette.Favorites") + " · " + entry.Group });
+        var matches = favorites.Concat(_all).Where(Matches);
+        var query = NormalizeTitle(SearchText);
+        CommandPaletteEntry[] exactMenus = query.Length == 0 ? [] : _all.Where(entry =>
+            string.Equals(NormalizeTitle(entry.Label), query, StringComparison.CurrentCultureIgnoreCase)).ToArray();
         if (words.Length > 0)
-            foreach (var entry in _targets.Where(row => !_favorites.Contains(row.Target!) && Matches(row)))
-                Entries.Add(entry);
-        Selected = Entries.FirstOrDefault(e => e.IsEnabled);
+        {
+            matches = exactMenus.Concat(matches.Where(entry => !exactMenus.Contains(entry)));
+            if (!_productsLoaded && _main is { } main && ReferenceEquals(main.CurrentProject, _project) && ModuleGate.IsLoaded("history"))
+            {
+                LoadProductTargets(main);
+                _productsLoaded = true;
+            }
+            matches = matches.Concat(_targets.Where(row => !_favorites.Contains(row.Target!) && Matches(row)));
+        }
+
+        Entries.Clear();
+        foreach (var entry in matches) Entries.Add(entry);
+        Selected = exactMenus.Length > 0 ? exactMenus.FirstOrDefault(entry => entry.IsEnabled) : Entries.FirstOrDefault(entry => entry.IsEnabled);
+    }
+
+    private static string NormalizeTitle(string text)
+    {
+        text = text.Trim();
+        if (text.EndsWith('…')) text = text[..^1];
+        else if (text.EndsWith("...", StringComparison.Ordinal)) text = text[..^3];
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private void LoadTargets(MainViewModel main)
@@ -223,6 +260,7 @@ public sealed class CommandPaletteViewModel : ViewModelBase
         }
         (_main, _project, _preferenceKey) = (main, project, key);
         _targets.Clear();
+        _productsLoaded = false;
         var revision = main.RecipeRevisionNumber;
         var go = new RelayCommand(value =>
         {
@@ -330,6 +368,53 @@ public sealed class CommandPaletteViewModel : ViewModelBase
                 var label = $"{title} · {ScreenNames.Step(sequence, step.Id)}";
                 var target = new PaletteTarget(sequence.Id, step.Id, step.Action.ToString(), step.TargetId);
                 _targets.Add(new(label, "", editable, go, target, OpenVisionLanguageService.T("CommandPalette.Step")) { Target = target });
+            }
+        }
+    }
+
+    private sealed record ProductTarget(WeakReference<RunHistoryEntry> Entry, int Number, RunProductRecord Product);
+
+    private void LoadProductTargets(MainViewModel main)
+    {
+        var project = main.CurrentProject;
+        var history = main.RunHistory;
+        var navigation = main.Navigation;
+        bool Available() => ReferenceEquals(main.CurrentProject, project) && !main.IsEditLockedByRun && !main.HasActiveSimulationRun
+            && !main.IsValidationBusy && !main.HasPendingPropertyInput && !main.SequenceEditor.HasPendingStepDraft
+            && !history.IsBusy && !history.HasUnfinishedChange && navigation.OpenResultsWorkspaceCommand.CanExecute(null);
+        // A history refresh can replace entries and a deletion can renumber them. Never resolve an old result by number alone.
+        bool Retained(object? value) => value is ProductTarget target && Available() && target.Entry.TryGetTarget(out var run)
+            && run.Number == target.Number && history.Runs.Contains(run) && run.Record.Products.Any(row => ReferenceEquals(row, target.Product));
+        var open = new RelayCommand(value =>
+        {
+            if (value is not ProductTarget target || !Retained(target) || !target.Entry.TryGetTarget(out var run)) return;
+            navigation.OpenResultsWorkspaceCommand.Execute(null);
+            if (!navigation.IsResultsWorkspace || !Retained(target)) return;
+            history.SearchText = string.Empty;
+            history.Selected = run;
+            history.ClearProductTrace();
+            var row = history.ProductRows.FirstOrDefault(item => ReferenceEquals(item.Record, target.Product));
+            if (row is null) return;
+            history.SelectedProductRow = row;
+            if (row.Captures is { Count: > 0 }) history.OpenSelectedProductTraceCommand.Execute(null);
+            else history.SelectedEvidenceTabIndex = 0;
+        }, Retained);
+        bool enabled = Available();
+        var group = OpenVisionLanguageService.T("CommandPalette.Product");
+        foreach (var run in history.Runs.Where(entry => entry.Record.RecipeId == project.Id))
+        {
+            var reference = new WeakReference<RunHistoryEntry>(run);
+            var products = run.Record.Products.ToLookup(product => product.Id);
+            foreach (var product in run.Record.Products)
+            {
+                if (string.IsNullOrWhiteSpace(product.Id) || products[product.Id].Count() != 1) continue;
+                var number = ScreenNames.Product(run.Record, product.Id, run.Number,
+                    product.IdentityKind == "Instance" || product.UnitId is not null ? null : run.AppliedRecipe);
+                var name = ScreenNames.WorkpieceName(product.Name);
+                if (name == product.Id || name == number || name.Contains('/') || name.Contains('\\') || Guid.TryParse(name, out _)) name = string.Empty;
+                var verdict = product.Verdict is "OK" or "NG" ? product.Verdict : string.Empty;
+                var label = string.Join(" · ", new[] { number, name, verdict, run.RunLabel }.Where(text => !string.IsNullOrWhiteSpace(text)));
+                _targets.Add(new(label, "", enabled, open, new ProductTarget(reference, run.Number, product), group));
             }
         }
     }

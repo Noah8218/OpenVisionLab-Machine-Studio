@@ -569,7 +569,7 @@
                                             <Style.Triggers>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding Navigation.IsExperimentWorkspace}" Value="True" />
+                                                        <Condition Binding="{Binding Navigation.IsSimulationOverviewWorkspace}" Value="True" />
                                                         <Condition Binding="{Binding Navigation.IsEquipmentDeviceStepsSelected}" Value="True" />
                                                     </MultiDataTrigger.Conditions>
                                                     <Setter Property="Width" Value="Auto" /><Setter Property="Padding" Value="8,0" />

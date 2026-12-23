@@ -6,12 +6,12 @@ using OpenVisionLab.Machine.Core.Projects;
 
 namespace OpenVisionLab.MachineStudio.ViewModel;
 
-/// <summary>같은 신호 역할의 장치만 교체한다. 새 장치 기본 동작은 빈 문서에서 만들어 보고 기존 장치의 연결과 신호 이름은 유지한다.</summary>
+/// <summary>호환 장치의 교체 또는 촬영 대상 변경을 검토하고 한 건의 편집으로 적용한다.</summary>
 internal sealed class DeviceReplacement
 {
     private bool _reviewing;
 
-    internal bool Review(MainViewModel main, Func<PlacementReview, PlacementDecision> choose, Func<bool> canEdit)
+    internal async Task<bool> ReviewAsync(MainViewModel main, Func<PlacementReview, PlacementDecision> choose, Func<bool> canEdit)
     {
         if (_reviewing || !canEdit() || !main._layoutAuthoring.CanApplyDefinitionChange) return false;
         _reviewing = true;
@@ -27,7 +27,10 @@ internal sealed class DeviceReplacement
             var project = main.CurrentProject;
             if (layout.SelectedItems is not [{ Component: { } part }] || layout.Definition is not { } definition
                 || !definition.Components.Contains(part) || part.Kind is not (LayoutComponentKind.DigitalSensor
-                    or LayoutComponentKind.Conveyor or LayoutComponentKind.PneumaticCylinder)) return Reject("Unsupported");
+                    or LayoutComponentKind.Conveyor or LayoutComponentKind.PneumaticCylinder or LayoutComponentKind.Camera)) return Reject("Unsupported");
+            if (part.Kind == LayoutComponentKind.Camera)
+                return await ReviewCameraAsync(main, project, definition, part, choose, canEdit);
+
             if (string.IsNullOrWhiteSpace(part.BehaviorBindingId)
                 || project.Layouts.SelectMany(item => item.Components).Count(item => item.BehaviorBindingId == part.BehaviorBindingId) != 1
                 || project.Devices.Where(item => item.Id == part.BehaviorBindingId).ToArray() is not [var device]
@@ -73,13 +76,10 @@ internal sealed class DeviceReplacement
                 var previewPart = preview.Layouts.Single(item => item.Id == definition.Id).Components.Single(item => item.Id == part.Id);
                 Apply(previewPart, preview.Devices.Single(item => item.Id == device.Id), candidate, replacement);
                 if (!new MachineProjectLayoutValidator().Validate(preview).IsValid) return Reject("Invalid");
-                var prior = LayoutAuthoringHistoryViewModel.PendingEditName;
-                LayoutAuthoringHistoryViewModel.PendingEditName = title;
-                try
+                using (main.Layout.EditHistory.BeginEdit(title))
                 {
                     if (!main._layoutAuthoring.TryApplyStationChangeWithoutGeneration(() => Apply(part, device, candidate, replacement))) return false;
                 }
-                finally { LayoutAuthoringHistoryViewModel.PendingEditName = prior; }
                 main.MarkProjectChanged();
                 main.RefreshDefinitionPresentation(part.Id);
                 main.InvalidateCommands();
@@ -88,6 +88,75 @@ internal sealed class DeviceReplacement
             }
         }
         finally { _reviewing = false; }
+    }
+
+    private static async Task<bool> ReviewCameraAsync(MainViewModel main, MachineProjectDocument project, MachineLayoutDefinition layout,
+        LayoutComponentDefinition part, Func<PlacementReview, PlacementDecision> choose, Func<bool> canEdit)
+    {
+        var title = Text("CameraTitle");
+        bool Reject(string key)
+        {
+            choose(new(title, Text(key), 0));
+            return false;
+        }
+
+        if (!CameraTargetReplacement.TryPlan(project, layout, part, out var plan, out var reason))
+            return Reject(reason);
+
+        var store = new ProjectDocumentStore();
+        var before = store.Serialize(project);
+        var projectPath = main.CurrentProjectPath;
+        var session = main._projectLifecycle.SessionId;
+        var revision = main._projectLifecycle.Revision;
+        var edit = main.Layout.EditRevision;
+        var scope = main.Layout.ViewOptions.SimulationViewScopeVersion;
+        bool IsCurrent() => canEdit() && main._layoutAuthoring.CanApplyDefinitionChange && main.CurrentProject == project
+            && main._projectLifecycle.SessionId == session && main._projectLifecycle.Revision == revision
+            && main.Layout.EditRevision == edit && main.Layout.Definition == layout
+            && main.Layout.ViewOptions.SimulationViewScopeVersion == scope && main.Layout.SelectedItems is [{ Component: var selected }]
+            && selected == part && main.CurrentProjectPath == projectPath && before == store.Serialize(project);
+
+        if (plan.ImageSet is { } imageSet)
+        {
+            bool filesValid = await imageSet.VerifyAsync(projectPath);
+            if (!IsCurrent()) return Reject("Changed");
+            if (!filesValid) return Reject("CameraImageSetInvalid");
+        }
+
+        var original = ScreenNames.Device(project, part.BehaviorBindingId);
+        var steps = string.Join(Environment.NewLine, plan.Steps.Select(step =>
+            Text("CameraStep", ScreenNames.Sequence(project, step.SequenceId), ScreenNames.Step(project, step.SequenceId, step.StepId),
+                ScreenNames.StepAction(step.Action))));
+        for (int i = 0; ; i = (i + 1) % plan.CandidateIds.Count)
+        {
+            var candidateId = plan.CandidateIds[i];
+            var candidate = ScreenNames.Device(project, candidateId);
+            var message = string.Join("\n\n", Text("Choice", i + 1, plan.CandidateIds.Count, original, candidate),
+                $"{Text("CameraSteps")}{Environment.NewLine}{steps}", Text("CameraPreserve"), Text("CameraVerify"));
+            var decision = choose(new(title, message, plan.CandidateIds.Count));
+            if (decision == PlacementDecision.Cancel) return false;
+            if (!IsCurrent()) return Reject("Changed");
+            if (decision == PlacementDecision.Next) continue;
+            if (decision != PlacementDecision.Apply) return false;
+
+            if (plan.ImageSet is { } imageSetToApply)
+            {
+                bool filesValid = await imageSetToApply.VerifyAsync(projectPath);
+                if (!IsCurrent()) return Reject("Changed");
+                if (!filesValid) return Reject("CameraImageSetInvalid");
+            }
+
+            var preview = store.Load(before);
+            plan.Apply(preview, candidateId);
+            if (!new MachineProjectLayoutValidator().Validate(preview).IsValid) return Reject("Invalid");
+            if (!main._layoutAuthoring.TryApplyStationChangeWithoutGeneration(() => plan.Apply(project, candidateId), title))
+                return false;
+            main.MarkProjectChanged();
+            main.RefreshDefinitionPresentation(part.Id);
+            main.InvalidateCommands();
+            main.ShowToast(Text("CameraDone", candidate));
+            return true;
+        }
     }
 
     private static List<(string? Id, string Name)> Models(MachineProjectDocument project, LayoutComponentKind kind)

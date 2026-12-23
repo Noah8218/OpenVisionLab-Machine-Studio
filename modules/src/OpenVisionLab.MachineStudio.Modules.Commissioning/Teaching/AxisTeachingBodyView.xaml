@@ -23,7 +23,16 @@
             </Setter>
         </Style>
         <!-- 셸 속성 칸 스타일과 같은 값(그 스타일은 셸 뷰 안에 있어 여기 다시 둔다). -->
-        <Style x:Key="EquipmentInspectorTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}" />
+        <Style x:Key="TeachingField" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="IsReadOnly" Value="{Binding IsReadOnly, Mode=OneWay}" />
+            <Setter Property="ToolTip" Value="{Binding LockedHint, Mode=OneWay}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" />
+                    <Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="EquipmentInspectorActionStyle" TargetType="Button" BasedOn="{StaticResource Ovl.Button}">
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Margin" Value="0" />
@@ -43,23 +52,21 @@
                     <DataTemplate>
                         <Border Padding="0,5" BorderBrush="{DynamicResource Ovl.line}" BorderThickness="{DynamicResource Ovl.Edge.Bottom}">
                             <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Background" Value="{DynamicResource Ovl.accent-tint}" /></DataTrigger></Style.Triggers></Style></Border.Style>
-                            <Grid>
-                                <Grid.InputBindings><KeyBinding Key="D" Modifiers="Control" Command="{Binding DuplicateCommand}" CommandParameter="{Binding}" /></Grid.InputBindings>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Grid behavior:TeachingTableKeyBehavior.RowError="{Binding RowError}" behavior:TeachingTableKeyBehavior.ReviewCommand="{Binding ApplyReviewedMoveCommand}">
+                                <Grid.InputBindings>
+                                    <KeyBinding Key="D" Modifiers="Control" Command="{Binding DuplicateCommand}" CommandParameter="{Binding}" />
+                                </Grid.InputBindings>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="76" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
                                 <StackPanel HorizontalAlignment="Left" Margin="2,3,0,0">
-                                    <RadioButton GroupName="AxisTeachingSelection" IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Binding SelectLabel}"
+                                    <RadioButton GroupName="AxisTeachingSelection" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="{Binding SelectLabel}"
                                                  behavior:TeachingTableKeyBehavior.SetsTarget="True" />
                                     <TextBlock Margin="3,2,0,0" FontSize="{DynamicResource Ovl.FontSize.Caption}" Foreground="{DynamicResource Ovl.muted}" Text="{Binding NumberText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
-                                    <TextBox MaxLength="60" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NameLabel}" behavior:TeachingTableKeyBehavior.Field="name">
-                                        <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource EquipmentInspectorTextBoxStyle}"><Style.Triggers><DataTrigger Binding="{Binding HasNameError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /></DataTrigger></Style.Triggers></Style></TextBox.Style>
-                                    </TextBox>
+                                    <TextBox MaxLength="60" Style="{StaticResource TeachingField}" Tag="{Binding HasNameError}" Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NameLabel}" behavior:TeachingTableKeyBehavior.Field="name" />
                                 </StackPanel>
-                                <TextBox Grid.Column="3" VerticalAlignment="Top" InputScope="Number" Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding ValueLabel}" behavior:TeachingTableKeyBehavior.Field="value">
-                                    <TextBox.Style><Style TargetType="TextBox" BasedOn="{StaticResource EquipmentInspectorTextBoxStyle}"><Style.Triggers><DataTrigger Binding="{Binding HasValueError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ovl.bad}" /><Setter Property="Background" Value="{DynamicResource Ovl.bad-tint}" /></DataTrigger></Style.Triggers></Style></TextBox.Style>
-                                </TextBox>
+                                <TextBox Grid.Column="3" VerticalAlignment="Top" InputScope="Number" Style="{StaticResource TeachingField}" Tag="{Binding HasValueError}" Typography.NumeralAlignment="Tabular" TextAlignment="Right" Text="{Binding ValueText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding ValueLabel}" behavior:TeachingTableKeyBehavior.Field="value" />
                                 <Menu Grid.Column="4" VerticalAlignment="Top" HorizontalAlignment="Right" Padding="0" Background="Transparent" IsMainMenu="False">
                                     <MenuItem Header="⋯" Padding="9,0" AutomationProperties.Name="{Binding MenuLabel}" ToolTip="{Binding MenuLabel}" Style="{StaticResource MachineTopMenuItemStyle}">
                                         <MenuItem Header="{loc:Tr 현재값 기록}" Command="{Binding RecordCommand}" CommandParameter="{Binding}" Style="{StaticResource MachineSubmenuItemStyle}" />
@@ -69,20 +76,32 @@
                                         <MenuItem IsEnabled="False" Style="{StaticResource MachineSubmenuItemStyle}" Header="{loc:Tr Enter: 이름 → 위치 → 다음 행 · Esc: 입력 취소}" />
                                     </MenuItem>
                                 </Menu>
-                                <WrapPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,4,0,0">
+                                <TextBlock x:Name="TeachingRowError" Grid.Row="1" Grid.ColumnSpan="5" Text="{Binding RowError}"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" AutomationProperties.LiveSetting="Assertive">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Ovl.Text.Caption}">
+                                            <Setter Property="Margin" Value="0,4,0,0" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RowError}" Value=""><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <WrapPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Margin="0,4,0,0"
+                                           Visibility="{Binding ShowMoveActions, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <Button x:Name="TeachingConnectMove" Style="{StaticResource EquipmentInspectorActionStyle}" Padding="7,2"
                                             Content="{Binding MoveAction}" Command="{Binding ConnectMoveCommand}" CommandParameter="{Binding}" />
                                     <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="{DynamicResource Ovl.FontSize.Caption}"
                                                Foreground="{DynamicResource Ovl.muted}" Text="{Binding UsageText}" />
                                 </WrapPanel>
-                                <Border Grid.Row="2" Grid.ColumnSpan="5" Padding="6" Margin="0,6,0,0" Background="{DynamicResource Ovl.accent-tint}"
+                                <Border Grid.Row="3" Grid.ColumnSpan="5" Padding="6" Margin="0,6,0,0" Background="{DynamicResource Ovl.accent-tint}"
                                         Visibility="{Binding ShowMoveReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                                     <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
                                         <TextBlock x:Name="TeachingMoveReviewText" TextWrapping="Wrap" Text="{Binding MoveReviewText}" AutomationProperties.LiveSetting="Polite" />
                                         <WrapPanel Margin="0,6,0,0">
                                             <CheckBox x:Name="TeachingMoveWait" Margin="0,3,8,3" VerticalAlignment="Center" Style="{StaticResource Ovl.CheckBox}"
                                                       Content="{loc:Loc Key=Teaching.MoveWait}" IsChecked="{Binding WaitForMove, Mode=TwoWay}" />
-                                            <Button x:Name="TeachingMoveApply" Padding="7,2" Style="{StaticResource Ovl.Button.Primary}"
+                                            <Button x:Name="TeachingMoveApply" ToolTip="{loc:Loc Key=Teaching.ApplyReviewedMoveTip}" AutomationProperties.AcceleratorKey="Ctrl+Enter" Padding="7,2" Style="{StaticResource Ovl.Button.Primary}"
                                                     Content="{loc:Loc Key=MaterialFlow.Apply}" Command="{Binding ApplyMoveCommand}" />
                                             <Button x:Name="TeachingMoveCancel" Margin="4,0,0,0" Padding="7,2" Style="{StaticResource EquipmentInspectorActionStyle}"
                                                     Content="{loc:Loc Key=Project.Cancel}" Command="{Binding CancelMoveCommand}" />
@@ -95,8 +114,25 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Margin="0,8,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" Text="{Binding EmptyText}" Visibility="{Binding HasNoPageRows, Converter={StaticResource BooleanToVisibilityConverter}}" />
-            <TextBlock x:Name="AxisTeachingError" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <TextBlock x:Name="AxisTeachingError" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.bad}" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding ShowTableError, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <TextBlock x:Name="AxisTeachingNotice" Margin="0,6,0,0" FontSize="{DynamicResource Ovl.FontSize.Label}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" ext:StudioFieldLabel.IsName="True" Text="{Binding NoticeText}" AutomationProperties.LiveSetting="Polite" Visibility="{Binding HasNotice, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            <ItemsControl x:Name="TeachingLinks" ItemsSource="{Binding Links}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="{Binding Change}" TextWrapping="Wrap" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" />
+                            <TextBlock Text="{Binding Goal}" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <RadioButton IsChecked="{Binding Relink, Mode=TwoWay}" Margin="0,4,12,0"
+                                             Visibility="{Binding CanRelink, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                             Content="{loc:Loc Key=Teaching.LinkKeep}" AutomationProperties.HelpText="{Binding Goal}" />
+                                <RadioButton IsChecked="{Binding Unlink, Mode=TwoWay}" Margin="0,4,0,0"
+                                             Content="{loc:Loc Key=Teaching.LinkDrop}" AutomationProperties.HelpText="{Binding Goal}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <StackPanel x:Name="TeachingStepReview" Margin="0,8,0,0" Visibility="{Binding HasStepReview, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <TextBlock Text="{Binding StepReviewText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                 <CheckBox Margin="0,6,0,0" IsChecked="{Binding IncludeStep, Mode=TwoWay}" IsEnabled="{Binding CanIncludeStep}"
@@ -104,6 +140,9 @@
                     <TextBlock Text="{Binding IncludeStepLabel}" TextWrapping="Wrap" />
                 </CheckBox>
             </StackPanel>
+            <TextBlock x:Name="TeachingRetainedStepSummary" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="{Binding RetainedStepSummary}" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding HasRetainedStepSummary, Converter={StaticResource BooleanToVisibilityConverter}}" />
             <Button x:Name="ReviewBatchButton" Margin="0,6,0,0" HorizontalAlignment="Left" Style="{StaticResource EquipmentInspectorActionStyle}"
                     Command="{Binding ReviewBatchCommand}" Content="{loc:Loc Key=Teaching.BatchReview}"
                     Visibility="{Binding CanReviewBatch, Converter={StaticResource BooleanToVisibilityConverter}}" />
@@ -112,6 +151,8 @@
                 <TextBlock Text="{Binding Batch.Summary}" FontWeight="{DynamicResource Ovl.FontWeight.Strong}" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{loc:Loc Key=Teaching.BatchHint}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}" />
+                <TextBlock Text="{loc:Loc Key=Teaching.BatchRenameHint}" TextWrapping="Wrap" Foreground="{DynamicResource Ovl.muted}"
+                           Visibility="{Binding Batch.HasRenamedLinks, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}" />
                 <ItemsControl ItemsSource="{Binding Batch.Positions}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -133,6 +174,29 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </StackPanel>
+            <TextBlock x:Name="TeachingCaptureImpact" Margin="0,8,0,0" TextWrapping="Wrap"
+                       Text="{Binding CaptureImpact.Text}" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding CaptureImpact.HasText, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CaptureImpact.Outside}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Ovl.warn}" />
+                                <Setter Property="FontWeight" Value="{DynamicResource Ovl.FontWeight.Strong}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <StackPanel Margin="0,6,0,0" Visibility="{Binding CaptureImpact.HasOffset, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding CaptureImpact.OffsetText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <CheckBox x:Name="TeachingCaptureOffsetApply" Margin="0,4,0,0"
+                          IsChecked="{Binding CaptureImpact.IncludeOffset, Mode=TwoWay}"
+                          AutomationProperties.AutomationId="TeachingCaptureOffsetApply"
+                          AutomationProperties.Name="{loc:Loc Key=Teaching.CaptureOffsetApply}">
+                    <TextBlock Text="{loc:Loc Key=Teaching.CaptureOffsetApply}" Style="{StaticResource ReviewText}" />
+                </CheckBox>
             </StackPanel>
             <Grid x:Name="AxisTeachingPager" Margin="0,8,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="4" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

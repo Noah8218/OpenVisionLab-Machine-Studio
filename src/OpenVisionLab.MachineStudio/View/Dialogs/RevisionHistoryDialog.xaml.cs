@@ -14,6 +14,7 @@ public partial class RevisionHistoryDialog : Window
     {
         DataContext = model;
         InitializeComponent();
+        WindowWorkArea.Track(this, onFit: ConstrainCardToWorkArea);
         model.CloseRequested += OnCloseRequested;
         Closed += (_, _) => model.CloseRequested -= OnCloseRequested;
     }
@@ -30,6 +31,12 @@ public partial class RevisionHistoryDialog : Window
         if (owner is not null) { dialog.Owner = owner; dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner; }
         else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         return dialog;
+    }
+
+    private void ConstrainCardToWorkArea()
+    {
+        double available = MaxWidth - DialogRoot.Margin.Left - DialogRoot.Margin.Right;
+        RevisionCard.MaxWidth = Math.Max(1, available / DialogRoot.LayoutTransform.Value.M11);
     }
 
     private void OnChangeSelection(object sender, RoutedEventArgs e)
@@ -50,10 +57,12 @@ public partial class RevisionHistoryDialog : Window
             else if (TeachingPositionsOnly.IsVisible) e.Handled = TeachingPositionsOnly.Focus();
             else e.Handled = RevisionClose.Focus();
         }
+        else if (RevisionRestorePosition.IsVisible && RevisionRestorePosition.IsEnabled) e.Handled = RevisionRestorePosition.Focus();
         else if (TeachingMethod.IsVisible) e.Handled = TeachingMethod.Focus();
         else if (RevisionOpenTarget.IsEnabled) e.Handled = RevisionOpenTarget.Focus();
         else if (TeachingMoveChoice.IsVisible && TeachingMoveChoice.IsEnabled) e.Handled = TeachingMoveChoice.Focus();
         else if (OpenTeachingMove.IsVisible && OpenTeachingMove.IsEnabled) e.Handled = OpenTeachingMove.Focus();
+        else if (RevisionRestoreAll.IsVisible && RevisionRestoreAll.IsEnabled) e.Handled = RevisionRestoreAll.Focus();
         else e.Handled = RevisionClose.Focus();
     }
 

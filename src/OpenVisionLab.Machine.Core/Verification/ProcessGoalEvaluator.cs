@@ -13,6 +13,7 @@ public enum ProcessGoalState { Pass, Fail, Unverified }
 public sealed record ProcessGoalResult(ProcessGoalState State, string Text)
 {
     public int MissingVerdictCount { get; init; }
+    public RunProductCoverage? ProductCoverage { get; init; }
 }
 
 /// <summary>Eject shape of a unit sequence: no eject step, exits without OK/NG routes, or exits with OK/NG routes.</summary>
@@ -44,6 +45,21 @@ public static class ProcessGoalEvaluator
         }
 
         var products = UnitProducts(record, unit.Id);
+        var result = EvaluateProducts(record, goal, products, shape, inspectionExpected);
+        if (result.State == ProcessGoalState.Fail || unit.FixedJigEnabled == true
+            || RunProductCoverage.From(record) is not { IsIncomplete: true } coverage)
+            return result;
+
+        var text = $"실행 전체 제품 기록 확인 필요 · 실제 투입 {coverage.ActualFeedCount}개 · 고유 제품 기록 {coverage.RecordedProductCount}개";
+        if (coverage.LedgerProductCount is int ledgerCount) text += $" · 장부 {ledgerCount}개";
+        if (coverage.DuplicateProductRecordCount > 0 || coverage.DuplicateLedgerIdCount > 0)
+            text += $" · 제품 기록 중복 {coverage.DuplicateProductRecordCount}건 · 장부 중복 {coverage.DuplicateLedgerIdCount}건";
+        return new(ProcessGoalState.Unverified, text) { ProductCoverage = coverage };
+    }
+
+    private static ProcessGoalResult EvaluateProducts(MachineRunRecord record, UnitProcessGoalDefinition goal,
+        List<RunProductRecord> products, ProcessGoalShape? shape, bool inspectionExpected)
+    {
         if (products.Count == 0)
             return new(ProcessGoalState.Unverified, "이 유닛의 제품 기록이 없습니다.");
         var exitRoutes = products.Any(product => product.ExitPositionId is not null) ? ExitRoutes(record) : NoExitRoutes;
